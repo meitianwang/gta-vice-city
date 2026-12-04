@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2b1055"/>
+      <stop offset="50%" stop-color="#d63384"/>
+      <stop offset="100%" stop-color="#ff9e44"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffe066"/>
+      <stop offset="100%" stop-color="#ff3d81"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="44" fill="url(#sky)"/>
+  <circle cx="128" cy="142" r="68" fill="url(#sun)"/>
+  <rect x="44" y="138" width="168" height="6" fill="#2b1055" opacity="0.55"/>
+  <rect x="44" y="152" width="168" height="8" fill="#2b1055" opacity="0.7"/>
+  <rect x="44" y="168" width="168" height="10" fill="#2b1055" opacity="0.85"/>
+  <rect x="0" y="184" width="256" height="72" rx="20" fill="#120924"/>
+  <path d="M168 192 C164 148 172 112 190 82" stroke="#0d061a" stroke-width="10" stroke-linecap="round" fill="none"/>
+  <path d="M190 82 C160 72 138 84 128 100" stroke="#0d061a" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M190 82 C168 58 144 56 126 66" stroke="#0d061a" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M190 82 C206 58 228 60 242 76" stroke="#0d061a" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M190 82 C214 78 234 92 240 112" stroke="#0d061a" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <text x="26" y="228" font-family="Impact, Arial Black, sans-serif" font-size="42" fill="#00f5d4" letter-spacing="3">VICE VI</text>
+</svg>

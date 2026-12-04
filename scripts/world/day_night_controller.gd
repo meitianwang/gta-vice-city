@@ -1,0 +1,713 @@
+extends Node3D
+class_name DayNightController
+## 罪恶都市海岸天空、昼夜光照与热带暴雨粒子控制器（粉金晚霞 -> 霓虹暗夜 -> 倾盆暴雨夜 -> 大西洋日出 -> 迈阿密艳阳）
+
+var world_env: WorldEnvironment = null
+var sun_light: DirectionalLight3D = null
+var sky_mat: PanoramaSkyMaterial = null
+var night_sky_mat: ProceduralSkyMaterial = null
+var fallback_sky_mat: ProceduralSkyMaterial = null
+var rain_streaks: CPUParticles3D = null
+var rain_splashes: CPUParticles3D = null
+var lightning_bolt_mesh: MeshInstance3D = null
+var lightning_sky_light: OmniLight3D = null
+var _bolt_im: ImmediateMesh = null
+var _bolt_mat: StandardMaterial3D = null
+var _lightning_flash: float = 0.0
+var _lightning_cd: float = 2.5
+var _bolt_age: float = -1.0
+var _bolt_duration: float = 0.44
+var _was_raining: bool = false
+var _strike_counter: int = 0
+var _pending_thunders: Array[Dictionary] = []
+
+var _hdri_sunset: Texture2D = null
+var _hdri_noon: Texture2D = null
+var _hdri_dawn: Texture2D = null
+var _hdri_night: Texture2D = null
+var _active_hdri_key: String = ""
+var _last_applied_hour: float = -999.0
+var _last_applied_rain: float = -1.0
+var _last_applied_flash: float = -1.0
+var _applied_preset: String = ""
+var _last_vp_width: int = -1
+
+
+func _ready() -> void:
+	_hdri_sunset = AssetLibrary.get_tex("res://assets/hdri/sunset.hdr")
+	_hdri_noon = AssetLibrary.get_tex("res://assets/hdri/noon.hdr")
+	_hdri_dawn = AssetLibrary.get_tex("res://assets/hdri/dawn.hdr")
+	_hdri_night = AssetLibrary.get_tex("res://assets/hdri/night.hdr")
+	_setup_environment()
+	_setup_rain_particles()
+	_setup_lightning_rig()
+	_apply_graphics_preset(GameState.graphics_preset)
+	_apply_time(GameState.time_of_day, 0.016, true)
+
+
+func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("time_cycle"):
+		GameState.cycle_time_preset()
+		_apply_time(GameState.time_of_day, delta, true)
+	if Input.is_action_just_pressed("weather_toggle"):
+		GameState.toggle_weather()
+		_apply_time(GameState.time_of_day, delta, true)
+	if Input.is_action_just_pressed("graphics_preset"):
+		GameState.cycle_graphics_preset()
+		_apply_graphics_preset(GameState.graphics_preset)
+	if Input.is_action_just_pressed("thunder_bolt") and not GameState.is_ui_blocking_input():
+		if GameState.weather_mode != "RAIN":
+			GameState.set_rain_weather(true, true, true)
+		trigger_lightning_strike(true)
+	if GameState.graphics_preset != _applied_preset:
+		_apply_graphics_preset(GameState.graphics_preset)
+	_sync_retina_render_scale()
+	_update_lightning_and_thunder(delta)
+	_apply_time(GameState.time_of_day, delta, false)
+	_update_rain_rig(delta)
+
+
+func _sync_retina_render_scale() -> void:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return
+	var cur_w: int = int(vp.get_visible_rect().size.x)
+	if cur_w <= 0 or cur_w == _last_vp_width:
+		return
+	_last_vp_width = cur_w
+	var max_3d_w: float = 1680.0
+	if _applied_preset == "ECO":
+		max_3d_w = 1440.0
+	elif _applied_preset == "CINEMA":
+		max_3d_w = 1920.0
+	if float(cur_w) > max_3d_w + 64.0:
+		vp.scaling_3d_scale = clampf(max_3d_w / float(cur_w), 0.55, 1.0)
+	else:
+		vp.scaling_3d_scale = 1.0
+
+
+func _apply_graphics_preset(preset: String) -> void:
+	_applied_preset = preset
+	_last_vp_width = -1
+	if world_env == null or world_env.environment == null or sun_light == null:
+		return
+	var env: Environment = world_env.environment
+	var vp: Viewport = get_viewport()
+	match preset:
+		"ECO":
+			Engine.max_fps = 40
+			env.sdfgi_enabled = false
+			env.ssil_enabled = false
+			env.ssao_enabled = false
+			env.ssr_enabled = false
+			env.volumetric_fog_enabled = false
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			sun_light.directional_shadow_max_distance = 120.0
+			sun_light.directional_shadow_blend_splits = false
+			if vp != null:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		"CINEMA":
+			Engine.max_fps = 60
+			env.sdfgi_enabled = false
+			env.ssil_enabled = false
+			env.ssao_enabled = true
+			env.ssr_enabled = true
+			env.ssr_max_steps = 32
+			env.volumetric_fog_enabled = true
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			sun_light.directional_shadow_max_distance = 260.0
+			sun_light.directional_shadow_blend_splits = true
+			if vp != null:
+				vp.msaa_3d = Viewport.MSAA_2X
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+		_:
+			# COOL 默认低温流畅模式：保留 AgX + 2K HDRI + 实拍 PBR + SSAO + 光学泛光 + 清晰太阳阴影，显著降低功耗发热
+			Engine.max_fps = 60
+			env.sdfgi_enabled = false
+			env.ssil_enabled = false
+			env.ssao_enabled = true
+			env.ssr_enabled = false
+			env.volumetric_fog_enabled = false
+			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			sun_light.directional_shadow_split_1 = 0.24
+			sun_light.directional_shadow_max_distance = 165.0
+			sun_light.directional_shadow_blend_splits = false
+			if vp != null:
+				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	_sync_retina_render_scale()
+
+
+func _setup_environment() -> void:
+	var sky := Sky.new()
+	night_sky_mat = ProceduralSkyMaterial.new()
+	night_sky_mat.sky_top_color = Color(0.018, 0.025, 0.095)
+	night_sky_mat.sky_horizon_color = Color(0.19, 0.075, 0.24)
+	night_sky_mat.sky_curve = 0.22
+	night_sky_mat.ground_bottom_color = Color(0.012, 0.016, 0.042)
+	night_sky_mat.ground_horizon_color = Color(0.11, 0.055, 0.16)
+	night_sky_mat.ground_curve = 0.14
+	night_sky_mat.sun_angle_max = 12.0
+	night_sky_mat.energy_multiplier = 1.0
+
+	if _hdri_sunset != null:
+		sky_mat = PanoramaSkyMaterial.new()
+		sky_mat.panorama = _hdri_sunset
+		sky_mat.filter = true
+		sky_mat.energy_multiplier = 1.0
+		sky.sky_material = sky_mat
+		_active_hdri_key = "sunset"
+	else:
+		fallback_sky_mat = ProceduralSkyMaterial.new()
+		fallback_sky_mat.sun_angle_max = 32.0
+		fallback_sky_mat.sun_curve = 0.08
+		sky.sky_material = fallback_sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_256
+
+	var env := Environment.new()
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.sky_rotation = Vector3(0.0, deg_to_rad(-28.0), 0.0)
+
+	# 电影级 AgX 色调映射（告别荧光塑料过曝，还原 GTA 6 真实摄影级动态范围与高光滚降）
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 0.94
+	env.tonemap_white = 6.5
+
+	# 实时光照与环境光遮蔽（默认关闭极耗电的 SDFGI / SSIL / 全屏 64 步 SSR，保留 2K HDRI 天空光 + SSAO 真实质感）
+	env.sdfgi_enabled = false
+	env.sdfgi_use_occlusion = false
+	env.sdfgi_read_sky_light = true
+	env.sdfgi_cascades = 3
+	env.sdfgi_min_cell_size = 0.65
+	env.sdfgi_energy = 1.0
+	env.sdfgi_bounce_feedback = 0.4
+
+	env.ssao_enabled = true
+	env.ssao_radius = 1.15
+	env.ssao_intensity = 1.65
+	env.ssao_power = 1.35
+	env.ssao_detail = 0.55
+	env.ssao_horizon = 0.08
+	env.ssao_sharpness = 0.94
+
+	env.ssil_enabled = false
+	env.ssil_radius = 4.0
+	env.ssil_intensity = 0.65
+	env.ssil_sharpness = 0.92
+
+	# Forward+ 屏幕空间实时反射 (SSR)：默认关闭以大幅降温，按 F3 切影院档时启用
+	env.ssr_enabled = false
+	env.ssr_max_steps = 32
+	env.ssr_fade_in = 0.12
+	env.ssr_fade_out = 1.80
+	env.ssr_depth_tolerance = 0.35
+
+	# 克制电影级光学泛光（仅真实高亮度光源泛晕，不糊屏）
+	env.glow_enabled = true
+	env.glow_normalized = true
+	env.glow_intensity = 0.42
+	env.glow_strength = 0.86
+	env.glow_bloom = 0.08
+	env.glow_hdr_threshold = 1.15
+	env.glow_hdr_scale = 1.8
+	env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
+
+	# 热带海岸空气透视 + 克制电影级体积光雾（保留清澈绚丽晚霞云层，不泛白糊屏）
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_EXPONENTIAL
+	env.fog_density = 0.00024
+	env.fog_aerial_perspective = 0.38
+	env.fog_sky_affect = 0.10
+
+	env.volumetric_fog_enabled = false
+	env.volumetric_fog_density = 0.00075
+	env.volumetric_fog_albedo = Color(0.95, 0.84, 0.76)
+	env.volumetric_fog_anisotropy = 0.58
+	env.volumetric_fog_length = 200.0
+	env.volumetric_fog_detail_spread = 2.0
+	env.volumetric_fog_sky_affect = 0.06
+
+	# 胶片级对比度与色彩微调
+	env.adjustment_enabled = true
+	env.adjustment_brightness = 1.0
+	env.adjustment_contrast = 1.07
+	env.adjustment_saturation = 1.04
+
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_sky_contribution = 0.82
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+
+	world_env = WorldEnvironment.new()
+	world_env.name = "LeonidaEnvironment"
+	world_env.environment = env
+	add_child(world_env)
+
+	sun_light = DirectionalLight3D.new()
+	sun_light.name = "LeonidaSun"
+	sun_light.shadow_enabled = true
+	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	sun_light.directional_shadow_split_1 = 0.08
+	sun_light.directional_shadow_split_2 = 0.22
+	sun_light.directional_shadow_split_3 = 0.52
+	sun_light.directional_shadow_blend_splits = true
+	sun_light.directional_shadow_max_distance = 360.0
+	sun_light.shadow_bias = 0.04
+	sun_light.shadow_normal_bias = 1.35
+	sun_light.shadow_blur = 1.15
+	sun_light.light_angular_distance = 0.75
+	add_child(sun_light)
+
+
+func _make_radial_soft_tex(ring_mode: bool = false) -> GradientTexture2D:
+	var grad := Gradient.new()
+	if ring_mode:
+		grad.offsets = PackedFloat32Array([0.0, 0.42, 0.72, 1.0])
+		grad.colors = PackedColorArray([
+			Color(1.0, 1.0, 1.0, 0.15),
+			Color(1.0, 1.0, 1.0, 0.85),
+			Color(1.0, 1.0, 1.0, 0.35),
+			Color(1.0, 1.0, 1.0, 0.0),
+		])
+	else:
+		grad.offsets = PackedFloat32Array([0.0, 0.38, 0.72, 1.0])
+		grad.colors = PackedColorArray([
+			Color(1.0, 1.0, 1.0, 1.0),
+			Color(1.0, 1.0, 1.0, 0.52),
+			Color(1.0, 1.0, 1.0, 0.14),
+			Color(1.0, 1.0, 1.0, 0.0),
+		])
+	var tex := GradientTexture2D.new()
+	tex.width = 64
+	tex.height = 64
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(0.5, 0.0)
+	tex.gradient = grad
+	return tex
+
+
+func _setup_rain_particles() -> void:
+	# 1. 电影级纤细斜向半透明银蓝雨丝幕（带生命周期渐隐，告别粗白条感）
+	rain_streaks = CPUParticles3D.new()
+	rain_streaks.name = "RainStreaks3D"
+	rain_streaks.emitting = false
+	rain_streaks.amount = 520
+	rain_streaks.lifetime = 0.46
+	rain_streaks.preprocess = 0.5
+	rain_streaks.local_coords = false
+	rain_streaks.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_streaks.emission_box_extents = Vector3(26.0, 9.5, 26.0)
+	rain_streaks.direction = Vector3(-0.07, -1.0, -0.04).normalized()
+	rain_streaks.spread = 2.2
+	rain_streaks.gravity = Vector3(0.0, -20.0, 0.0)
+	rain_streaks.initial_velocity_min = 32.0
+	rain_streaks.initial_velocity_max = 40.0
+
+	var streak_ramp := Gradient.new()
+	streak_ramp.offsets = PackedFloat32Array([0.0, 0.20, 0.80, 1.0])
+	streak_ramp.colors = PackedColorArray([
+		Color(0.62, 0.80, 0.98, 0.0),
+		Color(0.68, 0.84, 1.0, 0.14),
+		Color(0.68, 0.84, 1.0, 0.11),
+		Color(0.62, 0.80, 0.98, 0.0),
+	])
+	rain_streaks.color_ramp = streak_ramp
+
+	var streak_mat := StandardMaterial3D.new()
+	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	streak_mat.vertex_color_use_as_albedo = true
+	streak_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+
+	var streak_mesh := BoxMesh.new()
+	streak_mesh.size = Vector3(0.0055, 0.78, 0.0055)
+	streak_mesh.material = streak_mat
+	rain_streaks.mesh = streak_mesh
+	rain_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain_streaks)
+
+	# 2. 贴地水平涟漪水花圈（使用水平 PlaneMesh 贴合积水路面透视，绝不竖立漂浮！）
+	rain_splashes = CPUParticles3D.new()
+	rain_splashes.name = "RainGroundSplashes"
+	rain_splashes.emitting = false
+	rain_splashes.amount = 95
+	rain_splashes.lifetime = 0.26
+	rain_splashes.local_coords = false
+	rain_splashes.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	rain_splashes.emission_box_extents = Vector3(18.0, 0.02, 18.0)
+	rain_splashes.direction = Vector3(0.0, 1.0, 0.0)
+	rain_splashes.spread = 15.0
+	rain_splashes.gravity = Vector3.ZERO
+	rain_splashes.initial_velocity_min = 0.02
+	rain_splashes.initial_velocity_max = 0.08
+	rain_splashes.scale_amount_min = 0.55
+	rain_splashes.scale_amount_max = 1.45
+
+	var splash_ramp := Gradient.new()
+	splash_ramp.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	splash_ramp.colors = PackedColorArray([
+		Color(0.68, 0.88, 1.0, 0.36),
+		Color(0.68, 0.88, 1.0, 0.22),
+		Color(0.68, 0.88, 1.0, 0.0),
+	])
+	rain_splashes.color_ramp = splash_ramp
+
+	var splash_mat := StandardMaterial3D.new()
+	splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	splash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	splash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	splash_mat.vertex_color_use_as_albedo = true
+	splash_mat.albedo_texture = _make_radial_soft_tex(true)
+
+	var splash_plane := PlaneMesh.new()
+	splash_plane.size = Vector2(0.32, 0.32)
+	splash_plane.material = splash_mat
+	rain_splashes.mesh = splash_plane
+	rain_splashes.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(rain_splashes)
+
+
+func _setup_lightning_rig() -> void:
+	_bolt_im = ImmediateMesh.new()
+	_bolt_mat = StandardMaterial3D.new()
+	_bolt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_bolt_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_bolt_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_bolt_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_bolt_mat.vertex_color_use_as_albedo = true
+	_bolt_mat.albedo_color = Color(0.86, 0.95, 1.0, 1.0)
+	_bolt_mat.emission_enabled = true
+	_bolt_mat.emission = Color(0.72, 0.90, 1.0)
+	_bolt_mat.emission_energy_multiplier = 4.6
+
+	lightning_bolt_mesh = MeshInstance3D.new()
+	lightning_bolt_mesh.name = "StormLightningBolt3D"
+	lightning_bolt_mesh.mesh = _bolt_im
+	lightning_bolt_mesh.material_override = _bolt_mat
+	lightning_bolt_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lightning_bolt_mesh.visible = false
+	add_child(lightning_bolt_mesh)
+
+	lightning_sky_light = OmniLight3D.new()
+	lightning_sky_light.name = "StormLightningLight"
+	lightning_sky_light.light_color = Color(0.76, 0.88, 1.0)
+	lightning_sky_light.omni_range = 420.0
+	lightning_sky_light.omni_attenuation = 0.75
+	lightning_sky_light.shadow_enabled = false
+	lightning_sky_light.visible = false
+	add_child(lightning_sky_light)
+
+
+func trigger_lightning_strike(close_strike: bool = true, fixed_yaw_offset: float = 999.0) -> Vector3:
+	_strike_counter += 1
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var anchor: Vector3 = cam.global_position if cam != null else (GameState.player.global_position if GameState.player != null else Vector3(266.0, 2.0, 0.0))
+	var fwd: Vector3 = -cam.global_transform.basis.z if cam != null else Vector3.FORWARD
+	fwd.y = 0.0
+	if fwd.length_squared() < 0.001:
+		fwd = Vector3.FORWARD
+	fwd = fwd.normalized()
+
+	var yaw_off: float = fixed_yaw_offset if absf(fixed_yaw_offset) < 10.0 else randf_range(-0.34, 0.34)
+	var dir_xz: Vector3 = fwd.rotated(Vector3.UP, yaw_off)
+	var dist: float = randf_range(165.0, 225.0) if close_strike else randf_range(255.0, 340.0)
+	var strike_base: Vector3 = Vector3(anchor.x, 0.0, anchor.z) + dir_xz * dist
+
+	var top_y: float = randf_range(142.0, 168.0)
+	var bot_y: float = randf_range(8.0, 18.0) if close_strike else randf_range(46.0, 72.0)
+	_rebuild_forked_bolt_geometry(strike_base + Vector3(randf_range(-14.0, 14.0), top_y, randf_range(-14.0, 14.0)), strike_base + Vector3(0.0, bot_y, 0.0), close_strike)
+
+	_bolt_age = 0.0
+	_bolt_duration = 0.46 if close_strike else 0.36
+	_lightning_flash = 1.0 if close_strike else 0.68
+	if lightning_bolt_mesh != null:
+		lightning_bolt_mesh.visible = true
+	if lightning_sky_light != null:
+		lightning_sky_light.global_position = strike_base + Vector3(0.0, 88.0, 0.0)
+		lightning_sky_light.visible = true
+		lightning_sky_light.light_energy = 4.2 if close_strike else 2.4
+
+	# 真实声速延迟：近处落地霹雳几乎瞬间炸响 (0.05s) 并震动镜头；中远云间闪电约 0.38s 后传来滚雷！
+	var delay_sec: float = 0.05 if close_strike else 0.38
+	_pending_thunders.append({
+		"timer": delay_sec,
+		"close": close_strike,
+		"pitch": randf_range(0.90, 1.08),
+		"shake": 0.20 if close_strike else 0.07,
+	})
+	GameState.lightning_struck.emit(strike_base, close_strike)
+	return strike_base
+
+
+func _rebuild_forked_bolt_geometry(top_pt: Vector3, bot_pt: Vector3, close_strike: bool) -> void:
+	if _bolt_im == null:
+		return
+	_bolt_im.clear_surfaces()
+	_bolt_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	var steps: int = 16 if close_strike else 12
+	var spine: Array[Vector3] = []
+	for i: int in range(steps + 1):
+		var t: float = float(i) / float(steps)
+		var p: Vector3 = top_pt.lerp(bot_pt, t)
+		if i > 0 and i < steps:
+			var jag: float = sin(t * PI) * (11.5 if close_strike else 15.0)
+			p.x += randf_range(-jag, jag)
+			p.z += randf_range(-jag, jag)
+		spine.append(p)
+
+	# 主干电弧双正交宽带（任何水平视角均呈现饱满立体闪电主干 + 蓝白高亮电浆核心）
+	for i: int in range(spine.size() - 1):
+		var t0: float = float(i) / float(steps)
+		var w_main: float = lerpf(1.65, 0.72, t0)
+		_emit_bolt_segment(spine[i], spine[i + 1], w_main, Color(0.92, 0.97, 1.0, 0.98))
+		_emit_bolt_segment(spine[i], spine[i + 1], w_main * 2.35, Color(0.38, 0.72, 1.0, 0.34))
+
+	# 分叉侧枝闪电 (4 条蜿蜒曲折向下劈裂的分叉电弧与次级细枝)
+	var branch_indices: Array = [3, 6, 9, 12] if close_strike else [3, 6, 9]
+	for b_val in branch_indices:
+		var b_idx: int = int(b_val)
+		if b_idx >= spine.size() - 1:
+			continue
+		var cur: Vector3 = spine[b_idx]
+		var side_sign: float = -1.0 if (b_idx % 2 == 0) else 1.0
+		var base_step := Vector3(side_sign * randf_range(4.2, 6.8), -randf_range(5.5, 8.2), randf_range(-4.0, 4.0))
+		for s: int in range(6):
+			var jag_off := Vector3(randf_range(-4.6, 4.6), randf_range(-1.4, 1.2), randf_range(-4.6, 4.6))
+			var nxt: Vector3 = cur + base_step + jag_off
+			var bw: float = lerpf(0.82, 0.16, float(s) / 6.0)
+			_emit_bolt_segment(cur, nxt, bw, Color(0.80, 0.93, 1.0, 0.90 * (1.0 - float(s) * 0.13)))
+			if s == 2:
+				var twig_end: Vector3 = nxt + Vector3(side_sign * randf_range(3.5, 6.5), -randf_range(5.0, 8.0), randf_range(-4.0, 4.0))
+				_emit_bolt_segment(nxt, twig_end, 0.28, Color(0.72, 0.88, 1.0, 0.62))
+			cur = nxt
+
+	_bolt_im.surface_end()
+
+
+func _emit_bolt_segment(a: Vector3, b: Vector3, half_w: float, col: Color) -> void:
+	for axis_x: bool in [true, false]:
+		var off: Vector3 = Vector3(half_w, 0.0, 0.0) if axis_x else Vector3(0.0, 0.0, half_w)
+		var v0: Vector3 = a - off
+		var v1: Vector3 = a + off
+		var v2: Vector3 = b + off
+		var v3: Vector3 = b - off
+		_bolt_im.surface_set_color(col)
+		_bolt_im.surface_add_vertex(v0)
+		_bolt_im.surface_set_color(col)
+		_bolt_im.surface_add_vertex(v1)
+		_bolt_im.surface_set_color(col)
+		_bolt_im.surface_add_vertex(v2)
+		_bolt_im.surface_set_color(col)
+		_bolt_im.surface_add_vertex(v0)
+		_bolt_im.surface_set_color(col)
+		_bolt_im.surface_add_vertex(v2)
+		_bolt_im.surface_set_color(col)
+		_bolt_im.surface_add_vertex(v3)
+
+
+func _update_lightning_and_thunder(delta: float) -> void:
+	# 处理延迟到达的雷鸣声波与镜头微震
+	for idx: int in range(_pending_thunders.size() - 1, -1, -1):
+		var item: Dictionary = _pending_thunders[idx]
+		var rem: float = float(item["timer"]) - delta
+		if rem <= 0.0:
+			var is_close: bool = bool(item["close"])
+			AudioManager.play_thunder(is_close, float(item["pitch"]))
+			if GameState.player != null and is_instance_valid(GameState.player) and GameState.player.has_method("add_camera_shake"):
+				GameState.player.call("add_camera_shake", float(item["shake"]))
+			_pending_thunders.remove_at(idx)
+		else:
+			item["timer"] = rem
+			_pending_thunders[idx] = item
+
+	# 更新 3D 分叉闪电二次回击闪烁包络 (Main stroke -> dip -> restrike -> plasma decay)
+	if _bolt_age >= 0.0:
+		_bolt_age += delta
+		if _bolt_age >= _bolt_duration:
+			_bolt_age = -1.0
+			_lightning_flash = 0.0
+			if lightning_bolt_mesh != null:
+				lightning_bolt_mesh.visible = false
+			if lightning_sky_light != null:
+				lightning_sky_light.visible = false
+		else:
+			var u: float = _bolt_age / _bolt_duration
+			var pulse: float = 1.0
+			if u < 0.24:
+				pulse = 1.0
+			elif u < 0.36:
+				pulse = 0.24
+			elif u < 0.58:
+				pulse = 0.96
+			else:
+				pulse = pow(maxf(0.0, 1.0 - (u - 0.58) / 0.42), 1.8)
+			_lightning_flash = pulse
+			if _bolt_mat != null:
+				_bolt_mat.albedo_color.a = clampf(pulse, 0.0, 1.0)
+				_bolt_mat.emission_energy_multiplier = 1.2 + pulse * 4.2
+			if lightning_sky_light != null:
+				lightning_sky_light.light_energy = pulse * 3.8
+
+
+func _update_rain_rig(delta: float) -> void:
+	var r_amt: float = GameState.rain_intensity
+	AudioManager.update_rain_ambience(r_amt)
+	var active: bool = r_amt > 0.05
+	if rain_streaks != null:
+		rain_streaks.emitting = active
+	if rain_splashes != null:
+		rain_splashes.emitting = active
+
+	if active and not _was_raining:
+		# 刚开启暴雨时，0.85 秒内立刻劈下一道开场闪电与炸雷！
+		_lightning_cd = 0.85
+	_was_raining = active
+
+	if not active:
+		return
+
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var anchor: Vector3 = cam.global_position if cam != null else (GameState.player.global_position if GameState.player != null else Vector3.ZERO)
+	var cam_fwd: Vector3 = -cam.global_transform.basis.z if cam != null else Vector3.FORWARD
+	cam_fwd.y = 0.0
+	if rain_streaks != null:
+		rain_streaks.global_position = anchor + cam_fwd * 8.5 + Vector3(0.0, 11.5, 0.0)
+	if rain_splashes != null:
+		var ground_y: float = 0.08
+		if GameState.player != null and is_instance_valid(GameState.player):
+			ground_y = maxf(0.08, GameState.player.global_position.y - 0.12)
+		rain_splashes.global_position = Vector3(anchor.x + cam_fwd.x * 9.0, ground_y, anchor.z + cam_fwd.z * 9.0)
+
+	if _bolt_age < 0.0 and r_amt > 0.55:
+		_lightning_cd -= delta
+		if _lightning_cd <= 0.0:
+			_lightning_cd = randf_range(4.8, 8.6)
+			var is_close_bolt: bool = (_strike_counter % 2 == 0)
+			trigger_lightning_strike(is_close_bolt)
+
+
+func _select_hdri_for_hour(hour: float) -> void:
+	if sky_mat == null or world_env == null or world_env.environment == null or world_env.environment.sky == null:
+		return
+	var sky_res: Sky = world_env.environment.sky
+	var target_key := "sunset"
+	var target_tex: Texture2D = _hdri_sunset
+	if hour >= 20.0 or hour < 5.0:
+		target_key = "night_vc86"
+	elif hour >= 5.0 and hour < 8.5:
+		target_key = "dawn"
+		target_tex = _hdri_dawn if _hdri_dawn != null else _hdri_sunset
+	elif hour >= 8.5 and hour < 16.0:
+		target_key = "noon"
+		target_tex = _hdri_noon if _hdri_noon != null else _hdri_sunset
+	else:
+		target_key = "sunset"
+		target_tex = _hdri_sunset
+
+	if target_key != _active_hdri_key:
+		if target_key == "night_vc86" and night_sky_mat != null:
+			sky_res.sky_material = night_sky_mat
+		elif target_tex != null:
+			sky_mat.panorama = target_tex
+			sky_res.sky_material = sky_mat
+		_active_hdri_key = target_key
+
+
+func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) -> void:
+	if sun_light == null or world_env == null:
+		return
+
+	var rain_amt: float = GameState.rain_intensity
+	if not force_apply:
+		var hour_diff: float = absf(hour - _last_applied_hour)
+		var rain_diff: float = absf(rain_amt - _last_applied_rain)
+		var flash_active: bool = _lightning_flash > 0.005 or _last_applied_flash > 0.005
+		if hour_diff < 0.025 and rain_diff < 0.015 and not flash_active:
+			return
+	_last_applied_hour = hour
+	_last_applied_rain = rain_amt
+	_last_applied_flash = _lightning_flash
+
+	_select_hdri_for_hour(hour)
+	var env: Environment = world_env.environment
+	var day_angle: float = ((hour - 6.0) / 24.0) * TAU
+	var elevation: float = sin(day_angle)
+
+	var sunset_weight: float = exp(-pow((hour - 17.8) / 1.75, 2.0))
+	var dawn_weight: float = exp(-pow((hour - 6.3) / 1.55, 2.0))
+	var day_weight: float = clampf(elevation, 0.0, 1.0)
+	var night_weight: float = clampf(-elevation * 1.35, 0.0, 1.0)
+
+	# 黄金时刻太阳以真实低仰角斜射入迈阿密街景，拉出修长温暖建筑与棕榈树影；夜间切换柔和月光
+	var sun_pitch: float = lerpf(16.0, 56.0, smoothstep(0.0, 0.85, day_weight))
+	if sunset_weight > 0.35 or dawn_weight > 0.35:
+		sun_pitch = lerpf(sun_pitch, 15.5, maxf(sunset_weight, dawn_weight))
+	var active_pitch: float = lerpf(sun_pitch, 44.0, smoothstep(0.25, 0.75, night_weight))
+	var active_yaw: float = lerpf(-118.0 + cos(day_angle) * 26.0, -58.0, smoothstep(0.25, 0.75, night_weight))
+	sun_light.rotation_degrees = Vector3(-active_pitch, active_yaw, 0.0)
+
+	# GTA 6 真实自然光学色温（告别廉价荧光滤镜）
+	var sun_day := Color(1.0, 0.96, 0.90)
+	var sun_sunset := Color(1.0, 0.74, 0.48)
+	var sun_dawn := Color(1.0, 0.80, 0.64)
+	var sun_night := Color(0.55, 0.70, 1.0)
+
+	var fog_day := Color(0.74, 0.87, 0.97)
+	var fog_sunset := Color(0.96, 0.58, 0.56)
+	var fog_dawn := Color(0.90, 0.68, 0.68)
+	var fog_night := Color(0.055, 0.038, 0.125)
+
+	var light_col: Color = sun_day.lerp(sun_night, night_weight)
+	var fog_col: Color = fog_day.lerp(fog_night, night_weight)
+
+	light_col = light_col.lerp(sun_sunset, sunset_weight * (1.0 - rain_amt * 0.7))
+	light_col = light_col.lerp(sun_dawn, dawn_weight * (1.0 - rain_amt * 0.7))
+	fog_col = fog_col.lerp(fog_sunset, sunset_weight * (1.0 - rain_amt * 0.65))
+	fog_col = fog_col.lerp(fog_dawn, dawn_weight * (1.0 - rain_amt * 0.65))
+
+	if rain_amt > 0.01:
+		var storm_fog := Color(0.025, 0.045, 0.095) if night_weight > 0.35 else Color(0.36, 0.42, 0.50)
+		fog_col = fog_col.lerp(storm_fog, rain_amt * 0.88)
+		var storm_light := Color(0.38, 0.52, 0.76) if night_weight > 0.35 else Color(0.68, 0.76, 0.86)
+		light_col = light_col.lerp(storm_light, rain_amt * 0.70)
+		if _lightning_flash > 0.01:
+			fog_col = fog_col.lerp(Color(0.55, 0.72, 1.0), _lightning_flash * 0.45)
+
+	if sky_mat != null:
+		var sky_e: float = lerpf(1.02, 0.15, night_weight)
+		if sunset_weight > 0.25:
+			sky_e = lerpf(sky_e, 0.78, sunset_weight)
+		sky_e *= lerpf(1.0, 0.12 if night_weight > 0.35 else 0.52, rain_amt)
+		sky_e += _lightning_flash * 0.55
+		sky_mat.energy_multiplier = maxf(sky_e, 0.018)
+
+	sun_light.light_color = light_col
+	var day_sun_e: float = lerpf(1.35, 1.95, clampf(day_weight, 0.0, 1.0))
+	if sunset_weight > 0.2 or dawn_weight > 0.2:
+		day_sun_e = lerpf(day_sun_e, 1.88, maxf(sunset_weight, dawn_weight))
+	var night_moon_e: float = 0.26 * (1.0 - rain_amt * 0.35)
+	var base_sun_e: float = lerpf(day_sun_e, night_moon_e, night_weight)
+	sun_light.light_energy = base_sun_e * (1.0 - rain_amt * 0.55 * (1.0 - night_weight)) + _lightning_flash * 0.95
+
+	env.fog_light_color = fog_col
+	env.fog_light_energy = lerpf(1.0, 0.42, night_weight)
+	env.fog_density = lerpf(0.00024, 0.00105 if night_weight > 0.35 else 0.00125, rain_amt)
+	env.fog_sky_affect = lerpf(0.10, 0.98 if night_weight > 0.35 else 0.55, rain_amt)
+	env.volumetric_fog_albedo = fog_col.lerp(Color(0.08, 0.14, 0.28) if night_weight > 0.35 else Color.WHITE, 0.24)
+	env.volumetric_fog_density = lerpf(0.00065, 0.0018 if night_weight > 0.35 else 0.0034, rain_amt)
+	env.volumetric_fog_sky_affect = lerpf(0.06, 0.85 if night_weight > 0.35 else 0.28, rain_amt)
+
+	var amb_col := Color(0.72, 0.76, 0.84).lerp(Color(0.14, 0.20, 0.36), night_weight)
+	env.ambient_light_color = amb_col
+	env.ambient_light_energy = lerpf(0.88, 0.30, night_weight) * (1.0 - rain_amt * 0.15)
+	env.tonemap_exposure = lerpf(0.96, 1.02, night_weight)
+	env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
+
+	GameState.night_factor = GameState.compute_night_factor(hour)
+	GameState.road_wetness = GameState.compute_road_wetness(GameState.night_factor, rain_amt)
