@@ -615,8 +615,11 @@ func _process_on_foot_state(delta: float) -> void:
 	var w_floor_hit: Dictionary = space_w.intersect_ray(w_floor_q)
 	var floor_y_below: float = float(w_floor_hit["position"].y) if not w_floor_hit.is_empty() else -8.5
 
+	var over_water_cell: bool = GameState.has_water_cell_xz(global_position.x, global_position.z)
 	if not is_parachuting:
-		if not is_swimming and global_position.y < -1.10 and floor_y_below < -1.08:
+		if not over_water_cell:
+			is_swimming = false
+		elif not is_swimming and global_position.y < -1.10 and floor_y_below < -1.08:
 			is_swimming = true
 		elif is_swimming and floor_y_below > -1.00:
 			is_swimming = false
@@ -710,6 +713,8 @@ func _process_on_foot_state(delta: float) -> void:
 
 	var pre_slide_vy: float = velocity.y
 	move_and_slide()
+	if not is_swimming and not is_parachuting and not over_water_cell and global_position.y < -2.2:
+		_recover_from_under_map()
 	var on_floor_now: bool = is_on_floor()
 	if not _was_on_floor and on_floor_now and not is_swimming:
 		var impact_v: float = maxf(absf(pre_slide_vy), absf(_prev_vert_vel))
@@ -1581,8 +1586,7 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 	if sid == "sky_elevator":
 		var tpos: Vector3 = shop["target_pos"]
 		GameState.trigger_screen_fade(0.38, Color(0.03, 0.02, 0.06, 0.90))
-		global_position = tpos
-		velocity = Vector3.ZERO
+		teleport_to_world_pos(tpos)
 		AudioManager.play_sfx("elevator_ding", -3.5, 1.0)
 		GameState.push_feed("摩天观景高速电梯", "叮！已直达：%s" % String(shop["name"]), Color(0.14, 0.96, 0.90))
 		return
@@ -2020,17 +2024,17 @@ func _respawn_at_clinic() -> void:
 	if GameState.use_real_vc_world:
 		if was_busted:
 			sites = [
-				{"name": "华盛顿海滩警局 (Washington Beach VCPD)", "pos": Vector3(385.0, 4.6, 470.0)},
-				{"name": "罪恶角警署 (Vice Point VCPD)", "pos": Vector3(500.6, 4.8, -513.4)},
-				{"name": "市中心警察总局 (Downtown VCPD HQ)", "pos": Vector3(-668.0, 5.2, -775.0)},
-				{"name": "小哈瓦那警署 (Little Havana VCPD)", "pos": Vector3(-874.3, 5.2, 693.7)},
+				{"name": "华盛顿海滩警局 (Washington Beach VCPD)", "pos": Vector3(398.80, 4.70, 469.70), "yaw": deg_to_rad(323.0)},
+				{"name": "罪恶角警署 (Vice Point VCPD)", "pos": Vector3(508.90, 4.30, -506.80), "yaw": deg_to_rad(174.0)},
+				{"name": "市中心警察总局 (Downtown VCPD HQ)", "pos": Vector3(-659.50, 4.50, -760.40), "yaw": deg_to_rad(133.0)},
+				{"name": "小哈瓦那警署 (Little Havana VCPD)", "pos": Vector3(-871.90, 4.20, 682.30), "yaw": deg_to_rad(328.1)},
 			]
 		else:
 			sites = [
-				{"name": "海滩医院 (Ocean View Medical)", "pos": Vector3(-100.0, 4.6, 1460.0)},
-				{"name": "罪恶角林荫医院 (Shady Palms Hospital)", "pos": Vector3(476.5, 4.8, -710.5)},
-				{"name": "市中心舒曼医院 (Schuman Health Care)", "pos": Vector3(-808.6, 5.2, -1130.3)},
-				{"name": "小哈瓦那西岸医院 (West Haven Medical)", "pos": Vector3(-903.5, 5.2, 466.9)},
+				{"name": "海滩医院 (Ocean View Medical)", "pos": Vector3(-108.30, 3.40, 974.40), "yaw": deg_to_rad(283.9)},
+				{"name": "罪恶角林荫医院 (Shady Palms Hospital)", "pos": Vector3(493.50, 5.10, -703.10), "yaw": deg_to_rad(90.0)},
+				{"name": "市中心舒曼医院 (Schuman Health Care)", "pos": Vector3(-822.70, 4.10, -1157.90), "yaw": deg_to_rad(4.0)},
+				{"name": "小哈瓦那西岸医院 (West Haven Medical)", "pos": Vector3(-885.20, 6.10, 470.40), "yaw": deg_to_rad(276.0)},
 			]
 	elif was_busted:
 		sites = [
@@ -2053,13 +2057,65 @@ func _respawn_at_clinic() -> void:
 		if d < best_d:
 			best_d = d
 			best_h = h
-	global_position = best_h["pos"]
-	velocity = Vector3.ZERO
+	var respawn_yaw: float = float(best_h["yaw"]) if best_h.has("yaw") else NAN
+	teleport_to_world_pos(best_h["pos"], respawn_yaw)
 	_refresh_carried_visuals()
 	if was_busted:
 		GameState.push_feed(String(best_h["name"]), "汤米缴纳保释金走出警署大门", Color(0.38, 0.84, 1.0))
 	else:
 		GameState.push_feed(String(best_h["name"]), "汤米已康复出院并走出医院大门", Color(0.35, 0.96, 0.72))
+
+
+func teleport_to_world_pos(target_pos: Vector3, target_yaw: float = NAN) -> void:
+	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
+		(GameState.city_root as ViceCityWorld).force_load_around(target_pos, 140.0)
+	is_swimming = false
+	is_parachuting = false
+	is_crouching = false
+	in_cover = false
+	velocity = Vector3.ZERO
+	_was_on_floor = false
+	_prev_vert_vel = 0.0
+	var snapped_pos: Vector3 = target_pos
+	var w3d: World3D = get_world_3d()
+	if w3d != null:
+		var sp: PhysicsDirectSpaceState3D = w3d.direct_space_state
+		var rq := PhysicsRayQueryParameters3D.create(
+			target_pos + Vector3(0.0, 2.5, 0.0),
+			target_pos + Vector3(0.0, -4.0, 0.0),
+			1
+		)
+		var rhit: Dictionary = sp.intersect_ray(rq)
+		if not rhit.is_empty() and Vector3(rhit["normal"]).y >= 0.65:
+			snapped_pos.y = float(rhit["position"].y) + 0.08
+	global_position = snapped_pos
+	if not is_nan(target_yaw):
+		rotation.y = target_yaw
+		cam_yaw = target_yaw
+		if visuals != null and is_instance_valid(visuals):
+			visuals.rotation.y = target_yaw
+	if cam_yaw_pivot != null and is_instance_valid(cam_yaw_pivot):
+		cam_yaw_pivot.global_position = global_position + Vector3(0.0, 1.48, 0.0)
+
+
+func _recover_from_under_map() -> void:
+	is_swimming = false
+	velocity = Vector3.ZERO
+	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
+		global_position = (GameState.city_root as ViceCityWorld).find_safe_surface_pos(global_position, false)
+	else:
+		var w3d: World3D = get_world_3d()
+		if w3d != null:
+			var rq := PhysicsRayQueryParameters3D.create(
+				Vector3(global_position.x, 16.0, global_position.z),
+				Vector3(global_position.x, -1.5, global_position.z),
+				1
+			)
+			var rhit: Dictionary = w3d.direct_space_state.intersect_ray(rq)
+			if not rhit.is_empty():
+				global_position.y = float(rhit["position"].y) + 0.12
+				return
+		global_position.y = 0.30
 
 
 func trigger_busted() -> void:

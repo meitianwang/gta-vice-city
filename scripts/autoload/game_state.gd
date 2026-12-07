@@ -68,24 +68,74 @@ func get_cached_enemies() -> Array:
 	return _grp_enemy_cache
 
 
+const WATER_GRID_MIN_X: float = -2448.0
+const WATER_GRID_MIN_VY: float = -2048.0
+const WATER_CELL_STEP: float = 32.0
+const WATER_SUBCELL_STEP: float = 16.0
+const WATER_CELL_DIM: int = 128
+const WATER_SUBCELL_DIM: int = 256
+const WATER_MASK_RES_PATH: String = "res://scripts/data/vc_water_mask.bin"
+
+var _vc_water_mask_loaded: bool = false
+var _vc_water_cells: PackedByteArray = PackedByteArray()
+var _vc_open_water_subcells: PackedByteArray = PackedByteArray()
+
+
+func _ensure_vc_water_mask_loaded() -> void:
+	if _vc_water_mask_loaded:
+		return
+	_vc_water_mask_loaded = true
+	var raw: PackedByteArray = PackedByteArray()
+	if FileAccess.file_exists(WATER_MASK_RES_PATH):
+		raw = FileAccess.get_file_as_bytes(WATER_MASK_RES_PATH)
+	else:
+		var abs_p: String = ProjectSettings.globalize_path(WATER_MASK_RES_PATH)
+		if FileAccess.file_exists(abs_p):
+			raw = FileAccess.get_file_as_bytes(abs_p)
+	if raw.size() < 10248:
+		return
+	if raw[0] != 0x56 or raw[1] != 0x43 or raw[2] != 0x57 or raw[3] != 0x4D:
+		return
+	_vc_water_cells = raw.slice(8, 2056)
+	_vc_open_water_subcells = raw.slice(2056, 10248)
+
+
+func has_water_cell_xz(x: float, z: float) -> bool:
+	if not use_real_vc_world:
+		return is_water_xz(x, z)
+	_ensure_vc_water_mask_loaded()
+	if _vc_water_cells.size() == 2048:
+		var ix: int = floori((x - WATER_GRID_MIN_X) / WATER_CELL_STEP)
+		var iy: int = floori(((-z) - WATER_GRID_MIN_VY) / WATER_CELL_STEP)
+		if ix < 0 or ix >= WATER_CELL_DIM or iy < 0 or iy >= WATER_CELL_DIM:
+			return true
+		var cidx: int = ix * WATER_CELL_DIM + iy
+		return (_vc_water_cells[cidx >> 3] & (1 << (cidx & 7))) != 0
+	return is_water_xz(x, z)
+
+
 func is_swamp_xz(_x: float, _z: float) -> bool:
 	return false
 
 
 func is_water_xz(x: float, z: float) -> bool:
 	if use_real_vc_world:
-		# 真实 1:1 罪恶都市双主岛 + 中湾三岛陆域判定（Godot Z = -VC_Y）
-		# 东岛（海滩区 / 华盛顿海滩 / 罪恶角）
+		_ensure_vc_water_mask_loaded()
+		if _vc_open_water_subcells.size() == 8192:
+			var sx: int = floori((x - WATER_GRID_MIN_X) / WATER_SUBCELL_STEP)
+			var sy: int = floori(((-z) - WATER_GRID_MIN_VY) / WATER_SUBCELL_STEP)
+			if sx < 0 or sx >= WATER_SUBCELL_DIM or sy < 0 or sy >= WATER_SUBCELL_DIM:
+				return true
+			var sidx: int = sx * WATER_SUBCELL_DIM + sy
+			return (_vc_open_water_subcells[sidx >> 3] & (1 << (sidx & 7))) != 0
+		# 备用双主岛与中湾岛屿粗略范围兜底判定
 		if x >= -160.0 and x <= 680.0 and z >= -1380.0 and z <= 1780.0:
 			if x >= 110.0 or z >= 920.0:
 				return false
-		# 西岸主大陆（市中心 / 小海地 / 小哈瓦那 / 罪恶港 / 埃斯科巴国际机场）
 		if x >= -1880.0 and x <= -580.0 and z >= -1680.0 and z <= 1760.0:
 			return false
-		# 海星岛 (Starfish Island) + 东西跨海大桥
 		if x >= -760.0 and x <= -110.0 and z >= 250.0 and z <= 810.0:
 			return false
-		# 绿叶高尔夫俱乐部 (Leaf Links) 与虾岛 (Prawn Island)
 		if x >= -220.0 and x <= 165.0 and z >= -1240.0 and z <= 240.0:
 			return false
 		return true
@@ -1122,6 +1172,7 @@ func _tick_cli_automation() -> void:
 
 
 func _ready() -> void:
+	_ensure_vc_water_mask_loaded()
 	_register_input_actions()
 	_parse_cli_args()
 	night_factor = compute_night_factor(time_of_day)

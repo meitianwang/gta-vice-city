@@ -1253,8 +1253,9 @@ func _process_land_physics(delta: float) -> void:
 	var pre_fwd: float = v_fwd
 	move_and_slide()
 
-	# 陆地车辆冲入深海/内海湾时（通过垂直射线检测脚下是否存在高于水面的桥梁/码头/陆地）：开启 SEAWAYS 作弊码可在水面飙车，否则真实引擎进水熄火并沉入海底！
-	if global_position.y < -0.55:
+	# 陆地车辆冲入深海/内海湾时（仅在有效水域分块内且脚下无桥梁/码头陆地时触发）：开启 SEAWAYS 作弊码可在水面行驶，否则进水熄火并沉入海底
+	var over_water_v: bool = GameState.has_water_cell_xz(global_position.x, global_position.z)
+	if over_water_v and global_position.y < -0.55:
 		var sp_w: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 		var w_rq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 2.2, 0.0), global_position + Vector3(0.0, -3.5, 0.0), 1)
 		var w_rh: Dictionary = sp_w.intersect_ray(w_rq)
@@ -1266,8 +1267,11 @@ func _process_land_physics(delta: float) -> void:
 			elif global_position.y < -0.92:
 				_submerge_land_vehicle()
 				return
-	if global_position.y < -8.0 and not is_submerged:
-		global_position.y = 4.5 if GameState.use_real_vc_world else 0.28
+	if not is_submerged and ((not over_water_v and global_position.y < -3.2) or global_position.y < -8.0):
+		if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
+			global_position = (GameState.city_root as ViceCityWorld).find_safe_surface_pos(global_position, true) + Vector3(0.0, 0.28, 0.0)
+		else:
+			global_position.y = 0.28
 		velocity.y = 0.0
 
 	_handle_collisions(absf(pre_fwd), pre_vel, pre_fwd)

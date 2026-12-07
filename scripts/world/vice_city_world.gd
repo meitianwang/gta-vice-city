@@ -169,18 +169,81 @@ func _load_manifest() -> void:
 		_ped_paths = raw_ped as Array
 
 
+func _build_cutout_ocean_mesh() -> ArrayMesh:
+	var xs := PackedFloat32Array([
+		-3856.0, -3504.0, -3152.0, -2800.0
+	])
+	for ix: int in range(129):
+		xs.append(-2448.0 + float(ix) * 32.0)
+	xs.append_array(PackedFloat32Array([2000.0, 2352.0, 2704.0, 3056.0]))
+
+	var zs := PackedFloat32Array([
+		-3456.0, -3104.0, -2752.0, -2400.0
+	])
+	for iz: int in range(129):
+		zs.append(-2048.0 + float(iz) * 32.0)
+	zs.append_array(PackedFloat32Array([2400.0, 2752.0, 3104.0, 3456.0]))
+
+	var nx: int = xs.size()
+	var nz: int = zs.size()
+	var total_v: int = nx * nz
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	verts.resize(total_v)
+	norms.resize(total_v)
+	uvs.resize(total_v)
+
+	for zi: int in range(nz):
+		var zv: float = zs[zi]
+		var row_off: int = zi * nx
+		for xi: int in range(nx):
+			var xv: float = xs[xi]
+			var vi: int = row_off + xi
+			verts[vi] = Vector3(xv, 0.0, zv)
+			norms[vi] = Vector3.UP
+			uvs[vi] = Vector2((xv + 3856.0) / 6912.0, (zv + 3456.0) / 6912.0)
+
+	var indices := PackedInt32Array()
+	for zi: int in range(nz - 1):
+		var mz: float = (zs[zi] + zs[zi + 1]) * 0.5
+		var row0: int = zi * nx
+		var row1: int = (zi + 1) * nx
+		for xi: int in range(nx - 1):
+			var mx: float = (xs[xi] + xs[xi + 1]) * 0.5
+			if not GameState.has_water_cell_xz(mx, mz):
+				continue
+			var v00: int = row0 + xi
+			var v10: int = v00 + 1
+			var v01: int = row1 + xi
+			var v11: int = v01 + 1
+			indices.append(v00)
+			indices.append(v11)
+			indices.append(v10)
+			indices.append(v00)
+			indices.append(v01)
+			indices.append(v11)
+
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = norms
+	arr[Mesh.ARRAY_TEX_UV] = uvs
+	arr[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
+
+
 func _build_ocean_and_seabed() -> void:
 	var water_root := Node3D.new()
 	water_root.name = "ViceBayOcean"
 	add_child(water_root)
 
-	var sea_mesh := PlaneMesh.new()
-	sea_mesh.size = Vector2(6800.0, 6800.0)
-	sea_mesh.subdivide_width = 64
-	sea_mesh.subdivide_depth = 64
+	# 按海岸分块水体掩码生成挖空陆地底部的水面网格，消除建筑与街区地下的连续暗面水层
 	var sea_mi := MeshInstance3D.new()
-	sea_mi.mesh = sea_mesh
-	sea_mi.position = Vector3(-400.0, GameState.WATER_SURFACE_Y, 0.0)
+	sea_mi.mesh = _build_cutout_ocean_mesh()
+	sea_mi.position = Vector3(0.0, GameState.WATER_SURFACE_Y, 0.0)
 	var ocean_shader: Shader = load("res://shaders/ocean_water.gdshader") as Shader
 	if ocean_shader != null:
 		var smat := ShaderMaterial.new()
@@ -195,7 +258,7 @@ func _build_ocean_and_seabed() -> void:
 	sea_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	water_root.add_child(sea_mi)
 
-	# 海底安全拖底平面（防止载具或人物穿透海床坠入虚空）
+	# 海底安全托底平面（防止落海载具穿透海床坠入虚空）
 	var bed_body := StaticBody3D.new()
 	bed_body.collision_layer = 1
 	var bed_cs := CollisionShape3D.new()
@@ -670,3 +733,86 @@ func sample_ped_spawn_near(center: Vector3, min_r: float = 22.0, max_r: float = 
 	if fb_cands.is_empty():
 		return {}
 	return {"pos": fb_cands[randi() % fb_cands.size()], "cur_id": -1, "next_id": -1, "cross": 0}
+
+
+func find_safe_surface_pos(pos: Vector3, prefer_road: bool = false) -> Vector3:
+	force_load_around(pos, 140.0)
+	var w3d: World3D = get_world_3d()
+	if w3d == null:
+		return Vector3(pos.x, maxf(pos.y, 4.5), pos.z)
+	var space: PhysicsDirectSpaceState3D = w3d.direct_space_state
+
+	# 1. 先检查当前水平位置是否存在有效室外地面且头顶净空通畅（排除空心建筑外壳）
+	var direct_q := PhysicsRayQueryParameters3D.create(
+		Vector3(pos.x, 12.0, pos.z),
+		Vector3(pos.x, -1.2, pos.z),
+		1
+	)
+	var direct_hit: Dictionary = space.intersect_ray(direct_q)
+	if not direct_hit.is_empty():
+		var dn: Vector3 = direct_hit["normal"]
+		var dy: float = float(direct_hit["position"].y)
+		if dn.y >= 0.72 and dy >= -0.10:
+			var ceil_q := PhysicsRayQueryParameters3D.create(
+				Vector3(pos.x, dy + 0.25, pos.z),
+				Vector3(pos.x, dy + 2.1, pos.z),
+				1
+			)
+			var roof_shell_q := PhysicsRayQueryParameters3D.create(
+				Vector3(pos.x, 38.0, pos.z),
+				Vector3(pos.x, dy + 2.2, pos.z),
+				1
+			)
+			if space.intersect_ray(ceil_q).is_empty() and space.intersect_ray(roof_shell_q).is_empty():
+				return Vector3(pos.x, dy + 0.12, pos.z)
+
+	# 2. 若当前位于空心建筑内部或无地面区域，吸附至最近且具备实体碰撞地面的人行道或道路节点
+	var c2 := Vector2(pos.x, pos.z)
+	var cx: int = int(floor(pos.x / NAV_GRID_CELL))
+	var cz: int = int(floor(pos.z / NAV_GRID_CELL))
+	var cand_pts: Array[Vector3] = []
+
+	var use_car_first: Array = [true, false] if prefer_road else [false, true]
+	for is_car_raw: Variant in use_car_first:
+		var is_car: bool = bool(is_car_raw)
+		var grid_ref: Dictionary = _car_grid if is_car else _ped_grid
+		for dx: int in range(-2, 3):
+			for dz: int in range(-2, 3):
+				var cell := Vector2i(cx + dx, cz + dz)
+				if not grid_ref.has(cell):
+					continue
+				var ids: PackedInt32Array = grid_ref[cell]
+				for nid: int in ids:
+					var np: Vector3 = get_car_node_pos(nid) if is_car else get_ped_node_pos(nid)
+					if c2.distance_to(Vector2(np.x, np.z)) <= 160.0:
+						cand_pts.append(np)
+		if not cand_pts.is_empty():
+			cand_pts.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+				return c2.distance_squared_to(Vector2(a.x, a.z)) < c2.distance_squared_to(Vector2(b.x, b.z))
+			)
+			var check_lim: int = mini(cand_pts.size(), 48)
+			for ci: int in range(check_lim):
+				var cp: Vector3 = cand_pts[ci]
+				var nq := PhysicsRayQueryParameters3D.create(
+					Vector3(cp.x, cp.y + 2.5, cp.z),
+					Vector3(cp.x, cp.y - 3.2, cp.z),
+					1
+				)
+				var nhit: Dictionary = space.intersect_ray(nq)
+				if nhit.is_empty():
+					continue
+				var nn: Vector3 = nhit["normal"]
+				var ny: float = float(nhit["position"].y)
+				if nn.y < 0.72 or ny < -0.10:
+					continue
+				var hq := PhysicsRayQueryParameters3D.create(
+					Vector3(cp.x, ny + 0.25, cp.z),
+					Vector3(cp.x, ny + 1.95, cp.z),
+					1
+				)
+				if space.intersect_ray(hq).is_empty():
+					return Vector3(cp.x, ny + 0.14, cp.z)
+			cand_pts.clear()
+
+	return Vector3(240.0, 4.4, 1272.0)
+

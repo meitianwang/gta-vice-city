@@ -615,6 +615,10 @@ func _physics_process(delta: float) -> void:
 			if ghit_n.is_empty() or float(ghit_n["position"].y) < -0.18:
 				_wander_yaw += PI * 0.85
 				desired_vel = Vector3.ZERO
+				if _vc_ped_cur >= 0 and _vc_ped_next >= 0:
+					var prev_id: int = _vc_ped_cur
+					_vc_ped_cur = _vc_ped_next
+					_vc_ped_next = prev_id
 
 	var npc_in_water: bool = (global_position.y < -0.95 and GameState.is_water_xz(global_position.x, global_position.z))
 	velocity.x = lerpf(velocity.x, desired_vel.x, clampf(delta * 7.5, 0.0, 1.0))
@@ -632,6 +636,13 @@ func _physics_process(delta: float) -> void:
 
 	var pre_vy_n: float = velocity.y
 	move_and_slide()
+	if not npc_in_water and global_position.y < -2.4:
+		if mission_tag == "":
+			queue_free()
+			return
+		elif GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
+			global_position = (GameState.city_root as ViceCityWorld).find_safe_surface_pos(global_position, false)
+			velocity = Vector3.ZERO
 	var on_floor_n: bool = is_on_floor()
 	if not _npc_was_on_floor and on_floor_n and not npc_in_water and visuals != null and is_instance_valid(visuals):
 		var imp_n: float = maxf(absf(pre_vy_n), absf(_npc_prev_vy))

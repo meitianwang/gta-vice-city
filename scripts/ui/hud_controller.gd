@@ -1063,23 +1063,24 @@ func _build_vice_city_brick_phone() -> void:
 	tab_cheat.add_child(tp_grid)
 
 	var landmarks: Array[Array] = [
-		["🏨 海景酒店安全屋", Vector3(266.0, 0.35, 215.0)],
-		["🏛 海星岛维尔切蒂庄园", Vector3(10.0, 0.35, -10.0)],
-		["🍸 马里布夜总会", Vector3(190.0, 0.35, -195.0)],
-		["🛍 北角大型购物中心", Vector3(232.0, 0.35, -312.0)],
-		["✈ 埃斯科巴国际机场", Vector3(-240.0, 0.35, 715.0)],
-		["★ 巴克斯特基地 (阿帕奇)", Vector3(-465.0, 0.35, 625.0)],
-		["⛳ 绿叶高尔夫俱乐部", Vector3(72.0, 0.35, -172.0)],
-		["🎬 虾岛电影制片厂", Vector3(12.0, 0.35, -268.0)]
+		["🏨 海景酒店安全屋", Vector3(240.0, 4.4, 1272.0), Vector3(266.0, 0.35, 215.0)],
+		["🏛 海星岛维尔切蒂庄园", Vector3(-378.0, 10.4, 540.0), Vector3(10.0, 0.35, -10.0)],
+		["🍸 马里布夜总会", Vector3(492.0, 4.8, 82.0), Vector3(190.0, 0.35, -195.0)],
+		["🛍 北角大型购物中心", Vector3(445.0, 4.8, -1085.0), Vector3(232.0, 0.35, -312.0)],
+		["✈ 埃斯科巴国际机场", Vector3(-1355.0, 5.5, 1294.0), Vector3(-240.0, 0.35, 715.0)],
+		["★ 巴克斯特基地 (阿帕奇)", Vector3(-1520.0, 5.5, 440.0), Vector3(-465.0, 0.35, 625.0)],
+		["⛳ 绿叶高尔夫俱乐部", Vector3(16.7, 4.8, -199.0), Vector3(72.0, 0.35, -172.0)],
+		["🎬 虾岛电影制片厂", Vector3(-48.9, 4.8, -950.7), Vector3(12.0, 0.35, -268.0)]
 	]
 	for lm: Array in landmarks:
 		var tb_lm := Button.new()
 		tb_lm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tb_lm.text = String(lm[0])
-		var target_p: Vector3 = lm[1]
+		var real_p: Vector3 = lm[1]
+		var proc_p: Vector3 = lm[2]
 		var lm_name: String = String(lm[0])
 		tb_lm.pressed.connect(func() -> void:
-			_teleport_tommy_to(target_p, lm_name)
+			_teleport_tommy_to(real_p if GameState.use_real_vc_world else proc_p, lm_name)
 		)
 		tp_grid.add_child(tb_lm)
 
@@ -1173,10 +1174,10 @@ func _teleport_tommy_to(pos: Vector3, label_name: String) -> void:
 		var pl_t: PlayerController = GameState.player as PlayerController
 		if pl_t.current_vehicle != null:
 			pl_t.exit_current_vehicle()
-		pl_t.global_position = pos
-		pl_t.velocity = Vector3.ZERO
+		pl_t.teleport_to_world_pos(pos)
 		if GameState.is_partner_active() and GameState.partner_actor != null and is_instance_valid(GameState.partner_actor):
-			GameState.partner_actor.global_position = pos + Vector3(2.2, 0.0, 0.0)
+			GameState.partner_actor.global_position = pl_t.global_position + Vector3(1.8, 0.15, 0.0)
+			GameState.partner_actor.velocity = Vector3.ZERO
 		GameState.push_feed("罪恶都市快线", "汤米已抵达 %s！" % label_name, Color(1.0, 0.44, 0.82))
 
 

@@ -183,7 +183,7 @@ const HIDDEN_PACKAGE_SPOTS: Array[Dictionary] = [
 	{"id": 4,  "pos": Vector3(-15.0, 4.6, 1340.0),  "hint": "Ocean Beach · 科尔特斯游艇码头栈桥"},
 	{"id": 5,  "pos": Vector3(112.7, 4.6, 1373.2),  "hint": "Ocean Beach · 罗森伯格律所门口"},
 	{"id": 6,  "pos": Vector3(310.0, 4.6, 720.0),   "hint": "Washington Beach · 建筑工地塔吊脚下"},
-	{"id": 7,  "pos": Vector3(385.0, 4.6, 470.0),   "hint": "Washington Beach · VCPD 警局门口"},
+	{"id": 7,  "pos": Vector3(395.4, 3.3, 465.0),   "hint": "Washington Beach · VCPD 警局门口"},
 	{"id": 8,  "pos": Vector3(492.0, 4.8, 82.0),    "hint": "Vice Point · 马里布夜总会侧廊"},
 	{"id": 9,  "pos": Vector3(445.0, 4.8, -1085.0), "hint": "Vice Point · 北角大型购物中心入口"},
 	{"id": 10, "pos": Vector3(545.0, 4.6, -260.0),  "hint": "Vice Point · 黄金海滩救生塔旁"},

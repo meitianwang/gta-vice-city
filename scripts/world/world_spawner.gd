@@ -228,9 +228,10 @@ func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -
 		var c1: int = int(g.get("c1", -1))
 		if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
 			col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
-		var gy: float = _sample_dry_ground(gpos.x, gpos.z)
-		if gy > -50.0 and absf(gy - gpos.y) < 3.8:
-			gpos.y = gy + 0.12
+		var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
+		if gy < -50.0:
+			continue
+		gpos.y = gy + 0.12
 		var pv: VehicleActor = spawn_vehicle(v_id, gpos, float(g.get("yaw", 0.0)), "PARKED", col_ovr, "vc_cargen")
 		_active_cargens[i] = pv
 
@@ -413,9 +414,10 @@ func _maintain_police_response() -> void:
 				continue
 			if not _is_vehicle_space_free(c_pos, 14.0):
 				continue
-			var gy_c: float = _sample_dry_ground(c_pos.x, c_pos.z)
-			if gy_c > -50.0 and absf(gy_c - c_pos.y) < 4.5:
-				c_pos.y = gy_c + 0.16
+			var gy_c: float = _sample_node_ground(c_pos, 2.8, 4.0, false)
+			if gy_c < -50.0:
+				continue
+			c_pos.y = gy_c + 0.16
 			var cop_arch_vc: String = "police"
 			var cop_paint_vc: Color = Color(0, 0, 0, 0)
 			if stars >= 6:
@@ -470,6 +472,33 @@ func _maintain_police_response() -> void:
 		var cop_car: VehicleActor = spawn_vehicle(cop_arch, cand, cop_yaw, "POLICE_PURSUIT", cop_paint)
 		cop_car.has_ai_driver = true
 		return
+
+
+func _sample_node_ground(node_pos: Vector3, max_up: float = 2.4, max_down: float = 3.2, check_headroom: bool = false) -> float:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(
+		Vector3(node_pos.x, node_pos.y + max_up, node_pos.z),
+		Vector3(node_pos.x, node_pos.y - max_down, node_pos.z),
+		1
+	)
+	var hit: Dictionary = space.intersect_ray(q)
+	if hit.is_empty():
+		return -999.0
+	var nrm: Vector3 = hit["normal"]
+	var hy: float = float(hit["position"].y)
+	if nrm.y < 0.75 or hy < -0.08:
+		return -999.0
+	if hy < 0.20 and GameState.is_water_xz(node_pos.x, node_pos.z):
+		return -999.0
+	if check_headroom:
+		var hq := PhysicsRayQueryParameters3D.create(
+			Vector3(node_pos.x, hy + 0.25, node_pos.z),
+			Vector3(node_pos.x, hy + 1.85, node_pos.z),
+			1
+		)
+		if not space.intersect_ray(hq).is_empty():
+			return -999.0
+	return hy
 
 
 func _sample_dry_ground(x: float, z: float) -> float:
@@ -575,9 +604,10 @@ func _spawn_random_traffic_car(is_initial: bool = false, forced_type: String = "
 			var sp_yaw: float = float(samp["yaw"])
 			if not is_initial and not _is_hidden_from_player_camera(sp_pos, 68.0, 155.0):
 				continue
-			var gy_t: float = _sample_dry_ground(sp_pos.x, sp_pos.z)
-			if gy_t > -50.0 and absf(gy_t - sp_pos.y) < 4.5:
-				sp_pos.y = gy_t + 0.16
+			var gy_t: float = _sample_node_ground(sp_pos, 2.8, 4.0, false)
+			if gy_t < -50.0:
+				continue
+			sp_pos.y = gy_t + 0.16
 			if _is_vehicle_space_free(sp_pos, 15.0):
 				var chosen_vc: String = forced_type if forced_type != "" else _pick_district_vehicle_type(sp_pos)
 				var car_vc: VehicleActor = spawn_vehicle(chosen_vc, sp_pos, sp_yaw, "TRAFFIC")
@@ -679,9 +709,10 @@ func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = 
 				break
 			if not is_initial and not _is_hidden_from_player_camera(p_cand, 38.0, 96.0):
 				continue
-			var gy_p: float = _sample_dry_ground(p_cand.x, p_cand.z)
-			if gy_p > -50.0 and absf(gy_p - p_cand.y) < 3.8:
-				p_cand.y = gy_p + 0.14
+			var gy_p: float = _sample_node_ground(p_cand, 2.2, 3.0, true)
+			if gy_p < -50.0:
+				continue
+			p_cand.y = gy_p + 0.14
 			var chosen_role: String = role_override
 			if chosen_role == "civ":
 				var fac_pick: String = PedFactionData.pick_district_faction(GameState.current_district, GameState.vercetti_estate_owned)
@@ -814,7 +845,7 @@ func deploy_police_roadblock_ahead(immediate_for_test: bool = false) -> Node3D:
 			var pu_rb: Vector3 = vc_w_rb.get_car_node_pos(u_rb)
 			var pw_rb: Vector3 = vc_w_rb.get_car_node_pos(w_rb)
 			var mid_rb: Vector3 = pu_rb.lerp(pw_rb, 0.5)
-			var gy_rb: float = _sample_dry_ground(mid_rb.x, mid_rb.z)
+			var gy_rb: float = _sample_node_ground(mid_rb, 2.8, 4.0, false)
 			if gy_rb < -50.0:
 				continue
 			var rb_pos_vc := Vector3(mid_rb.x, gy_rb, mid_rb.z)
@@ -992,8 +1023,9 @@ func spawn_player_supercar_drop() -> VehicleActor:
 		var dir: Vector3 = flat_fwd.rotated(Vector3.UP, deg_to_rad(angle_deg))
 		for dist: float in [6.5, 9.5]:
 			var cand: Vector3 = p.global_position + dir * dist
-			cand.x = clampf(cand.x, -560.0, 392.0)
-			cand.z = clampf(cand.z, -460.0, 460.0)
+			if not GameState.use_real_vc_world:
+				cand.x = clampf(cand.x, -560.0, 392.0)
+				cand.z = clampf(cand.z, -460.0, 460.0)
 			if GameState.is_water_xz(cand.x, cand.z):
 				continue
 			var gq := PhysicsRayQueryParameters3D.create(cand + Vector3(0.0, 2.0, 0.0), cand + Vector3(0.0, -0.6, 0.0), 1)
