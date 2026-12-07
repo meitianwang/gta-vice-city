@@ -12,8 +12,15 @@ const RADAR_WAYPOINT_PATH: String = "res://assets/vc/hud/blips/T_radar_waypoint_
 const TILT_Y: float = 0.74
 const ANCHOR_OFFSET_FRAC: float = 0.48
 
+
+static func get_active_tilt_y() -> float:
+	return 1.0 if bool(GameState.user_settings.get("classic_radar", true)) else TILT_Y
+
 var _pulse: float = 0.0
 var _cur_scale: float = 0.84
+var _redraw_accum: float = 0.0
+var _last_radar_pos: Vector3 = Vector3(99999.0, 0.0, 99999.0)
+var _last_radar_yaw: float = 999.0
 
 var _map_tex: Texture2D = null
 var _ring_tex: Texture2D = null
@@ -101,16 +108,35 @@ func _load_radar_assets() -> void:
 
 func _process(delta: float) -> void:
 	_pulse += delta * 5.0
+	_redraw_accum += delta
+	var need_redraw: bool = false
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var pl: PlayerController = GameState.player as PlayerController
 		var spd: float = absf(pl.current_vehicle.current_speed) if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.velocity.length()
 		var in_air: bool = (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.domain == "air") or pl.global_position.y > 28.0
 		var target_scale: float = 0.34 if in_air else lerpf(0.84, 0.46, clampf((spd - 8.0) / 42.0, 0.0, 1.0))
 		_cur_scale = lerpf(_cur_scale, target_scale, clampf(delta * 5.5, 0.0, 1.0))
-	if _map_canvas != null:
-		_map_canvas.queue_redraw()
-	if _overlay_canvas != null:
-		_overlay_canvas.queue_redraw()
+		var cur_pos: Vector3 = pl.get_visual_focus_pos() if pl.has_method("get_visual_focus_pos") else pl.global_position
+		var cur_yaw: float = pl.get_camera_yaw()
+		var yaw_delta: float = absf(wrapf(cur_yaw - _last_radar_yaw, -PI, PI))
+		var pos_delta_sq: float = cur_pos.distance_squared_to(_last_radar_pos)
+		if yaw_delta > 0.012:
+			need_redraw = true
+		elif (pos_delta_sq > 0.04 or GameState.wanted_level > 0) and _redraw_accum >= 0.032:
+			need_redraw = true
+		elif _redraw_accum >= 0.085:
+			need_redraw = true
+		if need_redraw:
+			_last_radar_pos = cur_pos
+			_last_radar_yaw = cur_yaw
+	else:
+		need_redraw = _redraw_accum >= 0.1
+	if need_redraw:
+		_redraw_accum = 0.0
+		if _map_canvas != null:
+			_map_canvas.queue_redraw()
+		if _overlay_canvas != null:
+			_overlay_canvas.queue_redraw()
 
 
 func get_ring_radius() -> float:
@@ -122,7 +148,7 @@ func world_to_radar(wpos: Vector3, origin: Vector3, cam_yaw: float, anchor: Vect
 	var dz: float = (wpos.z - origin.z) * _cur_scale
 	var c: float = cos(cam_yaw)
 	var s: float = sin(cam_yaw)
-	return anchor + Vector2(dx * c - dz * s, (dx * s + dz * c) * TILT_Y)
+	return anchor + Vector2(dx * c - dz * s, (dx * s + dz * c) * MinimapRadar.get_active_tilt_y())
 
 
 func clamp_ray_to_circle(pt: Vector2, anchor: Vector2, disc_center: Vector2, rad: float) -> Vector2:
@@ -172,9 +198,10 @@ class _RadarMapCanvas extends Control:
 			var sy: float = scale_cur / maxf(owner_radar._map_az * msz.y, 0.0001)
 			var c: float = cos(yaw)
 			var s: float = sin(yaw)
+			var tilt_y: float = MinimapRadar.get_active_tilt_y()
 			var xform := Transform2D(
-				Vector2(c * sx, s * sx * MinimapRadar.TILT_Y),
-				Vector2(-s * sy, c * sy * MinimapRadar.TILT_Y),
+				Vector2(c * sx, s * sx * tilt_y),
+				Vector2(-s * sy, c * sy * tilt_y),
 				anchor
 			)
 			draw_set_transform_matrix(xform)

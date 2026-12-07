@@ -76,10 +76,19 @@ func _sync_retina_render_scale() -> void:
 	if cur_w <= 0 or cur_w == _last_vp_width:
 		return
 	_last_vp_width = cur_w
-	if _applied_preset == "ECO" and cur_w > 1600:
-		vp.scaling_3d_scale = clampf(1600.0 / float(cur_w), 0.65, 1.0)
+	var is_macos: bool = (OS.get_name() == "macOS")
+	if is_macos:
+		if _applied_preset == "ECO":
+			vp.scaling_3d_scale = clampf(1366.0 / float(cur_w), 0.58, 0.85) if cur_w > 1366 else 0.85
+		elif _applied_preset == "CINEMA":
+			vp.scaling_3d_scale = clampf(1920.0 / float(cur_w), 0.72, 1.0) if cur_w > 1920 else 1.0
+		else:
+			vp.scaling_3d_scale = clampf(1680.0 / float(cur_w), 0.65, 1.0) if cur_w > 1680 else 1.0
 	else:
-		vp.scaling_3d_scale = 1.0
+		if _applied_preset == "ECO" and cur_w > 1600:
+			vp.scaling_3d_scale = clampf(1600.0 / float(cur_w), 0.65, 1.0)
+		else:
+			vp.scaling_3d_scale = 1.0
 
 
 func _apply_graphics_preset(preset: String) -> void:
@@ -89,53 +98,86 @@ func _apply_graphics_preset(preset: String) -> void:
 		return
 	var env: Environment = world_env.environment
 	var vp: Viewport = get_viewport()
+	var is_macos: bool = (OS.get_name() == "macOS")
 	match preset:
 		"ECO":
-			Engine.max_fps = 60
+			Engine.max_fps = 40 if is_macos else 60
 			env.sdfgi_enabled = false
 			env.ssil_enabled = false
 			env.ssao_enabled = false
 			env.ssr_enabled = false
 			env.volumetric_fog_enabled = false
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			sun_light.directional_shadow_max_distance = 135.0
+			sun_light.directional_shadow_max_distance = 115.0 if is_macos else 135.0
 			sun_light.directional_shadow_blend_splits = false
 			if vp != null:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 		"CINEMA":
-			Engine.max_fps = 120
+			Engine.max_fps = 60 if is_macos else 120
 			env.sdfgi_enabled = false
 			env.ssil_enabled = false
 			env.ssao_enabled = true
 			env.ssr_enabled = true
-			env.ssr_max_steps = 40
+			env.ssr_max_steps = 32 if is_macos else 40
 			env.volumetric_fog_enabled = true
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 			sun_light.directional_shadow_split_1 = 0.08
 			sun_light.directional_shadow_split_2 = 0.22
 			sun_light.directional_shadow_split_3 = 0.50
-			sun_light.directional_shadow_max_distance = 280.0
+			sun_light.directional_shadow_max_distance = 240.0 if is_macos else 280.0
 			sun_light.directional_shadow_blend_splits = true
 			if vp != null:
 				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 		_:
-			Engine.max_fps = 120
+			Engine.max_fps = 60 if is_macos else 120
 			env.sdfgi_enabled = false
 			env.ssil_enabled = false
 			env.ssao_enabled = true
-			env.ssr_enabled = true
-			env.ssr_max_steps = 20
+			env.ssr_enabled = not is_macos
+			if not is_macos:
+				env.ssr_max_steps = 20
 			env.volumetric_fog_enabled = false
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 			sun_light.directional_shadow_split_1 = 0.18
-			sun_light.directional_shadow_max_distance = 165.0
-			sun_light.directional_shadow_blend_splits = true
+			sun_light.directional_shadow_max_distance = 145.0 if is_macos else 165.0
+			sun_light.directional_shadow_blend_splits = not is_macos
 			if vp != null:
-				vp.msaa_3d = Viewport.MSAA_2X
+				vp.msaa_3d = Viewport.MSAA_DISABLED if is_macos else Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_sync_retina_render_scale()
+	apply_custom_graphics_overrides()
+
+
+func apply_custom_graphics_overrides() -> void:
+	if world_env == null or world_env.environment == null or sun_light == null:
+		return
+	var env: Environment = world_env.environment
+	var us: Dictionary = GameState.user_settings
+	if us.is_empty():
+		return
+	env.ssao_enabled = bool(us.get("ssao", env.ssao_enabled))
+	var bloom_lvl: int = clampi(int(us.get("bloom_level", 1)), 0, 2)
+	env.glow_enabled = (bloom_lvl > 0)
+	if bloom_lvl == 1:
+		env.glow_intensity = 0.42
+	elif bloom_lvl == 2:
+		env.glow_intensity = 0.64
+	env.adjustment_enabled = true
+	env.adjustment_brightness = clampf(float(us.get("brightness", 1.0)), 0.70, 1.35)
+	env.adjustment_contrast = clampf(1.07 * float(us.get("contrast", 1.0)), 0.75, 1.45)
+	var sh_q: int = clampi(int(us.get("shadow_quality", 1)), 0, 2)
+	sun_light.shadow_enabled = true
+	if sh_q == 0:
+		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun_light.directional_shadow_max_distance = 105.0
+	elif sh_q == 1:
+		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		sun_light.directional_shadow_max_distance = 160.0
+	else:
+		sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+		sun_light.directional_shadow_max_distance = 250.0
 
 
 func _setup_environment() -> void:

@@ -127,8 +127,9 @@ func _ready() -> void:
 	_init_arsenal()
 	_build_player_nodes()
 	_equip_weapon(weapon_index)
+	GameState.apply_pending_save_if_any()
 
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not GameState.is_ui_blocking_input():
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
@@ -167,6 +168,54 @@ func grant_weapon_pack(weapon_ids: Array) -> void:
 		give_weapon(String(wid_v), false)
 	if not weapon_ids.is_empty():
 		_equip_weapon(WeaponSystem.find_index(String(weapon_ids[weapon_ids.size() - 1])))
+
+
+func export_save_dict() -> Dictionary:
+	var save_pos: Vector3 = global_position
+	if current_vehicle != null and is_instance_valid(current_vehicle):
+		save_pos = current_vehicle.global_position + Vector3(2.4, 0.8, 0.0)
+	var t_prof: Dictionary = GameState.protagonist_profiles["tommy"]
+	return {
+		"pos": [save_pos.x, save_pos.y, save_pos.z],
+		"yaw": rotation.y,
+		"cam_yaw": cam_yaw,
+		"cam_pitch": cam_pitch,
+		"hp": hp,
+		"armor": armor,
+		"outfit_idx": int(t_prof.get("outfit_idx", 0)),
+		"weapon_index": weapon_index,
+		"owned_weapons": owned_weapons.duplicate(),
+		"clip_ammo": clip_ammo.duplicate(),
+		"reserve_ammo": reserve_ammo.duplicate()
+	}
+
+
+func apply_save_dict(d: Dictionary) -> void:
+	var pos_arr: Array = d.get("pos", [240.0, 4.4, 1272.0]) as Array
+	if pos_arr.size() >= 3:
+		global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+	velocity = Vector3.ZERO
+	rotation.y = float(d.get("yaw", rotation.y))
+	cam_yaw = float(d.get("cam_yaw", rotation.y))
+	cam_pitch = float(d.get("cam_pitch", -0.14))
+	hp = clampf(float(d.get("hp", 100.0)), 1.0, max_hp)
+	armor = clampf(float(d.get("armor", 0.0)), 0.0, max_armor)
+	var ow: Array = d.get("owned_weapons", []) as Array
+	var ca: Array = d.get("clip_ammo", []) as Array
+	var ra: Array = d.get("reserve_ammo", []) as Array
+	for i: int in range(mini(owned_weapons.size(), ow.size())):
+		owned_weapons[i] = bool(ow[i])
+	for i: int in range(mini(clip_ammo.size(), ca.size())):
+		clip_ammo[i] = int(ca[i])
+	for i: int in range(mini(reserve_ammo.size(), ra.size())):
+		reserve_ammo[i] = int(ra[i])
+	if has_method("refresh_protagonist_appearance"):
+		call("refresh_protagonist_appearance")
+	var w_idx: int = clampi(int(d.get("weapon_index", 0)), 0, owned_weapons.size() - 1)
+	if not owned_weapons[w_idx]:
+		w_idx = 0
+	_equip_weapon(w_idx)
+	_focus_interp_ready = false
 
 
 func _equip_slot(slot_idx: int) -> void:
@@ -251,12 +300,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
 		if GameState.weapon_wheel_open:
 			GameState.weapon_wheel_open = false
-		elif GameState.phone_open or GameState.world_map_open:
-			# Delegated to HudController so modal panels, mouse capture, and time scale close together.
-			return
-		elif DisplayServer.get_name() != "headless":
-			var cur_mode: Input.MouseMode = Input.get_mouse_mode()
-			Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE if cur_mode == Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_CAPTURED)
 		return
 
 	if GameState.is_ui_blocking_input():
@@ -281,8 +324,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 	if event is InputEventMouseMotion and (Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"):
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
-		cam_yaw -= mm.relative.x * MOUSE_SENS
-		cam_pitch = clampf(cam_pitch - mm.relative.y * MOUSE_SENS, -1.15, 0.48)
+		var aim_mult: float = float(GameState.user_settings.get("aim_sens", 1.0)) if Input.is_action_pressed("aim") else 1.0
+		var sx: float = MOUSE_SENS * float(GameState.user_settings.get("mouse_sens_x", 1.0)) * aim_mult
+		var sy: float = MOUSE_SENS * float(GameState.user_settings.get("mouse_sens_y", 1.0)) * aim_mult
+		if bool(GameState.user_settings.get("invert_y", false)):
+			sy = -sy
+		cam_yaw -= mm.relative.x * sx
+		cam_pitch = clampf(cam_pitch - mm.relative.y * sy, -1.15, 0.48)
 		_mouse_look_idle = 0.0
 
 
@@ -1617,13 +1665,18 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 		GameState.push_feed("Ammu-Nation 军火店", "防弹衣、生命值与全武器弹药已补满 (-$%d)" % cost, Color(1.0, 0.42, 0.36))
 	elif sid == "safehouse":
 		if GameState.active_mission_id != "":
+			AudioManager.play_sfx("ui_error", -4.5, 1.0)
 			GameState.show_help_message("任务中无法保存游戏。", 3.8)
 			return
-		GameState.trigger_screen_fade(0.45, Color(0.02, 0.02, 0.04, 0.94))
 		hp = max_hp
 		GameState.time_of_day = GameState.time_of_day + 6.0
-		AudioManager.play_sfx("cash", -4.5, 1.05)
-		GameState.show_help_message("游戏进度已保存，生命值已恢复。", 4.2)
+		AudioManager.play_sfx("ui_select", -4.5, 1.0)
+		var fe: Node = get_node_or_null("/root/FrontendMenu")
+		if fe != null and fe.has_method("open_pause_menu"):
+			fe.call("open_pause_menu", "save")
+		else:
+			GameState.save_game_to_slot(1, false)
+			GameState.show_help_message("游戏进度已保存，生命值已恢复。", 4.2)
 	elif sid.begins_with("convenience_"):
 		if hp >= max_hp - 0.5:
 			AudioManager.play_sfx("buzzer_deny", -6.0, 1.08)
@@ -1829,7 +1882,7 @@ func _update_camera(delta: float) -> void:
 		camera.fov = lerpf(camera.fov, target_fp_fov, clampf(real_dt * 10.0, 0.0, 1.0))
 		_update_fp_driveby_viewmodel(real_dt, _fp_lean_blend > 0.06)
 
-		if _shake_strength > 0.002:
+		if _shake_strength > 0.002 and bool(GameState.user_settings.get("screen_shake", true)):
 			_shake_strength = move_toward(_shake_strength, 0.0, real_dt * 2.4)
 			camera.h_offset = randf_range(-_shake_strength, _shake_strength) * 0.05
 			camera.v_offset = randf_range(-_shake_strength, _shake_strength) * 0.05
@@ -1878,7 +1931,9 @@ func _update_camera(delta: float) -> void:
 				cam_yaw = lerp_angle(cam_yaw, vis_vy + (PI if current_vehicle.current_speed < -1.5 else 0.0), clampf(delta * 3.2, 0.0, 1.0))
 				cam_pitch = lerpf(cam_pitch, -0.15, clampf(delta * 3.0, 0.0, 1.0))
 		else:
-			anchor = vis_pos + car_fwd * 1.35 + Vector3(0.0, 1.92 if gun_aiming else 1.42, 0.0)
+			var veh_high: bool = (int(GameState.user_settings.get("veh_cam_height", 1)) == 1)
+			var base_car_y: float = 1.56 if veh_high else 1.28
+			anchor = vis_pos + car_fwd * 1.35 + Vector3(0.0, 1.92 if gun_aiming else base_car_y, 0.0)
 			var lengths_car: Array[float] = [6.8, 5.2, 5.2, 9.8]
 			var g_pullback: float = clampf(current_vehicle.longitudinal_g * 0.42, -0.35, 0.68)
 			desired_len = 5.2 if gun_aiming else (lengths_car[cam_mode] + g_pullback)

@@ -7,8 +7,10 @@ const NAV_GRAPH_PATH: String = "res://scripts/data/vc_nav_graph.json"
 const BreakablePropScript = preload("res://scripts/world/breakable_prop.gd")
 const WORLD_Y_OFFSET: float = -6.0
 const PRELOAD_DISTRICTS: Array[String] = ["oceandrv", "oceandn", "washints"]
-const STREAM_LOAD_DIST: float = 435.0
-const STREAM_KEEP_DIST: float = 640.0
+const STREAM_LOAD_DIST_MAC: float = 340.0
+const STREAM_KEEP_DIST_MAC: float = 540.0
+const STREAM_LOAD_DIST_DESKTOP: float = 435.0
+const STREAM_KEEP_DIST_DESKTOP: float = 640.0
 const NAV_GRID_CELL: float = 80.0
 
 var _chunks_meta: Array[Dictionary] = []
@@ -135,8 +137,9 @@ func _process(delta: float) -> void:
 		if nm != "" and not _loaded_chunks.has(nm):
 			_async_chunk_name = nm
 			_async_parsed = {}
+			var known_snap: Dictionary = VCAssetLoader.snapshot_known_normal_paths()
 			_async_task_id = WorkerThreadPool.add_task(func() -> void:
-				_async_parsed = VCAssetLoader.parse_gltf_async(path, nm)
+				_async_parsed = VCAssetLoader.parse_gltf_async(path, nm, known_snap)
 			)
 
 
@@ -144,7 +147,17 @@ func _exit_tree() -> void:
 	if _async_task_id != -1:
 		WorkerThreadPool.wait_for_task_completion(_async_task_id)
 		_async_task_id = -1
-		_async_parsed = {}
+	if _async_parsed.has("doc") and _async_parsed.has("state"):
+		var doc: GLTFDocument = _async_parsed.get("doc") as GLTFDocument
+		var st: GLTFState = _async_parsed.get("state") as GLTFState
+		if doc != null and st != null:
+			var tmp: Node = doc.generate_scene(st)
+			if tmp != null:
+				tmp.free()
+	_async_parsed.clear()
+	_stream_queue.clear()
+	_loaded_chunks.clear()
+	_hlod_nodes.clear()
 
 
 func _load_manifest() -> void:
@@ -300,6 +313,10 @@ func force_load_around(pos: Vector3, radius_extra: float = 550.0) -> void:
 
 
 func _update_chunk_streaming() -> void:
+	var is_macos: bool = (OS.get_name() == "macOS")
+	var dist_scale: float = clampf(float(GameState.user_settings.get("distance_scale", 1.0)), 0.65, 1.45)
+	var load_dist: float = (STREAM_LOAD_DIST_MAC if is_macos else STREAM_LOAD_DIST_DESKTOP) * dist_scale
+	var keep_dist: float = (STREAM_KEEP_DIST_MAC if is_macos else STREAM_KEEP_DIST_DESKTOP) * dist_scale
 	var focus_pos: Vector3 = Vector3(244.0, 4.0, 1265.0)
 	if GameState.player != null and is_instance_valid(GameState.player):
 		focus_pos = GameState.player.global_position
@@ -310,7 +327,7 @@ func _update_chunk_streaming() -> void:
 		var c_arr: Array = meta.get("center", [0.0, 0.0, 0.0])
 		var rad: float = float(meta.get("radius", 320.0))
 		var dist: float = p2.distance_to(Vector2(float(c_arr[0]), float(c_arr[2]))) - rad
-		if dist <= STREAM_LOAD_DIST:
+		if dist <= load_dist:
 			if not _loaded_chunks.has(nm):
 				var queued: bool = false
 				for q: Dictionary in _stream_queue:
@@ -322,7 +339,7 @@ func _update_chunk_streaming() -> void:
 					var m_copy: Dictionary = meta.duplicate()
 					m_copy["_dist"] = dist
 					_stream_queue.append(m_copy)
-		elif dist > STREAM_KEEP_DIST and not (nm in PRELOAD_DISTRICTS):
+		elif dist > keep_dist and not (nm in PRELOAD_DISTRICTS):
 			if _loaded_chunks.has(nm):
 				var old_n: Node3D = _loaded_chunks[nm] as Node3D
 				if old_n != null and is_instance_valid(old_n):
@@ -369,11 +386,10 @@ func _register_vc_landmarks_and_roads() -> void:
 	for sh: Dictionary in shops:
 		GameState.shop_markers.append(sh)
 
-	GameState.helipad_markers = [
-		{"name": "海星岛维尔切蒂庄园停机坪", "pos": Vector3(-378.0, 22.0, 575.0)},
-		{"name": "市中心海曼公寓楼顶停机坪", "pos": Vector3(-830.0, 48.0, -1310.0)},
-		{"name": "埃斯科巴国际机场停机坪", "pos": Vector3(-1355.0, 5.5, 1294.0)},
-	]
+	GameState.helipad_markers.clear()
+	GameState.helipad_markers.append({"name": "海星岛维尔切蒂庄园停机坪", "pos": Vector3(-378.0, 22.0, 575.0)})
+	GameState.helipad_markers.append({"name": "市中心海曼公寓楼顶停机坪", "pos": Vector3(-830.0, 48.0, -1310.0)})
+	GameState.helipad_markers.append({"name": "埃斯科巴国际机场停机坪", "pos": Vector3(-1355.0, 5.5, 1294.0)})
 
 
 func get_car_roads() -> Array:

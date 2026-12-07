@@ -241,19 +241,37 @@ func _on_screen_fade_requested(duration: float, tint: Color) -> void:
 
 
 func _process(delta: float) -> void:
+	if GameState.frontend_active or GameState.pause_menu_open:
+		visible = false
+		_esc_was_down = Input.is_key_pressed(KEY_ESCAPE)
+		return
+	if not visible:
+		visible = true
 	var real_dt: float = delta / maxf(Engine.time_scale, 0.05)
 	if Input.is_action_just_pressed("mission_menu"):
 		if world_map_open:
 			toggle_world_map(false)
 		_toggle_phone()
 	elif Input.is_action_just_pressed("map_toggle"):
-		toggle_world_map(not world_map_open)
+		var fe_map: Node = get_node_or_null("/root/FrontendMenu")
+		if fe_map != null and fe_map.has_method("open_pause_menu"):
+			if GameState.phone_open:
+				_toggle_phone()
+			fe_map.call("open_pause_menu", "map")
+		else:
+			toggle_world_map(not world_map_open)
 	var esc_down: bool = Input.is_key_pressed(KEY_ESCAPE)
 	if esc_down and not _esc_was_down:
 		if world_map_open:
 			toggle_world_map(false)
 		elif GameState.phone_open:
 			_toggle_phone()
+		elif GameState.weapon_wheel_open:
+			GameState.weapon_wheel_open = false
+		else:
+			var fe_esc: Node = get_node_or_null("/root/FrontendMenu")
+			if fe_esc != null and fe_esc.has_method("open_pause_menu"):
+				fe_esc.call("open_pause_menu", "resume")
 	_esc_was_down = esc_down
 
 	if _fade_timer > 0.0 and screen_fade_rect != null:
@@ -308,6 +326,13 @@ func _toggle_phone() -> void:
 
 
 func toggle_world_map(open_state: bool) -> void:
+	if open_state:
+		var fe: Node = get_node_or_null("/root/FrontendMenu")
+		if fe != null and fe.has_method("open_pause_menu"):
+			if GameState.phone_open:
+				_toggle_phone()
+			fe.call("open_pause_menu", "map")
+			return
 	world_map_open = open_state
 	GameState.world_map_open = world_map_open
 	if world_map_open and GameState.phone_open:

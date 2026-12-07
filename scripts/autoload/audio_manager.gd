@@ -25,9 +25,12 @@ var _police_heli_player: AudioStreamPlayer = null
 var _siren_player: AudioStreamPlayer = null
 var _rain_player: AudioStreamPlayer = null
 var _radio_player: AudioStreamPlayer = null
+var _menu_radio_player: AudioStreamPlayer = null
 var _thunder_player: AudioStreamPlayer = null
 var _radio_streams: Dictionary = {}
 var _active_radio_id: String = ""
+var _menu_radio_id: String = ""
+var _gameplay_audio_paused: bool = false
 var _radio_tune_duck: float = 0.0
 var _screech_cooldown: float = 0.0
 var _rim_grind_cooldown: float = 0.0
@@ -36,6 +39,15 @@ var _footstep_cooldown: float = 0.0
 var thunder_play_count: int = 0
 var last_thunder_type: String = ""
 var muted: bool = false
+var music_volume: float = 0.85
+var sfx_volume: float = 0.90
+var dialogue_volume: float = 0.95
+
+
+static func _vol_offset_db(vol_linear: float) -> float:
+	if vol_linear <= 0.005:
+		return -80.0
+	return clampf(linear_to_db(clampf(vol_linear, 0.005, 1.5)), -48.0, 4.0)
 
 
 static func _load_vc_ogg(rel_path: String, loop: bool = false) -> AudioStream:
@@ -72,6 +84,7 @@ func _register_voice_group(group_key: String, rel_paths: Array) -> void:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	if DisplayServer.get_name() == "headless":
 		muted = true
 	_build_sfx_bank()
@@ -148,6 +161,10 @@ func _ready() -> void:
 	_radio_player.volume_db = -9.5
 	add_child(_radio_player)
 
+	_menu_radio_player = AudioStreamPlayer.new()
+	_menu_radio_player.volume_db = -11.5
+	add_child(_menu_radio_player)
+
 	_thunder_player = AudioStreamPlayer.new()
 	_thunder_player.volume_db = -3.0
 	add_child(_thunder_player)
@@ -171,7 +188,7 @@ func _process(delta: float) -> void:
 
 
 func play_sfx(key: String, volume_db: float = -6.0, pitch: float = 1.0) -> void:
-	if muted:
+	if muted or sfx_volume <= 0.005:
 		return
 	var stream_to_play: AudioStream = null
 	if _sfx_variants.has(key):
@@ -185,7 +202,7 @@ func play_sfx(key: String, volume_db: float = -6.0, pitch: float = 1.0) -> void:
 	var p: AudioStreamPlayer = _pool[_pool_idx]
 	_pool_idx = (_pool_idx + 1) % _pool.size()
 	p.stream = stream_to_play
-	p.volume_db = volume_db
+	p.volume_db = volume_db + _vol_offset_db(sfx_volume)
 	p.pitch_scale = maxf(0.25, pitch)
 	p.play()
 
@@ -205,7 +222,7 @@ func play_sfx_3d(key: String, source_pos: Vector3, base_vol_db: float = -4.5, pi
 
 
 func play_tommy_voice(event_key: String, force: bool = false, chance: float = 1.0) -> void:
-	if muted or _tommy_voice_player == null:
+	if muted or dialogue_volume <= 0.005 or _tommy_voice_player == null:
 		return
 	if not force and (_tommy_voice_cd > 0.0 or _tommy_voice_player.playing or randf() > chance):
 		return
@@ -217,7 +234,7 @@ func play_tommy_voice(event_key: String, force: bool = false, chance: float = 1.
 		return
 	_tommy_voice_player.stream = clips[randi() % clips.size()] as AudioStream
 	_tommy_voice_player.pitch_scale = randf_range(0.98, 1.02)
-	_tommy_voice_player.volume_db = -1.8 if event_key in ["death", "pain_high"] else -2.8
+	_tommy_voice_player.volume_db = (-1.8 if event_key in ["death", "pain_high"] else -2.8) + _vol_offset_db(dialogue_volume)
 	_tommy_voice_player.play()
 	_tommy_voice_cd = 0.55 if force else 2.6
 
@@ -262,7 +279,9 @@ func play_npc_voice(role: String, faction: String, is_female: bool, event_key: S
 	_voice_pool_idx = (_voice_pool_idx + 1) % _voice_pool.size()
 	vp.stream = clips[randi() % clips.size()] as AudioStream
 	vp.pitch_scale = randf_range(0.95, 1.06)
-	vp.volume_db = -3.2 - 19.0 * clampf(dist / 48.0, 0.0, 1.0)
+	if dialogue_volume <= 0.005:
+		return
+	vp.volume_db = -3.2 - 19.0 * clampf(dist / 48.0, 0.0, 1.0) + _vol_offset_db(dialogue_volume)
 	vp.play()
 	if not force:
 		_ped_voice_cd = 0.28
@@ -333,7 +352,9 @@ func trigger_radio_tune_sfx(turning_off: bool = false) -> void:
 
 
 func update_radio_playback(in_vehicle: bool, station_id: String) -> void:
-	if not in_vehicle or station_id == "" or station_id == "off" or not _radio_streams.has(station_id):
+	if _gameplay_audio_paused:
+		return
+	if not in_vehicle or station_id == "" or station_id == "off" or music_volume <= 0.005 or not _radio_streams.has(station_id):
 		_active_radio_id = ""
 		if _radio_player != null and _radio_player.playing:
 			_radio_player.stop()
@@ -350,8 +371,60 @@ func update_radio_playback(in_vehicle: bool, station_id: String) -> void:
 
 	if _radio_player != null and not muted:
 		var duck_db: float = -12.0 * _radio_tune_duck
-		_radio_player.volume_db = -9.5 + duck_db
+		_radio_player.volume_db = -9.5 + duck_db + _vol_offset_db(music_volume)
 		_radio_player.pitch_scale = lerpf(0.74, 1.0, clampf(Engine.time_scale, 0.25, 1.0))
+
+
+func set_gameplay_audio_paused(paused: bool) -> void:
+	_gameplay_audio_paused = paused
+	var loops: Array[AudioStreamPlayer] = [
+		_engine_player, _engine_idle_player, _road_noise_player,
+		_heli_player, _heli_tail_player, _police_heli_player,
+		_siren_player, _rain_player, _radio_player, _thunder_player
+	]
+	for pl: AudioStreamPlayer in loops:
+		if pl != null:
+			pl.stream_paused = paused
+	if not paused:
+		stop_menu_radio_preview()
+
+
+func stop_all_gameplay_audio() -> void:
+	_gameplay_audio_paused = false
+	_stop_all_vehicle_loops()
+	var loops: Array[AudioStreamPlayer] = [
+		_police_heli_player, _siren_player, _rain_player, _radio_player, _thunder_player
+	]
+	for pl: AudioStreamPlayer in loops:
+		if pl != null:
+			pl.stream_paused = false
+			if pl.playing:
+				pl.stop()
+	_active_radio_id = ""
+	stop_menu_radio_preview()
+
+
+func preview_menu_radio(station_id: String) -> void:
+	if _menu_radio_player == null:
+		return
+	if muted or music_volume <= 0.005 or station_id == "" or station_id == "off" or not _radio_streams.has(station_id):
+		stop_menu_radio_preview()
+		return
+	if _menu_radio_id != station_id:
+		_menu_radio_id = station_id
+		_menu_radio_player.stream = _radio_streams[station_id]
+		_menu_radio_player.volume_db = -11.6 + _vol_offset_db(music_volume * 0.787)
+		_menu_radio_player.play(fmod(float(Time.get_ticks_msec()) * 0.001, 4.2))
+	else:
+		_menu_radio_player.volume_db = -11.6 + _vol_offset_db(music_volume * 0.787)
+		if not _menu_radio_player.playing:
+			_menu_radio_player.play()
+
+
+func stop_menu_radio_preview() -> void:
+	_menu_radio_id = ""
+	if _menu_radio_player != null and _menu_radio_player.playing:
+		_menu_radio_player.stop()
 
 
 func is_radio_playing() -> bool:
@@ -701,6 +774,10 @@ func _build_sfx_bank() -> void:
 	_register_variants("dial_911", ["sfx/phone_ring.ogg"], _synth_arpeggio([697.0, 1209.0, 941.0], 0.07, 0.38))
 	_register_variants("radio_tune", ["sfx/radio_click.ogg", "sfx/radio_dial_1.ogg", "sfx/radio_dial_2.ogg", "sfx/radio_dial_3.ogg"], _synth_radio_tune(0.15))
 	_register_variants("ui_click", ["sfx/ui_select.ogg", "sfx/ui_highlight.ogg"], _synth_arpeggio([820.0, 1180.0], 0.032, 0.28))
+	_register_variants("ui_highlight", ["sfx/ui_highlight.ogg"], _synth_arpeggio([940.0], 0.024, 0.22))
+	_register_variants("ui_select", ["sfx/ui_select.ogg"], _synth_arpeggio([780.0, 1180.0], 0.036, 0.30))
+	_register_variants("ui_back", ["sfx/ui_back.ogg"], _synth_arpeggio([980.0, 660.0], 0.036, 0.28))
+	_register_variants("ui_error", ["sfx/ui_error.ogg"], _synth_arpeggio([196.0, 155.56], 0.11, 0.44))
 	_register_variants("buzzer_deny", ["sfx/ui_error.ogg"], _synth_arpeggio([196.0, 155.56], 0.11, 0.44))
 	_register_variants("elevator_ding", ["sfx/info_pickup.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.16, 0.40))
 	_register_variants("spray_paint", ["sfx/garage_door.ogg"], _synth_burst(0.85, 1450.0, 920.0, 0.96, 0.46))

@@ -266,8 +266,13 @@ func _maintain_world_population() -> void:
 			if v.is_police:
 				patrol_cruiser_count += 1
 
-	if traffic_count < MAX_TRAFFIC_CARS:
-		var spawn_burst: int = mini(2, MAX_TRAFFIC_CARS - traffic_count)
+	var td_idx: int = clampi(int(GameState.user_settings.get("traffic_density", 1)), 0, 2)
+	var td_mult: float = 0.55 if td_idx == 0 else (1.40 if td_idx == 2 else 1.0)
+	var max_cars: int = maxi(4, int(roundf(float(MAX_TRAFFIC_CARS) * td_mult)))
+	var max_peds: int = maxi(6, int(roundf(float(MAX_PEDESTRIANS) * td_mult)))
+
+	if traffic_count < max_cars:
+		var spawn_burst: int = mini(2, max_cars - traffic_count)
 		for _b: int in range(spawn_burst):
 			if GameState.wanted_level == 0 and patrol_cruiser_count < 1:
 				_spawn_random_traffic_car(false, "vcpd_cruiser")
@@ -292,8 +297,8 @@ func _maintain_world_population() -> void:
 		elif npc.role == "police":
 			patrol_cop_count += 1
 
-	if ped_count < MAX_PEDESTRIANS:
-		for _pb: int in range(mini(2, MAX_PEDESTRIANS - ped_count)):
+	if ped_count < max_peds:
+		for _pb: int in range(mini(2, max_peds - ped_count)):
 			_spawn_random_pedestrian(false)
 	if GameState.wanted_level == 0 and patrol_cop_count < 2:
 		_spawn_random_pedestrian(false, "police")
@@ -834,7 +839,11 @@ func deploy_police_roadblock_ahead(immediate_for_test: bool = false) -> Node3D:
 
 	var vc_w_rb: ViceCityWorld = _get_vc_world()
 	if GameState.use_real_vc_world and vc_w_rb != null:
-		var rb_dists: Array[float] = [62.0, 78.0, 96.0] if immediate_for_test else [132.0, 155.0, 178.0]
+		var rb_dists: Array[float] = []
+		if immediate_for_test:
+			rb_dists.assign([62.0, 78.0, 96.0])
+		else:
+			rb_dists.assign([132.0, 155.0, 178.0])
 		for d_rb: float in rb_dists:
 			var probe_p: Vector3 = p_pos + travel_dir * d_rb
 			var snapped_rb: Dictionary = vc_w_rb.snap_vehicle_to_car_graph(probe_p, travel_dir)

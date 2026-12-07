@@ -21,6 +21,8 @@ signal hidden_package_collected(collected_count: int, total_count: int)
 signal screen_fade_requested(duration: float, tint: Color)
 signal help_message_pushed(bbcode_text: String, duration: float)
 signal vehicle_title_pushed(vehicle_name: String)
+signal settings_changed()
+signal save_slots_changed()
 
 const WORLD_HALF_SIZE: float = 2000.0
 const OCEAN_SHORE_X: float = 520.0
@@ -46,7 +48,10 @@ func get_cached_vehicles() -> Array:
 	if f != _grp_veh_frame:
 		_grp_veh_frame = f
 		var t: SceneTree = get_tree()
-		_grp_veh_cache = t.get_nodes_in_group("vehicles") if t != null else []
+		if t != null:
+			_grp_veh_cache = t.get_nodes_in_group("vehicles")
+		else:
+			_grp_veh_cache.clear()
 	return _grp_veh_cache
 
 
@@ -55,7 +60,10 @@ func get_cached_npcs() -> Array:
 	if f != _grp_npc_frame:
 		_grp_npc_frame = f
 		var t: SceneTree = get_tree()
-		_grp_npc_cache = t.get_nodes_in_group("npcs") if t != null else []
+		if t != null:
+			_grp_npc_cache = t.get_nodes_in_group("npcs")
+		else:
+			_grp_npc_cache.clear()
 	return _grp_npc_cache
 
 
@@ -64,8 +72,28 @@ func get_cached_enemies() -> Array:
 	if f != _grp_enemy_frame:
 		_grp_enemy_frame = f
 		var t: SceneTree = get_tree()
-		_grp_enemy_cache = t.get_nodes_in_group("enemies") if t != null else []
+		if t != null:
+			_grp_enemy_cache = t.get_nodes_in_group("enemies")
+		else:
+			_grp_enemy_cache.clear()
 	return _grp_enemy_cache
+
+
+func _exit_tree() -> void:
+	_grp_veh_cache.clear()
+	_grp_npc_cache.clear()
+	_grp_enemy_cache.clear()
+	interior_buildings.clear()
+	player = null
+	city_root = null
+	spawner = null
+	mission_manager = null
+	VCAssetLoader.clear_cache()
+	AssetLibrary.clear_cache()
+	CarMeshBuilder.clear_cache()
+	WeaponSystem.clear_cache()
+	CharacterVisuals.clear_cache()
+	VehicleActor.clear_cache()
 
 
 const WATER_GRID_MIN_X: float = -2448.0
@@ -321,9 +349,19 @@ var focus_active: bool = false
 var impact_jolt_timer: float = 0.0
 var weapon_wheel_open: bool = false
 var world_map_open: bool = false
+var frontend_active: bool = false
+var pause_menu_open: bool = false
 var pay_n_spray_busy: bool = false
 var amphibious_cheat: bool = false
 var help_overlay_expanded: bool = false
+
+const SAVE_DIR: String = "user://saves"
+const SETTINGS_PATH: String = "user://vc_settings.cfg"
+const MANUAL_SAVE_SLOTS: int = 8
+
+var brief_history: Array[Dictionary] = []
+var pending_save_to_apply: Dictionary = {}
+var user_settings: Dictionary = {}
 
 ## 6星视野锥搜捕与嫌犯暴露特征系统
 var wanted_level: int = 0
@@ -597,7 +635,7 @@ func set_focus_mode(enable: bool) -> void:
 
 
 func is_ui_blocking_input() -> bool:
-	return phone_open or world_map_open
+	return frontend_active or pause_menu_open or phone_open or world_map_open
 
 
 func trigger_screen_fade(duration: float = 0.42, tint: Color = Color(0.03, 0.02, 0.06, 0.92)) -> void:
@@ -605,7 +643,7 @@ func trigger_screen_fade(duration: float = 0.42, tint: Color = Color(0.03, 0.02,
 
 
 func _refresh_time_scale() -> void:
-	if phone_open or world_map_open:
+	if frontend_active or pause_menu_open or phone_open or world_map_open:
 		Engine.time_scale = 1.0
 		return
 	var target: float = 1.0
@@ -715,6 +753,7 @@ func buy_property(prop_id: String, free_unlock: bool = false) -> bool:
 		)
 		push_social_post("房产过户", String(p["district"]), "汤米·维尔切蒂已正式买下「%s」！每日产生 $%d 产业分红。" % [String(p["name"]), int(p["daily_income"])], "ASSET")
 		property_state_changed.emit()
+		trigger_autosave(String(p["name"]).split(" (")[0])
 		return true
 	return false
 
@@ -766,6 +805,8 @@ func collect_hidden_package(pkg_id: int) -> bool:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if frontend_active or pause_menu_open:
+		return
 	var ke: InputEventKey = event as InputEventKey
 	if ke == null or not ke.pressed or ke.echo:
 		return
@@ -915,6 +956,7 @@ func push_social_post(handle: String, tag: String, text: String, likes: String =
 	social_posts.push_front(post)
 	if social_posts.size() > 10:
 		social_posts.resize(10)
+	record_brief(handle, text, Color(1.0, 0.46, 0.84))
 	social_post_pushed.emit(post)
 
 
@@ -939,8 +981,29 @@ func _parse_cli_args() -> void:
 			_cli_self_test_path = args[i + 1]
 
 
+func is_frontend_cli_shot_mode() -> bool:
+	if _cli_screenshot_path == "":
+		return false
+	return _cli_shot_mode in [
+		"stinger", "intro", "legal", "main_menu", "menu_game",
+		"menu_options", "menu_controls", "menu_gameplay", "menu_graphics",
+		"menu_audio", "menu_accessibility", "menu_quit", "loading", "frontend_suite"
+	]
+
+
+func is_direct_gameplay_cli() -> bool:
+	if _cli_self_test_path != "":
+		return true
+	if _cli_screenshot_path != "" and not is_frontend_cli_shot_mode():
+		return true
+	return false
+
+
 func _tick_cli_automation() -> void:
 	if _cli_screenshot_path == "" and _cli_self_test_path == "":
+		return
+	if is_frontend_cli_shot_mode():
+		_tick_cli_frontend_shots()
 		return
 	if player == null or not is_instance_valid(player):
 		return
@@ -950,6 +1013,21 @@ func _tick_cli_automation() -> void:
 		_cli_started = true
 		_cli_start_pos = pl.global_position
 		if _cli_screenshot_path != "":
+			var fe_node: Node = get_node_or_null("/root/FrontendMenu")
+			if _cli_shot_mode.begins_with("pause_") and _cli_shot_mode != "pause_suite":
+				set_clock_time(18, 30)
+				set_weather_mode("EXTRASUNNY", false, true)
+				if fe_node != null and fe_node.has_method("open_pause_menu"):
+					fe_node.call("open_pause_menu", _cli_shot_mode.trim_prefix("pause_"))
+				return
+			elif _cli_shot_mode == "pause_suite":
+				set_clock_time(18, 30)
+				set_weather_mode("EXTRASUNNY", false, true)
+				add_cash(15000, "")
+				save_game_to_slot(1, false)
+				if fe_node != null and fe_node.has_method("open_pause_menu"):
+					fe_node.call("open_pause_menu", "map")
+				return
 			match _cli_shot_mode:
 				"start", "clock":
 					set_clock_time(22, 22)
@@ -1051,6 +1129,48 @@ func _tick_cli_automation() -> void:
 			var im4: Image = get_viewport().get_texture().get_image()
 			if im4 != null:
 				im4.save_png(base_s + "_4_map.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "pause_suite":
+		var p_base: String = _cli_screenshot_path.get_basename()
+		var fe_p: Node = get_node_or_null("/root/FrontendMenu")
+		if _cli_frame_counter == 18:
+			var pim1: Image = get_viewport().get_texture().get_image()
+			if pim1 != null:
+				pim1.save_png(p_base + "_1_pause_map.png")
+			if fe_p != null and fe_p.has_method("open_pause_menu"):
+				fe_p.call("open_pause_menu", "game")
+		elif _cli_frame_counter == 30:
+			var pim2: Image = get_viewport().get_texture().get_image()
+			if pim2 != null:
+				pim2.save_png(p_base + "_2_pause_save.png")
+			if fe_p != null and fe_p.has_method("open_pause_menu"):
+				fe_p.call("open_pause_menu", "briefs")
+		elif _cli_frame_counter == 42:
+			var pim3: Image = get_viewport().get_texture().get_image()
+			if pim3 != null:
+				pim3.save_png(p_base + "_3_pause_briefs.png")
+			if fe_p != null and fe_p.has_method("open_pause_menu"):
+				fe_p.call("open_pause_menu", "stats")
+		elif _cli_frame_counter == 54:
+			var pim4: Image = get_viewport().get_texture().get_image()
+			if pim4 != null:
+				pim4.save_png(p_base + "_4_pause_stats.png")
+			if fe_p != null and fe_p.has_method("open_pause_menu"):
+				fe_p.call("open_pause_menu", "options_audio")
+		elif _cli_frame_counter == 66:
+			var pim5: Image = get_viewport().get_texture().get_image()
+			if pim5 != null:
+				pim5.save_png(p_base + "_5_pause_audio.png")
+			if fe_p != null and fe_p.has_method("open_pause_menu"):
+				fe_p.call("open_pause_menu", "exit")
+		elif _cli_frame_counter == 78:
+			var pim6: Image = get_viewport().get_texture().get_image()
+			if pim6 != null:
+				pim6.save_png(p_base + "_6_pause_exit.png")
+			delete_save_slot(1)
+			get_tree().paused = false
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)
 			return
@@ -1172,11 +1292,29 @@ func _tick_cli_automation() -> void:
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	_ensure_vc_water_mask_loaded()
 	_register_input_actions()
 	_parse_cli_args()
+	_init_default_settings()
+	load_user_settings()
+	_seed_initial_briefs()
+	apply_user_settings(false)
 	night_factor = compute_night_factor(time_of_day)
 	road_wetness = compute_road_wetness(night_factor, rain_intensity)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		if not bool(user_settings.get("pause_on_focus_loss", true)):
+			return
+		if frontend_active or pause_menu_open or _cli_screenshot_path != "" or _cli_self_test_path != "":
+			return
+		if player == null or not is_instance_valid(player):
+			return
+		var fe: Node = get_node_or_null("/root/FrontendMenu")
+		if fe != null and fe.has_method("open_pause_menu"):
+			fe.call("open_pause_menu", "resume")
 
 
 func set_clock_time(hours: int, minutes: int, seconds: int = 0) -> void:
@@ -1237,6 +1375,8 @@ func _advance_game_clock(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	_tick_cli_automation()
+	if frontend_active or pause_menu_open or (get_tree() != null and get_tree().paused):
+		return
 	var unscaled_dt: float = delta / maxf(Engine.time_scale, 0.1)
 	traffic_clock += delta
 	_advance_game_clock(delta)
@@ -2080,14 +2220,17 @@ func _nearest_coord(val: float, coords: Array[float]) -> float:
 
 
 func push_feed(speaker: String, text: String, accent: Color = Color(0.0, 0.96, 0.84)) -> void:
+	record_brief(speaker, text, accent)
 	feed_message_pushed.emit(speaker, text, accent)
 
 
 func show_banner(title: String, subtitle: String, accent: Color = Color(1.0, 0.78, 0.22)) -> void:
+	record_brief(title, subtitle, accent)
 	banner_triggered.emit(title, subtitle, accent)
 
 
 func show_help_message(bbcode_text: String, duration: float = 5.2) -> void:
+	record_brief("提示", bbcode_text, Color(0.76, 0.96, 0.86))
 	help_message_pushed.emit(bbcode_text, duration)
 
 
@@ -2256,16 +2399,26 @@ func cycle_time_preset() -> void:
 
 
 func cycle_graphics_preset() -> void:
+	var is_macos: bool = (OS.get_name() == "macOS")
 	match graphics_preset:
 		"COOL":
 			graphics_preset = "ECO"
-			push_feed("画质与温控 [F3]", "切换至：极致省电静音 (40FPS · 极低发热)", Color(0.42, 0.96, 0.68))
+			if is_macos:
+				push_feed("画质与温控 [F3]", "切换至：极致省电静音 (40FPS · 极低发热)", Color(0.42, 0.96, 0.68))
+			else:
+				push_feed("画质与帧率 [F3]", "切换至：轻量省电模式 (60FPS · 低负载)", Color(0.42, 0.96, 0.68))
 		"ECO":
 			graphics_preset = "CINEMA"
-			push_feed("画质与温控 [F3]", "切换至：电影全特效 (60FPS · SSR/体积雾/2xMSAA)", Color(1.0, 0.78, 0.36))
+			if is_macos:
+				push_feed("画质与温控 [F3]", "切换至：电影全特效 (60FPS · SSR/体积雾/2xMSAA)", Color(1.0, 0.78, 0.36))
+			else:
+				push_feed("画质与帧率 [F3]", "切换至：电影全特效 (120FPS · 40步SSR/体积雾/2xMSAA)", Color(1.0, 0.78, 0.36))
 		_:
 			graphics_preset = "COOL"
-			push_feed("画质与温控 [F3]", "切换至：低温流畅默认 (60FPS · 写实PBR/SSAO)", Color(0.45, 0.88, 1.0))
+			if is_macos:
+				push_feed("画质与温控 [F3]", "切换至：低温流畅默认 (60FPS · 写实PBR/SSAO)", Color(0.45, 0.88, 1.0))
+			else:
+				push_feed("画质与帧率 [F3]", "切换至：高刷畅玩默认 (120FPS · SSR/SSAO/2xMSAA)", Color(0.45, 0.88, 1.0))
 
 
 func _check_district(pos: Vector3) -> void:
@@ -2363,3 +2516,598 @@ func _check_district(pos: Vector3) -> void:
 	if d_name != current_district:
 		current_district = d_name
 		district_changed.emit(d_name, sub)
+
+
+static func _strip_bbcode(raw: String) -> String:
+	var out: String = ""
+	var i: int = 0
+	var n: int = raw.length()
+	while i < n:
+		if raw[i] == "[":
+			var close_idx: int = raw.find("]", i + 1)
+			if close_idx > i:
+				var tag_inner: String = raw.substr(i + 1, close_idx - i - 1).to_lower()
+				if tag_inner in ["b", "/b", "i", "/i", "u", "/u", "center", "/center", "/color", "/font_size", "/url"] or tag_inner.begins_with("color=") or tag_inner.begins_with("font_size=") or tag_inner.begins_with("url=") or tag_inner.begins_with("img"):
+					i = close_idx + 1
+					continue
+		out += raw[i]
+		i += 1
+	return out.strip_edges()
+
+
+func record_brief(category: String, text: String, accent: Color = Color.WHITE) -> void:
+	var clean_txt: String = _strip_bbcode(text)
+	if clean_txt == "":
+		return
+	var clean_cat: String = _strip_bbcode(category)
+	if not brief_history.is_empty():
+		var head: Dictionary = brief_history[0]
+		if String(head.get("text", "")) == clean_txt and String(head.get("category", "")) == clean_cat:
+			return
+	var entry: Dictionary = {
+		"time": format_clock_text(),
+		"day": clock_days_passed + 1,
+		"category": clean_cat,
+		"text": clean_txt,
+		"color": [accent.r, accent.g, accent.b]
+	}
+	brief_history.push_front(entry)
+	if brief_history.size() > 48:
+		brief_history.resize(48)
+
+
+func _seed_initial_briefs() -> void:
+	brief_history.clear()
+	record_brief("肯·罗森伯格", "汤米，先回海滩大道的海景酒店安顿下来，随后去华盛顿海滩的律所找我商议对策。", Color(1.0, 0.78, 0.28))
+	record_brief("桑尼·弗雷利", "汤米，把我们在罪恶都市被劫的钱和货查个水落石出，弗雷利家族从不吃哑巴亏。", Color(1.0, 0.36, 0.48))
+	record_brief("海景酒店前台", "维尔切蒂先生，您的海景套房钥匙与存盘点已备妥，衣柜里挂好了迈阿密夏威夷衬衫。", Color(0.32, 0.92, 0.96))
+
+
+func get_ui_lang() -> String:
+	return String(user_settings.get("language", "zh"))
+
+
+func _build_default_settings_dict() -> Dictionary:
+	var is_mac: bool = (OS.get_name() == "macOS")
+	return {
+		"control_scheme": 0,
+		"mouse_sens_x": 1.0,
+		"mouse_sens_y": 1.0,
+		"aim_sens": 1.0,
+		"invert_y": false,
+		"steer_sens": 1.0,
+		"tap_to_sprint": false,
+		"traffic_density": 1,
+		"targeting_mode": 0,
+		"classic_radar": true,
+		"veh_cam_height": 1,
+		"pause_on_focus_loss": true,
+		"autosave": true,
+		"graphics_preset_idx": 1 if is_mac else 2,
+		"display_mode": 0,
+		"fps_limit_idx": 1 if is_mac else 2,
+		"vsync": is_mac,
+		"distance_scale": 1.0,
+		"aa_mode": 1,
+		"shadow_quality": 1 if is_mac else 2,
+		"ssao": true,
+		"bloom_level": 1,
+		"brightness": 1.0,
+		"contrast": 1.0,
+		"music_volume": 0.85,
+		"sfx_volume": 0.90,
+		"dialogue_volume": 0.95,
+		"auto_tune": true,
+		"default_radio_idx": 0,
+		"language": "zh",
+		"subtitles": true,
+		"subtitle_size": 1,
+		"help_text_size": 1,
+		"screen_shake": true
+	}
+
+
+func _init_default_settings() -> void:
+	user_settings = _build_default_settings_dict()
+
+
+func load_user_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) != OK:
+		return
+	var defs: Dictionary = _build_default_settings_dict()
+	for k: String in defs.keys():
+		if cfg.has_section_key("settings", k):
+			user_settings[k] = cfg.get_value("settings", k, defs[k])
+
+
+func save_user_settings() -> void:
+	var cfg := ConfigFile.new()
+	for k: String in user_settings.keys():
+		cfg.set_value("settings", k, user_settings[k])
+	cfg.save(SETTINGS_PATH)
+
+
+func reset_settings_category(category_id: String) -> void:
+	var defs: Dictionary = _build_default_settings_dict()
+	var keys_by_cat: Dictionary = {
+		"controls": ["control_scheme", "mouse_sens_x", "mouse_sens_y", "aim_sens", "invert_y", "steer_sens", "tap_to_sprint"],
+		"gameplay": ["traffic_density", "targeting_mode", "classic_radar", "veh_cam_height", "pause_on_focus_loss", "autosave"],
+		"graphics": ["graphics_preset_idx", "display_mode", "fps_limit_idx", "vsync", "distance_scale", "aa_mode", "shadow_quality", "ssao", "bloom_level", "brightness", "contrast"],
+		"audio": ["music_volume", "sfx_volume", "dialogue_volume", "auto_tune", "default_radio_idx"],
+		"accessibility": ["language", "subtitles", "subtitle_size", "help_text_size", "screen_shake"]
+	}
+	var target_keys: Array = keys_by_cat.get(category_id, defs.keys()) as Array
+	for k_v: Variant in target_keys:
+		var k: String = String(k_v)
+		if defs.has(k):
+			user_settings[k] = defs[k]
+	apply_user_settings(true)
+
+
+func apply_user_settings(persist: bool = true) -> void:
+	AudioManager.music_volume = clampf(float(user_settings.get("music_volume", 0.85)), 0.0, 1.0)
+	AudioManager.sfx_volume = clampf(float(user_settings.get("sfx_volume", 0.90)), 0.0, 1.0)
+	AudioManager.dialogue_volume = clampf(float(user_settings.get("dialogue_volume", 0.95)), 0.0, 1.0)
+
+	var def_radio: int = clampi(int(user_settings.get("default_radio_idx", 0)), 0, RADIO_STATIONS.size() - 1)
+	if bool(user_settings.get("auto_tune", true)) and (player == null or player.get("current_vehicle") == null):
+		radio_station_index = def_radio
+
+	var gp_idx: int = clampi(int(user_settings.get("graphics_preset_idx", 1)), 0, 2)
+	var preset_names: Array[String] = ["ECO", "COOL", "CINEMA"]
+	graphics_preset = preset_names[gp_idx]
+
+	var fps_idx: int = clampi(int(user_settings.get("fps_limit_idx", 1)), 0, 3)
+	var fps_table: Array[int] = [30, 60, 120, 0]
+	Engine.max_fps = fps_table[fps_idx]
+
+	if DisplayServer.get_name() != "headless" and _cli_screenshot_path == "" and _cli_self_test_path == "":
+		var vs_on: bool = bool(user_settings.get("vsync", OS.get_name() == "macOS"))
+		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vs_on else DisplayServer.VSYNC_DISABLED)
+		var dmode: int = clampi(int(user_settings.get("display_mode", 0)), 0, 2)
+		if dmode == 1:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+		elif dmode == 2:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		else:
+			if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var aa_idx: int = clampi(int(user_settings.get("aa_mode", 1)), 0, 3)
+		if aa_idx == 0:
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+		elif aa_idx == 1:
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			vp.msaa_3d = Viewport.MSAA_DISABLED
+		elif aa_idx == 2:
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			vp.msaa_3d = Viewport.MSAA_2X
+		else:
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+			vp.msaa_3d = Viewport.MSAA_4X
+
+	var tree: SceneTree = get_tree()
+	if tree != null and tree.root != null:
+		var dn: Node = tree.root.find_child("DayNightController", true, false)
+		if dn != null and dn.has_method("apply_custom_graphics_overrides"):
+			dn.call("apply_custom_graphics_overrides")
+
+	if persist:
+		save_user_settings()
+	settings_changed.emit()
+
+
+func get_completion_percentage() -> float:
+	var mission_ratio: float = clampf(float(completed_missions.size()) / 16.0, 0.0, 1.0)
+	var owned_props: int = 0
+	for p: Dictionary in properties:
+		if bool(p.get("owned", false)):
+			owned_props += 1
+	var prop_ratio: float = clampf(float(maxi(0, owned_props - 1)) / 8.0, 0.0, 1.0)
+	var pkg_ratio: float = clampf(float(hidden_packages_collected.size()) / float(HIDDEN_PACKAGES_TOTAL), 0.0, 1.0)
+	var extra_ratio: float = clampf(float(mini(stunts_completed, 5) + mini(stores_robbed, 5)) / 10.0, 0.0, 1.0)
+	return snappedf((mission_ratio * 55.0 + prop_ratio * 25.0 + pkg_ratio * 15.0 + extra_ratio * 5.0), 0.1)
+
+
+func get_criminal_rating_info() -> Dictionary:
+	var score: int = int(cash / 250) + completed_missions.size() * 180 + total_kills * 12 + hidden_packages_collected.size() * 45 + stunts_completed * 35 + stores_robbed * 50
+	for p: Dictionary in properties:
+		if bool(p.get("owned", false)) and String(p.get("id", "")) != "ocean_view_hotel":
+			score += 160
+	var is_en: bool = (get_ui_lang() == "en")
+	var title: String = "平民" if not is_en else "Citizen"
+	if score >= 5000:
+		title = "教父" if not is_en else "Godfather"
+	elif score >= 3200:
+		title = "罪恶霸主" if not is_en else "Kingpin"
+	elif score >= 2000:
+		title = "屠夫" if not is_en else "Butcher"
+	elif score >= 1100:
+		title = "家族副手" if not is_en else "Right-Hand Man"
+	elif score >= 500:
+		title = "金牌打手" if not is_en else "Enforcer"
+	elif score >= 150:
+		title = "街头马仔" if not is_en else "Associate"
+	elif score >= 25:
+		title = "街头混混" if not is_en else "Street Punk"
+	return {"score": score, "title": title}
+
+
+func _ensure_save_dir() -> void:
+	var abs_dir: String = ProjectSettings.globalize_path(SAVE_DIR)
+	if not DirAccess.dir_exists_absolute(abs_dir):
+		DirAccess.make_dir_recursive_absolute(abs_dir)
+
+
+static func _save_slot_path(slot_idx: int) -> String:
+	return "%s/slot_%d.json" % [SAVE_DIR, clampi(slot_idx, 0, MANUAL_SAVE_SLOTS)]
+
+
+func get_save_slot_meta(slot_idx: int) -> Dictionary:
+	var is_auto: bool = (slot_idx == 0)
+	var spath: String = _save_slot_path(slot_idx)
+	if not FileAccess.file_exists(spath):
+		return {
+			"exists": false,
+			"slot_index": slot_idx,
+			"is_autosave": is_auto,
+			"title": "",
+			"district": "",
+			"saved_at_text": "",
+			"saved_at_unix": 0,
+			"clock_text": "22:00",
+			"day_num": 1,
+			"cash": 0,
+			"completion_pct": 0.0
+		}
+	var raw: String = FileAccess.get_file_as_string(spath)
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return {
+			"exists": false,
+			"slot_index": slot_idx,
+			"is_autosave": is_auto,
+			"title": "",
+			"district": "",
+			"saved_at_text": "",
+			"saved_at_unix": 0,
+			"clock_text": "22:00",
+			"day_num": 1,
+			"cash": 0,
+			"completion_pct": 0.0
+		}
+	var d: Dictionary = parsed as Dictionary
+	return {
+		"exists": true,
+		"slot_index": slot_idx,
+		"is_autosave": is_auto,
+		"title": String(d.get("save_title", "Ocean Beach")),
+		"district": String(d.get("district", "OCEAN BEACH")),
+		"saved_at_text": String(d.get("saved_at_text", "")),
+		"saved_at_unix": int(d.get("saved_at_unix", 0)),
+		"clock_text": "%02d:%02d" % [int(d.get("clock_hours", 22)), int(d.get("clock_minutes", 0))],
+		"day_num": int(d.get("clock_days_passed", 0)) + 1,
+		"cash": int(d.get("cash", 0)),
+		"completion_pct": float(d.get("completion_pct", 0.0))
+	}
+
+
+func list_save_slots(include_autosave: bool = true) -> Array[Dictionary]:
+	var arr: Array[Dictionary] = []
+	var start_idx: int = 0 if include_autosave else 1
+	for i: int in range(start_idx, MANUAL_SAVE_SLOTS + 1):
+		arr.append(get_save_slot_meta(i))
+	return arr
+
+
+func has_any_save_slot() -> bool:
+	for i: int in range(0, MANUAL_SAVE_SLOTS + 1):
+		if FileAccess.file_exists(_save_slot_path(i)):
+			return true
+	return false
+
+
+func get_most_recent_save_slot() -> int:
+	var best_slot: int = -1
+	var best_ts: int = -1
+	for i: int in range(0, MANUAL_SAVE_SLOTS + 1):
+		var meta: Dictionary = get_save_slot_meta(i)
+		if bool(meta.get("exists", false)):
+			var ts: int = int(meta.get("saved_at_unix", 0))
+			if ts >= best_ts:
+				best_ts = ts
+				best_slot = i
+	return best_slot
+
+
+func _resolve_current_save_title(custom_title: String = "") -> String:
+	if custom_title != "":
+		return custom_title
+	if not completed_missions.is_empty():
+		var last_mid: String = completed_missions[completed_missions.size() - 1]
+		for m: Dictionary in MissionManager.MISSION_CATALOG:
+			if String(m.get("id", "")) == last_mid:
+				return String(m.get("title", last_mid)).split(" (")[0]
+	if current_district != "":
+		return current_district
+	return "海景酒店 (Ocean View)"
+
+
+func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: String = "") -> bool:
+	if active_mission_id != "" and not is_auto:
+		return false
+	_ensure_save_dir()
+	var target_idx: int = 0 if is_auto else clampi(slot_idx, 1, MANUAL_SAVE_SLOTS)
+	var dt: Dictionary = Time.get_datetime_dict_from_system()
+	var dt_txt: String = "%04d-%02d-%02d %02d:%02d" % [
+		int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1)),
+		int(dt.get("hour", 0)), int(dt.get("minute", 0))
+	]
+	var props_state: Array[Dictionary] = []
+	for p: Dictionary in properties:
+		props_state.append({
+			"id": String(p.get("id", "")),
+			"owned": bool(p.get("owned", false)),
+			"pending_income": int(p.get("pending_income", 0))
+		})
+	var p_state: Dictionary = {
+		"pos": [240.0, 4.4, 1272.0],
+		"yaw": 0.0,
+		"cam_yaw": 0.0,
+		"cam_pitch": -0.14,
+		"hp": 100.0,
+		"armor": 50.0,
+		"outfit_idx": int((protagonist_profiles["tommy"] as Dictionary).get("outfit_idx", 0))
+	}
+	if player != null and is_instance_valid(player):
+		if player.has_method("export_save_dict"):
+			p_state = player.call("export_save_dict") as Dictionary
+		else:
+			var gp: Vector3 = player.global_position
+			p_state["pos"] = [gp.x, gp.y, gp.z]
+			p_state["yaw"] = player.rotation.y
+			p_state["hp"] = float(player.get("hp"))
+			p_state["armor"] = float(player.get("armor"))
+
+	var payload: Dictionary = {
+		"version": 1,
+		"slot_index": target_idx,
+		"is_autosave": is_auto,
+		"saved_at_unix": int(Time.get_unix_time_from_system()),
+		"saved_at_text": dt_txt,
+		"save_title": _resolve_current_save_title(custom_title),
+		"district": current_district if current_district != "" else "OCEAN BEACH",
+		"clock_days_passed": clock_days_passed,
+		"clock_hours": clock_hours,
+		"clock_minutes": clock_minutes,
+		"weather_mode": weather_mode,
+		"cash": cash,
+		"bank_balance": bank_balance,
+		"respect": respect,
+		"total_kills": total_kills,
+		"stunts_completed": stunts_completed,
+		"stores_robbed": stores_robbed,
+		"completion_pct": get_completion_percentage(),
+		"vercetti_estate_owned": vercetti_estate_owned,
+		"completed_missions": completed_missions.duplicate(),
+		"hidden_packages_collected": hidden_packages_collected.duplicate(),
+		"properties_state": props_state,
+		"radio_station_index": radio_station_index,
+		"player_state": p_state,
+		"brief_history": brief_history.slice(0, 24)
+	}
+	var f := FileAccess.open(_save_slot_path(target_idx), FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(JSON.stringify(payload, "\t"))
+	f.close()
+	save_slots_changed.emit()
+	return true
+
+
+func trigger_autosave(reason_title: String = "") -> void:
+	if not bool(user_settings.get("autosave", true)):
+		return
+	if _cli_self_test_path != "" or _cli_screenshot_path != "":
+		return
+	save_game_to_slot(0, true, reason_title)
+
+
+func delete_save_slot(slot_idx: int) -> bool:
+	if slot_idx <= 0 or slot_idx > MANUAL_SAVE_SLOTS:
+		return false
+	var abs_p: String = ProjectSettings.globalize_path(_save_slot_path(slot_idx))
+	if not FileAccess.file_exists(abs_p):
+		return false
+	var err: Error = DirAccess.remove_absolute(abs_p)
+	if err == OK:
+		save_slots_changed.emit()
+		return true
+	return false
+
+
+func prepare_new_game_state() -> void:
+	pending_save_to_apply.clear()
+	cash = 0
+	bank_balance = 0
+	respect = 100
+	total_kills = 0
+	stunts_completed = 0
+	stores_robbed = 0
+	vercetti_estate_owned = false
+	completed_missions.clear()
+	hidden_packages_collected.clear()
+	for i: int in range(properties.size()):
+		var p: Dictionary = properties[i]
+		p["owned"] = (String(p.get("id", "")) == "ocean_view_hotel")
+		p["pending_income"] = 0
+		properties[i] = p
+	var t_prof: Dictionary = protagonist_profiles["tommy"]
+	t_prof["hp"] = 100.0
+	t_prof["armor"] = 50.0
+	t_prof["outfit_idx"] = 0
+	t_prof["sidearm_id"] = "pistol"
+	t_prof["long_gun_id"] = "carbine"
+	t_prof["trauma_kits"] = 2
+	clear_wanted(false)
+	active_mission_id = ""
+	active_mission_title = ""
+	active_mission_objective = ""
+	active_mission_timer = -1.0
+	phone_open = false
+	world_map_open = false
+	weapon_wheel_open = false
+	focus_active = false
+	focus_meter = 100.0
+	stunt_cam_active = false
+	fast_clock_cheat = false
+	flying_cars_cheat = false
+	grip_cheat = false
+	amphibious_cheat = false
+	clock_days_passed = 0
+	set_clock_time(22, 0, 0)
+	set_weather_mode("SUNNY", false, true)
+	current_district = "OCEAN BEACH"
+	radio_station_index = clampi(int(user_settings.get("default_radio_idx", 0)), 0, RADIO_STATIONS.size() - 1)
+	_seed_initial_briefs()
+
+
+func prepare_load_from_slot(slot_idx: int) -> bool:
+	var spath: String = _save_slot_path(slot_idx)
+	if not FileAccess.file_exists(spath):
+		return false
+	var raw: String = FileAccess.get_file_as_string(spath)
+	var parsed: Variant = JSON.parse_string(raw)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return false
+	var d: Dictionary = parsed as Dictionary
+	prepare_new_game_state()
+	cash = int(d.get("cash", 0))
+	bank_balance = int(d.get("bank_balance", 0))
+	respect = int(d.get("respect", 100))
+	total_kills = int(d.get("total_kills", 0))
+	stunts_completed = int(d.get("stunts_completed", 0))
+	stores_robbed = int(d.get("stores_robbed", 0))
+	vercetti_estate_owned = bool(d.get("vercetti_estate_owned", false))
+	completed_missions.clear()
+	for m_v: Variant in (d.get("completed_missions", []) as Array):
+		completed_missions.append(String(m_v))
+	hidden_packages_collected.clear()
+	for pk_v: Variant in (d.get("hidden_packages_collected", []) as Array):
+		hidden_packages_collected.append(int(pk_v))
+	var saved_props: Array = d.get("properties_state", []) as Array
+	for sp_v: Variant in saved_props:
+		if typeof(sp_v) != TYPE_DICTIONARY:
+			continue
+		var spd: Dictionary = sp_v as Dictionary
+		var pid: String = String(spd.get("id", ""))
+		for i: int in range(properties.size()):
+			if String(properties[i].get("id", "")) == pid:
+				var cur_p: Dictionary = properties[i]
+				cur_p["owned"] = bool(spd.get("owned", cur_p["owned"]))
+				cur_p["pending_income"] = int(spd.get("pending_income", 0))
+				properties[i] = cur_p
+				break
+	clock_days_passed = int(d.get("clock_days_passed", 0))
+	set_clock_time(int(d.get("clock_hours", 22)), int(d.get("clock_minutes", 0)), 0)
+	set_weather_mode(String(d.get("weather_mode", "SUNNY")), false, true)
+	radio_station_index = clampi(int(d.get("radio_station_index", 0)), 0, RADIO_STATIONS.size() - 1)
+	var saved_briefs: Array = d.get("brief_history", []) as Array
+	if not saved_briefs.is_empty():
+		brief_history.clear()
+		for b_v: Variant in saved_briefs:
+			if typeof(b_v) == TYPE_DICTIONARY:
+				brief_history.append(b_v as Dictionary)
+	pending_save_to_apply = d
+	return true
+
+
+func apply_pending_save_if_any() -> void:
+	if pending_save_to_apply.is_empty():
+		return
+	if player == null or not is_instance_valid(player):
+		return
+	var d: Dictionary = pending_save_to_apply
+	pending_save_to_apply = {}
+	var p_state: Dictionary = d.get("player_state", {}) as Dictionary
+	var t_prof: Dictionary = protagonist_profiles["tommy"]
+	t_prof["outfit_idx"] = clampi(int(p_state.get("outfit_idx", 0)), 0, 4)
+	if player.has_method("apply_save_dict"):
+		player.call("apply_save_dict", p_state)
+	if city_root is ViceCityWorld:
+		(city_root as ViceCityWorld).force_load_around(player.global_position)
+	if mission_manager != null and is_instance_valid(mission_manager) and mission_manager.has_method("refresh_world_markers_from_state"):
+		mission_manager.call("refresh_world_markers_from_state")
+	cash_changed.emit(cash, 0)
+	property_state_changed.emit()
+	mission_state_changed.emit()
+
+
+func _tick_cli_frontend_shots() -> void:
+	_cli_frame_counter += 1
+	var fe: Node = get_node_or_null("/root/FrontendMenu")
+	if fe == null:
+		if _cli_frame_counter > 12:
+			get_tree().quit(1)
+		return
+	if _cli_shot_mode == "frontend_suite":
+		var base_f: String = _cli_screenshot_path.get_basename()
+		if _cli_frame_counter == 2:
+			fe.call("debug_jump_to_stage", "stinger", 12.5)
+		elif _cli_frame_counter == 8:
+			var im1: Image = get_viewport().get_texture().get_image()
+			if im1 != null:
+				im1.save_png(base_f + "_1_stinger.png")
+			fe.call("debug_jump_to_stage", "stinger", 25.0)
+		elif _cli_frame_counter == 14:
+			var im2: Image = get_viewport().get_texture().get_image()
+			if im2 != null:
+				im2.save_png(base_f + "_2_tape_boot.png")
+			fe.call("debug_jump_to_stage", "intro", 24.5)
+		elif _cli_frame_counter == 20:
+			var im3: Image = get_viewport().get_texture().get_image()
+			if im3 != null:
+				im3.save_png(base_f + "_3_opening_intro.png")
+			fe.call("debug_jump_to_stage", "legal", 1.2)
+		elif _cli_frame_counter == 26:
+			var im4: Image = get_viewport().get_texture().get_image()
+			if im4 != null:
+				im4.save_png(base_f + "_4_legal.png")
+			fe.call("debug_jump_to_stage", "main_menu", 0.0)
+		elif _cli_frame_counter == 32:
+			var im5: Image = get_viewport().get_texture().get_image()
+			if im5 != null:
+				im5.save_png(base_f + "_5_main_menu.png")
+			fe.call("debug_jump_to_stage", "menu_options", 0.0)
+		elif _cli_frame_counter == 38:
+			var im6: Image = get_viewport().get_texture().get_image()
+			if im6 != null:
+				im6.save_png(base_f + "_6_menu_options.png")
+			fe.call("debug_jump_to_stage", "menu_quit", 0.0)
+		elif _cli_frame_counter == 44:
+			var im7: Image = get_viewport().get_texture().get_image()
+			if im7 != null:
+				im7.save_png(base_f + "_7_confirm_dialog.png")
+			fe.call("debug_jump_to_stage", "loading", 0.62)
+		elif _cli_frame_counter == 50:
+			var im8: Image = get_viewport().get_texture().get_image()
+			if im8 != null:
+				im8.save_png(base_f + "_8_loading.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+		return
+
+	if _cli_frame_counter == 2:
+		var t_seek: float = 12.5 if _cli_shot_mode == "stinger" else (24.5 if _cli_shot_mode == "intro" else 0.58)
+		fe.call("debug_jump_to_stage", _cli_shot_mode, t_seek)
+	elif _cli_frame_counter == 10:
+		var img: Image = get_viewport().get_texture().get_image()
+		if img != null:
+			img.save_png(_cli_screenshot_path)
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+

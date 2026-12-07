@@ -6,9 +6,10 @@ config_version=5
 [application]
 
 config/name="Grand Theft Auto: Vice City (1986)"
-config/description="完全对齐《侠盗猎车手：罪恶都市 (1986)》的 Godot 4 3D 开放世界工程：汤米·维尔切蒂、双主岛+海星岛/绿叶高尔夫/虾岛+埃斯科巴国际机场、经典剧情任务、产业帝国、隐藏包裹与原版80年代电台"
-run/main_scene="res://scenes/main.tscn"
+config/description="《侠盗猎车手：罪恶都市 (1986)》Godot 4 3D 开放世界工程：汤米·维尔切蒂、双主岛与海湾群岛、主线任务、商业资产、隐藏包裹与80年代车载电台"
+run/main_scene="res://scenes/boot.tscn"
 run/max_fps=120
+run/max_fps.macos=60
 config/features=PackedStringArray("4.3", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -16,6 +17,7 @@ config/icon="res://icon.svg"
 
 GameState="*res://scripts/autoload/game_state.gd"
 AudioManager="*res://scripts/autoload/audio_manager.gd"
+FrontendMenu="*res://scripts/ui/frontend_menu.gd"
 
 [display]
 
@@ -24,6 +26,7 @@ window/size/viewport_height=900
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/vsync/vsync_mode=0
+window/vsync/vsync_mode.macos=1
 
 [layer_names]
 
@@ -36,9 +39,12 @@ window/vsync/vsync_mode=0
 [rendering]
 
 anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/msaa_3d.macos=0
 anti_aliasing/quality/screen_space_aa=1
 lights_and_shadows/directional_shadow/size=4096
+lights_and_shadows/directional_shadow/size.macos=2048
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.macos=2
 lights_and_shadows/positional_shadow/atlas_size=2048
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=2
 environment/ssao/quality=2

@@ -1163,6 +1163,24 @@ func _complete_mission(reward: int) -> void:
 	GameState.show_banner("MISSION PASSED!", "%s · 奖金 +$%d · 声望 +40" % [finished_title, reward], Color(1.0, 0.44, 0.82))
 	GameState.push_social_post("罪恶都市寻呼机", "任务完成", "汤米·维尔切蒂圆满完成「%s」，斩获 $%d 现金！" % [finished_title, reward], "PASSED")
 	GameState.mission_state_changed.emit()
+	GameState.trigger_autosave(finished_title.split(" (")[0])
+
+
+func refresh_world_markers_from_state() -> void:
+	_refresh_property_marker_labels()
+	for entry: Dictionary in _package_nodes:
+		var pkg_id: int = int(entry.get("id", -1))
+		var got: bool = GameState.hidden_packages_collected.has(pkg_id)
+		entry["collected"] = got
+		var n3: Node3D = entry.get("node", null) as Node3D
+		if n3 != null:
+			n3.visible = not got
+	for c_entry: Dictionary in _corona_nodes:
+		var m_data: Dictionary = c_entry.get("data", {}) as Dictionary
+		var mid: String = String(m_data.get("id", ""))
+		var n_c: Node3D = c_entry.get("node", null) as Node3D
+		if n_c != null and mid != "":
+			n_c.visible = not GameState.completed_missions.has(mid)
 
 
 func _fail_mission(reason: String) -> void:
