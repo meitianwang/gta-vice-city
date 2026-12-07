@@ -1,11 +1,30 @@
 extends Control
 class_name MinimapRadar
-## 原版《侠盗猎车手：罪恶都市 (1986)》真·透明圆角裁剪经典圆形雷达：
-## 底层 Panel(CLIP_CHILDREN_ONLY) 完美圆形裁剪所有岛屿/跑道/建筑/路网/警车视野锥，上层独立绘制霓虹圆环、经典字母任务图标 (L/C/D/V/M)、产业 "$" 与旋转正北 [N]
+## 《侠盗猎车手：罪恶都市 (1986)》1:1 经典圆形雷达：
+## 高清全岛矢量路网底图 + 原版粉红外环 + 正北 [N] 圆形徽标 + 原版水滴光标与地标/任务图标
+
+const RADAR_MAP_PATH: String = "res://assets/vc/hud/vc_radar_map.png"
+const RADAR_BOUNDS_PATH: String = "res://assets/vc/hud/vc_radar_bounds.json"
+const RADAR_RING_PATH: String = "res://assets/vc/hud/icons/T_hud_radardisc_BC.png"
+const RADAR_NORTH_PATH: String = "res://assets/vc/hud/blips/T_hud_radar_north_BC.png"
+const RADAR_CENTRE_PATH: String = "res://assets/vc/hud/blips/T_hud_radar_centre_BC.png"
+const RADAR_WAYPOINT_PATH: String = "res://assets/vc/hud/blips/T_radar_waypoint_BC.png"
+const TILT_Y: float = 0.74
+const ANCHOR_OFFSET_FRAC: float = 0.48
 
 var _pulse: float = 0.0
-var _cur_scale: float = 0.72
-var _redraw_accum: float = 0.0
+var _cur_scale: float = 0.84
+
+var _map_tex: Texture2D = null
+var _ring_tex: Texture2D = null
+var _north_tex: Texture2D = null
+var _centre_tex: Texture2D = null
+var _waypoint_tex: Texture2D = null
+var _blip_tex: Dictionary = {}
+var _map_ax: float = 0.00025
+var _map_bx: float = 0.60
+var _map_az: float = 0.00025
+var _map_bz: float = 0.50
 
 var _clip_panel: Panel = null
 var _map_canvas: _RadarMapCanvas = null
@@ -14,6 +33,7 @@ var _overlay_canvas: _RadarOverlayCanvas = null
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_load_radar_assets()
 
 	_clip_panel = Panel.new()
 	_clip_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -25,7 +45,7 @@ func _ready() -> void:
 	_clip_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var mask_sb := StyleBoxFlat.new()
 	mask_sb.bg_color = Color.WHITE
-	mask_sb.set_corner_radius_all(128)
+	mask_sb.set_corner_radius_all(256)
 	_clip_panel.add_theme_stylebox_override("panel", mask_sb)
 	add_child(_clip_panel)
 
@@ -42,46 +62,83 @@ func _ready() -> void:
 	add_child(_overlay_canvas)
 
 
+func _load_radar_assets() -> void:
+	_map_tex = VCAssetLoader.load_texture(RADAR_MAP_PATH)
+	_ring_tex = VCAssetLoader.load_texture(RADAR_RING_PATH)
+	_north_tex = VCAssetLoader.load_texture(RADAR_NORTH_PATH)
+	_centre_tex = VCAssetLoader.load_texture(RADAR_CENTRE_PATH)
+	_waypoint_tex = VCAssetLoader.load_texture(RADAR_WAYPOINT_PATH)
+	var b_abs: String = ProjectSettings.globalize_path(RADAR_BOUNDS_PATH)
+	if FileAccess.file_exists(b_abs):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(b_abs))
+		if parsed is Dictionary:
+			var bd: Dictionary = parsed as Dictionary
+			_map_ax = float(bd.get("ax", _map_ax))
+			_map_bx = float(bd.get("bx", _map_bx))
+			_map_az = float(bd.get("az", _map_az))
+			_map_bz = float(bd.get("bz", _map_bz))
+	var blips_dir: String = "res://assets/vc/hud/blips/"
+	var blip_files: Dictionary = {
+		"L": "T_hud_radar_lawyer_BC.png",
+		"C": "T_hud_radar_cortez_BC.png",
+		"D": "T_hud_radar_diaz_BC.png",
+		"A": "T_hud_radar_avery_BC.png",
+		"K": "T_hud_radar_kent_BC.png",
+		"P": "T_hud_radar_phil_BC.png",
+		"V": "T_hud_tommy_BC.png",
+		"M": "T_hud_club_BC.png",
+		"save": "T_hud_radar_save_BC.png",
+		"spray": "T_hud_spray_BC.png",
+		"gun": "T_hud_gun_BC.png",
+		"hardware": "T_hud_hardware_BC.png",
+		"property": "T_hud_property_BC.png",
+	}
+	for k: String in blip_files.keys():
+		var t: Texture2D = VCAssetLoader.load_texture(blips_dir + String(blip_files[k]))
+		if t != null:
+			_blip_tex[k] = t
+
+
 func _process(delta: float) -> void:
 	_pulse += delta * 5.0
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var pl: PlayerController = GameState.player as PlayerController
 		var spd: float = absf(pl.current_vehicle.current_speed) if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.velocity.length()
-		var in_air: bool = (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.domain == "air") or pl.global_position.y > 25.0
-		var target_scale: float = 0.28 if in_air else lerpf(0.76, 0.38, clampf((spd - 8.0) / 42.0, 0.0, 1.0))
-		_cur_scale = lerpf(_cur_scale, target_scale, clampf(delta * 4.5, 0.0, 1.0))
-	_redraw_accum += delta
-	if _redraw_accum >= 0.033:
-		_redraw_accum = 0.0
-		if _map_canvas != null:
-			_map_canvas.queue_redraw()
-		if _overlay_canvas != null:
-			_overlay_canvas.queue_redraw()
+		var in_air: bool = (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.domain == "air") or pl.global_position.y > 28.0
+		var target_scale: float = 0.34 if in_air else lerpf(0.84, 0.46, clampf((spd - 8.0) / 42.0, 0.0, 1.0))
+		_cur_scale = lerpf(_cur_scale, target_scale, clampf(delta * 5.5, 0.0, 1.0))
+	if _map_canvas != null:
+		_map_canvas.queue_redraw()
+	if _overlay_canvas != null:
+		_overlay_canvas.queue_redraw()
 
 
-func world_to_radar(wpos: Vector3, origin: Vector3, cam_yaw: float, center: Vector2) -> Vector2:
+func get_ring_radius() -> float:
+	return minf(size.x, size.y) * 0.5 - 6.0
+
+
+func world_to_radar(wpos: Vector3, origin: Vector3, cam_yaw: float, anchor: Vector2) -> Vector2:
 	var dx: float = (wpos.x - origin.x) * _cur_scale
 	var dz: float = (wpos.z - origin.z) * _cur_scale
 	var c: float = cos(cam_yaw)
 	var s: float = sin(cam_yaw)
-	return center + Vector2(dx * c - dz * s, dx * s + dz * c)
+	return anchor + Vector2(dx * c - dz * s, (dx * s + dz * c) * TILT_Y)
 
 
-func world_quad_to_radar(x0: float, z0: float, x1: float, z1: float, origin: Vector3, cam_yaw: float, center: Vector2) -> PackedVector2Array:
-	return PackedVector2Array([
-		world_to_radar(Vector3(x0, 0.0, z0), origin, cam_yaw, center),
-		world_to_radar(Vector3(x1, 0.0, z0), origin, cam_yaw, center),
-		world_to_radar(Vector3(x1, 0.0, z1), origin, cam_yaw, center),
-		world_to_radar(Vector3(x0, 0.0, z1), origin, cam_yaw, center)
-	])
-
-
-func clamp_to_circle(pt: Vector2, center: Vector2, rad: float) -> Vector2:
-	var v: Vector2 = pt - center
-	var l: float = v.length()
-	if l <= rad or l < 0.001:
+func clamp_ray_to_circle(pt: Vector2, anchor: Vector2, disc_center: Vector2, rad: float) -> Vector2:
+	var rel_c: Vector2 = pt - disc_center
+	if rel_c.length_squared() <= rad * rad:
 		return pt
-	return center + v * (rad / l)
+	var d: Vector2 = pt - anchor
+	var a_coef: float = d.length_squared()
+	if a_coef < 0.0001:
+		return disc_center + Vector2(0.0, -rad)
+	var u: Vector2 = anchor - disc_center
+	var b_coef: float = 2.0 * u.dot(d)
+	var c_coef: float = u.length_squared() - rad * rad
+	var disc: float = maxf(0.0, b_coef * b_coef - 4.0 * a_coef * c_coef)
+	var t: float = (-b_coef + sqrt(disc)) / (2.0 * a_coef)
+	return anchor + d * maxf(0.0, t)
 
 
 class _RadarMapCanvas extends Control:
@@ -91,131 +148,65 @@ class _RadarMapCanvas extends Control:
 		if owner_radar == null:
 			return
 		var rect_sz: Vector2 = size
-		var center: Vector2 = rect_sz * 0.5
-		var rad: float = minf(rect_sz.x, rect_sz.y) * 0.5
+		var disc_center: Vector2 = rect_sz * 0.5
+		var ring_rad: float = owner_radar.get_ring_radius()
+		var anchor: Vector2 = disc_center + Vector2(0.0, ring_rad * MinimapRadar.ANCHOR_OFFSET_FRAC)
 
-		# 1. 原版罪恶都市复古青蓝海湾底色
-		draw_rect(Rect2(Vector2.ZERO, rect_sz), Color(0.11, 0.34, 0.44, 0.94), true)
+		# 1. 原版罪恶都市海湾底色
+		draw_rect(Rect2(Vector2.ZERO, rect_sz), Color(108.0 / 255.0, 137.0 / 255.0, 171.0 / 255.0, 1.0), true)
 
 		if GameState.player == null or not is_instance_valid(GameState.player):
 			return
 
 		var pl: PlayerController = GameState.player as PlayerController
-		var p_pos: Vector3 = pl.global_position
+		var p_pos: Vector3 = pl.get_visual_focus_pos() if pl.has_method("get_visual_focus_pos") else pl.global_position
 		var yaw: float = pl.get_camera_yaw()
 		var scale_cur: float = owner_radar._cur_scale
 
-		# 2. 完整罪恶都市群岛地形（全部严格凸四边形，由外层圆形 Panel 像素级无瑕裁剪）
-		var land_col := Color(0.28, 0.27, 0.33, 0.96)
-		var beach_col := Color(0.74, 0.67, 0.52, 0.94)
-		var golf_col := Color(0.22, 0.48, 0.28, 0.96)
-		var airport_col := Color(0.23, 0.25, 0.30, 0.96)
+		# 2. 原版 1:1 高清 4096x4096 罪恶都市全岛矢量地图（微透视俯仰 + 零畸变等比例坐标）
+		if owner_radar._map_tex != null:
+			var msz: Vector2 = owner_radar._map_tex.get_size()
+			var px_x: float = (owner_radar._map_ax * p_pos.x + owner_radar._map_bx) * msz.x
+			var px_y: float = (owner_radar._map_az * p_pos.z + owner_radar._map_bz) * msz.y
+			var sx: float = scale_cur / maxf(owner_radar._map_ax * msz.x, 0.0001)
+			var sy: float = scale_cur / maxf(owner_radar._map_az * msz.y, 0.0001)
+			var c: float = cos(yaw)
+			var s: float = sin(yaw)
+			var xform := Transform2D(
+				Vector2(c * sx, s * sx * MinimapRadar.TILT_Y),
+				Vector2(-s * sy, c * sy * MinimapRadar.TILT_Y),
+				anchor
+			)
+			draw_set_transform_matrix(xform)
+			draw_texture(owner_radar._map_tex, Vector2(-px_x, -px_y))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-		draw_colored_polygon(owner_radar.world_quad_to_radar(-600.0, -520.0, -120.0, 520.0, p_pos, yaw, center), land_col)
-		draw_colored_polygon(owner_radar.world_quad_to_radar(-620.0, 520.0, -118.0, 910.0, p_pos, yaw, center), airport_col)
-		draw_colored_polygon(owner_radar.world_quad_to_radar(-55.0, -115.0, 75.0, 115.0, p_pos, yaw, center), Color(0.32, 0.35, 0.32, 0.96))
-		draw_colored_polygon(owner_radar.world_quad_to_radar(26.0, -224.0, 118.0, -132.0, p_pos, yaw, center), golf_col)
-		draw_colored_polygon(owner_radar.world_quad_to_radar(-48.0, -364.0, 68.0, -244.0, p_pos, yaw, center), Color(0.30, 0.30, 0.36, 0.96))
-		draw_colored_polygon(owner_radar.world_quad_to_radar(150.0, -520.0, 330.0, 520.0, p_pos, yaw, center), land_col)
-		draw_colored_polygon(owner_radar.world_quad_to_radar(330.0, -520.0, 415.0, 520.0, p_pos, yaw, center), beach_col)
-
-		# 埃斯科巴国际机场双跑道
-		draw_colored_polygon(owner_radar.world_quad_to_radar(-575.0, 752.0, -155.0, 792.0, p_pos, yaw, center), Color(0.42, 0.44, 0.49, 0.96))
-		draw_colored_polygon(owner_radar.world_quad_to_radar(-575.0, 834.0, -155.0, 874.0, p_pos, yaw, center), Color(0.42, 0.44, 0.49, 0.96))
-
-		# 3. 建筑轮廓
-		var cull_dist: float = (rad + 45.0) / maxf(scale_cur, 0.25)
-		for b: Dictionary in GameState.building_footprints:
-			var r: Rect2 = b["rect"]
-			if Vector2(r.get_center().x - p_pos.x, r.get_center().y - p_pos.z).length() > cull_dist:
-				continue
-			if r.size.x < 1.0 or r.size.y < 1.0:
-				continue
-			draw_colored_polygon(owner_radar.world_quad_to_radar(r.position.x, r.position.y, r.end.x, r.end.y, p_pos, yaw, center), Color(0.37, 0.35, 0.44, 0.92))
-
-		# 4. 道路与跨海大桥
-		var rw_px: float = maxf(2.8, 18.0 * scale_cur)
-		for seg: Dictionary in GameState.road_segments:
-			var a2: Vector2 = owner_radar.world_to_radar(Vector3(seg["a"].x, 0.0, seg["a"].y), p_pos, yaw, center)
-			var b2: Vector2 = owner_radar.world_to_radar(Vector3(seg["b"].x, 0.0, seg["b"].y), p_pos, yaw, center)
-			draw_line(a2, b2, Color(0.10, 0.09, 0.14, 0.85), rw_px + 2.0)
-			draw_line(a2, b2, Color(0.58, 0.58, 0.65, 0.96), rw_px)
-
-		# 4b. 警方最后目击搜索圈
+		# 3. 警方最后目击搜索圈（仅通缉消星中显示）
 		if GameState.wanted_level > 0 and GameState.wanted_flashing and GameState.last_seen_crime_pos != Vector3.ZERO:
-			var lkp: Vector2 = owner_radar.world_to_radar(GameState.last_seen_crime_pos, p_pos, yaw, center)
+			var lkp: Vector2 = owner_radar.world_to_radar(GameState.last_seen_crime_pos, p_pos, yaw, anchor)
 			var search_r: float = maxf(16.0, 44.0 * scale_cur)
-			draw_circle(lkp, search_r, Color(0.20, 0.56, 1.0, 0.14))
-			draw_arc(lkp, search_r, 0.0, TAU, 24, Color(0.40, 0.78, 1.0, 0.55), 1.5, true)
+			draw_circle(lkp, search_r, Color(0.20, 0.56, 1.0, 0.16))
+			draw_arc(lkp, search_r, 0.0, TAU, 24, Color(0.28, 0.74, 1.0, 0.65), 1.6, true)
 
-		# 5. GPS 路线
-		if GameState.has_gps_target:
-			var route_3d: PackedVector3Array = GameState.compute_gps_route(p_pos)
-			if route_3d.size() >= 2:
-				var route_2d := PackedVector2Array()
-				for wp: Vector3 in route_3d:
-					route_2d.append(owner_radar.world_to_radar(wp, p_pos, yaw, center))
-				draw_polyline(route_2d, Color(0.08, 0.03, 0.10, 0.92), 5.8, true)
-				draw_polyline(route_2d, GameState.gps_target_color, 3.2, true)
-
-		# 6. 车辆、警车视野锥与 NPC
-		var entity_range: float = (rad + 20.0) / maxf(scale_cur, 0.25)
-		var tree: SceneTree = get_tree()
-		if tree != null:
-			var pulse: float = owner_radar._pulse
-			var cone_col: Color = Color(1.0, 0.22, 0.34, 0.22) if sin(pulse * 2.5) > 0.0 else Color(0.22, 0.62, 1.0, 0.22)
-			for v_node: Node in tree.get_nodes_in_group("vehicles"):
-				var v: VehicleActor = v_node as VehicleActor
-				if v == null or not is_instance_valid(v) or v.is_destroyed or v == pl.current_vehicle:
-					continue
-				if v.global_position.distance_to(p_pos) > entity_range:
-					continue
-				var vp: Vector2 = owner_radar.world_to_radar(v.global_position, p_pos, yaw, center)
-				if v.ai_mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_MARINE"] or (GameState.wanted_level > 0 and v.is_police):
-					if GameState.wanted_level > 0:
-						_draw_vision_cone(v.global_position, -v.global_transform.basis.z, 54.0, 38.0, p_pos, yaw, center, cone_col)
-					var cop_col: Color = Color(1.0, 0.18, 0.26) if sin(pulse * 2.5) > 0.0 else Color(0.22, 0.58, 1.0)
-					draw_circle(vp, 4.4, cop_col)
-				elif v.is_police and v.has_ai_driver:
-					draw_circle(vp, 3.2, Color(0.26, 0.68, 1.0, 0.92))
-				elif v.domain == "air":
-					draw_circle(vp, 4.0, Color(1.0, 0.80, 0.24, 0.95))
-				elif v.domain == "water":
-					draw_circle(vp, 3.5, Color(0.14, 0.96, 0.92, 0.92))
-				else:
-					draw_circle(vp, 2.2, Color(0.86, 0.92, 0.98, 0.72))
-
-			for c_node: Node in tree.get_nodes_in_group("police_units"):
-				var cop: NpcActor = c_node as NpcActor
-				if cop == null or not is_instance_valid(cop) or cop.is_dead:
-					continue
-				if cop.global_position.distance_to(p_pos) <= entity_range:
-					var cp2: Vector2 = owner_radar.world_to_radar(cop.global_position, p_pos, yaw, center)
-					if GameState.wanted_level > 0:
-						var ccol: Color = Color(0.22, 0.58, 1.0) if sin(pulse * 2.5) <= 0.0 else Color(1.0, 0.20, 0.28)
-						draw_circle(cp2, 3.4, ccol)
-					else:
-						draw_circle(cp2, 2.7, Color(0.28, 0.70, 1.0, 0.90))
-
-			for rb_node: Node in tree.get_nodes_in_group("police_roadblocks"):
-				var rb: PoliceRoadblock = rb_node as PoliceRoadblock
-				if rb != null and is_instance_valid(rb) and rb.global_position.distance_to(p_pos) <= entity_range:
-					var rb_p: Vector2 = owner_radar.world_to_radar(rb.global_position, p_pos, yaw, center)
-					draw_circle(rb_p, 4.2, Color(1.0, 0.80, 0.14, 0.95))
-
-	func _draw_vision_cone(origin_3d: Vector3, fwd_3d: Vector3, range_m: float, half_deg: float, p_pos: Vector3, cam_yaw: float, center: Vector2, col: Color) -> void:
-		var flat_f := Vector3(fwd_3d.x, 0.0, fwd_3d.z)
-		if flat_f.length() < 0.05:
-			return
-		flat_f = flat_f.normalized()
-		var pts := PackedVector2Array([owner_radar.world_to_radar(origin_3d, p_pos, cam_yaw, center)])
-		var steps: int = 6
-		for i: int in range(steps + 1):
-			var t: float = float(i) / float(steps)
-			var ang: float = deg_to_rad(lerpf(-half_deg, half_deg, t))
-			var dir_w: Vector3 = flat_f.rotated(Vector3.UP, ang)
-			pts.append(owner_radar.world_to_radar(origin_3d + dir_w * range_m, p_pos, cam_yaw, center))
-		draw_colored_polygon(pts, col)
+		# 4. 通缉警车蓝红闪烁点
+		if GameState.wanted_level > 0:
+			var entity_range: float = (ring_rad + 36.0) / maxf(scale_cur, 0.25)
+			var tree: SceneTree = get_tree()
+			if tree != null:
+				var pulse: float = owner_radar._pulse
+				var veh_list: Array = GameState.get_cached_vehicles() if GameState.has_method("get_cached_vehicles") else tree.get_nodes_in_group("vehicles")
+				for v_raw: Variant in veh_list:
+					if not is_instance_valid(v_raw):
+						continue
+					var v: VehicleActor = v_raw as VehicleActor
+					if v == null or v.is_destroyed or v == pl.current_vehicle:
+						continue
+					if not v.is_police or v.global_position.distance_to(p_pos) > entity_range:
+						continue
+					var vp: Vector2 = owner_radar.world_to_radar(v.global_position, p_pos, yaw, anchor)
+					var cop_col: Color = Color(1.0, 0.16, 0.24) if sin(pulse * 2.5) > 0.0 else Color(0.20, 0.56, 1.0)
+					draw_circle(vp, 4.2, Color.BLACK)
+					draw_circle(vp, 3.0, cop_col)
 
 
 class _RadarOverlayCanvas extends Control:
@@ -225,131 +216,106 @@ class _RadarOverlayCanvas extends Control:
 		if owner_radar == null:
 			return
 		var rect_sz: Vector2 = size
-		var center: Vector2 = rect_sz * 0.5
-		var rad: float = minf(rect_sz.x, rect_sz.y) * 0.5 - 6.0
+		var disc_center: Vector2 = rect_sz * 0.5
+		var rad: float = owner_radar.get_ring_radius()
+		var anchor: Vector2 = disc_center + Vector2(0.0, rad * MinimapRadar.ANCHOR_OFFSET_FRAC)
 		var pulse: float = owner_radar._pulse
 
-		# 1. 原版罪恶都市圆形双层霓虹外环（四角完全透明，绝无黑色方框！）
-		var ring_col: Color = (
-			(Color(1.0, 0.18, 0.30, 0.96) if sin(pulse * 2.4) > 0.0 else Color(0.22, 0.58, 1.0, 0.96))
-			if GameState.wanted_level > 0
-			else Color(1.0, 0.38, 0.78, 0.92)
-		)
-		draw_arc(center, rad + 1.5, 0.0, TAU, 64, Color(0.05, 0.03, 0.09, 0.96), 5.0, true)
-		draw_arc(center, rad + 0.5, 0.0, TAU, 64, ring_col, 2.2, true)
-		draw_arc(center, rad - 2.2, 0.0, TAU, 64, Color(0.16, 0.92, 0.96, 0.36), 1.2, true)
+		# 1. 原版罪恶都市纯净柔粉外圆环
+		var ring_col: Color = Color(0.955, 0.575, 0.855, 1.0)
+		if GameState.wanted_level > 0:
+			ring_col = Color(1.0, 0.24, 0.34, 1.0) if sin(pulse * 2.4) > 0.0 else Color(0.28, 0.66, 1.0, 1.0)
+		draw_arc(disc_center, rad + 1.0, 0.0, TAU, 112, ring_col, 8.6, true)
 
 		if GameState.player == null or not is_instance_valid(GameState.player):
 			return
 
 		var pl: PlayerController = GameState.player as PlayerController
-		var p_pos: Vector3 = pl.global_position
+		var p_pos: Vector3 = pl.get_visual_focus_pos() if pl.has_method("get_visual_focus_pos") else pl.global_position
 		var yaw: float = pl.get_camera_yaw()
-		var font: Font = ThemeDB.fallback_font
 
-		# 2. 敌对目标红点（边缘锁定）
+		# 2. 敌对目标红点
 		var tree: SceneTree = get_tree()
 		if tree != null:
-			for e_node: Node in tree.get_nodes_in_group("enemies"):
-				var en: NpcActor = e_node as NpcActor
-				if en == null or not is_instance_valid(en) or en.is_dead:
+			var enemy_list: Array = GameState.get_cached_enemies() if GameState.has_method("get_cached_enemies") else tree.get_nodes_in_group("enemies")
+			for e_raw: Variant in enemy_list:
+				if not is_instance_valid(e_raw):
 					continue
-				if en.global_position.distance_to(p_pos) <= 360.0:
-					var ep: Vector2 = owner_radar.clamp_to_circle(owner_radar.world_to_radar(en.global_position, p_pos, yaw, center), center, rad - 5.0)
-					draw_circle(ep, 4.4, Color(0.06, 0.02, 0.02))
-					draw_circle(ep, 3.1, Color(1.0, 0.22, 0.26))
+				var en: NpcActor = e_raw as NpcActor
+				if en == null or en.is_dead:
+					continue
+				if en.global_position.distance_to(p_pos) <= 320.0:
+					var ep: Vector2 = owner_radar.clamp_ray_to_circle(owner_radar.world_to_radar(en.global_position, p_pos, yaw, anchor), anchor, disc_center, rad - 2.0)
+					draw_rect(Rect2(ep - Vector2(4.5, 4.5), Vector2(9.0, 9.0)), Color.BLACK, true)
+					draw_rect(Rect2(ep - Vector2(3.4, 3.4), Vector2(6.8, 6.8)), Color(0.96, 0.18, 0.22), true)
 
-		# 3. 喷漆行 [S] & 海景酒店安全屋 [⌂]
+		# 3. 视野内原版商铺/安全屋图标
 		for shop: Dictionary in GameState.shop_markers:
 			var sid: String = String(shop["id"])
-			if sid == "sky_elevator" and float(shop["pos"].y) > 10.0:
+			var sp_raw: Vector2 = owner_radar.world_to_radar(shop["pos"], p_pos, yaw, anchor)
+			if (sp_raw - disc_center).length() > rad - 2.0:
 				continue
-			var sp_raw: Vector2 = owner_radar.world_to_radar(shop["pos"], p_pos, yaw, center)
-			var is_major: bool = sid in ["pay_n_spray", "safehouse"]
-			if not is_major and sp_raw.distance_to(center) > rad - 6.0:
+			if sid == "safehouse" and owner_radar._blip_tex.has("save"):
+				draw_texture_rect(owner_radar._blip_tex["save"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+			elif sid.begins_with("pay_n_spray") and owner_radar._blip_tex.has("spray"):
+				draw_texture_rect(owner_radar._blip_tex["spray"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+			elif sid.begins_with("ammu_nation") and owner_radar._blip_tex.has("gun"):
+				draw_texture_rect(owner_radar._blip_tex["gun"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+
+		# 4. 视野内当前已解锁剧情联络人图标（每位联络人仅显示当前推进章节点，严格对齐原版节奏）
+		var seen_letters: Dictionary = {}
+		for m: Dictionary in MissionManager.MISSION_CATALOG:
+			var mid: String = String(m.get("id", ""))
+			if GameState.completed_missions.has(mid):
 				continue
-			var sp: Vector2 = owner_radar.clamp_to_circle(sp_raw, center, rad - 6.0)
-			if sid == "pay_n_spray":
-				draw_circle(sp, 7.2, Color(0.05, 0.06, 0.10, 0.96))
-				draw_arc(sp, 6.8, 0.0, TAU, 16, Color(0.22, 0.92, 1.0), 1.6, true)
-				if font != null:
-					draw_string(font, sp + Vector2(-3.5, 3.8), "S", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color.WHITE)
-			elif sid == "safehouse":
-				draw_circle(sp, 7.2, Color(0.14, 0.03, 0.12, 0.96))
-				draw_arc(sp, 6.8, 0.0, TAU, 16, Color(1.0, 0.36, 0.82), 1.8, true)
-				if font != null:
-					draw_string(font, sp + Vector2(-3.8, 3.6), "⌂", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.72, 0.92))
-			else:
-				draw_circle(sp, 4.4, Color(0.05, 0.06, 0.10, 0.92))
-				draw_circle(sp, 3.0, shop["color"])
-
-		# 4. 9大罪恶都市产业 "$" 图标
-		for prop: Dictionary in GameState.properties:
-			if String(prop["id"]) == "ocean_view_hotel":
+			var ltr: String = String(m.get("letter", "V"))
+			if seen_letters.has(ltr):
 				continue
-			var pp_raw: Vector2 = owner_radar.world_to_radar(prop["pos"], p_pos, yaw, center)
-			if pp_raw.distance_to(center) > rad * 1.45:
+			if ltr == "D" and not GameState.completed_missions.has("the_party"):
 				continue
-			var pp: Vector2 = owner_radar.clamp_to_circle(pp_raw, center, rad - 6.0)
-			var p_owned: bool = bool(prop["owned"])
-			var p_col: Color = Color(1.0, 0.36, 0.80) if p_owned else Color(0.22, 0.98, 0.46)
-			draw_circle(pp, 6.4, Color(0.04, 0.06, 0.08, 0.94))
-			draw_arc(pp, 6.0, 0.0, TAU, 16, p_col, 1.5, true)
-			if font != null:
-				draw_string(font, pp + Vector2(-3.2, 3.8), "$", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, p_col)
+			if ltr == "V" and not GameState.completed_missions.has("rub_out"):
+				continue
+			seen_letters[ltr] = true
+			var m_raw: Vector2 = owner_radar.world_to_radar(m["start_pos"], p_pos, yaw, anchor)
+			if (m_raw - disc_center).length() <= rad - 2.0 and owner_radar._blip_tex.has(ltr):
+				draw_texture_rect(owner_radar._blip_tex[ltr], Rect2(m_raw - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
 
-		# 5. 经典原版字母任务图标 (L / C / D / V / M) — 仅锁定最近 2 个未接主线到圆环边缘，彻底告别边缘堆叠拥挤
-		if GameState.active_mission_id == "" and GameState.mission_manager != null:
-			var m_list: Array[Dictionary] = []
-			for m: Dictionary in MissionManager.MISSION_CATALOG:
-				var mid_k: String = String(m.get("id", ""))
-				if GameState.completed_missions.has(mid_k):
-					continue
-				m_list.append({"m": m, "d": p_pos.distance_to(m["start_pos"])})
-			m_list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["d"]) < float(b["d"]))
-			var rim_drawn: int = 0
-			for item_m: Dictionary in m_list:
-				var m: Dictionary = item_m["m"]
-				var mp_raw: Vector2 = owner_radar.world_to_radar(m["start_pos"], p_pos, yaw, center)
-				var on_rim: bool = mp_raw.distance_to(center) > rad - 5.0
-				if on_rim:
-					if rim_drawn >= 2:
-						continue
-					rim_drawn += 1
-				var mp: Vector2 = owner_radar.clamp_to_circle(mp_raw, center, rad - 4.0)
-				var mcol: Color = m["color"]
-				var letter: String = String(m.get("letter", "V"))
-				draw_circle(mp, 8.0, Color(0.05, 0.04, 0.08, 0.96))
-				draw_arc(mp, 7.6, 0.0, TAU, 18, mcol, 1.8, true)
-				if font != null:
-					draw_string(font, mp + Vector2(-3.8, 4.2), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, mcol)
-
-		# 6. 兰斯·万斯拍档光点
-		if GameState.partner_actor != null and is_instance_valid(GameState.partner_actor) and GameState.is_partner_active():
-			var pt_actor: Node3D = GameState.partner_actor as Node3D
-			if pt_actor.visible:
-				var lp: Vector2 = owner_radar.clamp_to_circle(owner_radar.world_to_radar(pt_actor.global_position, p_pos, yaw, center), center, rad - 6.0)
-				draw_circle(lp, 5.4, Color(0.05, 0.05, 0.10, 0.96))
-				draw_circle(lp, 3.8, Color(0.24, 0.92, 1.0))
-
-		# 7. GPS 脉冲目的点
+		# 5. 原版洋红/黄色方块边缘目标标记（仅自定义导航点在盘内画靶心，剧情联络人仅在盘外边缘画原版色块）
 		if GameState.has_gps_target:
-			var gp: Vector2 = owner_radar.clamp_to_circle(owner_radar.world_to_radar(GameState.gps_target_pos, p_pos, yaw, center), center, rad - 4.0)
-			var pulse_r: float = 5.4 + sin(pulse) * 1.6
-			draw_circle(gp, pulse_r + 1.8, Color(0.05, 0.04, 0.08, 0.94))
-			draw_circle(gp, pulse_r, GameState.gps_target_color)
-			draw_circle(gp, 2.3, Color.WHITE)
+			var gp_raw: Vector2 = owner_radar.world_to_radar(GameState.gps_target_pos, p_pos, yaw, anchor)
+			var in_disc: bool = (gp_raw - disc_center).length() <= rad - 2.0
+			var gp: Vector2 = owner_radar.clamp_ray_to_circle(gp_raw, anchor, disc_center, rad + 1.0)
+			var is_custom_wp: bool = (GameState.active_mission_id == "" and not GameState.gps_target_label.begins_with("["))
+			if is_custom_wp and owner_radar._waypoint_tex != null and in_disc:
+				draw_texture_rect(owner_radar._waypoint_tex, Rect2(gp - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
+			elif not in_disc or GameState.active_mission_id != "":
+				var sq_col: Color = Color(1.0, 0.0, 0.90) if GameState.active_mission_id == "" else GameState.gps_target_color
+				draw_rect(Rect2(gp - Vector2(5.5, 5.5), Vector2(11.0, 11.0)), Color.BLACK, true)
+				draw_rect(Rect2(gp - Vector2(4.3, 4.3), Vector2(8.6, 8.6)), sq_col, true)
 
-		# 8. 中心汤米白色高亮玩家箭头
-		var arrow_outline := PackedVector2Array([center + Vector2(0.0, -10.5), center + Vector2(8.0, 8.0), center + Vector2(-8.0, 8.0)])
-		var arrow_pts := PackedVector2Array([center + Vector2(0.0, -8.5), center + Vector2(6.0, 6.2), center + Vector2(0.0, 3.0), center + Vector2(-6.0, 6.2)])
-		draw_colored_polygon(arrow_outline, Color(0.04, 0.03, 0.06, 0.98))
-		draw_colored_polygon(arrow_pts, Color(0.98, 0.98, 1.0))
+		# 6. 原版正北黑底白字 [N] 圆形徽标
+		var north_world: Vector3 = p_pos + Vector3(0.0, 0.0, -4000.0)
+		var n_pos: Vector2 = owner_radar.clamp_ray_to_circle(owner_radar.world_to_radar(north_world, p_pos, yaw, anchor), anchor, disc_center, rad + 1.0)
+		if owner_radar._north_tex != null:
+			draw_texture_rect(owner_radar._north_tex, Rect2(n_pos - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
+		else:
+			draw_circle(n_pos, 9.5, Color.BLACK)
+			var f: Font = ThemeDB.fallback_font
+			if f != null:
+				draw_string(f, n_pos + Vector2(-4.2, 4.2), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
-		# 9. 外环旋转正北 [N] 圆章
-		var north_world: Vector3 = p_pos + Vector3(0.0, 0.0, -2400.0)
-		var north_pt: Vector2 = owner_radar.clamp_to_circle(owner_radar.world_to_radar(north_world, p_pos, yaw, center), center, rad + 1.5)
-		draw_circle(north_pt, 9.0, Color(0.05, 0.04, 0.09, 0.98))
-		draw_arc(north_pt, 8.6, 0.0, TAU, 18, Color(1.0, 0.42, 0.80, 0.95), 1.6, true)
-		if font != null:
-			draw_string(font, north_pt + Vector2(-4.4, 4.4), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
+		# 7. 原版中心白色立体水滴玩家光标
+		var ply_yaw: float = pl.current_vehicle.rotation.y if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.rotation.y
+		var rel_ang: float = yaw - ply_yaw
+		if owner_radar._centre_tex != null:
+			draw_set_transform(anchor, rel_ang, Vector2.ONE)
+			draw_texture_rect(owner_radar._centre_tex, Rect2(Vector2(-8.5, -10.0), Vector2(17.0, 20.0)), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			var tip := Vector2(0.0, -7.8).rotated(rel_ang)
+			var lft := Vector2(-5.4, 5.4).rotated(rel_ang)
+			var rgt := Vector2(5.4, 5.4).rotated(rel_ang)
+			var notch := Vector2(0.0, 2.0).rotated(rel_ang)
+			var tri_pts := PackedVector2Array([anchor + tip, anchor + rgt, anchor + notch, anchor + lft])
+			draw_colored_polygon(tri_pts, Color.WHITE)
+			draw_polyline(PackedVector2Array([tri_pts[0], tri_pts[1], tri_pts[2], tri_pts[3], tri_pts[0]]), Color.BLACK, 2.2, true)

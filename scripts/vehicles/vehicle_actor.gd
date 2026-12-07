@@ -1,255 +1,20 @@
 extends CharacterBody3D
 class_name VehicleActor
-## 3D 陆海空全栖载具演员：支持 5 款流线跑车/警车、2 款海湾快艇/豪华游艇、2 款观光/武装直升机
+## 1986 罪恶都市全系 79 款陆海空载具物理演员：数据驱动动力/驱动形式/悬挂、全地形轮胎附着力、多级机损起火与特种载具功能
 
 const GEAR_RATIOS: Array[float] = [0.18, 0.34, 0.51, 0.68, 0.85, 1.04]
 const WATER_LEVEL_Y: float = -0.26
 
-const ARCHETYPES: Dictionary = {
-	"vipera_gt": {
-		"name": "Infernus 地狱火超跑",
-		"domain": "land",
-		"max_speed": 58.5,
-		"accel": 9.5,
-		"brake": 22.0,
-		"wheelbase": 2.68,
-		"max_lat_g": 13.8,
-		"grip": 11.2,
-		"drift_grip": 1.85,
-		"roll_factor": 0.065,
-		"max_hp": 260.0,
-		"size": Vector3(2.12, 1.16, 4.55),
-		"underglow": true
-	},
-	"sabre_muscle": {
-		"name": "Cheetah / Sabre Turbo 肌肉超跑",
-		"domain": "land",
-		"max_speed": 50.5,
-		"accel": 7.8,
-		"brake": 17.5,
-		"wheelbase": 2.78,
-		"max_lat_g": 11.2,
-		"grip": 7.6,
-		"drift_grip": 1.48,
-		"roll_factor": 0.135,
-		"max_hp": 320.0,
-		"size": Vector3(2.10, 1.28, 4.65),
-		"underglow": false
-	},
-	"ocean_cabrio": {
-		"name": "Stinger 毒刺敞篷跑车",
-		"domain": "land",
-		"max_speed": 54.0,
-		"accel": 8.6,
-		"brake": 19.8,
-		"wheelbase": 2.58,
-		"max_lat_g": 12.8,
-		"grip": 9.8,
-		"drift_grip": 1.70,
-		"roll_factor": 0.088,
-		"max_hp": 240.0,
-		"size": Vector3(2.04, 1.18, 4.38),
-		"underglow": true
-	},
-	"vcpd_cruiser": {
-		"name": "VCPD 罪恶都市警车",
-		"domain": "land",
-		"max_speed": 49.0,
-		"accel": 7.4,
-		"brake": 18.8,
-		"wheelbase": 2.82,
-		"max_lat_g": 11.6,
-		"grip": 9.0,
-		"drift_grip": 1.78,
-		"roll_factor": 0.112,
-		"max_hp": 340.0,
-		"size": Vector3(2.08, 1.38, 4.68),
-		"underglow": false
-	},
-	"vice_suv": {
-		"name": "FBI Rancher / Landstalker 越野车",
-		"domain": "land",
-		"max_speed": 42.5,
-		"accel": 6.0,
-		"brake": 15.8,
-		"wheelbase": 2.98,
-		"max_lat_g": 10.2,
-		"grip": 8.4,
-		"drift_grip": 2.05,
-		"roll_factor": 0.165,
-		"max_hp": 480.0,
-		"size": Vector3(2.26, 1.72, 4.88),
-		"underglow": false
-	},
-	"vice_taxi": {
-		"name": "Kaufman Cab 考夫曼出租车",
-		"domain": "land",
-		"max_speed": 44.0,
-		"accel": 6.8,
-		"brake": 17.6,
-		"wheelbase": 2.80,
-		"max_lat_g": 10.8,
-		"grip": 8.8,
-		"drift_grip": 1.85,
-		"roll_factor": 0.125,
-		"max_hp": 300.0,
-		"size": Vector3(2.04, 1.44, 4.62),
-		"underglow": false
-	},
-	"vice_sedan": {
-		"name": "Admiral 海军上将轿车",
-		"domain": "land",
-		"max_speed": 45.5,
-		"accel": 7.1,
-		"brake": 18.2,
-		"wheelbase": 2.78,
-		"max_lat_g": 11.2,
-		"grip": 9.1,
-		"drift_grip": 1.82,
-		"roll_factor": 0.115,
-		"max_hp": 290.0,
-		"size": Vector3(2.04, 1.38, 4.58),
-		"underglow": false
-	},
-	"pcj_600": {
-		"name": "PCJ-600 公路跑摩",
-		"domain": "land",
-		"max_speed": 61.0,
-		"accel": 12.6,
-		"brake": 24.0,
-		"wheelbase": 1.66,
-		"max_lat_g": 15.2,
-		"grip": 12.4,
-		"drift_grip": 2.4,
-		"roll_factor": 0.24,
-		"max_hp": 185.0,
-		"size": Vector3(0.84, 1.12, 2.28),
-		"underglow": false
-	},
-	"faggio": {
-		"name": "Faggio 复古踏板车",
-		"domain": "land",
-		"max_speed": 31.0,
-		"accel": 6.4,
-		"brake": 18.0,
-		"wheelbase": 1.40,
-		"max_lat_g": 12.6,
-		"grip": 11.0,
-		"drift_grip": 2.6,
-		"roll_factor": 0.20,
-		"max_hp": 140.0,
-		"size": Vector3(0.76, 1.06, 1.92),
-		"underglow": false
-	},
-	"rhino_tank": {
-		"name": "Rhino 犀牛重型坦克",
-		"domain": "land",
-		"max_speed": 26.5,
-		"accel": 5.4,
-		"brake": 16.0,
-		"wheelbase": 3.40,
-		"max_lat_g": 9.0,
-		"grip": 11.5,
-		"drift_grip": 5.0,
-		"roll_factor": 0.03,
-		"max_hp": 2200.0,
-		"size": Vector3(3.45, 2.48, 6.25),
-		"underglow": false
-	},
-	"jet_speedboat": {
-		"name": "Squalo / Jetmax 竞速快艇",
-		"domain": "water",
-		"max_speed": 48.0, # ~173 KM/H 劈浪赛艇
-		"accel": 12.5,
-		"brake": 16.0,
-		"wheelbase": 3.10,
-		"max_lat_g": 14.0,
-		"grip": 8.5,
-		"drift_grip": 3.2,
-		"roll_factor": 0.22,
-		"max_hp": 300.0,
-		"size": Vector3(2.35, 1.15, 6.40),
-		"underglow": false
-	},
-	"luxury_yacht": {
-		"name": "Marquis 科尔特斯豪华游艇",
-		"domain": "water",
-		"max_speed": 32.0, # ~115 KM/H 巡航游艇
-		"accel": 7.4,
-		"brake": 11.5,
-		"wheelbase": 4.80,
-		"max_lat_g": 9.5,
-		"grip": 6.8,
-		"drift_grip": 2.8,
-		"roll_factor": 0.14,
-		"max_hp": 620.0,
-		"size": Vector3(3.60, 2.45, 9.80),
-		"underglow": false
-	},
-	"swamp_airboat": {
-		"name": "Speeder / Rio 经典海湾艇",
-		"domain": "water",
-		"max_speed": 46.0, # ~165 KM/H 沼泽水陆两栖风扇气垫船
-		"accel": 15.2,
-		"brake": 14.5,
-		"wheelbase": 2.85,
-		"max_lat_g": 12.2,
-		"grip": 4.8,
-		"drift_grip": 1.65,
-		"roll_factor": 0.12,
-		"max_hp": 340.0,
-		"size": Vector3(2.45, 1.85, 5.20),
-		"underglow": false
-	},
-	"maverick_heli": {
-		"name": "Maverick 独行侠直升机",
-		"domain": "air",
-		"max_speed": 58.0, # ~208 KM/H 高空巡航
-		"accel": 16.5,
-		"brake": 18.0,
-		"wheelbase": 3.0,
-		"max_lat_g": 14.0,
-		"grip": 8.0,
-		"drift_grip": 4.0,
-		"roll_factor": 0.28,
-		"max_hp": 360.0,
-		"size": Vector3(2.30, 2.35, 6.80),
-		"underglow": false
-	},
-	"buzzard_heli": {
-		"name": "Hunter 阿帕奇武装直升机",
-		"domain": "air",
-		"max_speed": 65.0, # ~234 KM/H 敏捷攻击直升机（配机炮与火箭巢）
-		"accel": 20.5,
-		"brake": 21.0,
-		"wheelbase": 2.6,
-		"max_lat_g": 16.0,
-		"grip": 9.5,
-		"drift_grip": 4.5,
-		"roll_factor": 0.34,
-		"max_hp": 420.0,
-		"size": Vector3(2.05, 2.15, 5.60),
-		"underglow": false
-	},
-	"vcpd_heli": {
-		"name": "VCPD 猎鹰警用直升机",
-		"domain": "air",
-		"max_speed": 64.0, # ~230 KM/H 警务空中支援探照灯直升机
-		"accel": 22.0,
-		"brake": 21.0,
-		"wheelbase": 3.0,
-		"max_lat_g": 15.5,
-		"grip": 9.2,
-		"drift_grip": 4.2,
-		"roll_factor": 0.30,
-		"max_hp": 360.0,
-		"size": Vector3(2.30, 2.35, 6.80),
-		"underglow": false
-	}
-}
+const ARCHETYPES: Dictionary = VehicleCatalog.VEHICLES
 
-var vehicle_type: String = "vipera_gt"
+var vehicle_type: String = "infernus"
 var domain: String = "land" # land, water, air
+var visual_class: String = "supercar"
+var drive_type: String = "R" # R / F / 4
+var vehicle_mass: float = 1600.0
+var has_siren: bool = false
+var _water_cannon_cd: float = 0.0
+var _wheelie_pitch: float = 0.0
 var display_name: String = "Infernus 地狱火"
 var ai_mode: String = "TRAFFIC" # PARKED, TRAFFIC, POLICE_PURSUIT, CONVOY, MARINE_CRUISE, PLAYER
 var has_ai_driver: bool = true
@@ -264,8 +29,9 @@ var max_lat_g: float = 12.5
 var normal_grip: float = 9.5
 var drift_grip: float = 1.75
 var roll_factor: float = 0.09
-var max_hp: float = 280.0
-var hp: float = 280.0
+var max_hp: float = 1000.0
+var hp: float = 1000.0
+var collision_damage_mult: float = 0.50
 var is_destroyed: bool = false
 var is_police: bool = false
 var fuel_pct: float = 100.0
@@ -308,6 +74,9 @@ var hood_pivot: Node3D = null
 var turret_pivot: Node3D = null
 var cannon_muzzle: Marker3D = null
 var _cannon_cd: float = 0.0
+var _ai_obs_dist: float = 999.0
+var _ai_wall_close: bool = false
+var _ai_obs_ready: bool = false
 
 var paint_color: Color = Color(1.0, 0.22, 0.62)
 var current_speed: float = 0.0
@@ -444,12 +213,33 @@ var _cop_reverse_timer: float = 0.0
 var _cop_reverse_steer: float = 0.0
 var _cop_siren_yield_cd: float = 0.0
 var _cop_ram_side: float = 1.0
+var _vc_nav_cur: int = -1
+var _vc_nav_next: int = -1
+var _vc_nav_lanes: int = 1
+var _vc_nav_median: float = 0.0
+var _vc_nav_cross: int = 0
+var _vc_nav_lane_idx: int = 0
+var _vc_reverse_timer: float = 0.0
+var _vc_reverse_steer: float = 0.0
+
+
+func bind_vc_road_link(cur_id: int, next_id: int, lanes_f: int, median_h: float, cross_flag: int, lane_i: int) -> void:
+	_vc_nav_cur = cur_id
+	_vc_nav_next = next_id
+	_vc_nav_lanes = maxi(1, lanes_f)
+	_vc_nav_median = median_h
+	_vc_nav_cross = cross_flag
+	_vc_nav_lane_idx = clampi(lane_i, 0, _vc_nav_lanes - 1)
 
 
 func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), mode: String = "TRAFFIC") -> void:
-	vehicle_type = arch_id if ARCHETYPES.has(arch_id) else "vipera_gt"
-	var cfg: Dictionary = ARCHETYPES[vehicle_type]
+	vehicle_type = VehicleCatalog.resolve_id(arch_id)
+	var cfg: Dictionary = VehicleCatalog.get_spec(vehicle_type)
 	domain = String(cfg["domain"])
+	visual_class = String(cfg.get("visual_class", "sedan"))
+	drive_type = String(cfg.get("drive_type", "R"))
+	vehicle_mass = float(cfg.get("mass", 1500.0))
+	has_siren = bool(cfg.get("has_siren", false))
 	display_name = String(cfg["name"])
 	max_speed = float(cfg["max_speed"])
 	accel_rate = float(cfg["accel"])
@@ -461,19 +251,20 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	roll_factor = float(cfg["roll_factor"])
 	max_hp = float(cfg["max_hp"])
 	hp = max_hp
+	collision_damage_mult = float(cfg.get("damage_mult", 0.50))
 	ai_mode = mode
 	has_ai_driver = (mode != "PARKED" and mode != "POLICE_ROADBLOCK")
 	is_submerged = false
-	is_police = (vehicle_type in ["vcpd_cruiser", "vcpd_heli"]) or (mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_HELI", "POLICE_MARINE"])
+	is_police = (visual_class in ["police", "vice_police", "swat_van", "fbi_suv", "fbi_car", "police_heli", "police_boat", "military_truck", "tank"]) or (mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_HELI", "POLICE_MARINE"])
 	_ai_driver_seed = randi_range(1000, 999999)
 	_ai_driver_role = "police" if is_police else ("gang" if mode == "CONVOY" else "civ")
 	fuel_pct = randf_range(72.0, 100.0) if mode != "PLAYER" else 100.0
 	front_crumple = 0.0
 	trunk_open = false
 	_carjack_ejected = false
-	cop_crew = 2 if (mode == "POLICE_PURSUIT" or (vehicle_type == "vcpd_cruiser" and mode == "TRAFFIC")) else (1 if mode == "POLICE_ROADBLOCK" else 0)
+	cop_crew = 2 if (mode == "POLICE_PURSUIT" or (is_police and mode == "TRAFFIC")) else (1 if mode == "POLICE_ROADBLOCK" else 0)
 	tire_blown = [false, false, false, false]
-	if mode == "POLICE_HELI" or vehicle_type == "vcpd_heli":
+	if mode == "POLICE_HELI" or visual_class == "police_heli":
 		add_to_group("police_helicopters")
 	if mode == "POLICE_HELI":
 		rotor_rpm = 1.0
@@ -483,22 +274,12 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	_cop_ram_side = 1.0 if (randi() % 2 == 0) else -1.0
 	preferred_lane_offset = 2.45 if (randi() % 2 == 0) else 7.15
 	_wave_phase = randf() * TAU
-	match vehicle_type:
-		"vipera_gt", "maverick_heli":
-			radio_station_idx = 0
-		"ocean_cabrio":
-			radio_station_idx = 1
-		"jet_speedboat", "luxury_yacht":
-			radio_station_idx = 2
-		"sabre_muscle", "vice_suv", "vcpd_cruiser", "buzzard_heli":
-			radio_station_idx = 3
-		_:
-			radio_station_idx = randi() % 4
+	radio_station_idx = randi() % maxi(1, GameState.RADIO_STATIONS.size())
 
 	if color_override.a > 0.01:
 		paint_color = color_override
 	else:
-		paint_color = _pick_default_color(vehicle_type)
+		paint_color = VehicleCatalog.pick_authentic_color(vehicle_type, _ai_driver_seed)
 
 	collision_layer = 4
 	collision_mask = (1 | 2 | 4 | 8) if domain != "land" else (1 | 2 | 4 | 8 | 16)
@@ -549,6 +330,7 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	rim_spark_emitters.clear()
 
 	var sz: Vector3 = cfg["size"]
+	var vc_rig: Dictionary = CarMeshBuilder.get_vc_vehicle_rig(vehicle_type)
 	var cs := CollisionShape3D.new()
 	var bs := BoxShape3D.new()
 	if domain == "water":
@@ -557,9 +339,28 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	elif domain == "air":
 		bs.size = Vector3(sz.x * 0.96, sz.y * 0.88, sz.z * 0.82)
 		cs.position = Vector3(0.0, sz.y * 0.44 + 0.06, -0.15)
+	elif vc_rig.has("col_bounds") and vc_rig["col_bounds"] != null:
+		var cb: Dictionary = vc_rig["col_bounds"] as Dictionary
+		var cb_min: Array = cb["min"] as Array
+		var cb_max: Array = cb["max"] as Array
+		var cw: float = maxf(0.55, float(cb_max[0]) - float(cb_min[0]) - 0.08)
+		var cl: float = maxf(1.40, float(cb_max[2]) - float(cb_min[2]) - 0.10)
+		var w_r: float = float(vc_rig.get("wheel_r", 0.35))
+		var socks: Dictionary = vc_rig.get("sockets", {}) as Dictionary if vc_rig.has("sockets") else {}
+		var lift_y: float = w_r + 0.28
+		if socks.has("wheel_lf"):
+			lift_y = w_r - float((socks["wheel_lf"] as Array)[1])
+		var bottom_y: float = maxf(0.22, w_r * 0.68)
+		var top_y: float = maxf(bottom_y + 0.65, float(cb_max[1]) + lift_y)
+		bs.size = Vector3(cw, top_y - bottom_y, cl)
+		cs.position = Vector3(
+			(float(cb_min[0]) + float(cb_max[0])) * 0.5,
+			(bottom_y + top_y) * 0.5,
+			(float(cb_min[2]) + float(cb_max[2])) * 0.5
+		)
 	else:
-		bs.size = Vector3(sz.x + 0.08, sz.y + 0.18, sz.z + 0.16)
-		cs.position = Vector3(0.0, (sz.y + 0.18) * 0.5 + 0.04, 0.0)
+		bs.size = Vector3(sz.x, sz.y, sz.z)
+		cs.position = Vector3(0.0, maxf(0.24, sz.y * 0.5 + 0.16), 0.0)
 	cs.shape = bs
 	add_child(cs)
 
@@ -749,8 +550,8 @@ func _physics_process(delta: float) -> void:
 	if not is_player_driven and not has_ai_driver and not is_on_fire and ai_mode == "PARKED" and absf(current_speed) < 0.15 and velocity.length_squared() < 0.04 and _hazard_timer <= 0.0:
 		var far_from_player: bool = false
 		if GameState.player != null and is_instance_valid(GameState.player):
-			far_from_player = global_position.distance_squared_to(GameState.player.global_position) > 48.0 * 48.0
-		if far_from_player and (_parked_settle_frames > 18):
+			far_from_player = global_position.distance_squared_to(GameState.player.global_position) > 16.0 * 16.0
+		if far_from_player and (_parked_settle_frames > 14):
 			_light_update_cd -= delta
 			if _light_update_cd <= 0.0:
 				_light_update_cd = 0.35
@@ -894,8 +695,12 @@ func _process_water_physics(delta: float) -> void:
 	var pre_spd: float = absf(v_fwd)
 	move_and_slide()
 	# 外海与南侧大沼泽地远边界柔和限位
-	global_position.x = clampf(global_position.x, -610.0, 650.0)
-	global_position.z = clampf(global_position.z, -505.0, 895.0)
+	if GameState.use_real_vc_world:
+		global_position.x = clampf(global_position.x, -2100.0, 950.0)
+		global_position.z = clampf(global_position.z, -1900.0, 2000.0)
+	else:
+		global_position.x = clampf(global_position.x, -610.0, 650.0)
+		global_position.z = clampf(global_position.z, -505.0, 895.0)
 	_handle_collisions(pre_spd, pre_vel_w, v_fwd)
 
 	# V 型船体高速破浪昂首姿态 + 压舷向内切弯侧倾 + 气垫船双垂尾方向舵联动 + 螺旋桨与尾流浪花
@@ -1029,8 +834,12 @@ func _process_air_physics(delta: float) -> void:
 	var pre_air_vel: Vector3 = velocity
 	move_and_slide()
 	_handle_air_collisions(pre_air_vel)
-	global_position.x = clampf(global_position.x, -610.0, 650.0)
-	global_position.z = clampf(global_position.z, -505.0, 895.0)
+	if GameState.use_real_vc_world:
+		global_position.x = clampf(global_position.x, -2100.0, 950.0)
+		global_position.z = clampf(global_position.z, -1900.0, 2000.0)
+	else:
+		global_position.x = clampf(global_position.x, -610.0, 650.0)
+		global_position.z = clampf(global_position.z, -505.0, 895.0)
 	global_position.y = clampf(global_position.y, 0.0, 260.0)
 
 	# 直升机前倾俯冲角 + 转弯压坡度 + 四叶主旋翼/尾桨高速旋转与半透明桨盘
@@ -1117,7 +926,7 @@ func _process_land_physics(delta: float) -> void:
 			steer = Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 			handbrake = Input.is_action_pressed("jump_handbrake")
 			if Input.is_action_just_pressed("horn"):
-				AudioManager.play_sfx("horn", -5.0, 1.08 if vehicle_type == "vipera_gt" else 0.92)
+				AudioManager.play_vehicle_horn(vehicle_type, -4.5)
 				GameState.broadcast_car_horn(global_position, -global_transform.basis.z, self)
 	elif ai_mode in ["TRAFFIC", "TRAFFIC_PANIC"] and has_ai_driver:
 		if ai_mode == "TRAFFIC_PANIC":
@@ -1286,9 +1095,24 @@ func _process_land_physics(delta: float) -> void:
 
 	var new_fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 	var new_right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
-	var power_oversteer: float = 0.72 if (vehicle_type == "sabre_muscle" and throttle > 0.75 and absf(steer_input) > 0.55) else 1.0
+	var surf_type: int = SurfacePhysics.sample_surface(global_position, GameState.road_wetness)
+	var surf_prof: Dictionary = SurfacePhysics.get_profile(surf_type)
+	var surf_grip: float = float(surf_prof["grip_mult"])
+	if drive_type == "4":
+		surf_grip = lerpf(surf_grip, 1.0, 0.45)
+	var rwd_oversteer: float = 0.74 if (drive_type == "R" and visual_class in ["muscle", "flame_muscle", "supercar", "lowrider"] and throttle > 0.72 and absf(steer_input) > 0.52) else 1.0
 	var tire_grip_mult: float = clampf(1.0 - float(rear_blown) * 0.38 - float(front_blown) * 0.16, 0.20, 1.0)
-	var active_grip: float = (drift_grip * wet_slip * tire_grip_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * power_oversteer * wet_slip * tire_grip_mult)
+	var active_grip: float = (drift_grip * float(surf_prof["drift_mult"]) * wet_slip * tire_grip_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * surf_grip * rwd_oversteer * wet_slip * tire_grip_mult)
+	if _water_cannon_cd > 0.0:
+		_water_cannon_cd = maxf(0.0, _water_cannon_cd - delta)
+	if driver_player != null and is_instance_valid(driver_player) and is_firetruck() and not GameState.is_ui_blocking_input():
+		if Input.is_action_pressed("fire"):
+			fire_water_cannon(get_parent())
+	if is_motorcycle() and driver_player != null and is_instance_valid(driver_player):
+		var want_wheelie: float = -0.26 if (Input.is_action_pressed("crouch_toggle") and v_fwd > 8.0) else (0.14 if (is_braking and v_fwd > 12.0) else 0.0)
+		_wheelie_pitch = lerpf(_wheelie_pitch, want_wheelie, clampf(delta * 6.5, 0.0, 1.0))
+		if visual_root != null:
+			visual_root.rotation.x = _wheelie_pitch
 	if blown_cnt > 0 and is_on_floor() and abs_fwd > 6.0:
 		# 钢圈直接滑行于柏油路：持续产生侧向甩尾滑移脉冲，急加油或转向时极易横摆失控
 		var slip_kick: float = (
@@ -1429,15 +1253,21 @@ func _process_land_physics(delta: float) -> void:
 	var pre_fwd: float = v_fwd
 	move_and_slide()
 
-	# 陆地车辆冲入深海/内海湾时：开启 SEAWAYS 作弊码可在水面飙车，否则真实引擎进水熄火并沉入海底！
-	if GameState.amphibious_cheat and GameState.is_water_xz(global_position.x, global_position.z) and global_position.y < -0.15:
-		global_position.y = -0.15
-		velocity.y = maxf(velocity.y, 0.0)
-	elif global_position.y < -0.92 and GameState.is_water_xz(global_position.x, global_position.z):
-		_submerge_land_vehicle()
-		return
-	elif not GameState.is_water_xz(global_position.x, global_position.z) and global_position.y < -4.5:
-		global_position.y = 0.28
+	# 陆地车辆冲入深海/内海湾时（通过垂直射线检测脚下是否存在高于水面的桥梁/码头/陆地）：开启 SEAWAYS 作弊码可在水面飙车，否则真实引擎进水熄火并沉入海底！
+	if global_position.y < -0.55:
+		var sp_w: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		var w_rq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 2.2, 0.0), global_position + Vector3(0.0, -3.5, 0.0), 1)
+		var w_rh: Dictionary = sp_w.intersect_ray(w_rq)
+		var solid_ground_above_sea: bool = (not w_rh.is_empty() and float(w_rh["position"].y) > -0.75)
+		if not solid_ground_above_sea:
+			if GameState.amphibious_cheat:
+				global_position.y = -0.15
+				velocity.y = maxf(velocity.y, 0.0)
+			elif global_position.y < -0.92:
+				_submerge_land_vehicle()
+				return
+	if global_position.y < -8.0 and not is_submerged:
+		global_position.y = 4.5 if GameState.use_real_vc_world else 0.28
 		velocity.y = 0.0
 
 	_handle_collisions(absf(pre_fwd), pre_vel, pre_fwd)
@@ -1482,33 +1312,9 @@ func _submerge_land_vehicle() -> void:
 
 
 func get_vehicle_mass() -> float:
-	match vehicle_type:
-		"faggio":
-			return 0.28
-		"pcj_600":
-			return 0.36
-		"ocean_cabrio":
-			return 1.32
-		"vipera_gt":
-			return 1.40
-		"sabre_muscle", "vice_sedan", "vice_taxi":
-			return 1.58
-		"vcpd_cruiser":
-			return 1.75
-		"vice_suv":
-			return 2.45
-		"rhino_tank":
-			return 18.0
-		"swamp_airboat":
-			return 1.15
-		"jet_speedboat":
-			return 1.85
-		"luxury_yacht":
-			return 8.50
-		"maverick_heli", "buzzard_heli", "vcpd_heli":
-			return 2.80
-		_:
-			return 1.55
+	if is_tank():
+		return 18.0
+	return clampf(vehicle_mass / 1000.0, 0.25, 16.0)
 
 
 func _step_impact_springs(delta: float) -> void:
@@ -1562,8 +1368,8 @@ func _handle_air_collisions(pre_vel: Vector3) -> void:
 				WeaponSystem.spawn_impact_sparks(world_fx, col.get_position(), Color(1.0, 0.80, 0.34))
 			if driver_player != null and driver_player.has_method("add_camera_shake"):
 				driver_player.call("add_camera_shake", clampf(normal_spd * 0.022, 0.10, 0.38))
-			if normal_spd > 6.5:
-				apply_damage(normal_spd * 1.45, col.get_position(), driver_player)
+			if normal_spd > 7.0:
+				apply_damage(normal_spd * 3.8 * collision_damage_mult, col.get_position(), driver_player)
 			break
 
 
@@ -1647,10 +1453,12 @@ func _handle_collisions(speed_mag: float, pre_vel: Vector3, pre_fwd: float) -> v
 
 				var is_scrape: bool = (closing_spd < 4.5 and tan_spd > 4.5)
 				AudioManager.play_sfx(
-					"crash",
-					clampf(-13.5 + rel_vel * 0.40, -12.0, -2.5),
-					randf_range(1.12, 1.32) if is_scrape else randf_range(0.84, 1.08)
+					"rim_grind" if is_scrape else ("crash" if eff_close > 7.0 else "crash_light"),
+					clampf(-12.5 + rel_vel * 0.38, -11.5, -2.5),
+					randf_range(0.92, 1.08)
 				)
+				if eff_close > 9.5 and (driver_player != null or other_veh.driver_player != null):
+					AudioManager.play_tommy_voice("crash", false, 0.55)
 				var world_fx: Node = get_parent()
 				if world_fx != null:
 					WeaponSystem.spawn_impact_sparks(world_fx, hit_pos, Color(1.0, 0.84, 0.42))
@@ -1661,9 +1469,9 @@ func _handle_collisions(speed_mag: float, pre_vel: Vector3, pre_fwd: float) -> v
 					other_veh._record_zone_damage(other_loc, eff_close * 0.018 * other_ratio)
 					if eff_close > 15.5 and (driver_player != null or other_veh.driver_player != null):
 						GameState.trigger_impact_jolt(0.10)
-					if eff_close > 7.5:
-						apply_damage(eff_close * 0.52 * self_ratio, hit_pos, other_veh.driver_player)
-						other_veh.apply_damage(eff_close * 0.52 * other_ratio, hit_pos, driver_player)
+					if eff_close > 7.0:
+						apply_damage(eff_close * 4.2 * self_ratio * collision_damage_mult, hit_pos, other_veh.driver_player)
+						other_veh.apply_damage(eff_close * 4.2 * other_ratio * other_veh.collision_damage_mult, hit_pos, driver_player)
 				if driver_player != null and driver_player.has_method("add_camera_shake"):
 					driver_player.call("add_camera_shake", clampf(rel_vel * 0.017, 0.07, 0.32))
 				elif other_veh.driver_player != null and other_veh.driver_player.has_method("add_camera_shake"):
@@ -1682,7 +1490,7 @@ func _handle_collisions(speed_mag: float, pre_vel: Vector3, pre_fwd: float) -> v
 				current_speed = pre_fwd * 0.94
 				if driver_player != null and _ped_thud_cd <= 0.0:
 					_ped_thud_cd = 0.18
-					AudioManager.play_sfx("crash", clampf(-11.0 + speed_mag * 0.35, -10.5, -3.5), randf_range(0.75, 0.95))
+					AudioManager.play_sfx("ped_hit_car", clampf(-9.5 + speed_mag * 0.32, -9.0, -2.5), randf_range(0.92, 1.08))
 					if driver_player.has_method("add_camera_shake"):
 						driver_player.call("add_camera_shake", clampf(speed_mag * 0.012, 0.06, 0.22))
 			elif speed_mag > 0.35:
@@ -1721,8 +1529,8 @@ func _handle_collisions(speed_mag: float, pre_vel: Vector3, pre_fwd: float) -> v
 						if driver_player != null and driver_player.has_method("add_camera_shake"):
 							driver_player.call("add_camera_shake", clampf(tangent_spd * 0.004, 0.03, 0.09))
 						if tangent_spd > 13.5:
-							_record_zone_damage(loc_w, tangent_spd * 0.0045)
-							apply_damage(tangent_spd * 0.16, hit_pos_w, driver_player)
+							_record_zone_damage(loc_w, tangent_spd * 0.0045 * collision_damage_mult)
+							apply_damage(tangent_spd * 0.85 * collision_damage_mult, hit_pos_w, driver_player)
 				elif normal_spd >= 4.0 and _collision_fx_cd <= 0.0:
 					# 正面/大角度撞墙：真实回弹冲量 + 悬架下压反冲 + 方向性车损 + 火星与镜头震动
 					_collision_fx_cd = 0.26
@@ -1749,9 +1557,9 @@ func _handle_collisions(speed_mag: float, pre_vel: Vector3, pre_fwd: float) -> v
 					if normal_spd > 15.0 and driver_player != null:
 						GameState.trigger_impact_jolt(0.11)
 					if normal_spd > 6.5:
-						var dmg_mult: float = 0.25 if is_tank() else (1.25 if is_motorcycle() else 1.0)
-						_record_zone_damage(loc_w, normal_spd * 0.020 * dmg_mult)
-						apply_damage(normal_spd * 0.68 * dmg_mult, hit_pos_w, driver_player)
+						var dmg_mult: float = 0.25 if is_tank() else collision_damage_mult
+						_record_zone_damage(loc_w, normal_spd * 0.022 * dmg_mult)
+						apply_damage(normal_spd * 5.2 * dmg_mult, hit_pos_w, driver_player)
 				elif speed_mag < 4.0 and normal_spd > 0.6:
 					current_speed *= 0.35
 
@@ -1957,33 +1765,34 @@ func _update_vehicle_lights() -> void:
 		else:
 			head_light_mat.emission_energy_multiplier = (5.6 if lights_on else 1.4) if active_veh else 0.35
 
+	var real_spot_ok: bool = lights_on and (is_player_veh or dist_p < 32.0)
 	var flicker_on: bool = sin(_headlight_flicker_phase) * cos(_headlight_flicker_phase * 0.37) > 0.35
 	for sp_i: int in range(headlight_spots.size()):
 		var sp: SpotLight3D = headlight_spots[sp_i]
 		if sp != null and is_instance_valid(sp):
 			var hl_idx: int = clampi(sp_i, 0, 1)
 			var broken_here: bool = headlight_broken[hl_idx]
-			var show_this_hl: bool = lights_on and (not broken_here or (dmg_front < 0.65 and hp > max_hp * 0.28 and flicker_on))
+			var show_this_hl: bool = real_spot_ok and (not broken_here or (dmg_front < 0.65 and hp > max_hp * 0.28 and flicker_on))
 			sp.visible = show_this_hl
 			if show_this_hl:
 				var dmg_dim: float = 0.42 if broken_here else (0.72 if (hp < max_hp * 0.40 and not flicker_on) else 1.0)
-				sp.light_energy = (4.6 if is_player_veh else 3.1) * clampf(storm_dim * 1.25, 0.35, 1.0) * dmg_dim
-				sp.spot_range = 56.0 if is_player_veh else 36.0
+				sp.light_energy = (4.6 if is_player_veh else 2.8) * clampf(storm_dim * 1.25, 0.35, 1.0) * dmg_dim
+				sp.spot_range = 56.0 if is_player_veh else 26.0
 
-	var show_cones: bool = lights_on and storm_dim > 0.28 and (is_player_veh or dist_p < 78.0)
+	var show_cones: bool = lights_on and storm_dim > 0.28 and (is_player_veh or dist_p < 68.0)
 	for hc: MeshInstance3D in headlight_cones:
 		if hc != null and is_instance_valid(hc):
 			hc.visible = show_cones
 
 	if tail_omni != null and is_instance_valid(tail_omni):
-		var show_tail: bool = active_veh and (is_braking or nf > 0.16) and (is_player_veh or dist_p < 82.0)
+		var show_tail: bool = active_veh and (is_player_veh or (is_braking and dist_p < 26.0))
 		tail_omni.visible = show_tail
 		if show_tail:
 			tail_omni.light_energy = (2.85 if is_braking else 0.92 * nf)
 			tail_omni.omni_range = 7.2 if is_braking else 5.0
 
 	if underglow_omni != null and is_instance_valid(underglow_omni):
-		var show_ug: bool = (nf > 0.42) and (is_player_veh or dist_p < 78.0)
+		var show_ug: bool = (nf > 0.42) and is_player_veh
 		underglow_omni.visible = show_ug
 		if show_ug:
 			var ug_f: float = clampf((nf - 0.42) / 0.58, 0.0, 1.0)
@@ -2032,7 +1841,7 @@ func trigger_player_crash_incident(impact_spd: float, _hit_pos: Vector3, from_at
 	ai_mode = "INCIDENT_STOP"
 	_incident_exit_delay = 0.30
 	current_speed *= 0.25
-	AudioManager.play_sfx("horn", -5.0, randf_range(0.90, 1.14))
+	AudioManager.play_vehicle_horn(vehicle_type, -5.5)
 
 
 func trigger_traffic_panic(_threat_pos: Vector3) -> void:
@@ -2043,7 +1852,7 @@ func trigger_traffic_panic(_threat_pos: Vector3) -> void:
 		_panic_timer = maxf(_panic_timer, 12.0)
 		if _blocked_horn_cd <= 0.0:
 			_blocked_horn_cd = 2.6
-			AudioManager.play_sfx("horn", -8.0, randf_range(0.88, 1.15))
+			AudioManager.play_vehicle_horn(vehicle_type, -8.5)
 
 
 func react_to_nearby_horn(_from_pos: Vector3) -> void:
@@ -2051,7 +1860,7 @@ func react_to_nearby_horn(_from_pos: Vector3) -> void:
 		return
 	if ai_mode == "TRAFFIC" and absf(current_speed) < 2.0 and _blocked_horn_cd <= 0.0:
 		_blocked_horn_cd = 3.2
-		AudioManager.play_sfx("horn", -9.5, randf_range(0.86, 1.14))
+		AudioManager.play_vehicle_horn(vehicle_type, -9.5)
 
 
 func _exit_driver_for_incident() -> void:
@@ -2064,7 +1873,7 @@ func _exit_driver_for_incident() -> void:
 	current_speed = 0.0
 	velocity.x = 0.0
 	velocity.z = 0.0
-	AudioManager.play_sfx("car_door", -4.5, 0.98)
+	AudioManager.play_vehicle_door(vehicle_type, true)
 
 	if GameState.spawner == null or not GameState.spawner.has_method("spawn_npc"):
 		return
@@ -2715,6 +2524,173 @@ func _compute_police_marine_ai() -> Vector2:
 	return Vector2(0.82 if fwd.dot(dir) > -0.15 else -0.45, steer_cmd)
 
 
+func _compute_vc_real_traffic_ai(delta: float, fwd: Vector3, right: Vector3, space: PhysicsDirectSpaceState3D) -> Vector2:
+	var vc_world: ViceCityWorld = GameState.city_root as ViceCityWorld
+	if vc_world == null:
+		return Vector2(0.25, 0.0)
+
+	# 撞墙脱困短倒车转向，绝不原地掉头死锁在路中
+	if _vc_reverse_timer > 0.0:
+		_vc_reverse_timer -= delta
+		return Vector2(-0.72, _vc_reverse_steer)
+
+	if _vc_nav_cur < 0 or _vc_nav_next < 0:
+		var snapped: Dictionary = vc_world.snap_vehicle_to_car_graph(global_position, fwd)
+		if snapped.is_empty():
+			return Vector2(0.25, 0.0)
+		bind_vc_road_link(
+			int(snapped["cur_id"]),
+			int(snapped["next_id"]),
+			int(snapped["lanes"]),
+			float(snapped["median"]),
+			int(snapped["cross"]),
+			int(snapped["lane_idx"])
+		)
+
+	var p_cur: Vector3 = vc_world.get_car_node_pos(_vc_nav_cur)
+	var p_nxt: Vector3 = vc_world.get_car_node_pos(_vc_nav_next)
+	var target_lane_pt: Vector3 = vc_world.compute_lane_world_pos(p_nxt, p_nxt + (p_nxt - p_cur), _vc_nav_lane_idx, _vc_nav_lanes, _vc_nav_median)
+	var to_target := Vector3(target_lane_pt.x - global_position.x, 0.0, target_lane_pt.z - global_position.z)
+	var dist_to_nxt: float = to_target.length()
+
+	# 驶近或越过当前路网目标节点时，无缝切换至下一段原版道路连接（含路口转向）
+	var seg_vec := Vector3(p_nxt.x - p_cur.x, 0.0, p_nxt.z - p_cur.z)
+	var passed_node: bool = false
+	if seg_vec.length_squared() > 0.25:
+		passed_node = Vector3(global_position.x - p_nxt.x, 0.0, global_position.z - p_nxt.z).dot(seg_vec.normalized()) > -1.5
+	if dist_to_nxt < 8.5 or passed_node:
+		var nxt_info: Dictionary = vc_world.pick_next_car_link(_vc_nav_next, _vc_nav_cur, _vc_nav_lane_idx)
+		if not nxt_info.is_empty():
+			bind_vc_road_link(
+				_vc_nav_next,
+				int(nxt_info["next_id"]),
+				int(nxt_info["lanes"]),
+				float(nxt_info["median"]),
+				int(nxt_info["cross"]),
+				int(nxt_info["lane_idx"])
+			)
+			p_cur = vc_world.get_car_node_pos(_vc_nav_cur)
+			p_nxt = vc_world.get_car_node_pos(_vc_nav_next)
+			seg_vec = Vector3(p_nxt.x - p_cur.x, 0.0, p_nxt.z - p_cur.z)
+
+	# 沿着原版车道线前瞻 14m 瞄准点平滑转向
+	var closest_on_center: Vector3 = Geometry3D.get_closest_point_to_segment(
+		Vector3(global_position.x, 0.0, global_position.z),
+		Vector3(p_cur.x, 0.0, p_cur.z),
+		Vector3(p_nxt.x, 0.0, p_nxt.z)
+	)
+	var seg_dir: Vector3 = seg_vec.normalized() if seg_vec.length_squared() > 0.01 else fwd
+	var look_center: Vector3 = closest_on_center + seg_dir * 14.5
+	var aim_pt: Vector3 = vc_world.compute_lane_world_pos(look_center, look_center + seg_dir, _vc_nav_lane_idx, _vc_nav_lanes, _vc_nav_median)
+
+	# 鸣笛警车逼近时靠右慢行礼让
+	var yielding_siren: bool = false
+	if not is_police and ai_mode == "TRAFFIC" and GameState.wanted_level > 0:
+		for pv_raw: Variant in GameState.get_cached_vehicles():
+			if not is_instance_valid(pv_raw):
+				continue
+			var pv_c: VehicleActor = pv_raw as VehicleActor
+			if pv_c != null and pv_c != self and is_instance_valid(pv_c) and not pv_c.is_destroyed and pv_c.is_police:
+				if pv_c.ai_mode == "POLICE_PURSUIT" or pv_c.driver_player != null:
+					var d_cop: float = global_position.distance_to(pv_c.global_position)
+					if d_cop < 26.0:
+						yielding_siren = true
+						aim_pt += right * 1.4
+						break
+
+	var aim_vec := Vector3(aim_pt.x - global_position.x, 0.0, aim_pt.z - global_position.z)
+	var steer_cmd: float = 0.0
+	if aim_vec.length_squared() > 0.05:
+		var aim_dir: Vector3 = aim_vec.normalized()
+		steer_cmd = clampf(-right.dot(aim_dir) * 2.35, -0.88, 0.88)
+		if fwd.dot(aim_dir) < -0.25:
+			steer_cmd = 0.88 if (-right.dot(aim_dir) >= 0.0) else -0.88
+
+	var panic_mode: bool = (ai_mode == "TRAFFIC_PANIC")
+	var road_spd: float = vc_world.get_car_node_speed_limit(_vc_nav_next)
+	var turn_sharpness: float = absf(steer_cmd)
+	var max_allowed_spd: float = 24.5 if panic_mode else (5.0 if yielding_siren else lerpf(road_spd, 8.2, clampf(turn_sharpness * 1.15, 0.0, 1.0)))
+
+	if _blocked_horn_cd > 0.0:
+		_blocked_horn_cd = maxf(0.0, _blocked_horn_cd - delta)
+
+	# 前向三束避障雷达：识别前车排队、行人过街与墙体刮擦（按车体实例分帧轮询，保持 50ms 敏捷响应同时节省 66% 物理射线开销）
+	var do_ray_scan: bool = (not _ai_obs_ready) or (((Engine.get_physics_frames() + absi(get_instance_id())) % 3) == 0)
+	if do_ray_scan:
+		_ai_obs_ready = true
+		_ai_obs_dist = 999.0
+		_ai_wall_close = false
+		var nose_orig: Vector3 = global_position + fwd * 2.25 + Vector3(0.0, 0.72, 0.0)
+		for lat_s: float in [-0.72, 0.0, 0.72]:
+			var r_from: Vector3 = nose_orig + right * lat_s
+			var q := PhysicsRayQueryParameters3D.create(r_from, r_from + fwd * 15.0, 1 | 2 | 4 | 8)
+			q.exclude = [get_rid()]
+			var hit: Dictionary = space.intersect_ray(q)
+			if not hit.is_empty():
+				var d_hit: float = r_from.distance_to(hit["position"])
+				var col_obj: Object = hit["collider"]
+				if col_obj is StaticBody3D:
+					var hn: Vector3 = hit["normal"]
+					if absf(hn.y) < 0.45 and d_hit < 4.5:
+						_ai_wall_close = true
+						_ai_obs_dist = minf(_ai_obs_dist, d_hit)
+				else:
+					_ai_obs_dist = minf(_ai_obs_dist, d_hit)
+	var min_obs_dist: float = _ai_obs_dist
+	var hit_wall_close: bool = _ai_wall_close
+
+	if hit_wall_close:
+		_stuck_timer += delta
+		if _stuck_timer > 1.1:
+			_stuck_timer = 0.0
+			_vc_reverse_timer = 1.25
+			_vc_reverse_steer = -signf(steer_cmd) * 0.78 if absf(steer_cmd) > 0.1 else 0.72
+			return Vector2(-0.72, _vc_reverse_steer)
+	else:
+		_stuck_timer = maxf(0.0, _stuck_timer - delta)
+
+	# 十字路口信号灯自动遵循（IsCrossRoad 标记路段）
+	if not panic_mode and _vc_nav_cross > 0 and dist_to_nxt < 24.0 and dist_to_nxt > 7.5:
+		var sig_dict: Dictionary = GameState.get_intersection_light(p_nxt.x, p_nxt.z)
+		var use_ns_sig: bool = absf(seg_dir.z) >= absf(seg_dir.x)
+		var sig_state: String = String(sig_dict["ns" if use_ns_sig else "ew"])
+		if sig_state == "RED" or (sig_state == "YELLOW" and current_speed < 6.5):
+			var stop_d: float = maxf(0.0, dist_to_nxt - 9.0)
+			if stop_d <= 1.2:
+				is_braking = true
+				return Vector2(-1.0 if current_speed > 0.08 else 0.0, steer_cmd * 0.2)
+			max_allowed_spd = minf(max_allowed_spd, stop_d * 0.95)
+
+	if min_obs_dist < 14.5:
+		if min_obs_dist <= 3.8:
+			_blocked_horn_timer += delta
+			if _blocked_horn_timer >= 2.2 and _blocked_horn_cd <= 0.0:
+				_blocked_horn_cd = 4.5
+				AudioManager.play_sfx("horn", -8.5, randf_range(0.88, 1.14))
+			if _blocked_horn_timer >= 4.0:
+				# 前方有停车或事故车阻挡时，自动变道或绕行，绝不永久死停在路中！
+				if _vc_nav_lanes > 1:
+					_vc_nav_lane_idx = (_vc_nav_lane_idx + 1) % _vc_nav_lanes
+					_blocked_horn_timer = 1.5
+				return Vector2(0.36, -0.68 if (get_instance_id() % 2 == 0) else 0.68)
+			is_braking = true
+			return Vector2(-1.0 if current_speed > 0.08 else 0.0, steer_cmd * 0.25)
+		_blocked_horn_timer = maxf(0.0, _blocked_horn_timer - delta * 2.0)
+		max_allowed_spd = minf(max_allowed_spd, maxf(0.0, (min_obs_dist - 3.8) * (1.5 if panic_mode else 1.1)))
+	else:
+		_blocked_horn_timer = 0.0
+
+	if max_allowed_spd <= 0.15:
+		is_braking = true
+		return Vector2(-1.0 if current_speed > 0.18 else 0.0, steer_cmd * 0.25)
+
+	var spd_err: float = max_allowed_spd - current_speed
+	if spd_err < -0.45:
+		is_braking = true
+		return Vector2(clampf(spd_err * 0.52, -1.0, -0.20), steer_cmd)
+	return Vector2(clampf(spd_err * 0.22, 0.14, 0.58), steer_cmd)
+
+
 func _compute_traffic_ai(delta: float) -> Vector2:
 	if _turn_cooldown > 0.0:
 		_turn_cooldown -= delta
@@ -2723,6 +2699,9 @@ func _compute_traffic_ai(delta: float) -> Vector2:
 	var fwd := Vector3(-global_transform.basis.z.x, 0.0, -global_transform.basis.z.z).normalized()
 	var right := Vector3(global_transform.basis.x.x, 0.0, global_transform.basis.x.z).normalized()
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+
+	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
+		return _compute_vc_real_traffic_ai(delta, fwd, right, space)
 
 	# 平滑弯道右转执行状态（彻底消除路口 90° 瞬移折角！）
 	if _turning_active:
@@ -2936,8 +2915,10 @@ func _compute_traffic_ai(delta: float) -> Vector2:
 
 func _ped_on_crosswalk_near(j_center: Vector2) -> bool:
 	var fwd := Vector3(-global_transform.basis.z.x, 0.0, -global_transform.basis.z.z).normalized()
-	for n_node: Node in get_tree().get_nodes_in_group("npcs"):
-		var npc: Node3D = n_node as Node3D
+	for n_raw: Variant in GameState.get_cached_npcs():
+		if not is_instance_valid(n_raw):
+			continue
+		var npc: Node3D = n_raw as Node3D
 		if npc == null or not is_instance_valid(npc):
 			continue
 		var np2 := Vector2(npc.global_position.x, npc.global_position.z)
@@ -3178,11 +3159,55 @@ func _animate_articulated_panels(delta: float) -> void:
 
 
 func is_motorcycle() -> bool:
-	return vehicle_type in ["pcj_600", "faggio"]
+	return bool(VehicleCatalog.get_spec(vehicle_type).get("is_bike", false))
 
 
 func is_tank() -> bool:
 	return vehicle_type == "rhino_tank"
+
+
+func is_firetruck() -> bool:
+	return vehicle_type == "fire_truck" or visual_class == "firetruck"
+
+
+func is_ambulance() -> bool:
+	return vehicle_type == "ambulance" or visual_class == "ambulance"
+
+
+func is_taxi_vehicle() -> bool:
+	return visual_class == "taxi" or vehicle_type in ["taxi", "cabbie", "kaufman_cab"]
+
+
+func is_pizza_scooter() -> bool:
+	return vehicle_type == "pizza_boy" or visual_class == "pizza_scooter"
+
+
+func fire_water_cannon(world_node: Node) -> bool:
+	if not is_firetruck() or _water_cannon_cd > 0.0 or is_destroyed:
+		return false
+	_water_cannon_cd = 0.09
+	var aim_dir: Vector3 = -global_transform.basis.z.normalized()
+	if driver_player != null and driver_player.get("camera") is Camera3D:
+		var cam_p: Camera3D = driver_player.get("camera") as Camera3D
+		aim_dir = (-cam_p.global_transform.basis.z + Vector3(0.0, 0.06, 0.0)).normalized()
+	var nozzle_pos: Vector3 = global_position + Vector3(0.0, 2.35, 0.0) - global_transform.basis.z * 0.65
+	if world_node is Node3D:
+		WeaponSystem.spawn_water_jet(world_node as Node3D, nozzle_pos, aim_dir, self)
+	return true
+
+
+func extinguish_fire(amount: float = 1.0) -> void:
+	if not is_on_fire or is_destroyed:
+		return
+	_fire_countdown += amount * 1.4
+	if _fire_countdown >= 5.2:
+		is_on_fire = false
+		hp = maxf(hp, max_hp * 0.36)
+		if _fire_light != null and is_instance_valid(_fire_light):
+			_fire_light.queue_free()
+			_fire_light = null
+		if GameState.mission_manager != null and GameState.mission_manager.has_method("on_fire_extinguished"):
+			GameState.mission_manager.call("on_fire_extinguished", self)
 
 
 func fire_tank_cannon(world_node: Node) -> bool:
@@ -3429,7 +3454,8 @@ func hijack_by_player(p: CharacterBody3D) -> void:
 		current_speed = keep_fwd
 	if domain == "air":
 		rotor_rpm = maxf(rotor_rpm, 0.55)
-	AudioManager.play_sfx("car_door", -4.0, 1.0)
+	elif domain == "land" and not is_motorcycle():
+		AudioManager.play_vehicle_door(vehicle_type, false)
 
 	var ejected_npc: Node = null
 	if had_driver and not _carjack_ejected and domain == "land" and GameState.spawner != null and GameState.spawner.has_method("spawn_ejected_driver"):
@@ -3456,7 +3482,8 @@ func release_player() -> Vector3:
 	set_first_person_interior_mode(false)
 	driver_player = null
 	ai_mode = "PARKED"
-	AudioManager.play_sfx("car_door", -5.0, 0.92)
+	if domain == "land" and not is_motorcycle():
+		AudioManager.play_vehicle_door(vehicle_type, true)
 	return _find_safe_exit_pos()
 
 
@@ -3510,6 +3537,9 @@ func get_speed_kmh() -> float:
 func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> void:
 	if is_destroyed:
 		return
+	# 犀牛重型坦克装甲对普通枪械与冷兵器免疫，仅受爆炸物、火焰与重撞损耗
+	if is_tank() and amount < 180.0:
+		return
 	var punctured_wheel: int = -1
 	if domain == "land" and hit_pos != Vector3.ZERO:
 		var seg_through := Vector3.INF
@@ -3524,20 +3554,20 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 				seg_through = hit_pos + b_dir * 0.92
 		punctured_wheel = try_puncture_wheel_near(hit_pos, seg_through, attacker)
 	# 子弹直接命中轮胎橡胶时优先爆胎并折减车身结构伤害，避免想打轮胎射瘫车辆却直接把车打炸
-	var chassis_dmg: float = amount * (0.32 if punctured_wheel >= 0 else 1.0)
+	var chassis_dmg: float = amount * (0.28 if punctured_wheel >= 0 else 1.0)
 	hp -= chassis_dmg
 	if hit_pos != Vector3.ZERO and punctured_wheel < 0 and chassis_dmg > 2.0:
 		var hit_loc_d: Vector3 = to_local(hit_pos)
-		_record_zone_damage(hit_loc_d, clampf(chassis_dmg / maxf(max_hp, 1.0) * 1.25, 0.02, 0.45))
+		_record_zone_damage(hit_loc_d, clampf(chassis_dmg / maxf(max_hp, 1.0) * 1.25, 0.015, 0.45))
 	else:
 		_sync_damage_visuals()
 	if attacker == GameState.player:
 		GameState.notify_hit(hp <= 0.0)
 		if hp > 0.0 and has_ai_driver and domain == "land" and punctured_wheel < 0:
 			trigger_player_crash_incident(maxf(8.5, amount * 0.35), hit_pos, amount >= 22.0)
-	if hp <= 0.0 or amount >= 245.0:
+	if hp <= 0.0:
 		_explode(attacker)
-	elif hp <= max_hp * 0.24 and not is_on_fire:
+	elif hp <= max_hp * 0.25 and not is_on_fire:
 		_ignite_fire(attacker)
 
 
@@ -3545,7 +3575,7 @@ func _ignite_fire(attacker: Node) -> void:
 	if is_on_fire or is_destroyed or is_submerged:
 		return
 	is_on_fire = true
-	_fire_countdown = 3.4
+	_fire_countdown = 5.0
 	_fire_attacker = attacker
 	_fire_fx_cd = 0.0
 	if _fire_light == null or not is_instance_valid(_fire_light):
@@ -3554,7 +3584,7 @@ func _ignite_fire(attacker: Node) -> void:
 		_fire_light.light_energy = 4.2
 		_fire_light.omni_range = 10.5
 		_fire_light.shadow_enabled = false
-		var sz_fl: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["vipera_gt"])["size"]
+		var sz_fl: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"]
 		if domain == "air":
 			_fire_light.position = Vector3(0.0, sz_fl.y * 0.92, 0.25)
 		elif domain == "water":
@@ -3570,7 +3600,7 @@ func _ignite_fire(attacker: Node) -> void:
 
 
 func _get_engine_smoke_world_pos() -> Vector3:
-	var sz: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["vipera_gt"])["size"]
+	var sz: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"]
 	var local_p: Vector3
 	if domain == "air":
 		local_p = Vector3(0.0, sz.y * 0.88, 0.30)
@@ -3617,7 +3647,7 @@ func _emit_progressive_engine_smoke(delta: float) -> void:
 func _record_zone_damage(local_hit: Vector3, amount: float) -> void:
 	if amount <= 0.001:
 		return
-	var sz: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["vipera_gt"])["size"]
+	var sz: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"]
 	var hl: float = maxf(sz.z * 0.5, 1.0)
 	if local_hit.z < -hl * 0.18:
 		dmg_front = clampf(dmg_front + amount, 0.0, 1.0)
@@ -3715,7 +3745,7 @@ func _ensure_damage_fx_nodes() -> void:
 		return
 	if visual_root == null or domain != "land" or is_motorcycle() or is_tank():
 		return
-	var sz: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["vipera_gt"])["size"]
+	var sz: Vector3 = ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"]
 	_damage_fx_root = Node3D.new()
 	_damage_fx_root.name = "DamageFXRoot"
 	visual_root.add_child(_damage_fx_root)
@@ -3830,33 +3860,40 @@ func _update_vehicle_fire_state(delta: float) -> void:
 
 
 func _check_pedestrian_runover(impact_vel: Vector3, spd: float) -> void:
-	if spd < 1.25 or is_destroyed or is_submerged:
+	if spd < 2.2 or is_destroyed or is_submerged:
 		return
 	var tree: SceneTree = get_tree()
 	if tree == null:
 		return
-	var cfg: Dictionary = ARCHETYPES.get(vehicle_type, ARCHETYPES["vipera_gt"])
+	var cfg: Dictionary = ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])
 	var sz: Vector3 = cfg["size"]
-	var half_w: float = sz.x * 0.5 + 0.52
-	var half_l: float = sz.z * 0.5 + 0.48
+	var half_w_stand: float = sz.x * 0.5 + 0.18
+	var half_l_stand: float = sz.z * 0.5 + 0.20
+	var half_w_down: float = sz.x * 0.44
+	var half_l_down: float = sz.z * 0.40
 	var check_vel: Vector3 = impact_vel
 	if check_vel.length() < spd * 0.5:
 		var fwd_dir: Vector3 = -global_transform.basis.z
 		check_vel = fwd_dir * current_speed
 	for n: Node in tree.get_nodes_in_group("npcs"):
 		var npc: NpcActor = n as NpcActor
-		if npc == null or not is_instance_valid(npc) or npc.is_dead:
+		if npc == null or not is_instance_valid(npc) or npc.is_dead or npc._veh_hit_cd > 0.0:
 			continue
-		if npc.global_position.distance_squared_to(global_position) > 20.25:
+		if npc.global_position.distance_squared_to(global_position) > 18.5:
 			continue
 		var loc: Vector3 = to_local(npc.global_position)
-		if absf(loc.x) <= half_w and absf(loc.z) <= half_l and loc.y >= -0.6 and loc.y <= 1.75:
+		var is_down_now: bool = (npc._knockdown_timer > 0.0)
+		var hw: float = half_w_down if is_down_now else half_w_stand
+		var hl: float = half_l_down if is_down_now else half_l_stand
+		if is_down_now and spd < 3.0:
+			continue
+		if absf(loc.x) <= hw and absf(loc.z) <= hl and loc.y >= -0.6 and loc.y <= 1.75:
 			npc.apply_vehicle_hit(global_position, check_vel, driver_player)
 			if driver_player != null and _ped_thud_cd <= 0.0:
-				_ped_thud_cd = 0.18
-				AudioManager.play_sfx("crash", clampf(-10.5 + spd * 0.34, -10.0, -3.2), randf_range(0.72, 0.94))
+				_ped_thud_cd = 0.24
+				AudioManager.play_sfx("ped_hit_car", clampf(-9.5 + spd * 0.32, -9.0, -2.5), randf_range(0.92, 1.08))
 				if driver_player.has_method("add_camera_shake"):
-					driver_player.call("add_camera_shake", clampf(spd * 0.013, 0.07, 0.24))
+					driver_player.call("add_camera_shake", clampf(spd * 0.012, 0.06, 0.22))
 
 
 func _explode(attacker: Node) -> void:

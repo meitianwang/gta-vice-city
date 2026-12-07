@@ -269,7 +269,7 @@ func _find_hostile_target(max_dist: float) -> Node3D:
 					best_d = d2
 					best = en as Node3D
 
-	# 沼泽遇鳄鱼扑咬时拍档也会开枪保护玩家
+	# 遇野生危险生物靠近时拍档也会开枪保护玩家
 	for wl: Node in tree.get_nodes_in_group("hostile_wildlife"):
 		if wl is Node3D and is_instance_valid(wl) and not bool(wl.get("is_dead")):
 			var d3: float = global_position.distance_to((wl as Node3D).global_position)

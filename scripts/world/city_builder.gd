@@ -42,6 +42,13 @@ func _ready() -> void:
 	GameState.stunt_ramps.clear()
 	GameState.interior_buildings.clear()
 
+	# 优先加载完整 1:1 罪恶都市 22 大实景街区流式世界
+	if FileAccess.file_exists(ProjectSettings.globalize_path(ViceCityWorld.MANIFEST_PATH)):
+		var vc_world := ViceCityWorld.new()
+		vc_world.name = "RealViceCityWorld"
+		add_child(vc_world)
+		return
+
 	_init_shared_resources()
 	_build_islands_bay_and_ocean()
 	_build_causeway_bridges()
@@ -57,6 +64,7 @@ func _ready() -> void:
 	_build_stunt_ramps()
 	_build_perimeter_guardrails()
 	_build_realistic_street_dressing()
+	_build_vice_city_street_props()
 	_update_traffic_signal_materials()
 	_update_night_surface_and_lights(true)
 
@@ -465,7 +473,7 @@ func _build_bridge_span(
 				_add_static_cyl(br, Vector3(px, deck_y_at_p - 0.5 - pier_h * 0.5, z_center + pz_off), 1.05, pier_h, conc_mat)
 		px += pier_step
 
-	# 标志性 52 米双塔斜拉索桥门塔（打造 GTA 6 跨海高速地标天际线）
+	# 标志性 52 米双塔斜拉索桥门塔（打造罪恶海湾跨海高速地标天际线）
 	if with_suspension_towers:
 		for tx: float in [center_x - 54.0, center_x + 54.0]:
 			for side_t: float in [-1.0, 1.0]:
@@ -2435,7 +2443,55 @@ func _build_walk_in_interiors() -> void:
 		"color": Color(0.98, 0.36, 0.24)
 	})
 
-	# 3. 小海地 / 市中心药店便利店 (Ryton Aide Pharmacy)
+	# 3. 海滩区步入式 AMMU-NATION 军火店（海景酒店与披萨店之间 X = 254, Z = 190，随时走入选购全系枪械与防弹衣！）
+	var ammu_beach: InteriorBuilding = InteriorBuildingScript.new()
+	ammu_beach.name = "OceanBeachAmmuNationWalkIn"
+	ammu_beach.position = Vector3(254.0, 0.0, 190.0)
+	int_root.add_child(ammu_beach)
+	ammu_beach.setup_interior("ammu_nation", "AMMU-NATION", Color(0.98, 0.24, 0.26))
+	GameState.building_footprints.append({"rect": Rect2(248.0, 183.9, 12.0, 12.2), "color": Color(0.58, 0.18, 0.24)})
+	GameState.shop_markers.append({
+		"id": "ammu_nation_walkin",
+		"name": "AMMU-NATION 海滩军火店 (步入选购全系枪械/护甲)",
+		"pos": Vector3(254.0, 0.0, 190.0),
+		"radius": 0.0,
+		"cost": 450,
+		"color": Color(1.0, 0.26, 0.28)
+	})
+
+	# 4. 华盛顿海滩步入式 BUNCH OF TOOLS 五金工具店（X = 254, Z = 138，专卖电锯/武士刀/开山刀/手雷/燃烧瓶！）
+	var hw_beach: InteriorBuilding = InteriorBuildingScript.new()
+	hw_beach.name = "WashingtonBunchOfTools"
+	hw_beach.position = Vector3(254.0, 0.0, 138.0)
+	int_root.add_child(hw_beach)
+	hw_beach.setup_interior("hardware_store", "BUNCH OF TOOLS", Color(1.0, 0.84, 0.16))
+	GameState.building_footprints.append({"rect": Rect2(248.0, 131.9, 12.0, 12.2), "color": Color(0.18, 0.38, 0.68)})
+	GameState.shop_markers.append({
+		"id": "hardware_store_walkin",
+		"name": "BUNCH OF TOOLS 五金店 (步入购买电锯/武士刀/燃烧瓶)",
+		"pos": Vector3(254.0, 0.0, 138.0),
+		"radius": 0.0,
+		"cost": 200,
+		"color": Color(1.0, 0.84, 0.18)
+	})
+
+	# 5. 罪恶角步入式 THE MALIBU CLUB 马里布夜总会（X = 254, Z = -195，霓虹迪斯科舞池与鸡尾酒吧台！）
+	var malibu_walkin: InteriorBuilding = InteriorBuildingScript.new()
+	malibu_walkin.name = "MalibuClubWalkIn"
+	malibu_walkin.position = Vector3(254.0, 0.0, -195.0)
+	int_root.add_child(malibu_walkin)
+	malibu_walkin.setup_interior("malibu_club", "THE MALIBU CLUB", Color(1.0, 0.28, 0.78))
+	GameState.building_footprints.append({"rect": Rect2(246.0, -203.0, 16.0, 16.0), "color": Color(0.68, 0.18, 0.56)})
+	GameState.shop_markers.append({
+		"id": "malibu_club_walkin",
+		"name": "THE MALIBU CLUB 马里布夜总会 (步入迪斯科舞池/吧台)",
+		"pos": Vector3(254.0, 0.0, -195.0),
+		"radius": 0.0,
+		"cost": 50,
+		"color": Color(1.0, 0.30, 0.80)
+	})
+
+	# 6. 小海地 / 市中心药店便利店 (Ryton Aide Pharmacy)
 	var store_west: InteriorBuilding = InteriorBuildingScript.new()
 	store_west.name = "LittleHaitiPharmacy"
 	store_west.position = Vector3(-172.0, 0.0, -26.0)
@@ -2450,6 +2506,56 @@ func _build_walk_in_interiors() -> void:
 		"cost": 45,
 		"color": Color(0.20, 0.92, 0.98)
 	})
+
+	# 7. 海滩大道南海滩 Art Deco 露天咖啡座、条纹遮阳伞、棕榈花池与霓虹灯柱（丰满海景酒店沿街烟火气）
+	_build_ocean_drive_sidewalk_life(int_root)
+
+
+func _build_ocean_drive_sidewalk_life(parent: Node3D) -> void:
+	var life_root := Node3D.new()
+	life_root.name = "OceanDriveSidewalkLife"
+	parent.add_child(life_root)
+	var table_m := _make_mat(Color(0.96, 0.94, 0.90), 0.38, 0.08)
+	var pole_m := _make_mat(Color(0.84, 0.86, 0.88), 0.22, 0.85)
+	var planter_m := _make_mat(Color(0.95, 0.84, 0.78), 0.68, 0.02)
+	var neon_pink := _make_mat(Color(1.0, 0.30, 0.78), 0.16, 0.1, Color(1.0, 0.24, 0.74), 2.0)
+	var neon_cyan := _make_mat(Color(0.12, 0.94, 0.98), 0.16, 0.1, Color(0.10, 0.90, 0.96), 2.0)
+	var canopy_cols: Array[Color] = [
+		Color(1.0, 0.34, 0.66),
+		Color(0.12, 0.84, 0.88),
+		Color(1.0, 0.54, 0.26),
+		Color(0.96, 0.82, 0.22),
+	]
+	var cafe_zs: Array[float] = [225.5, 204.0, 199.0, 179.5, 174.5, 155.0, 149.5]
+	for idx: int in range(cafe_zs.size()):
+		var cz: float = cafe_zs[idx]
+		var cx: float = 263.4
+		# 露天圆桌 + 遮阳伞 + 双侧白椅
+		_add_mesh_cyl(life_root, Vector3(cx, 0.42, cz), 0.04, 0.84, pole_m)
+		_add_mesh_cyl(life_root, Vector3(cx, 0.84, cz), 0.56, 0.06, table_m)
+		_add_mesh_cyl(life_root, Vector3(cx, 1.56, cz), 0.032, 2.2, pole_m)
+		var umb := MeshInstance3D.new()
+		var um_c := CylinderMesh.new()
+		um_c.top_radius = 0.08
+		um_c.bottom_radius = 1.38
+		um_c.height = 0.44
+		um_c.radial_segments = 10
+		umb.mesh = um_c
+		umb.position = Vector3(cx, 2.52, cz)
+		umb.material_override = _make_mat(canopy_cols[idx % canopy_cols.size()], 0.62, 0.02)
+		life_root.add_child(umb)
+		for side_c: float in [-0.78, 0.78]:
+			_add_mesh_box(life_root, Vector3(cx, 0.46, cz + side_c), Vector3(0.42, 0.06, 0.42), table_m)
+			_add_mesh_box(life_root, Vector3(cx, 0.74, cz + side_c * 1.24), Vector3(0.42, 0.54, 0.06), table_m)
+			_add_mesh_box(life_root, Vector3(cx, 0.23, cz + side_c), Vector3(0.36, 0.44, 0.36), pole_m)
+		# 每隔一组放置热带盆栽与 Art Deco 霓虹石墩
+		if idx % 2 == 0:
+			_add_mesh_box(life_root, Vector3(cx - 0.9, 0.36, cz - 2.4), Vector3(0.95, 0.72, 0.95), planter_m)
+			_add_mesh_box(life_root, Vector3(cx - 0.9, 0.78, cz - 2.4), Vector3(0.98, 0.08, 0.98), neon_pink if idx % 4 == 0 else neon_cyan)
+			var palm_s: Node3D = AssetLibrary.instantiate_by_height("res://assets/models/nature/potted_palm.glb", 2.25, cz * 13.0, true, 0.02)
+			if palm_s != null:
+				palm_s.position = Vector3(cx - 0.9, 0.68, cz - 2.4)
+				life_root.add_child(palm_s)
 
 
 func _build_wooden_marina(parent: Node3D, node_name: String, shore_pos: Vector3, length_x: float, dir_x: float, neon_col: Color) -> void:
@@ -2771,7 +2877,8 @@ func _build_palm_tree(parent: Node3D, pos: Vector3, scale_factor: float = 1.0) -
 
 
 func _build_curved_street_lamp(parent: Node3D, pos: Vector3, vice_pink: bool, yaw_deg: float = 0.0) -> void:
-	var lamp: StaticBody3D = BreakablePropScript.new()
+	var lamp: BreakableProp = BreakablePropScript.new()
+	lamp.configure_prop("lamppost")
 	lamp.collision_layer = 16
 	lamp.position = pos
 	lamp.rotation_degrees.y = yaw_deg
@@ -2879,7 +2986,8 @@ func _build_lifeguard_tower(parent: Node3D, pos: Vector3, accent: Color) -> void
 
 
 func _build_beach_umbrella(parent: Node3D, pos: Vector3, col: Color) -> void:
-	var umb: StaticBody3D = BreakablePropScript.new()
+	var umb: BreakableProp = BreakablePropScript.new()
+	umb.configure_prop("beach_umbrella")
 	umb.collision_layer = 16
 	umb.position = pos
 	parent.add_child(umb)
@@ -3052,6 +3160,144 @@ func _add_cable_rod(parent: Node3D, a: Vector3, b: Vector3, r: float, mat: Mater
 	var z_axis: Vector3 = x_axis.cross(y_axis).normalized()
 	mi.transform = Transform3D(Basis(x_axis, y_axis, z_axis), (a + b) * 0.5)
 	parent.add_child(mi)
+
+
+func _build_vice_city_street_props() -> void:
+	# 1986 罪恶都市可破坏街景道具：高压消防栓、爆金币停车计时器与可引爆工业红油桶
+	var root := Node3D.new()
+	root.name = "ViceCityStreetProps"
+	add_child(root)
+
+	var hydrant_red := _make_mat(Color(0.88, 0.12, 0.14), 0.28, 0.35)
+	var hydrant_cap := _make_mat(Color(0.92, 0.92, 0.94), 0.22, 0.78)
+	var meter_steel := _make_mat(Color(0.56, 0.60, 0.65), 0.32, 0.80)
+	var meter_head := _make_mat(Color(0.18, 0.22, 0.26), 0.25, 0.65)
+	var barrel_red := _make_mat(Color(0.86, 0.14, 0.10), 0.36, 0.32)
+	var barrel_band := _make_mat(Color(0.96, 0.82, 0.16), 0.38, 0.22)
+
+	var hydrant_pts: Array[Vector3] = [
+		Vector3(269.2, 0.0, 232.0), Vector3(269.2, 0.0, 172.0), Vector3(269.2, 0.0, 96.0),
+		Vector3(269.2, 0.0, 18.0), Vector3(269.2, 0.0, -78.0), Vector3(269.2, 0.0, -182.0),
+		Vector3(269.2, 0.0, -290.0), Vector3(291.2, 0.0, 206.0), Vector3(291.2, 0.0, 46.0),
+		Vector3(291.2, 0.0, -130.0), Vector3(-269.2, 0.0, -210.0), Vector3(-269.2, 0.0, -40.0),
+		Vector3(-269.2, 0.0, 130.0), Vector3(-269.2, 0.0, 260.0), Vector3(-291.2, 0.0, 195.0),
+	]
+	for hp: Vector3 in hydrant_pts:
+		var pr: BreakableProp = BreakablePropScript.new()
+		pr.configure_prop("fire_hydrant")
+		pr.collision_layer = 16
+		pr.position = hp
+		root.add_child(pr)
+		var b_cyl := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.bottom_radius = 0.17
+		cm.top_radius = 0.15
+		cm.height = 0.82
+		b_cyl.mesh = cm
+		b_cyl.position = Vector3(0.0, 0.41, 0.0)
+		b_cyl.material_override = hydrant_red
+		pr.add_child(b_cyl)
+		var cap_m := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.16
+		sp.height = 0.24
+		cap_m.mesh = sp
+		cap_m.position = Vector3(0.0, 0.84, 0.0)
+		cap_m.material_override = hydrant_cap
+		pr.add_child(cap_m)
+		var nozzle := MeshInstance3D.new()
+		var ncm := CylinderMesh.new()
+		ncm.bottom_radius = 0.06
+		ncm.top_radius = 0.06
+		ncm.height = 0.44
+		nozzle.mesh = ncm
+		nozzle.position = Vector3(0.0, 0.62, 0.0)
+		nozzle.rotation_degrees.z = 90.0
+		nozzle.material_override = hydrant_cap
+		pr.add_child(nozzle)
+		var cs := CollisionShape3D.new()
+		var csh := CylinderShape3D.new()
+		csh.radius = 0.22
+		csh.height = 0.90
+		cs.shape = csh
+		cs.position = Vector3(0.0, 0.45, 0.0)
+		pr.add_child(cs)
+		_set_visibility_range_recursive(pr, 95.0)
+
+	var meter_pts: Array[Vector3] = [
+		Vector3(269.4, 0.0, 218.0), Vector3(269.4, 0.0, 198.0), Vector3(269.4, 0.0, 152.0),
+		Vector3(269.4, 0.0, 118.0), Vector3(269.4, 0.0, 62.0), Vector3(269.4, 0.0, -24.0),
+		Vector3(269.4, 0.0, -112.0), Vector3(269.4, 0.0, -158.0), Vector3(-269.4, 0.0, -172.0),
+		Vector3(-269.4, 0.0, 68.0), Vector3(-269.4, 0.0, 168.0),
+	]
+	for mp: Vector3 in meter_pts:
+		var mpr: BreakableProp = BreakablePropScript.new()
+		mpr.configure_prop("parking_meter")
+		mpr.collision_layer = 16
+		mpr.position = mp
+		root.add_child(mpr)
+		var pole := MeshInstance3D.new()
+		var pcm := CylinderMesh.new()
+		pcm.bottom_radius = 0.045
+		pcm.top_radius = 0.045
+		pcm.height = 1.18
+		pole.mesh = pcm
+		pole.position = Vector3(0.0, 0.59, 0.0)
+		pole.material_override = meter_steel
+		mpr.add_child(pole)
+		var head := MeshInstance3D.new()
+		var hbm := BoxMesh.new()
+		hbm.size = Vector3(0.18, 0.30, 0.14)
+		head.mesh = hbm
+		head.position = Vector3(0.0, 1.24, 0.0)
+		head.material_override = meter_head
+		mpr.add_child(head)
+		var cs_m := CollisionShape3D.new()
+		var csh_m := CylinderShape3D.new()
+		csh_m.radius = 0.15
+		csh_m.height = 1.35
+		cs_m.shape = csh_m
+		cs_m.position = Vector3(0.0, 0.68, 0.0)
+		mpr.add_child(cs_m)
+		_set_visibility_range_recursive(mpr, 85.0)
+
+	var barrel_pts: Array[Vector3] = [
+		Vector3(-186.0, 0.0, 342.0), Vector3(-184.6, 0.0, 343.2), Vector3(-218.0, 0.0, 368.0),
+		Vector3(-322.0, 0.0, 185.0), Vector3(-320.8, 0.0, 186.4), Vector3(-318.0, 0.0, -32.0),
+		Vector3(-452.0, 0.0, 622.0), Vector3(-450.5, 0.0, 623.0), Vector3(244.0, 0.0, 168.0),
+	]
+	for bp: Vector3 in barrel_pts:
+		var bpr: BreakableProp = BreakablePropScript.new()
+		bpr.configure_prop("explosive_barrel")
+		bpr.collision_layer = 16
+		bpr.position = bp
+		root.add_child(bpr)
+		var drum := MeshInstance3D.new()
+		var dcm := CylinderMesh.new()
+		dcm.bottom_radius = 0.34
+		dcm.top_radius = 0.34
+		dcm.height = 1.05
+		drum.mesh = dcm
+		drum.position = Vector3(0.0, 0.525, 0.0)
+		drum.material_override = barrel_red
+		bpr.add_child(drum)
+		var stripe := MeshInstance3D.new()
+		var scm := CylinderMesh.new()
+		scm.bottom_radius = 0.352
+		scm.top_radius = 0.352
+		scm.height = 0.18
+		stripe.mesh = scm
+		stripe.position = Vector3(0.0, 0.525, 0.0)
+		stripe.material_override = barrel_band
+		bpr.add_child(stripe)
+		var cs_b := CollisionShape3D.new()
+		var csh_b := CylinderShape3D.new()
+		csh_b.radius = 0.36
+		csh_b.height = 1.08
+		cs_b.shape = csh_b
+		cs_b.position = Vector3(0.0, 0.54, 0.0)
+		bpr.add_child(cs_b)
+		_set_visibility_range_recursive(bpr, 105.0)
 
 
 func _build_glow_pad(parent: Node3D, pos: Vector3, radius: float, col: Color) -> void:

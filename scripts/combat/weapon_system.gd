@@ -1,177 +1,8 @@
 extends RefCounted
 class_name WeaponSystem
-## 《侠盗猎车手：罪恶都市 (1986)》全套经典武器库（近战格斗、柯尔特 .45、英格拉姆 Mac-10、M4 突击步枪、SPAS-12 战斗霰弹枪、RPG-7 火箭筒）与专业级弹道/枪口焰/抛壳/分材质着弹特效系统
+## 《侠盗猎车手：罪恶都市 (1986)》全套 10 槽位 33 款经典武器库与专业级弹道/枪口焰/投掷物/火焰喷射/水炮特效系统
 
-const WEAPONS: Array[Dictionary] = [
-	{
-		"id": "fists",
-		"name": "汤米铁拳格斗",
-		"short": "拳头",
-		"category": "melee",
-		"slot": 1,
-		"damage": 40.0,
-		"range": 2.95,
-		"fire_rate": 0.30,
-		"pellets": 1,
-		"spread": 0.0,
-		"clip_size": 0,
-		"reserve_max": 0,
-		"reload_time": 0.0,
-		"auto": false,
-		"drive_by": false,
-		"swim_fire": false,
-		"recoil_pitch": 0.0,
-		"recoil_yaw": 0.0,
-		"sfx": "melee"
-	},
-	{
-		"id": "pistol",
-		"name": "Colt .45 经典手枪",
-		"short": "Colt.45",
-		"category": "sidearm",
-		"slot": 2,
-		"damage": 38.0,
-		"range": 98.0,
-		"fire_rate": 0.21,
-		"pellets": 1,
-		"spread": 0.011,
-		"clip_size": 17,
-		"reserve_max": 170,
-		"reload_time": 1.05,
-		"auto": false,
-		"drive_by": true,
-		"swim_fire": true,
-		"recoil_pitch": 0.018,
-		"recoil_yaw": 0.006,
-		"sfx": "pistol"
-	},
-	{
-		"id": "smg",
-		"name": "Ingram Mac-10 冲锋枪",
-		"short": "Mac-10",
-		"category": "sidearm",
-		"slot": 2,
-		"damage": 24.0,
-		"range": 88.0,
-		"fire_rate": 0.080,
-		"pellets": 1,
-		"spread": 0.026,
-		"clip_size": 30,
-		"reserve_max": 300,
-		"reload_time": 1.25,
-		"auto": true,
-		"drive_by": true,
-		"swim_fire": true,
-		"recoil_pitch": 0.011,
-		"recoil_yaw": 0.009,
-		"sfx": "smg"
-	},
-	{
-		"id": "carbine",
-		"name": "M4 突击步枪",
-		"short": "M4 步枪",
-		"category": "long_gun",
-		"slot": 3,
-		"damage": 35.0,
-		"range": 145.0,
-		"fire_rate": 0.092,
-		"pellets": 1,
-		"spread": 0.012,
-		"clip_size": 30,
-		"reserve_max": 240,
-		"reload_time": 1.40,
-		"auto": true,
-		"drive_by": false,
-		"swim_fire": false,
-		"recoil_pitch": 0.013,
-		"recoil_yaw": 0.006,
-		"sfx": "smg"
-	},
-	{
-		"id": "shotgun",
-		"name": "SPAS-12 战斗霰弹枪",
-		"short": "SPAS-12",
-		"category": "long_gun",
-		"slot": 3,
-		"damage": 26.0,
-		"range": 48.0,
-		"fire_rate": 0.58,
-		"pellets": 8,
-		"spread": 0.064,
-		"clip_size": 7,
-		"reserve_max": 64,
-		"reload_time": 1.55,
-		"auto": false,
-		"drive_by": false,
-		"swim_fire": false,
-		"recoil_pitch": 0.044,
-		"recoil_yaw": 0.014,
-		"sfx": "shotgun"
-	},
-	{
-		"id": "rpg",
-		"name": "RPG-7 反坦克火箭筒",
-		"short": "RPG-7",
-		"category": "long_gun",
-		"slot": 3,
-		"damage": 300.0,
-		"range": 170.0,
-		"fire_rate": 1.30,
-		"pellets": 1,
-		"spread": 0.004,
-		"clip_size": 1,
-		"reserve_max": 10,
-		"reload_time": 1.75,
-		"auto": false,
-		"drive_by": false,
-		"swim_fire": false,
-		"recoil_pitch": 0.052,
-		"recoil_yaw": 0.008,
-		"sfx": "rocket"
-	},
-	{
-		"id": "katana",
-		"name": "1986 东洋武士刀 (Katana)",
-		"short": "武士刀",
-		"category": "melee",
-		"slot": 1,
-		"damage": 88.0,
-		"range": 3.45,
-		"fire_rate": 0.36,
-		"pellets": 1,
-		"spread": 0.0,
-		"clip_size": 0,
-		"reserve_max": 0,
-		"reload_time": 0.0,
-		"auto": false,
-		"drive_by": false,
-		"swim_fire": false,
-		"recoil_pitch": 0.0,
-		"recoil_yaw": 0.0,
-		"sfx": "katana"
-	},
-	{
-		"id": "minigun",
-		"name": "M134 六管加特林机枪 (Minigun)",
-		"short": "加特林",
-		"category": "long_gun",
-		"slot": 3,
-		"damage": 28.0,
-		"range": 150.0,
-		"fire_rate": 0.055,
-		"pellets": 1,
-		"spread": 0.024,
-		"clip_size": 200,
-		"reserve_max": 800,
-		"reload_time": 2.20,
-		"auto": true,
-		"drive_by": false,
-		"swim_fire": false,
-		"recoil_pitch": 0.007,
-		"recoil_yaw": 0.008,
-		"sfx": "minigun"
-	}
-	]
+const WEAPONS: Array[Dictionary] = WeaponCatalog.WEAPONS
 
 static var _decal_queue: Array = []
 static var _soft_puff_tex: ImageTexture = null
@@ -262,14 +93,11 @@ static func _spawn_soft_billboard_puff(
 
 
 static func find_index(weapon_id: String) -> int:
-	for i: int in range(WEAPONS.size()):
-		if String(WEAPONS[i]["id"]) == weapon_id:
-			return i
-	return 0
+	return WeaponCatalog.find_index(weapon_id)
 
 
 static func get_by_id(weapon_id: String) -> Dictionary:
-	return WEAPONS[find_index(weapon_id)]
+	return WeaponCatalog.get_by_id(weapon_id)
 
 
 static func spawn_muzzle_flash(world_root: Node, muzzle_pos: Vector3, shot_dir: Vector3, weapon_id: String = "pistol") -> void:
@@ -280,12 +108,18 @@ static func spawn_muzzle_flash(world_root: Node, muzzle_pos: Vector3, shot_dir: 
 	match weapon_id:
 		"pistol":
 			scale_f = 0.78
-		"smg":
-			scale_f = 0.85
-		"carbine":
-			scale_f = 1.08
-		"shotgun":
+		"python":
+			scale_f = 1.28
+		"smg", "tec9", "uzi", "mp5":
+			scale_f = 0.88
+		"carbine", "ruger":
+			scale_f = 1.12
+		"m60", "minigun":
+			scale_f = 1.38
+		"shotgun", "chromegun", "stubby":
 			scale_f = 1.65
+		"sniper", "laserscope":
+			scale_f = 1.32
 		"rpg":
 			scale_f = 1.85
 
@@ -781,7 +615,8 @@ static func spawn_explosion(world_root: Node3D, center: Vector3, radius: float =
 				if not space_e.intersect_ray(bq).is_empty():
 					continue
 			var falloff: float = clampf(1.0 - (d / radius) * 0.82, 0.18, 1.0)
-			node.apply_damage(max_damage * falloff, center, attacker)
+			var blast_dmg: float = max_damage * (4.2 if node is VehicleActor else 1.0) * falloff
+			node.apply_damage(blast_dmg, center, attacker)
 
 	if attacker == GameState.player or (attacker != null and attacker.is_in_group("player_allies")):
 		if GameState.has_method("evaluate_crime"):
@@ -890,3 +725,324 @@ class RocketMover extends Node:
 			parent_3d.queue_free()
 			return
 		parent_3d.global_position = to_p
+
+
+
+static func spawn_thrown_projectile(world_root: Node3D, start_pos: Vector3, throw_dir: Vector3, kind: String, shooter: Node = null) -> void:
+	if world_root == null:
+		return
+	var holder := Node3D.new()
+	world_root.add_child(holder)
+	holder.global_position = start_pos
+
+	var mi := MeshInstance3D.new()
+	var mat := StandardMaterial3D.new()
+	match kind:
+		"molotov":
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.045
+			cyl.bottom_radius = 0.065
+			cyl.height = 0.24
+			mi.mesh = cyl
+			mat.albedo_color = Color(0.58, 0.32, 0.14)
+			mat.emission_enabled = true
+			mat.emission = Color(1.0, 0.54, 0.14)
+			mat.emission_energy_multiplier = 2.4
+		"teargas":
+			var cyl2 := CylinderMesh.new()
+			cyl2.top_radius = 0.055
+			cyl2.bottom_radius = 0.055
+			cyl2.height = 0.20
+			mi.mesh = cyl2
+			mat.albedo_color = Color(0.38, 0.44, 0.36)
+			mat.metallic = 0.45
+			mat.roughness = 0.40
+		_:
+			var sph := SphereMesh.new()
+			sph.radius = 0.075
+			sph.height = 0.15
+			mi.mesh = sph
+			mat.albedo_color = Color(0.22, 0.30, 0.20)
+			mat.metallic = 0.35
+			mat.roughness = 0.50
+	mi.material_override = mat
+	holder.add_child(mi)
+
+	var mover := ThrownMover.new()
+	mover.kind = kind
+	mover.shooter = shooter
+	mover.world_root = world_root
+	var dir_n: Vector3 = throw_dir.normalized() if throw_dir.length() > 0.01 else Vector3.FORWARD
+	mover.velocity = dir_n * 19.5 + Vector3(0.0, 5.8, 0.0)
+	mover.fuse = 2.15 if kind == "grenade" else (1.35 if kind == "teargas" else 4.0)
+	holder.add_child(mover)
+
+
+static func spawn_fire_patch(world_root: Node3D, center: Vector3, duration: float = 6.5, radius: float = 3.2, shooter: Node = null) -> void:
+	if world_root == null:
+		return
+	var fire_node := FirePatchNode.new()
+	fire_node.add_to_group("active_fires")
+	fire_node.world_root = world_root
+	fire_node.shooter = shooter
+	fire_node.radius = radius
+	fire_node.life = duration
+	world_root.add_child(fire_node)
+	fire_node.global_position = Vector3(center.x, maxf(0.05, center.y), center.z)
+
+
+static func spawn_teargas_cloud(world_root: Node3D, center: Vector3, duration: float = 7.0, radius: float = 5.2, shooter: Node = null) -> void:
+	if world_root == null:
+		return
+	var gas_node := TearGasNode.new()
+	gas_node.world_root = world_root
+	gas_node.shooter = shooter
+	gas_node.radius = radius
+	gas_node.life = duration
+	world_root.add_child(gas_node)
+	gas_node.global_position = Vector3(center.x, maxf(0.15, center.y), center.z)
+
+
+static func spawn_flame_stream(world_root: Node3D, start_pos: Vector3, dir: Vector3, shooter: Node = null) -> void:
+	if world_root == null:
+		return
+	var dir_n: Vector3 = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	var dist: float = 10.5
+	var end_p: Vector3 = start_pos + dir_n * dist
+	for i: int in range(3):
+		var frac: float = 0.25 + float(i) * 0.30
+		var p0: Vector3 = start_pos + dir_n * (0.45 + float(i) * 0.4)
+		var p1: Vector3 = start_pos + dir_n * (dist * frac) + Vector3(randf_range(-0.6, 0.6), randf_range(-0.2, 0.55), randf_range(-0.6, 0.6))
+		_spawn_soft_billboard_puff(
+			world_root,
+			p0,
+			p1,
+			0.35 + float(i) * 0.16,
+			1.25 + float(i) * 0.45,
+			Color(1.0, 0.72 - float(i) * 0.14, 0.16, 0.88),
+			Color(0.95, 0.24, 0.04, 0.0),
+			0.26 + float(i) * 0.06
+		)
+	var space: PhysicsDirectSpaceState3D = world_root.get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(start_pos, end_p, 1 | 2 | 4 | 8 | 16)
+	if shooter is CollisionObject3D:
+		q.exclude = [(shooter as CollisionObject3D).get_rid()]
+	var hit: Dictionary = space.intersect_ray(q)
+	var impact_p: Vector3 = hit.get("position", end_p)
+	if not hit.is_empty():
+		var col: Object = hit.get("collider")
+		if col != null and col.has_method("apply_damage"):
+			col.call("apply_damage", 24.0, impact_p, shooter)
+		if randf() < 0.24:
+			spawn_fire_patch(world_root, Vector3(impact_p.x, 0.08, impact_p.z), 4.5, 2.2, shooter)
+	var tree: SceneTree = world_root.get_tree()
+	if tree != null:
+		for n: Node in tree.get_nodes_in_group("damageable"):
+			if n == shooter or not (n is Node3D) or not is_instance_valid(n):
+				continue
+			var diff: Vector3 = (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0) - start_pos
+			if diff.length() <= dist and diff.normalized().dot(dir_n) > 0.84:
+				n.call("apply_damage", 16.0, (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0), shooter)
+
+
+static func spawn_water_jet(world_root: Node3D, start_pos: Vector3, dir: Vector3, shooter: Node = null) -> void:
+	if world_root == null:
+		return
+	var dir_n: Vector3 = dir.normalized() if dir.length() > 0.01 else Vector3.FORWARD
+	var reach: float = 24.0
+	for i: int in range(3):
+		var frac: float = 0.30 + float(i) * 0.32
+		var p0: Vector3 = start_pos + dir_n * (0.6 + float(i) * 0.5)
+		var p1: Vector3 = start_pos + dir_n * (reach * frac) + Vector3(randf_range(-0.5, 0.5), -0.45 * frac, randf_range(-0.5, 0.5))
+		_spawn_soft_billboard_puff(
+			world_root,
+			p0,
+			p1,
+			0.28 + float(i) * 0.14,
+			1.05 + float(i) * 0.42,
+			Color(0.84, 0.96, 1.0, 0.72),
+			Color(0.70, 0.92, 1.0, 0.0),
+			0.32 + float(i) * 0.06
+		)
+	var tree: SceneTree = world_root.get_tree()
+	if tree == null:
+		return
+	for f_node: Node in tree.get_nodes_in_group("active_fires"):
+		if f_node is Node3D and is_instance_valid(f_node):
+			var diff_f: Vector3 = (f_node as Node3D).global_position - start_pos
+			if diff_f.length() <= reach + 3.0 and diff_f.normalized().dot(dir_n) > 0.72:
+				if f_node.has_method("extinguish"):
+					f_node.call("extinguish", 1.8)
+	for v_node: Node in tree.get_nodes_in_group("vehicles"):
+		if v_node == shooter or not (v_node is Node3D) or not is_instance_valid(v_node):
+			continue
+		var diff_v: Vector3 = (v_node as Node3D).global_position - start_pos
+		if diff_v.length() <= reach + 2.5 and diff_v.normalized().dot(dir_n) > 0.74:
+			if v_node.has_method("extinguish_fire"):
+				v_node.call("extinguish_fire", 1.0)
+	for npc: Node in tree.get_nodes_in_group("npcs"):
+		if npc is Node3D and is_instance_valid(npc):
+			var diff_n: Vector3 = (npc as Node3D).global_position + Vector3(0.0, 0.9, 0.0) - start_pos
+			if diff_n.length() <= reach and diff_n.normalized().dot(dir_n) > 0.80:
+				if npc.has_method("apply_damage"):
+					npc.call("apply_damage", 6.0, (npc as Node3D).global_position + Vector3(0.0, 0.9, 0.0), shooter)
+
+
+class ThrownMover extends Node:
+	var kind: String = "grenade"
+	var velocity: Vector3 = Vector3.ZERO
+	var shooter: Node = null
+	var world_root: Node3D = null
+	var fuse: float = 2.0
+
+	func _physics_process(delta: float) -> void:
+		var p3: Node3D = get_parent() as Node3D
+		if p3 == null or world_root == null:
+			queue_free()
+			return
+		fuse -= delta
+		velocity.y -= 17.5 * delta
+		var from_p: Vector3 = p3.global_position
+		var to_p: Vector3 = from_p + velocity * delta
+		var space: PhysicsDirectSpaceState3D = world_root.get_world_3d().direct_space_state
+		var q := PhysicsRayQueryParameters3D.create(from_p, to_p, 1 | 4 | 8 | 16)
+		if shooter is CollisionObject3D:
+			q.exclude = [(shooter as CollisionObject3D).get_rid()]
+		var hit: Dictionary = space.intersect_ray(q)
+		if not hit.is_empty():
+			var hp_pt: Vector3 = hit["position"]
+			var hn: Vector3 = hit.get("normal", Vector3.UP)
+			if kind == "molotov":
+				_detonate(hp_pt + Vector3(0.0, 0.12, 0.0))
+				p3.queue_free()
+				return
+			p3.global_position = hp_pt + hn * 0.08
+			velocity = velocity.bounce(hn) * 0.44
+			if velocity.length() < 1.2:
+				velocity = Vector3.ZERO
+		else:
+			p3.global_position = to_p
+		p3.rotation += Vector3(6.5, 4.2, 5.1) * delta
+		if p3.global_position.y <= 0.06:
+			p3.global_position.y = 0.06
+			if kind == "molotov":
+				_detonate(p3.global_position)
+				p3.queue_free()
+				return
+			velocity.y = absf(velocity.y) * 0.42
+			velocity.x *= 0.62
+			velocity.z *= 0.62
+		if fuse <= 0.0:
+			_detonate(p3.global_position)
+			p3.queue_free()
+
+	func _detonate(pos: Vector3) -> void:
+		match kind:
+			"molotov":
+				AudioManager.play_sfx("explosion", -5.5, 1.35)
+				WeaponSystem.spawn_explosion(world_root, pos + Vector3(0.0, 0.25, 0.0), 5.5, 85.0, shooter)
+				for i: int in range(3):
+					var off := Vector3(cos(float(i) * TAU / 3.0) * 1.6, 0.0, sin(float(i) * TAU / 3.0) * 1.6)
+					WeaponSystem.spawn_fire_patch(world_root, pos + off, 7.5, 2.8, shooter)
+			"teargas":
+				AudioManager.play_sfx("explosion", -9.0, 1.65)
+				WeaponSystem.spawn_teargas_cloud(world_root, pos, 8.0, 5.5, shooter)
+			_:
+				WeaponSystem.spawn_explosion(world_root, pos + Vector3(0.0, 0.35, 0.0), 9.2, 220.0, shooter)
+
+
+class FirePatchNode extends Node3D:
+	var world_root: Node3D = null
+	var shooter: Node = null
+	var radius: float = 3.0
+	var life: float = 6.5
+	var _fx_cd: float = 0.0
+	var _dmg_cd: float = 0.0
+	var _light: OmniLight3D = null
+
+	func _ready() -> void:
+		_light = OmniLight3D.new()
+		_light.light_color = Color(1.0, 0.48, 0.14)
+		_light.light_energy = 2.4
+		_light.omni_range = radius * 3.2
+		_light.position = Vector3(0.0, 0.65, 0.0)
+		add_child(_light)
+
+	func extinguish(amount: float) -> void:
+		life -= amount
+		if life <= 0.0:
+			queue_free()
+
+	func _process(delta: float) -> void:
+		life -= delta
+		if life <= 0.0:
+			queue_free()
+			return
+		if _light != null:
+			_light.light_energy = clampf(life * 0.5, 0.4, 2.5) * (0.82 + 0.28 * sin(Time.get_ticks_msec() * 0.018))
+		_fx_cd -= delta
+		if _fx_cd <= 0.0 and world_root != null:
+			_fx_cd = 0.14
+			var a: float = randf() * TAU
+			var r: float = randf() * radius * 0.72
+			var p0: Vector3 = global_position + Vector3(cos(a) * r, 0.08, sin(a) * r)
+			WeaponSystem._spawn_soft_billboard_puff(
+				world_root,
+				p0,
+				p0 + Vector3(randf_range(-0.3, 0.3), randf_range(1.1, 2.2), randf_range(-0.3, 0.3)),
+				0.55,
+				1.35,
+				Color(1.0, 0.56, 0.12, 0.86),
+				Color(0.18, 0.14, 0.12, 0.0),
+				0.48
+			)
+		_dmg_cd -= delta
+		if _dmg_cd <= 0.0:
+			_dmg_cd = 0.38
+			var tree: SceneTree = get_tree()
+			if tree != null:
+				for n: Node in tree.get_nodes_in_group("damageable"):
+					if n is Node3D and is_instance_valid(n):
+						if (n as Node3D).global_position.distance_to(global_position) <= radius:
+							var fire_tick_dmg: float = 38.0 if n is VehicleActor else 12.0
+							n.call("apply_damage", fire_tick_dmg, global_position + Vector3(0.0, 0.6, 0.0), shooter)
+
+
+class TearGasNode extends Node3D:
+	var world_root: Node3D = null
+	var shooter: Node = null
+	var radius: float = 5.2
+	var life: float = 7.5
+	var _fx_cd: float = 0.0
+	var _dmg_cd: float = 0.0
+
+	func _process(delta: float) -> void:
+		life -= delta
+		if life <= 0.0:
+			queue_free()
+			return
+		_fx_cd -= delta
+		if _fx_cd <= 0.0 and world_root != null:
+			_fx_cd = 0.18
+			var a: float = randf() * TAU
+			var r: float = randf() * radius * 0.65
+			var p0: Vector3 = global_position + Vector3(cos(a) * r, 0.15, sin(a) * r)
+			WeaponSystem._spawn_soft_billboard_puff(
+				world_root,
+				p0,
+				p0 + Vector3(randf_range(-0.7, 0.7), randf_range(0.8, 1.8), randf_range(-0.7, 0.7)),
+				1.05,
+				2.85,
+				Color(0.68, 0.86, 0.62, 0.58),
+				Color(0.76, 0.88, 0.72, 0.0),
+				0.92
+			)
+		_dmg_cd -= delta
+		if _dmg_cd <= 0.0:
+			_dmg_cd = 0.45
+			var tree: SceneTree = get_tree()
+			if tree != null:
+				for n: Node in tree.get_nodes_in_group("npcs"):
+					if n is Node3D and is_instance_valid(n):
+						if (n as Node3D).global_position.distance_to(global_position) <= radius:
+							n.call("apply_damage", 9.0, global_position + Vector3(0.0, 0.9, 0.0), shooter)

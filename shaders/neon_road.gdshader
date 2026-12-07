@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode depth_draw_opaque, cull_back, specular_schlick_ggx;
-// GTA 6 真实迈阿密实拍 PBR 风化沥青路面 + 轮胎碾压抛光辙印 + 热熔标线 + 积水水洼 SSR 倒影与雨滴涟漪
+// 1986 罪恶都市迈阿密实拍 PBR 风化沥青路面 + 轮胎碾压抛光辙印 + 热熔标线 + 积水水洼 SSR 倒影与雨滴涟漪
 
 uniform vec3 asphalt_base : source_color = vec3(0.22, 0.225, 0.242);
 uniform vec3 asphalt_worn : source_color = vec3(0.29, 0.295, 0.312);

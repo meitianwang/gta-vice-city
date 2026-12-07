@@ -6,9 +6,15 @@ class_name CharacterVisuals
 const TOMMY_OUTFITS: Array[Dictionary] = [
 	{"name": "街头夏威夷花衬衫 (Street)", "shirt": Color(0.08, 0.72, 0.86), "jacket": Color(0.08, 0.72, 0.86), "pants": Color(0.18, 0.30, 0.50), "shoe": Color(0.95, 0.95, 0.96), "accent": Color(1.0, 0.34, 0.74), "has_jacket": false, "hawaiian": true},
 	{"name": "蓝紫休闲西装 (Soirée)", "shirt": Color(0.46, 0.42, 0.82), "jacket": Color(0.44, 0.48, 0.86), "pants": Color(0.42, 0.46, 0.80), "shoe": Color(0.16, 0.14, 0.14), "accent": Color(0.98, 0.88, 0.76), "has_jacket": true, "hawaiian": false},
+	{"name": "五金工装连体服 (Coveralls)", "shirt": Color(0.24, 0.38, 0.54), "jacket": Color(0.22, 0.34, 0.48), "pants": Color(0.22, 0.34, 0.48), "shoe": Color(0.26, 0.18, 0.12), "accent": Color(0.96, 0.72, 0.18), "has_jacket": false, "hawaiian": false},
 	{"name": "绿叶高尔夫装 (Country Club)", "shirt": Color(0.94, 0.88, 0.64), "jacket": Color(0.16, 0.62, 0.44), "pants": Color(0.84, 0.78, 0.64), "shoe": Color(0.96, 0.96, 0.96), "accent": Color(0.98, 0.42, 0.28), "has_jacket": true, "hawaiian": false},
-	{"name": "马里布迪斯科装 (Mr. Vercetti)", "shirt": Color(0.14, 0.16, 0.22), "jacket": Color(0.10, 0.56, 0.66), "pants": Color(0.12, 0.14, 0.18), "shoe": Color(0.12, 0.12, 0.14), "accent": Color(1.0, 0.28, 0.74), "has_jacket": true, "hawaiian": false},
-	{"name": "VCPD 罪恶警服 (Cop Uniform)", "shirt": Color(0.68, 0.60, 0.44), "jacket": Color(0.68, 0.60, 0.44), "pants": Color(0.24, 0.22, 0.18), "shoe": Color(0.10, 0.10, 0.12), "accent": Color(0.96, 0.78, 0.22), "has_jacket": false, "hawaiian": false, "is_cop": true}
+	{"name": "小哈瓦那古巴衫 (Havana)", "shirt": Color(0.96, 0.94, 0.90), "jacket": Color(0.92, 0.90, 0.86), "pants": Color(0.20, 0.22, 0.26), "shoe": Color(0.18, 0.16, 0.16), "accent": Color(0.92, 0.16, 0.18), "has_jacket": false, "hawaiian": false},
+	{"name": "VCPD 罪恶警服 (Cop Uniform)", "shirt": Color(0.68, 0.60, 0.44), "jacket": Color(0.68, 0.60, 0.44), "pants": Color(0.24, 0.22, 0.18), "shoe": Color(0.10, 0.10, 0.12), "accent": Color(0.96, 0.78, 0.22), "has_jacket": false, "hawaiian": false, "is_cop": true},
+	{"name": "马里布迪斯科西装 (Mr. Vercetti)", "shirt": Color(0.14, 0.16, 0.22), "jacket": Color(0.10, 0.56, 0.66), "pants": Color(0.12, 0.14, 0.18), "shoe": Color(0.12, 0.12, 0.14), "accent": Color(1.0, 0.28, 0.74), "has_jacket": true, "hawaiian": false},
+	{"name": "街头黑红运动服 (Tracksuit)", "shirt": Color(0.14, 0.14, 0.16), "jacket": Color(0.16, 0.16, 0.18), "pants": Color(0.14, 0.14, 0.16), "shoe": Color(0.95, 0.95, 0.96), "accent": Color(0.92, 0.18, 0.24), "has_jacket": true, "hawaiian": false},
+	{"name": "银行劫案战术服 (The Job)", "shirt": Color(0.24, 0.30, 0.22), "jacket": Color(0.22, 0.28, 0.20), "pants": Color(0.20, 0.24, 0.18), "shoe": Color(0.12, 0.12, 0.14), "accent": Color(0.92, 0.92, 0.94), "has_jacket": true, "hawaiian": false},
+	{"name": "迈阿密休闲皮夹克 (Casual)", "shirt": Color(0.92, 0.92, 0.94), "jacket": Color(0.16, 0.14, 0.16), "pants": Color(0.18, 0.24, 0.38), "shoe": Color(0.14, 0.12, 0.12), "accent": Color(0.98, 0.68, 0.22), "has_jacket": true, "hawaiian": false},
+	{"name": "罪恶传奇纪念衫 (Frankie)", "shirt": Color(0.94, 0.94, 0.96), "jacket": Color(0.94, 0.94, 0.96), "pants": Color(0.18, 0.28, 0.46), "shoe": Color(0.96, 0.96, 0.96), "accent": Color(1.0, 0.22, 0.68), "has_jacket": false, "hawaiian": false},
 ]
 
 const LANCE_OUTFITS: Array[Dictionary] = [
@@ -21,8 +27,30 @@ static var _tommy_body_tex: Texture2D = null
 static var _tommy_jeans_tex: Texture2D = null
 static var _lance_head_tex: Texture2D = null
 static var _lance_body_tex: Texture2D = null
+static var _char_shadow_mat: StandardMaterial3D = null
 
 var _character_identity: String = ""
+var _contact_shadow_mi: MeshInstance3D = null
+
+
+static func _get_char_shadow_mat() -> StandardMaterial3D:
+	if _char_shadow_mat != null:
+		return _char_shadow_mat
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for py: int in range(64):
+		var dy: float = (float(py) - 31.5) / 31.5
+		for px: int in range(64):
+			var dx: float = (float(px) - 31.5) / 31.5
+			var r2: float = dx * dx + dy * dy
+			var a: float = clampf(pow(maxf(0.0, 1.0 - r2), 2.1) * 0.56, 0.0, 0.56)
+			img.set_pixel(px, py, Color(0.0, 0.0, 0.0, a))
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_texture = ImageTexture.create_from_image(img)
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_char_shadow_mat = m
+	return m
 var _minigun_barrels: Node3D = null
 var _minigun_spin_speed: float = 0.0
 
@@ -30,6 +58,78 @@ const CHAR_GLB_FEMALE: String = "res://assets/models/characters/lucia.glb"
 const CHAR_GLB_FEMALE_CASUAL: String = "res://assets/models/characters/lucia_casual.glb"
 const CHAR_GLB_MALE: String = "res://assets/models/characters/jason_casual.glb"
 const CHAR_GLB_WOMAN_HD: String = "res://assets/models/characters/jason_hd.glb"
+const VC_CHAR_DIR: String = "res://assets/vc/characters/"
+const VC_WEAPON_DIR: String = "res://assets/vc/weapons/"
+
+const VC_TOMMY_OUTFIT_FILES: Array[String] = [
+	"tommy.glb", "tommy_soiree.glb", "tommy_coveralls.glb", "tommy_golf.glb",
+	"tommy_havana.glb", "tommy_cop.glb", "tommy_vercetti.glb", "tommy_track.glb",
+	"tommy_bank.glb", "tommy.glb", "tommy_frankie.glb"
+]
+
+const VC_BONE_ALIASES: Dictionary = {
+	"Hips": "Pelvis",
+	"Spine": "Spine",
+	"Spine1": "Spine1",
+	"Spine2": "Spine1",
+	"Neck": "Neck",
+	"Head": "Head",
+	"LeftShoulder": "Bip01_L_Clavicle",
+	"LeftArm": "L_UpperArm",
+	"LeftForeArm": "L_Forearm",
+	"LeftHand": "L_Hand",
+	"RightShoulder": "Bip01_R_Clavicle",
+	"RightArm": "R_UpperArm",
+	"RightForeArm": "R_Forearm",
+	"RightHand": "R_Hand",
+	"LeftUpLeg": "L_Thigh",
+	"LeftLeg": "L_Calf",
+	"LeftFoot": "L_Foot",
+	"RightUpLeg": "R_Thigh",
+	"RightLeg": "R_Calf",
+	"RightFoot": "R_Foot",
+}
+
+const VC_WEAPON_FILE_MAP: Dictionary = {
+	"pistol": "pistol.glb",
+	"python": "python.glb",
+	"shotgun": "chrome_shotgun.glb",
+	"chrome_shotgun": "chrome_shotgun.glb",
+	"spas12": "spas12.glb",
+	"stubby": "stubby_shotgun.glb",
+	"stubby_shotgun": "stubby_shotgun.glb",
+	"tec9": "tec9.glb",
+	"uzi": "uzi.glb",
+	"smg": "ingram.glb",
+	"ingram": "ingram.glb",
+	"mp5": "mp5.glb",
+	"carbine": "carbine.glb",
+	"m4": "carbine.glb",
+	"kruger": "kruger.glb",
+	"sniper": "sniper.glb",
+	"laserscope": "laserscope.glb",
+	"rpg": "rpg.glb",
+	"flamethrower": "flamethrower.glb",
+	"m60": "m60.glb",
+	"minigun": "minigun.glb",
+	"chainsaw": "chainsaw.glb",
+	"katana": "katana.glb",
+	"machete": "machete.glb",
+	"baseball_bat": "baseball_bat.glb",
+	"golf_club": "golf_club.glb",
+	"nightstick": "nightstick.glb",
+	"knife": "knife.glb",
+	"meat_cleaver": "meat_cleaver.glb",
+	"hammer": "hammer.glb",
+	"screwdriver": "screwdriver.glb",
+	"brass_knuckles": "brass_knuckles.glb",
+	"grenade": "grenade.glb",
+	"molotov": "molotov.glb",
+	"teargas": "teargas.glb",
+}
+
+var _is_vc_rig: bool = false
+var _skel_forward_basis: Basis = Basis.IDENTITY
 
 var pelvis_root: Node3D = null
 var torso_pivot: Node3D = null
@@ -264,6 +364,14 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	_hit_flinch_local = Vector3.ZERO
 	_using_gun_ik = false
 	_right_hand_att = null
+	var csh_pm := PlaneMesh.new()
+	csh_pm.size = Vector2(0.96, 0.96)
+	_contact_shadow_mi = MeshInstance3D.new()
+	_contact_shadow_mi.mesh = csh_pm
+	_contact_shadow_mi.material_override = _get_char_shadow_mat()
+	_contact_shadow_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_contact_shadow_mi.position = Vector3(0.0, 0.025, 0.0)
+	add_child(_contact_shadow_mi)
 	_skel = null
 	_anim_player = null
 	_use_native_anim = false
@@ -313,31 +421,82 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 			shoe_tint = ol["shoe"]
 			cap_tint = ol["accent"]
 			build_scale = Vector3(0.99, 1.0, 0.99)
-		"police", "swat":
+		"police", "swat", "vice_squad", "fbi", "army":
 			glb_path = CHAR_GLB_MALE
-			target_h = 1.84 if actual_preset == "swat" else 1.82
-			is_police_like = true
+			target_h = 1.85 if (actual_preset == "swat" or actual_preset == "army") else 1.82
+			is_police_like = (actual_preset == "police" or actual_preset == "swat" or actual_preset == "army")
 			apply_tint = true
-			# 原版 1986 VCPD 标志性卡其制服 + 蓝色警裤 / SWAT 黑蓝战术服
-			top_tint = Color(0.08, 0.11, 0.17) if actual_preset == "swat" else Color(0.72, 0.64, 0.48)
-			bot_tint = Color(0.07, 0.08, 0.12) if actual_preset == "swat" else Color(0.24, 0.22, 0.18)
+			if actual_preset == "swat":
+				top_tint = Color(0.08, 0.11, 0.18)
+				bot_tint = Color(0.07, 0.08, 0.12)
+				cap_tint = Color(0.08, 0.10, 0.16)
+			elif actual_preset == "vice_squad":
+				# 1986 迈阿密风云便衣特警：白色/粉青休闲西装
+				top_tint = Color(0.95, 0.94, 0.96) if (seed_val % 2 == 0) else Color(0.28, 0.86, 0.88)
+				bot_tint = Color(0.90, 0.88, 0.92)
+				cap_tint = Color(1.0, 0.34, 0.72)
+			elif actual_preset == "fbi":
+				# 联邦探员：纯黑西装 + 墨镜
+				top_tint = Color(0.10, 0.10, 0.13)
+				bot_tint = Color(0.08, 0.08, 0.10)
+				cap_tint = Color(0.18, 0.22, 0.28)
+			elif actual_preset == "army":
+				# 巴克斯特堡陆军：橄榄绿迷彩战术服
+				top_tint = Color(0.28, 0.36, 0.20)
+				bot_tint = Color(0.24, 0.30, 0.18)
+				cap_tint = Color(0.22, 0.28, 0.16)
+			else:
+				# 原版 1986 VCPD 标志性卡其制服 + 深棕警裤
+				top_tint = Color(0.74, 0.66, 0.50)
+				bot_tint = Color(0.24, 0.22, 0.18)
+				cap_tint = Color(0.22, 0.20, 0.16)
 			shoe_tint = Color(0.07, 0.07, 0.09)
-			build_scale = Vector3(1.04 if actual_preset == "swat" else 1.01, 1.0, 1.04 if actual_preset == "swat" else 1.01)
-		"gang", "cuban", "haitian", "forelli", "vercetti":
+			build_scale = Vector3(1.05 if (actual_preset == "swat" or actual_preset == "army") else 1.01, 1.0, 1.05 if (actual_preset == "swat" or actual_preset == "army") else 1.01)
+		"gang", "cuban", "haitian", "forelli", "vercetti", "sharks", "bikers", "diaz", "golfer", "medic", "fireman":
 			glb_path = CHAR_GLB_MALE
 			target_h = 1.81
 			apply_tint = true
 			var g_idx: int = absi(seed_val) % 4
 			if actual_preset == "cuban" or (actual_preset == "gang" and g_idx == 0):
 				# 古巴帮：白背心/红头巾牛仔裤
-				top_tint = Color(0.92, 0.90, 0.86)
+				top_tint = Color(0.94, 0.92, 0.88)
 				bot_tint = Color(0.24, 0.34, 0.52)
-				cap_tint = Color(0.86, 0.16, 0.18)
+				cap_tint = Color(0.88, 0.16, 0.18)
 			elif actual_preset == "haitian" or (actual_preset == "gang" and g_idx == 1):
-				# 海地帮：浅紫/青绿街头衬衫
-				top_tint = Color(0.56, 0.42, 0.86)
-				bot_tint = Color(0.20, 0.24, 0.30)
+				# 海地帮：紫色/湖蓝街头球衣
+				top_tint = Color(0.54, 0.38, 0.88)
+				bot_tint = Color(0.18, 0.24, 0.32)
 				cap_tint = Color(0.18, 0.84, 0.78)
+			elif actual_preset == "sharks":
+				# 街头鲨鱼帮：水洗牛仔马甲 + 墨镜
+				top_tint = Color(0.32, 0.46, 0.68)
+				bot_tint = Color(0.22, 0.28, 0.36)
+				cap_tint = Color(0.88, 0.42, 0.16)
+			elif actual_preset == "bikers":
+				# 飞车党：黑色机车皮夹克 + 暗红头巾
+				top_tint = Color(0.12, 0.12, 0.14)
+				bot_tint = Color(0.18, 0.22, 0.30)
+				cap_tint = Color(0.76, 0.14, 0.16)
+			elif actual_preset == "diaz":
+				# 迪亚兹毒枭护卫：迈阿密粉白/浅蓝丝绸衬衫
+				top_tint = Color(0.98, 0.76, 0.84) if (seed_val % 2 == 0) else Color(0.62, 0.84, 0.96)
+				bot_tint = Color(0.88, 0.86, 0.84)
+				cap_tint = Color(0.95, 0.72, 0.22)
+			elif actual_preset == "golfer":
+				# 叶林高尔夫球手：浅黄/果绿 Polo 衫 + 白色高尔夫短裤
+				top_tint = Color(0.95, 0.88, 0.42) if (seed_val % 2 == 0) else Color(0.46, 0.88, 0.64)
+				bot_tint = Color(0.94, 0.94, 0.92)
+				cap_tint = Color(0.96, 0.96, 0.96)
+			elif actual_preset == "medic":
+				# 急救医生：纯白急救制服 + 蓝裤
+				top_tint = Color(0.96, 0.97, 0.99)
+				bot_tint = Color(0.18, 0.34, 0.58)
+				cap_tint = Color(0.94, 0.16, 0.18)
+			elif actual_preset == "fireman":
+				# 消防员：深褐/反光黄防火服
+				top_tint = Color(0.24, 0.18, 0.12)
+				bot_tint = Color(0.22, 0.16, 0.12)
+				cap_tint = Color(0.98, 0.82, 0.14)
 			elif actual_preset == "forelli" or (actual_preset == "gang" and g_idx == 2):
 				# 弗雷利家族杀手：1986 暗紫/黑西装
 				top_tint = Color(0.24, 0.18, 0.32)
@@ -403,18 +562,39 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	head_node.position = Vector3(0.0, 0.68, 0.0)
 	torso_pivot.add_child(head_node)
 
-	_model_holder = AssetLibrary.instantiate_by_height(glb_path, target_h, 180.0)
-	if _model_holder != null:
+	var vc_char_file: String = _resolve_vc_character_file(actual_preset, outfit_idx, seed_val)
+	var vc_node: Node3D = VCAssetLoader.load_gltf_node(VC_CHAR_DIR + vc_char_file, true) if vc_char_file != "" else null
+	if vc_node != null:
+		_is_vc_rig = true
+		_skel_forward_basis = Basis(Vector3.UP, PI * 0.5)
+		_is_female_rig = vc_char_file.begins_with("civ_f")
+		_model_holder = Node3D.new()
+		_model_holder.name = "VCModelHolder"
+		var h_scale: float = clampf(target_h / 1.84, 0.90, 1.08)
+		vc_node.position = Vector3(0.0, 0.98 * h_scale, 0.0)
+		vc_node.rotation_degrees.y = 90.0
+		vc_node.scale = Vector3.ONE * h_scale
+		_model_holder.add_child(vc_node)
 		pelvis_root.add_child(_model_holder)
 		_skel = _find_skeleton(_model_holder)
 		_anim_player = _find_anim_player(_model_holder)
-		_enhance_character_materials(_model_holder, apply_tint, top_tint, bot_tint, shoe_tint, cap_tint, is_police_like, use_hawaiian, actual_preset)
 		if _skel != null:
 			_index_skeleton_bones(_skel)
-			if is_police_like:
-				_attach_police_gear(actual_preset == "swat")
-			elif actual_preset == "lance":
-				_attach_lance_shades()
+	else:
+		_is_vc_rig = false
+		_skel_forward_basis = Basis.IDENTITY
+		_model_holder = AssetLibrary.instantiate_by_height(glb_path, target_h, 180.0)
+		if _model_holder != null:
+			pelvis_root.add_child(_model_holder)
+			_skel = _find_skeleton(_model_holder)
+			_anim_player = _find_anim_player(_model_holder)
+			_enhance_character_materials(_model_holder, apply_tint, top_tint, bot_tint, shoe_tint, cap_tint, is_police_like, use_hawaiian, actual_preset)
+			if _skel != null:
+				_index_skeleton_bones(_skel)
+				if is_police_like:
+					_attach_police_gear(actual_preset == "swat")
+				elif actual_preset == "lance":
+					_attach_lance_shades()
 
 	weapon_mount = Node3D.new()
 	weapon_mount.name = "WeaponMount"
@@ -464,6 +644,53 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	_refresh_holster_and_sling_visibility()
 
 
+func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val: int) -> String:
+	var s: int = absi(seed_val)
+	match actual_preset:
+		"tommy":
+			return VC_TOMMY_OUTFIT_FILES[posmod(outfit_idx, VC_TOMMY_OUTFIT_FILES.size())]
+		"lance":
+			return "lance.glb"
+		"police":
+			return "cop.glb"
+		"swat":
+			return "swat.glb"
+		"fbi":
+			return "fbi.glb"
+		"army":
+			return "army.glb"
+		"vice_squad":
+			return "vice_squad.glb" if (s % 2 == 0) else "vice_squad2.glb"
+		"cuban":
+			return "cuban.glb" if (s % 2 == 0) else "cuban2.glb"
+		"haitian":
+			return "haitian.glb" if (s % 2 == 0) else "haitian2.glb"
+		"sharks":
+			return "sharks.glb"
+		"bikers":
+			return "bikers.glb"
+		"diaz":
+			return "diaz.glb"
+		"forelli":
+			return "forelli.glb"
+		"vercetti":
+			return "vercetti.glb"
+		"medic":
+			return "medic.glb"
+		"fireman":
+			return "fireman.glb"
+		"clerk":
+			return "clerk.glb"
+		"golfer":
+			return "golfer.glb"
+		"gang":
+			var gangs: Array[String] = ["cuban.glb", "haitian.glb", "sharks.glb", "bikers.glb", "forelli.glb", "diaz.glb"]
+			return gangs[s % gangs.size()]
+		_:
+			var civs: Array[String] = ["civ_m1.glb", "civ_f1.glb", "civ_m2.glb", "civ_f2.glb", "civ_m3.glb", "civ_f3.glb", "civ_m4.glb", "civ_f4.glb"]
+			return civs[s % civs.size()]
+
+
 func _find_skeleton(n: Node) -> Skeleton3D:
 	if n is Skeleton3D:
 		return n as Skeleton3D
@@ -494,6 +721,8 @@ func _index_skeleton_bones(sk: Skeleton3D) -> void:
 	]
 	for cname: String in canonical_names:
 		var idx: int = sk.find_bone(cname)
+		if idx == -1 and VC_BONE_ALIASES.has(cname):
+			idx = sk.find_bone(String(VC_BONE_ALIASES[cname]))
 		if idx == -1:
 			idx = sk.find_bone("mixamorig_" + cname)
 		if idx == -1:
@@ -521,7 +750,7 @@ func _index_skeleton_bones(sk: Skeleton3D) -> void:
 	if _bones.has("LeftArm") and _bones.has("LeftForeArm"):
 		var s_rest_l: Vector3 = sk.get_bone_global_rest(int(_bones["LeftArm"]["idx"])).origin
 		var e_rest_l: Vector3 = sk.get_bone_global_rest(int(_bones["LeftForeArm"]["idx"])).origin
-		var u_vec_l: Vector3 = e_rest_l - s_rest_l
+		var u_vec_l: Vector3 = _skel_forward_basis.transposed() * (e_rest_l - s_rest_l)
 		var u_dir_l: Vector3 = u_vec_l.normalized() if u_vec_l.length() > 0.001 else (_bones["LeftArm"]["rest_g"] as Basis).y.normalized()
 		if u_dir_l.y < 0.0:
 			_arm_rest_out_deg = rad_to_deg(atan2(absf(u_dir_l.x), maxf(0.001, -u_dir_l.y)))
@@ -579,7 +808,8 @@ func _index_skeleton_bones(sk: Skeleton3D) -> void:
 				var u_dir_n: Vector3 = u_vec.normalized()
 				var f_dir_n: Vector3 = f_vec.normalized()
 				# 在 _skel 空间角色面朝 +Z，手肘向前屈曲的真实铰链轴为 +Z × upper_dir（无论 T-pose 还是 A-pose 均精确向前弯肘，不再扭转前臂！）
-				var hinge_raw: Vector3 = Vector3(0.0, 0.0, 1.0).cross(u_dir_n)
+				var skel_fwd: Vector3 = _skel_forward_basis * Vector3(0.0, 0.0, 1.0)
+				var hinge_raw: Vector3 = skel_fwd.cross(u_dir_n)
 				var hinge_n: Vector3 = hinge_raw.normalized() if hinge_raw.length_squared() > 0.001 else Vector3.RIGHT
 				_elbow_hinge_axis_g[side_key] = hinge_n
 				_forearm_axis_g[side_key] = f_dir_n
@@ -915,6 +1145,8 @@ func _set_bone_model_euler(cname: String, deg: Vector3, blend: float = 1.0) -> v
 	var rest_g_inv: Basis = info["rest_g_inv"]
 
 	var d_basis := Basis.from_euler(Vector3(deg_to_rad(smoothed.x), deg_to_rad(smoothed.y), deg_to_rad(smoothed.z)), EULER_ORDER_YXZ)
+	if _is_vc_rig:
+		d_basis = (_skel_forward_basis * d_basis * _skel_forward_basis.transposed()).orthonormalized()
 	var pose_basis: Basis = (rest_l * (rest_g_inv * d_basis * rest_g)).orthonormalized()
 	_skel.set_bone_pose_rotation(idx, pose_basis.get_rotation_quaternion())
 
@@ -979,7 +1211,12 @@ func _build_weapon_models() -> void:
 	optic_lens.emission = Color(0.12, 0.90, 0.95)
 	optic_lens.emission_energy_multiplier = 1.4
 
-	for wid: String in ["pistol", "smg", "carbine", "shotgun", "rpg", "katana", "minigun"]:
+	for wid: String in [
+		"pistol", "python", "smg", "mp5", "carbine", "shotgun", "stubby", "rpg",
+		"katana", "minigun", "baseball_bat", "golf_club", "nightstick", "knife",
+		"machete", "chainsaw", "grenade", "molotov", "teargas", "sniper",
+		"flamethrower", "m60", "camera"
+	]:
 		var hand_gun: Node3D = _create_detailed_gun(wid, gun_dark, gun_polymer, gun_chrome, wood_grip, olive_tube, copper_mat, optic_lens)
 		weapon_mount.add_child(hand_gun)
 		_weapon_meshes[wid] = hand_gun
@@ -1018,6 +1255,12 @@ func _build_weapon_models() -> void:
 
 func _create_detailed_gun(weapon_id: String, gun_dark: Material, gun_poly: Material, gun_chrome: Material, wood: Material, olive: Material, copper: Material, optic: Material) -> Node3D:
 	var n := Node3D.new()
+	if VC_WEAPON_FILE_MAP.has(weapon_id):
+		var w_inst: Node3D = VCAssetLoader.load_gltf_node(VC_WEAPON_DIR + String(VC_WEAPON_FILE_MAP[weapon_id]), true)
+		if w_inst != null:
+			w_inst.rotation_degrees.y = 90.0
+			n.add_child(w_inst)
+			return n
 	match weapon_id:
 		"pistol":
 			# 经典 1986 Colt .45 M1911（金属套筒 + 银铬枪管 + 棕木握把护片）
@@ -1101,6 +1344,79 @@ func _create_detailed_gun(weapon_id: String, gun_dark: Material, gun_poly: Mater
 			_cyl(barrel_grp, Vector3(0.0, 0.0, -0.18), 0.055, 0.055, 0.025, gun_chrome)
 			_cyl(barrel_grp, Vector3(0.0, 0.0, 0.08), 0.055, 0.055, 0.025, gun_chrome)
 			_minigun_barrels = barrel_grp
+		"python":
+			# 经典 .357 柯尔特蟒蛇银色左轮（转轮弹巢 + 长铬枪管 + 实木握把）
+			_cyl(n, Vector3(0.0, 0.052, -0.15), 0.014, 0.014, 0.22, gun_chrome)
+			_cyl(n, Vector3(0.0, 0.044, -0.06), 0.024, 0.024, 0.055, gun_chrome)
+			var py_g := _box(n, Vector3(0.0, -0.020, 0.0), Vector3(0.026, 0.105, 0.042), wood)
+			py_g.rotation_degrees.x = -18.0
+		"mp5":
+			# MP5 战术冲锋枪（圆筒护木 + 弯弹匣 + 固定枪托）
+			_box(n, Vector3(0.0, 0.048, -0.14), Vector3(0.040, 0.054, 0.30), gun_dark)
+			_cyl(n, Vector3(0.0, 0.052, -0.34), 0.015, 0.015, 0.14, gun_poly)
+			var mp_mag := _box(n, Vector3(0.0, -0.065, -0.16), Vector3(0.022, 0.14, 0.030), gun_dark)
+			mp_mag.rotation_degrees.x = 12.0
+			_box(n, Vector3(0.0, 0.044, 0.09), Vector3(0.032, 0.068, 0.18), gun_poly)
+		"stubby":
+			# 短管双发霰弹枪（锯短双联枪管 + 雕花木质护手与握把）
+			_cyl(n, Vector3(-0.014, 0.052, -0.22), 0.013, 0.013, 0.34, gun_dark)
+			_cyl(n, Vector3(0.014, 0.052, -0.22), 0.013, 0.013, 0.34, gun_dark)
+			_box(n, Vector3(0.0, 0.028, -0.16), Vector3(0.040, 0.032, 0.18), wood)
+			var st_g := _box(n, Vector3(0.0, -0.012, 0.04), Vector3(0.032, 0.065, 0.14), wood)
+			st_g.rotation_degrees.x = -24.0
+		"sniper":
+			# .308 狙击步枪 / PSG-1（超长精密枪管 + 顶部高倍瞄准镜 + 战术枪托）
+			_box(n, Vector3(0.0, 0.044, -0.14), Vector3(0.036, 0.054, 0.34), gun_dark)
+			_cyl(n, Vector3(0.0, 0.052, -0.58), 0.012, 0.014, 0.56, gun_dark)
+			_cyl(n, Vector3(0.0, 0.105, -0.18), 0.020, 0.018, 0.28, gun_poly)
+			_cyl(n, Vector3(0.0, 0.105, -0.32), 0.022, 0.022, 0.015, optic)
+			_box(n, Vector3(0.0, 0.024, 0.14), Vector3(0.036, 0.088, 0.24), gun_poly)
+		"flamethrower":
+			# 军用火焰喷射器（亮橙高压燃料罐 + 金属双喷管 + 点火嘴）
+			var flame_tank := _mat(Color(0.88, 0.22, 0.10), 0.32, 0.55)
+			_cyl(n, Vector3(0.0, 0.020, -0.06), 0.068, 0.068, 0.36, flame_tank)
+			_cyl(n, Vector3(0.0, 0.055, -0.46), 0.020, 0.020, 0.48, gun_dark)
+			_cyl(n, Vector3(0.0, 0.055, -0.72), 0.030, 0.022, 0.07, copper)
+		"m60":
+			# M60 重机枪（厚重枪身 + 侧挂子弹箱 + 重型枪管）
+			_box(n, Vector3(0.0, 0.048, -0.18), Vector3(0.065, 0.075, 0.44), gun_dark)
+			_box(n, Vector3(-0.075, -0.01, -0.16), Vector3(0.08, 0.14, 0.14), olive)
+			_cyl(n, Vector3(0.0, 0.055, -0.56), 0.018, 0.020, 0.44, gun_dark)
+			_box(n, Vector3(0.0, 0.036, 0.14), Vector3(0.050, 0.095, 0.22), gun_poly)
+		"baseball_bat":
+			_cyl(n, Vector3(0.0, 0.0, -0.32), 0.034, 0.016, 0.78, wood)
+		"golf_club":
+			_cyl(n, Vector3(0.0, 0.0, -0.38), 0.008, 0.010, 0.86, gun_chrome)
+			_box(n, Vector3(0.04, 0.0, -0.82), Vector3(0.095, 0.042, 0.028), gun_chrome)
+		"nightstick":
+			_cyl(n, Vector3(0.0, 0.0, -0.24), 0.018, 0.018, 0.56, gun_poly)
+			_box(n, Vector3(0.06, 0.0, -0.06), Vector3(0.12, 0.022, 0.022), gun_poly)
+		"knife", "machete":
+			var blen: float = 0.50 if weapon_id == "machete" else 0.24
+			_cyl(n, Vector3(0.0, 0.0, 0.04), 0.015, 0.015, 0.14, gun_poly)
+			_box(n, Vector3(0.0, 0.004, -blen * 0.5 - 0.03), Vector3(0.007, 0.038, blen), gun_chrome)
+		"chainsaw":
+			# 工业亮橙油锯（引擎主体 + 环形握把 + 长链锯导板）
+			var saw_orange := _mat(Color(0.96, 0.44, 0.06), 0.34, 0.22)
+			_box(n, Vector3(0.0, 0.04, -0.04), Vector3(0.16, 0.15, 0.26), saw_orange)
+			_box(n, Vector3(0.0, 0.04, -0.44), Vector3(0.018, 0.088, 0.58), gun_chrome)
+			_box(n, Vector3(0.0, 0.13, -0.04), Vector3(0.18, 0.020, 0.020), gun_dark)
+		"grenade":
+			var g_m := MeshInstance3D.new()
+			var gs := SphereMesh.new()
+			gs.radius = 0.052
+			gs.height = 0.115
+			g_m.mesh = gs
+			g_m.material_override = olive
+			g_m.position = Vector3(0.0, 0.02, -0.05)
+			n.add_child(g_m)
+		"molotov":
+			_cyl(n, Vector3(0.0, 0.02, -0.05), 0.022, 0.036, 0.20, copper)
+		"teargas":
+			_cyl(n, Vector3(0.0, 0.02, -0.05), 0.035, 0.035, 0.16, gun_dark)
+		"camera":
+			_box(n, Vector3(0.0, 0.04, -0.08), Vector3(0.13, 0.085, 0.065), gun_dark)
+			_cyl(n, Vector3(0.0, 0.04, -0.14), 0.028, 0.030, 0.06, gun_chrome)
 	return n
 
 
@@ -1114,24 +1430,34 @@ func set_phone_visible(show_phone: bool) -> void:
 
 func set_visible_weapon(weapon_id: String) -> void:
 	_active_weapon_id = weapon_id
+	var model_key: String = weapon_id
+	if not _weapon_meshes.has(model_key):
+		var wcfg: Dictionary = WeaponCatalog.get_by_id(weapon_id)
+		model_key = String(wcfg.get("model", "none"))
 	for k: String in _weapon_meshes.keys():
-		(_weapon_meshes[k] as Node3D).visible = (k == weapon_id)
+		(_weapon_meshes[k] as Node3D).visible = (k == model_key)
 	if muzzle_marker != null:
-		match weapon_id:
-			"pistol":
-				muzzle_marker.position = Vector3(0.0, 0.052, -0.24)
-			"smg":
+		match model_key:
+			"pistol", "python":
+				muzzle_marker.position = Vector3(0.0, 0.052, -0.26)
+			"smg", "mp5":
 				muzzle_marker.position = Vector3(0.0, 0.052, -0.44)
-			"carbine":
-				muzzle_marker.position = Vector3(0.0, 0.054, -0.73)
+			"carbine", "m60":
+				muzzle_marker.position = Vector3(0.0, 0.054, -0.75)
 			"shotgun":
 				muzzle_marker.position = Vector3(0.0, 0.058, -0.73)
+			"stubby":
+				muzzle_marker.position = Vector3(0.0, 0.054, -0.42)
+			"sniper":
+				muzzle_marker.position = Vector3(0.0, 0.054, -0.88)
+			"flamethrower":
+				muzzle_marker.position = Vector3(0.0, 0.055, -0.78)
 			"rpg":
 				muzzle_marker.position = Vector3(0.0, 0.068, -0.84)
 			"minigun":
 				muzzle_marker.position = Vector3(0.0, 0.035, -0.78)
-			"katana":
-				muzzle_marker.position = Vector3(0.0, 0.02, -0.85)
+			"katana", "baseball_bat", "golf_club", "machete", "chainsaw":
+				muzzle_marker.position = Vector3(0.0, 0.02, -0.82)
 			_:
 				muzzle_marker.position = Vector3(0.0, 0.052, -0.28)
 	if breech_marker != null:
@@ -1158,6 +1484,8 @@ func set_loadout_visuals(active_weapon_id: String, slung_long_id: String, holste
 
 func set_seated_scale(mult: float) -> void:
 	scale = _base_scale * mult
+	if _contact_shadow_mi != null and is_instance_valid(_contact_shadow_mi):
+		_contact_shadow_mi.visible = mult >= 0.98
 
 
 func set_seated_recline(recline_deg: float) -> void:

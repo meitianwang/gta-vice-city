@@ -2,9 +2,39 @@ extends Node3D
 class_name InteriorBuilding
 ## 《罪恶都市 (1986)》零黑屏步入式室内建筑：海景酒店 (Ocean View Hotel 安全屋：存盘/衣柜/武器架) 与街头便利店/披萨店（购物/持枪打劫）
 
-var interior_kind: String = "convenience_store" # "convenience_store" | "safehouse_motel"
+var interior_kind: String = "convenience_store" # "convenience_store" | "safehouse_motel" | "ammu_nation" | "hardware_store" | "malibu_club"
 var display_title: String = "WELL STACKED PIZZA CO."
 var accent_color: Color = Color(0.98, 0.34, 0.24)
+var _shop_stock_cursor: int = 0
+var _disco_tiles: Array[StandardMaterial3D] = []
+var _disco_lights: Array[OmniLight3D] = []
+var _disco_clock: float = 0.0
+
+const AMMU_STOCK: Array[Dictionary] = [
+	{"id": "python", "name": ".357 柯尔特蟒蛇左轮 (Python)", "price": 450},
+	{"id": "chrome_shotgun", "name": "镀铬泵动霰弹枪 (Chrome Shotgun)", "price": 500},
+	{"id": "mp5", "name": "MP5 战术冲锋枪", "price": 800},
+	{"id": "spas12", "name": "SPAS-12 战斗连发霰弹枪", "price": 1200},
+	{"id": "carbine", "name": "M4 卡宾突击步枪", "price": 1800},
+	{"id": "kruger", "name": "Ruger 突击步枪", "price": 1400},
+	{"id": "sniper", "name": "PSG-1 狙击步枪", "price": 2200},
+	{"id": "laserscope", "name": ".308 激光瞄准狙击步枪", "price": 2800},
+]
+
+const HARDWARE_STOCK: Array[Dictionary] = [
+	{"id": "chainsaw", "name": "工业汽油电锯 (Chainsaw)", "price": 500},
+	{"id": "katana", "name": "锋利武士刀 (Katana)", "price": 400},
+	{"id": "machete", "name": "丛林开山刀 (Machete)", "price": 200},
+	{"id": "baseball_bat", "name": "硬木棒球棍 (Baseball Bat)", "price": 120},
+	{"id": "golf_club", "name": "高尔夫球杆 (Golf Club)", "price": 100},
+	{"id": "hammer", "name": "重型铁锤 (Hammer)", "price": 80},
+]
+
+const DEMO_STOCK: Array[Dictionary] = [
+	{"id": "grenade", "name": "M67 破片手雷 x8", "price": 350},
+	{"id": "molotov", "name": "燃烧瓶 (Molotov) x8", "price": 300},
+	{"id": "teargas", "name": "催泪瓦斯弹 x8", "price": 250},
+]
 
 var clerk_npc: NpcActor = null
 var cctv_broken: bool = false
@@ -31,15 +61,35 @@ func setup_interior(kind: String, title_text: String, theme_col: Color) -> void:
 	if not GameState.interior_buildings.has(self):
 		GameState.interior_buildings.append(self)
 
-	if interior_kind == "convenience_store":
-		_build_convenience_store()
-	else:
-		_build_safehouse_motel()
+	match interior_kind:
+		"convenience_store":
+			_build_convenience_store()
+		"ammu_nation":
+			_build_ammu_nation()
+		"hardware_store":
+			_build_hardware_store()
+		"malibu_club":
+			_build_malibu_club()
+		_:
+			_build_safehouse_motel()
 
 
 func _process(delta: float) -> void:
 	if robbery_cooldown > 0.0:
 		robbery_cooldown = maxf(0.0, robbery_cooldown - delta)
+
+	if interior_kind == "malibu_club" and not _disco_tiles.is_empty():
+		_disco_clock += delta * 2.4
+		var beat_i: int = int(_disco_clock)
+		for ti: int in range(_disco_tiles.size()):
+			var phase_col: int = (ti + beat_i) % 4
+			var col_d: Color = Color(1.0, 0.22, 0.72) if phase_col == 0 else (Color(0.10, 0.94, 0.96) if phase_col == 1 else (Color(0.98, 0.78, 0.16) if phase_col == 2 else Color(0.62, 0.26, 1.0)))
+			_disco_tiles[ti].albedo_color = col_d
+			_disco_tiles[ti].emission = col_d
+			_disco_tiles[ti].emission_energy_multiplier = 1.65 + 0.55 * sin(_disco_clock * PI + float(ti))
+		for li: int in range(_disco_lights.size()):
+			if is_instance_valid(_disco_lights[li]):
+				_disco_lights[li].light_energy = 2.2 + 1.2 * sin(_disco_clock * 2.0 + float(li) * 1.6)
 
 	if interior_kind == "safehouse_motel" and _save_cassette != null and is_instance_valid(_save_cassette):
 		_save_cassette.rotation.y += delta * 2.1
@@ -161,6 +211,47 @@ func get_interaction_prompt(player_pos: Vector3) -> Dictionary:
 					"action": "buy_supplies",
 					"text": "按 [B] 在 Well Stacked 买热披萨回血 ($45)  |  拔枪瞄准店员可【持枪抢劫】"
 				}
+	elif interior_kind == "ammu_nation":
+		var gun_p: Vector3 = to_global(Vector3(-1.4, 0.0, -2.0))
+		var armor_p: Vector3 = to_global(Vector3(-1.4, 0.0, 2.2))
+		if player_pos.distance_to(gun_p) < 3.2:
+			var item: Dictionary = AMMU_STOCK[_shop_stock_cursor % AMMU_STOCK.size()]
+			return {
+				"building": self,
+				"action": "buy_ammu_weapon",
+				"text": "按 [B] 在 AMMU-NATION 购买【%s】($%d)  · 购后自动切换下一款军火" % [String(item["name"]), int(item["price"])]
+			}
+		if player_pos.distance_to(armor_p) < 3.2:
+			return {
+				"building": self,
+				"action": "buy_ammu_armor",
+				"text": "按 [B] 购买防弹背心 (Armor 100) + 全武器补满弹药 ($200)"
+			}
+	elif interior_kind == "hardware_store":
+		var tool_p: Vector3 = to_global(Vector3(-1.4, 0.0, -2.0))
+		var demo_p: Vector3 = to_global(Vector3(-1.4, 0.0, 2.2))
+		if player_pos.distance_to(tool_p) < 3.2:
+			var h_item: Dictionary = HARDWARE_STOCK[_shop_stock_cursor % HARDWARE_STOCK.size()]
+			return {
+				"building": self,
+				"action": "buy_hardware_melee",
+				"text": "按 [B] 在五金店购买【%s】($%d)  · 购后切换下一款工具" % [String(h_item["name"]), int(h_item["price"])]
+			}
+		if player_pos.distance_to(demo_p) < 3.2:
+			var d_item: Dictionary = DEMO_STOCK[_shop_stock_cursor % DEMO_STOCK.size()]
+			return {
+				"building": self,
+				"action": "buy_hardware_demo",
+				"text": "按 [B] 购买爆破投掷物【%s】($%d)" % [String(d_item["name"]), int(d_item["price"])]
+			}
+	elif interior_kind == "malibu_club":
+		var bar_p: Vector3 = to_global(Vector3(-2.6, 0.0, 0.0))
+		if player_pos.distance_to(bar_p) < 3.8:
+			return {
+				"building": self,
+				"action": "malibu_drink",
+				"text": "按 [B] 在马里布夜总会吧台点一杯 1986 迈阿密鸡尾酒 ($50 · 满血恢复)"
+			}
 	else:
 		var cassette_p: Vector3 = to_global(Vector3(-1.3, 0.0, -1.6))
 		var bed_p: Vector3 = to_global(Vector3(-3.4, 0.0, -3.2))
@@ -219,8 +310,7 @@ func execute_interaction(action: String, player: CharacterBody3D) -> void:
 			pl.armor = maxf(pl.armor, 100.0)
 			GameState.protagonist_profiles["tommy"]["hp"] = pl.max_hp
 			GameState.protagonist_profiles["tommy"]["armor"] = pl.armor
-			GameState.time_of_day = fmod(GameState.time_of_day + 6.0, 24.0)
-			GameState.night_factor = GameState.compute_night_factor(GameState.time_of_day)
+			GameState.advance_game_hours(6.0)
 			if GameState.wanted_level <= 3:
 				GameState.clear_wanted(false)
 			AudioManager.play_sfx("mission_pass", -4.5, 1.15)
@@ -229,12 +319,71 @@ func execute_interaction(action: String, player: CharacterBody3D) -> void:
 			GameState.cycle_active_outfit(true)
 			AudioManager.play_sfx("pickup", -4.5, 1.15)
 		"gun_locker":
+			var pkg_cnt: int = GameState.hidden_packages_collected.size()
+			for entry_p: Dictionary in WeaponCatalog.HIDDEN_PACKAGE_UNLOCKS:
+				if pkg_cnt >= int(entry_p.get("count", 999)):
+					var m_wid: String = String(entry_p.get("reward_id", ""))
+					if WeaponCatalog.index_of(m_wid) > 0 and pl.has_method("give_weapon"):
+						pl.call("give_weapon", m_wid, false)
 			for i: int in range(1, WeaponSystem.WEAPONS.size()):
-				pl.clip_ammo[i] = int(WeaponSystem.WEAPONS[i]["clip_size"])
-				pl.reserve_ammo[i] = int(WeaponSystem.WEAPONS[i]["reserve_max"])
+				if i < pl.owned_weapons.size() and pl.owned_weapons[i]:
+					pl.clip_ammo[i] = int(WeaponSystem.WEAPONS[i]["clip_size"])
+					pl.reserve_ammo[i] = int(WeaponSystem.WEAPONS[i]["reserve_max"])
 			pl.armor = 100.0
 			AudioManager.play_sfx("reload", -3.0, 1.05)
-			GameState.push_feed("海景酒店军火架", "已为汤米补满全套罪恶都市武器弹药与 100 护甲！", Color(1.0, 0.78, 0.24))
+			GameState.push_feed("海景酒店军火架", "已为汤米补满所有已解锁武器弹药与 100 护甲！（已收集包裹 %d/20）" % pkg_cnt, Color(1.0, 0.78, 0.24))
+		"buy_ammu_weapon":
+			var item: Dictionary = AMMU_STOCK[_shop_stock_cursor % AMMU_STOCK.size()]
+			var price: int = int(item["price"])
+			if GameState.spend_cash(price):
+				if pl.has_method("give_weapon"):
+					pl.call("give_weapon", String(item["id"]), true)
+				_shop_stock_cursor = (_shop_stock_cursor + 1) % AMMU_STOCK.size()
+				AudioManager.play_sfx("reload", -3.0, 1.08)
+				GameState.push_feed("AMMU-NATION 军火店", "成交！已购入【%s】，弹药已装满！" % String(item["name"]), Color(1.0, 0.78, 0.24))
+			else:
+				AudioManager.play_sfx("buzzer_deny", -5.0, 1.0)
+				GameState.push_feed("AMMU-NATION 军火店", "现金不足（需要 $%d）！" % price, Color(1.0, 0.36, 0.36))
+		"buy_ammu_armor":
+			if GameState.spend_cash(200):
+				pl.armor = 100.0
+				for i: int in range(1, WeaponSystem.WEAPONS.size()):
+					if i < pl.owned_weapons.size() and pl.owned_weapons[i]:
+						pl.clip_ammo[i] = int(WeaponSystem.WEAPONS[i]["clip_size"])
+						pl.reserve_ammo[i] = int(WeaponSystem.WEAPONS[i]["reserve_max"])
+				AudioManager.play_sfx("reload", -3.0, 1.14)
+				GameState.push_feed("AMMU-NATION 军火店", "已穿戴警用防弹衣 (100) 并补满所有持枪弹药！", Color(0.24, 0.94, 1.0))
+			else:
+				AudioManager.play_sfx("buzzer_deny", -5.0, 1.0)
+		"buy_hardware_melee":
+			var h_item: Dictionary = HARDWARE_STOCK[_shop_stock_cursor % HARDWARE_STOCK.size()]
+			var h_price: int = int(h_item["price"])
+			if GameState.spend_cash(h_price):
+				if pl.has_method("give_weapon"):
+					pl.call("give_weapon", String(h_item["id"]), true)
+				_shop_stock_cursor = (_shop_stock_cursor + 1) % HARDWARE_STOCK.size()
+				AudioManager.play_sfx("cash", -4.0, 1.15)
+				GameState.push_feed("BUNCH OF TOOLS 五金店", "已购入近战利器【%s】！" % String(h_item["name"]), Color(1.0, 0.84, 0.24))
+			else:
+				AudioManager.play_sfx("buzzer_deny", -5.0, 1.0)
+		"buy_hardware_demo":
+			var d_item: Dictionary = DEMO_STOCK[_shop_stock_cursor % DEMO_STOCK.size()]
+			var d_price: int = int(d_item["price"])
+			if GameState.spend_cash(d_price):
+				if pl.has_method("give_weapon"):
+					pl.call("give_weapon", String(d_item["id"]), true)
+				_shop_stock_cursor = (_shop_stock_cursor + 1) % DEMO_STOCK.size()
+				AudioManager.play_sfx("cash", -4.0, 1.10)
+				GameState.push_feed("BUNCH OF TOOLS 五金店", "已购入【%s】！" % String(d_item["name"]), Color(1.0, 0.56, 0.22))
+			else:
+				AudioManager.play_sfx("buzzer_deny", -5.0, 1.0)
+		"malibu_drink":
+			if GameState.spend_cash(50):
+				pl.hp = pl.max_hp
+				AudioManager.play_sfx("pickup", -3.5, 1.18)
+				GameState.push_feed("THE MALIBU CLUB", "80 年代霓虹舞池畅饮！生命值已完全恢复 (150/150)！", Color(1.0, 0.36, 0.82))
+			else:
+				AudioManager.play_sfx("buzzer_deny", -5.0, 1.0)
 
 
 func _build_convenience_store() -> void:
@@ -264,6 +413,19 @@ func _build_convenience_store() -> void:
 	_static_box(body, Vector3(-5.85, 2.25, 0.0), Vector3(0.32, 4.4, 12.4), wall_mat)
 	_static_box(body, Vector3(0.0, 2.25, -6.05), Vector3(12.0, 4.4, 0.32), wall_mat)
 	_static_box(body, Vector3(0.0, 2.25, 6.05), Vector3(12.0, 4.4, 0.32), wall_mat)
+	# 南北两侧墙立面精装（Art Deco 暖光落地侧窗、珊瑚红遮阳檐、垂直壁柱与霓虹腰线，杜绝素灰平板感！）
+	var side_win_m := _mat(Color(1.0, 0.90, 0.72), 0.16, 0.25, Color(1.0, 0.80, 0.52), 0.72)
+	var deco_trim_c := _mat(Color(0.95, 0.42, 0.34), 0.48, 0.06)
+	for sz_wall: float in [-1.0, 1.0]:
+		_mesh_box(body, Vector3(0.0, 3.62, sz_wall * 6.26), Vector3(12.2, 0.22, 0.14), deco_trim_c)
+		_mesh_box(body, Vector3(0.0, 3.78, sz_wall * 6.32), Vector3(12.1, 0.08, 0.08), neon_m)
+		for px_s: float in [-5.6, -1.8, 1.8, 5.6]:
+			_mesh_box(body, Vector3(px_s, 2.25, sz_wall * 6.24), Vector3(0.34, 4.35, 0.14), deco_trim_c)
+		for wx_s: float in [-3.7, 0.0, 3.7]:
+			_mesh_box(body, Vector3(wx_s, 2.18, sz_wall * 6.24), Vector3(2.45, 1.85, 0.10), mullion_mat)
+			_mesh_box(body, Vector3(wx_s, 2.18, sz_wall * 6.28), Vector3(2.22, 1.62, 0.06), side_win_m)
+			var s_aw := _mesh_box(body, Vector3(wx_s, 3.16, sz_wall * 6.62), Vector3(2.58, 0.12, 0.78), deco_trim_c)
+			s_aw.rotation_degrees.x = sz_wall * 16.0
 	# 外墙底部耐候石材勒脚 + 顶部女儿墙檐口 + 屋顶中央空调外机与排风管
 	_mesh_box(body, Vector3(0.0, 0.34, 0.0), Vector3(12.14, 0.68, 12.54), plinth_mat)
 	_mesh_box(body, Vector3(0.0, 4.84, 0.0), Vector3(12.66, 0.24, 13.06), plinth_mat)
@@ -724,6 +886,228 @@ func _build_safehouse_motel() -> void:
 	room_light.shadow_enabled = false
 	room_light.position = Vector3(0.0, 3.65, 0.0)
 	add_child(room_light)
+
+
+func _build_ammu_nation() -> void:
+	# 1986 罪恶都市 AMMU-NATION 步入式军火店（红白蓝星条霓虹门头、整面枪械展示墙、防弹衣柜台与双互动服务点）
+	var body := StaticBody3D.new()
+	body.name = "AmmuNationShell"
+	body.collision_layer = 1
+	add_child(body)
+
+	var stucco := AssetLibrary.make_pbr_mat("white_stucco_02", Color(0.92, 0.88, 0.82), Vector3(0.45, 0.45, 0.45), 0.72, 0.04, 0.8, true)
+	var floor_m := AssetLibrary.make_pbr_mat("wood_planks", Color(0.48, 0.34, 0.22), Vector3(0.55, 0.55, 0.55), 0.55, 0.04, 0.6, true)
+	var roof_m := AssetLibrary.make_pbr_mat("asphalt_02", Color(0.22, 0.24, 0.28), Vector3(0.3, 0.3, 0.3), 0.86, 0.04, 0.7, true)
+	var red_neon := _mat(Color(1.0, 0.16, 0.20), 0.18, 0.1, Color(1.0, 0.14, 0.18), 2.4)
+	var blue_neon := _mat(Color(0.16, 0.48, 1.0), 0.18, 0.1, Color(0.14, 0.44, 1.0), 2.2)
+	var gold_neon := _mat(Color(1.0, 0.82, 0.22), 0.18, 0.1, Color(1.0, 0.78, 0.16), 2.0)
+	var dark_steel := _mat(Color(0.16, 0.18, 0.22), 0.34, 0.82)
+	var wood_wall := _mat(Color(0.38, 0.26, 0.16), 0.68, 0.04)
+	var glass_m := _mat(Color(0.46, 0.72, 0.86, 0.24), 0.06, 0.26)
+	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	_static_box(body, Vector3(0.0, 0.06, 0.0), Vector3(12.0, 0.12, 12.2), floor_m)
+	_static_box(body, Vector3(0.0, 4.65, 0.0), Vector3(12.4, 0.36, 12.6), roof_m)
+	_static_box(body, Vector3(-5.85, 2.30, 0.0), Vector3(0.32, 4.5, 12.2), stucco)
+	_static_box(body, Vector3(0.0, 2.30, -5.95), Vector3(12.0, 4.5, 0.32), stucco)
+	_static_box(body, Vector3(0.0, 2.30, 5.95), Vector3(12.0, 4.5, 0.32), stucco)
+	_static_box(body, Vector3(5.85, 3.85, 0.0), Vector3(0.32, 1.35, 12.2), stucco)
+	for sz: float in [-1.0, 1.0]:
+		_static_box(body, Vector3(5.85, 0.48, sz * 3.85), Vector3(0.34, 0.92, 4.2), dark_steel)
+		_static_box(body, Vector3(5.85, 2.05, sz * 3.85), Vector3(0.10, 2.25, 4.1), glass_m)
+		# 两侧红白蓝星条装饰灯带与 Art Deco 侧窗
+		_mesh_box(body, Vector3(0.0, 3.72, sz * 6.16), Vector3(12.1, 0.16, 0.10), red_neon)
+		_mesh_box(body, Vector3(0.0, 3.48, sz * 6.16), Vector3(12.1, 0.14, 0.10), blue_neon)
+		for wx: float in [-2.6, 2.2]:
+			_mesh_box(body, Vector3(wx, 2.15, sz * 6.15), Vector3(2.8, 1.72, 0.08), dark_steel)
+			_mesh_box(body, Vector3(wx, 2.15, sz * 6.18), Vector3(2.5, 1.48, 0.06), _mat(Color(1.0, 0.88, 0.66), 0.18, 0.2, Color(1.0, 0.78, 0.42), 0.65))
+
+	# 顶部 AMMU-NATION 标志性红白蓝巨型霓虹灯箱招牌
+	_mesh_box(body, Vector3(6.10, 4.55, 0.0), Vector3(0.36, 1.65, 11.8), _mat(Color(0.10, 0.14, 0.26), 0.35, 0.3))
+	_mesh_box(body, Vector3(6.32, 5.38, 0.0), Vector3(0.10, 0.12, 11.8), red_neon)
+	_mesh_box(body, Vector3(6.32, 3.74, 0.0), Vector3(0.10, 0.12, 11.8), blue_neon)
+	var sign_lbl := Label3D.new()
+	sign_lbl.text = "★ AMMU-NATION ★\nGUNS · AMMO · BODY ARMOR"
+	sign_lbl.font_size = 54
+	sign_lbl.outline_size = 10
+	sign_lbl.modulate = Color(1.0, 0.94, 0.82)
+	sign_lbl.outline_modulate = Color(0.85, 0.10, 0.14)
+	sign_lbl.pixel_size = 0.011
+	sign_lbl.position = Vector3(6.34, 4.58, 0.0)
+	sign_lbl.rotation_degrees.y = 90.0
+	body.add_child(sign_lbl)
+
+	# 室内防弹玻璃柜台 + 整面枪械展板（展示左轮/霰弹/MP5/M4/PSG-1/防弹衣）
+	_static_box(body, Vector3(-2.6, 0.56, 0.0), Vector3(1.15, 1.12, 8.6), wood_wall)
+	_mesh_box(body, Vector3(-2.6, 1.15, 0.0), Vector3(1.25, 0.08, 8.7), dark_steel)
+	_mesh_box(body, Vector3(-5.55, 2.25, 0.0), Vector3(0.16, 2.8, 9.2), wood_wall)
+	for gz: float in [-3.4, -1.8, -0.2, 1.4, 3.0]:
+		for gy: float in [1.45, 2.15, 2.85]:
+			_mesh_box(body, Vector3(-5.42, gy, gz), Vector3(0.12, 0.14, 1.12), dark_steel)
+			_mesh_box(body, Vector3(-5.40, gy - 0.10, gz + 0.25), Vector3(0.10, 0.18, 0.14), _mat(Color(0.42, 0.26, 0.14), 0.6))
+	# 地面双交互光环（左：枪械柜台，右：防弹衣与弹药柜台）
+	for ring_info: Array in [[Vector3(-1.4, 0.14, -2.0), gold_neon], [Vector3(-1.4, 0.14, 2.2), blue_neon]]:
+		var rm := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.65
+		tm.outer_radius = 0.78
+		rm.mesh = tm
+		rm.position = ring_info[0]
+		rm.material_override = ring_info[1]
+		add_child(rm)
+	var am_light := OmniLight3D.new()
+	am_light.light_color = Color(1.0, 0.90, 0.76)
+	am_light.light_energy = 2.6
+	am_light.omni_range = 15.0
+	am_light.position = Vector3(0.0, 3.8, 0.0)
+	add_child(am_light)
+
+
+func _build_hardware_store() -> void:
+	# 1986 罪恶都市 BUNCH OF TOOLS 五金工具店（电锯、武士刀、开山刀、棒球棍与爆破物专卖）
+	var body := StaticBody3D.new()
+	body.name = "HardwareStoreShell"
+	body.collision_layer = 1
+	add_child(body)
+
+	var wall_m := AssetLibrary.make_pbr_mat("white_stucco_02", Color(0.95, 0.88, 0.68), Vector3(0.45, 0.45, 0.45), 0.74, 0.02, 0.8, true)
+	var floor_m := AssetLibrary.make_pbr_mat("concrete_pavers_02", Color(0.76, 0.78, 0.80), Vector3(0.8, 0.8, 0.8), 0.55, 0.04, 0.5, true)
+	var roof_m := AssetLibrary.make_pbr_mat("asphalt_02", Color(0.24, 0.25, 0.28), Vector3(0.3, 0.3, 0.3), 0.88, 0.04, 0.7, true)
+	var yel_neon := _mat(Color(1.0, 0.84, 0.12), 0.20, 0.1, Color(1.0, 0.78, 0.08), 2.2)
+	var cobalt_m := _mat(Color(0.10, 0.34, 0.76), 0.42, 0.18)
+	var steel_m := _mat(Color(0.22, 0.24, 0.28), 0.35, 0.78)
+	var glass_m := _mat(Color(0.50, 0.74, 0.84, 0.24), 0.06, 0.25)
+	glass_m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+
+	_static_box(body, Vector3(0.0, 0.06, 0.0), Vector3(12.0, 0.12, 12.2), floor_m)
+	_static_box(body, Vector3(0.0, 4.55, 0.0), Vector3(12.4, 0.36, 12.6), roof_m)
+	_static_box(body, Vector3(-5.85, 2.25, 0.0), Vector3(0.32, 4.4, 12.2), wall_m)
+	_static_box(body, Vector3(0.0, 2.25, -5.95), Vector3(12.0, 4.4, 0.32), wall_m)
+	_static_box(body, Vector3(0.0, 2.25, 5.95), Vector3(12.0, 4.4, 0.32), wall_m)
+	_static_box(body, Vector3(5.85, 3.80, 0.0), Vector3(0.32, 1.32, 12.2), wall_m)
+	for sz: float in [-1.0, 1.0]:
+		_static_box(body, Vector3(5.85, 0.48, sz * 3.85), Vector3(0.34, 0.90, 4.2), cobalt_m)
+		_static_box(body, Vector3(5.85, 2.02, sz * 3.85), Vector3(0.10, 2.20, 4.1), glass_m)
+		_mesh_box(body, Vector3(0.0, 3.65, sz * 6.16), Vector3(12.1, 0.22, 0.10), cobalt_m)
+		_mesh_box(body, Vector3(0.0, 3.84, sz * 6.20), Vector3(12.1, 0.08, 0.08), yel_neon)
+
+	_mesh_box(body, Vector3(6.10, 4.42, 0.0), Vector3(0.34, 1.52, 11.8), cobalt_m)
+	_mesh_box(body, Vector3(6.30, 5.18, 0.0), Vector3(0.10, 0.10, 11.8), yel_neon)
+	var hw_lbl := Label3D.new()
+	hw_lbl.text = "BUNCH OF TOOLS\nCHAINSAW · KATANA · HARDWARE"
+	hw_lbl.font_size = 50
+	hw_lbl.outline_size = 10
+	hw_lbl.modulate = Color(1.0, 0.90, 0.22)
+	hw_lbl.outline_modulate = Color(0.08, 0.18, 0.42)
+	hw_lbl.pixel_size = 0.011
+	hw_lbl.position = Vector3(6.32, 4.44, 0.0)
+	hw_lbl.rotation_degrees.y = 90.0
+	body.add_child(hw_lbl)
+
+	# 室内工具陈列架与双交互点
+	_static_box(body, Vector3(-2.6, 0.54, 0.0), Vector3(1.12, 1.08, 8.2), cobalt_m)
+	_mesh_box(body, Vector3(-5.52, 2.20, 0.0), Vector3(0.16, 2.75, 8.8), _mat(Color(0.86, 0.72, 0.42), 0.72))
+	for tz: float in [-3.0, -1.2, 0.6, 2.4]:
+		_mesh_box(body, Vector3(-5.40, 2.35, tz), Vector3(0.10, 0.28, 0.82), _mat(Color(0.92, 0.18, 0.14), 0.35, 0.4))
+		_mesh_box(body, Vector3(-5.40, 1.55, tz), Vector3(0.08, 0.08, 1.10), steel_m)
+	for r_info: Array in [[Vector3(-1.4, 0.14, -2.0), yel_neon], [Vector3(-1.4, 0.14, 2.2), _mat(Color(1.0, 0.42, 0.14), 0.2, 0.1, Color(1.0, 0.38, 0.10), 2.2)]]:
+		var rm := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.65
+		tm.outer_radius = 0.78
+		rm.mesh = tm
+		rm.position = r_info[0]
+		rm.material_override = r_info[1]
+		add_child(rm)
+	var hw_light := OmniLight3D.new()
+	hw_light.light_color = Color(1.0, 0.96, 0.86)
+	hw_light.light_energy = 2.5
+	hw_light.omni_range = 14.5
+	hw_light.position = Vector3(0.0, 3.7, 0.0)
+	add_child(hw_light)
+
+
+func _build_malibu_club() -> void:
+	# 1986 罪恶都市 THE MALIBU CLUB 马里布夜总会（霓虹棕榈外墙、实时律动彩色迪斯科舞池、DJ 舞台与霓虹吧台）
+	var body := StaticBody3D.new()
+	body.name = "MalibuClubShell"
+	body.collision_layer = 1
+	add_child(body)
+
+	var club_ext := AssetLibrary.make_pbr_mat("white_stucco_02", Color(0.95, 0.74, 0.88), Vector3(0.4, 0.4, 0.4), 0.56, 0.04, 0.7, true)
+	var dark_floor := _mat(Color(0.06, 0.05, 0.10), 0.22, 0.38)
+	var roof_m := AssetLibrary.make_pbr_mat("asphalt_02", Color(0.16, 0.16, 0.22), Vector3(0.3, 0.3, 0.3), 0.82, 0.05, 0.7, true)
+	var pink_n := _mat(Color(1.0, 0.24, 0.76), 0.14, 0.1, Color(1.0, 0.20, 0.72), 3.0)
+	var cyan_n := _mat(Color(0.12, 0.96, 0.98), 0.14, 0.1, Color(0.10, 0.92, 0.96), 2.8)
+	var chrome_m := _mat(Color(0.86, 0.88, 0.92), 0.12, 0.92)
+
+	# 16m x 16m 宽敞夜总会大厅（+X 敞开拱门入口）
+	_static_box(body, Vector3(0.0, 0.06, 0.0), Vector3(16.0, 0.12, 16.0), dark_floor)
+	_static_box(body, Vector3(0.0, 5.45, 0.0), Vector3(16.4, 0.38, 16.4), roof_m)
+	_static_box(body, Vector3(-7.85, 2.70, 0.0), Vector3(0.34, 5.3, 16.0), club_ext)
+	_static_box(body, Vector3(0.0, 2.70, -7.85), Vector3(16.0, 5.3, 0.34), club_ext)
+	_static_box(body, Vector3(0.0, 2.70, 7.85), Vector3(16.0, 5.3, 0.34), club_ext)
+	_static_box(body, Vector3(7.85, 4.35, 0.0), Vector3(0.34, 2.0, 16.0), club_ext)
+	for sz: float in [-1.0, 1.0]:
+		_static_box(body, Vector3(7.85, 1.70, sz * 5.0), Vector3(0.34, 3.4, 5.6), club_ext)
+		_mesh_box(body, Vector3(8.05, 1.85, sz * 2.15), Vector3(0.12, 3.6, 0.12), pink_n)
+		_mesh_box(body, Vector3(0.0, 4.95, sz * 8.06), Vector3(16.2, 0.14, 0.12), cyan_n)
+		_mesh_box(body, Vector3(0.0, 4.68, sz * 8.06), Vector3(16.2, 0.12, 0.12), pink_n)
+
+	# 标志性 THE MALIBU 霓虹门头
+	_mesh_box(body, Vector3(8.15, 5.20, 0.0), Vector3(0.38, 1.95, 14.4), _mat(Color(0.10, 0.04, 0.18), 0.25, 0.2))
+	_mesh_box(body, Vector3(8.36, 6.20, 0.0), Vector3(0.12, 0.14, 14.5), pink_n)
+	_mesh_box(body, Vector3(8.36, 4.22, 0.0), Vector3(0.12, 0.14, 14.5), cyan_n)
+	var m_lbl := Label3D.new()
+	m_lbl.text = "🌴 THE MALIBU CLUB 🌴\n1986 VICE CITY DISCO & BAR"
+	m_lbl.font_size = 56
+	m_lbl.outline_size = 12
+	m_lbl.modulate = Color(1.0, 0.42, 0.86)
+	m_lbl.outline_modulate = Color(0.06, 0.88, 0.96)
+	m_lbl.pixel_size = 0.012
+	m_lbl.position = Vector3(8.40, 5.24, 0.0)
+	m_lbl.rotation_degrees.y = 90.0
+	body.add_child(m_lbl)
+
+	# 室内 4x4 霓虹方格迪斯科舞池（实时随节拍变色发光！）
+	_disco_tiles.clear()
+	for gx: int in range(4):
+		for gz: int in range(4):
+			var tm_d := StandardMaterial3D.new()
+			tm_d.albedo_color = Color(1.0, 0.25, 0.78)
+			tm_d.emission_enabled = true
+			tm_d.emission = Color(1.0, 0.25, 0.78)
+			tm_d.emission_energy_multiplier = 1.8
+			tm_d.roughness = 0.18
+			_disco_tiles.append(tm_d)
+			var px: float = 0.4 + float(gx) * 1.45
+			var pz: float = -2.2 + float(gz) * 1.45
+			_mesh_box(body, Vector3(px, 0.135, pz), Vector3(1.32, 0.03, 1.32), tm_d)
+
+	# 吧台与 DJ 霓虹舞台
+	_static_box(body, Vector3(-3.8, 0.56, 0.0), Vector3(1.25, 1.12, 7.6), _mat(Color(0.16, 0.06, 0.24), 0.35, 0.25))
+	_mesh_box(body, Vector3(-3.16, 1.12, 0.0), Vector3(0.08, 0.08, 7.6), cyan_n)
+	_static_box(body, Vector3(-6.4, 0.45, -5.0), Vector3(2.4, 0.90, 4.4), chrome_m)
+	_mesh_box(body, Vector3(-5.18, 0.92, -5.0), Vector3(0.10, 0.10, 4.4), pink_n)
+
+	var bar_ring := MeshInstance3D.new()
+	var br_t := TorusMesh.new()
+	br_t.inner_radius = 0.72
+	br_t.outer_radius = 0.86
+	bar_ring.mesh = br_t
+	bar_ring.position = Vector3(-2.6, 0.14, 0.0)
+	bar_ring.material_override = pink_n
+	add_child(bar_ring)
+
+	_disco_lights.clear()
+	for l_cfg: Array in [[Vector3(2.0, 4.4, -2.4), Color(1.0, 0.24, 0.78)], [Vector3(2.0, 4.4, 2.4), Color(0.12, 0.94, 0.98)], [Vector3(-3.4, 4.2, 0.0), Color(0.74, 0.36, 1.0)]]:
+		var dl := OmniLight3D.new()
+		dl.light_color = l_cfg[1]
+		dl.light_energy = 2.6
+		dl.omni_range = 16.0
+		dl.position = l_cfg[0]
+		add_child(dl)
+		_disco_lights.append(dl)
 
 
 func _mount_neon_atlas_panel(parent: Node3D, pos: Vector3, sz: Vector2, col_idx: int, row_idx: int, use_atlas_2: bool = false, rot_y_deg: float = 90.0, emis_energy: float = 1.45) -> MeshInstance3D:

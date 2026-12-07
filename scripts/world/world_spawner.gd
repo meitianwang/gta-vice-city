@@ -2,14 +2,15 @@ extends Node3D
 class_name WorldSpawner
 ## 开放世界近景流式生态生成器：围绕玩家所在岛屿/大桥动态维持高密度车流、行人、展示超跑与 VCPD 警力追缉
 
-const MAX_TRAFFIC_CARS: int = 20
-const MAX_PEDESTRIANS: int = 36
+const MAX_TRAFFIC_CARS: int = 16
+const MAX_PEDESTRIANS: int = 22
 
 var _spawn_tick: float = 0.0
 var _police_tick: float = 0.0
 var _roadblock_cooldown: float = 0.0
 var _pickups: Array[Dictionary] = []
 var _world_pickups: Array[Dictionary] = []
+var _active_cargens: Dictionary = {} # gen_idx -> VehicleActor
 var _seed_counter: int = 100
 
 
@@ -18,7 +19,7 @@ func _ready() -> void:
 	_spawn_signature_parked_cars()
 	_spawn_marina_vessels_and_helicopters()
 	_spawn_vice_city_world_pickups()
-	_spawn_leonida_wildlife()
+	_spawn_vice_bay_wildlife()
 	_populate_initial_traffic_and_peds()
 
 
@@ -62,26 +63,64 @@ func _update_overhead_police_chopper_audio() -> void:
 	AudioManager.update_police_chopper_overhead(found, nearest_d)
 
 
+func _get_vc_world() -> ViceCityWorld:
+	if GameState.city_root is ViceCityWorld:
+		return GameState.city_root as ViceCityWorld
+	return null
+
+
 func _spawn_signature_parked_cars() -> void:
-	# 原版《罪恶都市 (1986)》地标专属停车位（严格停在酒店前坪/警局大院/庄园环岛/车行展位，严禁占用 270..290 等任何机动车道！）
+	if GameState.use_real_vc_world:
+		# 原版 1986 罪恶都市真实泊位流式生成器（148 个原版路侧车位/豪宅车道/停车场车位），绝不在机动车道正中间摆放死车！
+		_maintain_vc_car_generators(Vector3(240.0, 4.3, 1272.0), true)
+		return
+	# 1986 罪恶都市地标专属停放载具（包含消防车/救护车/披萨车/出租车/特种车与各帮派经典座驾）
 	var showcase: Array[Dictionary] = [
-		{"type": "vice_sedan",   "pos": Vector3(266.8, 0.22, 202.0),  "yaw": 0.0,      "col": Color(0.95, 0.95, 0.96)},
+		{"type": "oceanic",      "pos": Vector3(266.8, 0.22, 202.0),  "yaw": 0.0,      "col": Color(0.95, 0.95, 0.96)},
 		{"type": "pcj_600",      "pos": Vector3(264.6, 0.22, 224.2),  "yaw": 0.25,     "col": Color(0.96, 0.16, 0.28)},
 		{"type": "faggio",       "pos": Vector3(264.8, 0.22, 174.5),  "yaw": -0.35,    "col": Color(0.46, 0.92, 0.86)},
-		{"type": "vcpd_cruiser", "pos": Vector3(258.5, 0.22, -55.0),  "yaw": 0.0,      "col": Color(0.95, 0.96, 0.99)},
-		{"type": "ocean_cabrio", "pos": Vector3(195.5, 0.22, -182.0), "yaw": 0.0,      "col": Color(1.0, 0.22, 0.64)},
-		{"type": "vipera_gt",    "pos": Vector3(24.0, 0.22, -32.0),   "yaw": 0.0,      "col": Color(0.96, 0.96, 0.98)},
-		{"type": "sabre_muscle", "pos": Vector3(-315.0, 0.22, 222.0), "yaw": PI * 0.5, "col": Color(0.96, 0.18, 0.24)},
-		{"type": "ocean_cabrio", "pos": Vector3(-303.0, 0.22, 222.0), "yaw": PI * 0.5, "col": Color(0.98, 0.82, 0.18)},
-		{"type": "vice_taxi",    "pos": Vector3(-315.0, 0.22, -46.0), "yaw": 0.0,      "col": Color(0.98, 0.80, 0.14)},
+		{"type": "ambulance",    "pos": Vector3(254.0, 0.22, 214.0),  "yaw": 0.0,      "col": Color(0.96, 0.96, 0.98)},
+		{"type": "police",       "pos": Vector3(258.5, 0.22, -55.0),  "yaw": 0.0,      "col": Color(0.95, 0.96, 0.99)},
+		{"type": "pizza_boy",    "pos": Vector3(260.0, 0.22, -162.0), "yaw": 0.0,      "col": Color(0.90, 0.14, 0.16)},
+		{"type": "stinger",      "pos": Vector3(195.5, 0.22, -182.0), "yaw": 0.0,      "col": Color(1.0, 0.22, 0.64)},
+		{"type": "cheetah",      "pos": Vector3(190.5, 0.22, -196.0), "yaw": 0.0,      "col": Color(0.96, 0.16, 0.20)},
+		{"type": "infernus",     "pos": Vector3(24.0, 0.22, -32.0),   "yaw": 0.0,      "col": Color(0.96, 0.96, 0.98)},
+		{"type": "stretch",      "pos": Vector3(-12.0, 0.22, -32.0),  "yaw": 0.0,      "col": Color(0.94, 0.94, 0.96)},
+		{"type": "caddy",        "pos": Vector3(68.0, 0.22, -172.0),  "yaw": 0.5,      "col": Color(0.95, 0.95, 0.90)},
+		{"type": "fire_truck",   "pos": Vector3(-254.0, 0.24, -220.0),"yaw": 0.0,      "col": Color(0.88, 0.10, 0.12)},
+		{"type": "freeway",      "pos": Vector3(-258.0, 0.22, -268.0),"yaw": 0.2,      "col": Color(0.14, 0.14, 0.16)},
+		{"type": "voodoo",       "pos": Vector3(-312.0, 0.22, -22.0), "yaw": 0.0,      "col": Color(0.42, 0.18, 0.62)},
+		{"type": "kaufman_cab",  "pos": Vector3(-315.0, 0.22, -46.0), "yaw": 0.0,      "col": Color(0.98, 0.80, 0.14)},
+		{"type": "sabre_turbo",  "pos": Vector3(-315.0, 0.22, 222.0), "yaw": PI * 0.5, "col": Color(0.96, 0.18, 0.24)},
+		{"type": "deluxo",       "pos": Vector3(-303.0, 0.22, 222.0), "yaw": PI * 0.5, "col": Color(0.82, 0.85, 0.88)},
+		{"type": "cuban_hermes", "pos": Vector3(-262.0, 0.22, 162.0), "yaw": 0.0,      "col": Color(0.14, 0.14, 0.16)},
+		{"type": "mr_whoopee",   "pos": Vector3(-262.0, 0.22, 256.0), "yaw": 0.0,      "col": Color(0.98, 0.72, 0.84)},
 		{"type": "rhino_tank",   "pos": Vector3(-465.0, 0.26, 616.0), "yaw": -PI * 0.5,"col": Color(0.28, 0.34, 0.22)},
-		{"type": "vice_suv",     "pos": Vector3(-455.0, 0.22, 598.0), "yaw": -PI * 0.5,"col": Color(0.28, 0.34, 0.22)},
+		{"type": "barracks_ol",  "pos": Vector3(-455.0, 0.22, 598.0), "yaw": -PI * 0.5,"col": Color(0.28, 0.34, 0.22)},
+		{"type": "skimmer",      "pos": Vector3(-16.0, -0.22, -315.0),"yaw": PI * 0.5, "col": Color(0.96, 0.94, 0.90)},
 	]
 	for item: Dictionary in showcase:
 		spawn_vehicle(String(item["type"]), item["pos"], float(item["yaw"]), "PARKED", item["col"], "signature_parked")
 
 
 func _spawn_marina_vessels_and_helicopters() -> void:
+	if GameState.use_real_vc_world:
+		var vc_boats: Array[Dictionary] = [
+			{"type": "squalo",   "pos": Vector3(-25.0, -0.22, 1345.0),  "yaw": 0.0,      "col": Color(0.96, 0.96, 0.98)},
+			{"type": "jetmax",   "pos": Vector3(-42.0, -0.22, 1360.0),  "yaw": PI * 0.5, "col": Color(1.0, 0.24, 0.68)},
+			{"type": "speeder",  "pos": Vector3(685.0, -0.22, 1260.0),  "yaw": 0.0,      "col": Color(0.08, 0.92, 0.88)},
+			{"type": "marquis",  "pos": Vector3(715.0, -0.22, 1220.0),  "yaw": PI,       "col": Color(0.96, 0.95, 0.92)},
+		]
+		for vb: Dictionary in vc_boats:
+			spawn_vehicle(String(vb["type"]), vb["pos"], float(vb["yaw"]), "PARKED", vb["col"], "marina")
+		var vc_helis: Array[Dictionary] = [
+			{"type": "maverick",       "pos": Vector3(-378.0, 22.0, 575.0),  "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
+			{"type": "hunter",         "pos": Vector3(-1355.0, 6.2, 1294.0), "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)},
+			{"type": "police_maverick","pos": Vector3(500.6, 18.0, -513.4),  "yaw": PI * 0.5,  "col": Color(0.14, 0.22, 0.38)},
+		]
+		for vh: Dictionary in vc_helis:
+			spawn_vehicle(String(vh["type"]), vh["pos"], float(vh["yaw"]), "PARKED", vh["col"], "helipad")
+		return
 	# 1. 五大原版罪恶都市游艇码头泊位：科尔特斯上校豪华游艇 (Ocean Bay Marina)、海星岛庄园码头快艇、罪恶港造船厂竞速艇！
 	var moored_boats: Array[Dictionary] = [
 		{"type": "luxury_yacht",  "pos": Vector3(114.0, -0.22, 315.0), "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
@@ -127,14 +166,73 @@ func _populate_initial_traffic_and_peds() -> void:
 
 
 func _deferred_initial_population() -> void:
-	for _i: int in range(16):
+	for _i: int in range(13):
 		_spawn_random_traffic_car(true)
-	for _pc: int in range(2):
-		_spawn_random_traffic_car(true, "vcpd_cruiser")
-	for _j: int in range(30):
+	_spawn_random_traffic_car(true, "vcpd_cruiser")
+	for _j: int in range(16):
 		_spawn_random_pedestrian(true)
-	for _fc: int in range(4):
+	for _fc: int in range(2):
 		_spawn_random_pedestrian(true, "police")
+
+
+func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -> void:
+	var vc_world: ViceCityWorld = _get_vc_world()
+	if vc_world == null:
+		return
+	var gens: Array = vc_world.get_car_generators()
+	if gens.is_empty():
+		return
+	var cam: Camera3D = get_viewport().get_camera_3d()
+
+	# 清理超出 235m 且无玩家驾驶的原版生成车位实例，释放池位
+	var stale_keys: Array[int] = []
+	for k_raw: Variant in _active_cargens.keys():
+		var gi: int = int(k_raw)
+		var v_raw: Variant = _active_cargens[gi]
+		if not is_instance_valid(v_raw):
+			stale_keys.append(gi)
+			continue
+		var v_ex: VehicleActor = v_raw as VehicleActor
+		if v_ex == null:
+			stale_keys.append(gi)
+			continue
+		if v_ex.driver_player != null:
+			# 玩家开走后解绑车位，待玩家离开远后再按原版规则刷新下一辆
+			v_ex.mission_tag = ""
+			stale_keys.append(gi)
+			continue
+		var dv: float = v_ex.global_position.distance_to(center)
+		if dv > 240.0 and (cam == null or not cam.is_position_in_frustum(v_ex.global_position + Vector3(0.0, 1.2, 0.0))):
+			v_ex.queue_free()
+			stale_keys.append(gi)
+	for sk: int in stale_keys:
+		_active_cargens.erase(sk)
+
+	for i: int in range(gens.size()):
+		if _active_cargens.has(i):
+			continue
+		var g: Dictionary = gens[i] as Dictionary
+		var pa: Array = g["p"] as Array
+		var gpos := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+		var d: float = gpos.distance_to(center)
+		if d > 195.0 or (not allow_visible and d < 42.0):
+			continue
+		if not allow_visible and not _is_hidden_from_player_camera(gpos, 45.0, 145.0):
+			continue
+		if not _is_vehicle_space_free(gpos, 6.5):
+			continue
+		var v_id: String = String(g.get("v", "random"))
+		if v_id == "random" or v_id == "":
+			v_id = _pick_district_vehicle_type(gpos)
+		var col_ovr := Color(0, 0, 0, 0)
+		var c1: int = int(g.get("c1", -1))
+		if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
+			col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
+		var gy: float = _sample_dry_ground(gpos.x, gpos.z)
+		if gy > -50.0 and absf(gy - gpos.y) < 3.8:
+			gpos.y = gy + 0.12
+		var pv: VehicleActor = spawn_vehicle(v_id, gpos, float(g.get("yaw", 0.0)), "PARKED", col_ovr, "vc_cargen")
+		_active_cargens[i] = pv
 
 
 func _maintain_world_population() -> void:
@@ -142,6 +240,9 @@ func _maintain_world_population() -> void:
 		return
 	var p_pos: Vector3 = GameState.player.global_position
 	var cam: Camera3D = get_viewport().get_camera_3d()
+
+	if GameState.use_real_vc_world:
+		_maintain_vc_car_generators(p_pos, false)
 
 	var traffic_count: int = 0
 	var patrol_cruiser_count: int = 0
@@ -153,23 +254,25 @@ func _maintain_world_population() -> void:
 			continue
 		var d_v: float = v.global_position.distance_to(p_pos)
 		var v_in_view: bool = (cam != null and cam.is_position_in_frustum(v.global_position + Vector3(0.0, 1.2, 0.0)))
-		# 任何无司机遗留在路上的临时空车/事故弃车，离开视野 85m 或距离 145m 即迅速清理，绝不长期堵死马路！
+		# 任何无司机遗留在路上的临时空车/事故弃车，离开视野 72m 或距离 135m 即迅速清理，绝不长期堵死马路！
 		if v.ai_mode == "PARKED":
-			if d_v > 145.0 or (d_v > 85.0 and not v_in_view):
+			if d_v > 135.0 or (d_v > 72.0 and not v_in_view):
 				v.queue_free()
-		elif d_v > 235.0 or (d_v > 165.0 and not v_in_view):
+		elif d_v > 225.0 or (d_v > 155.0 and not v_in_view):
 			v.queue_free()
 		elif v.ai_mode in ["TRAFFIC", "TRAFFIC_PANIC"]:
 			traffic_count += 1
 			if v.is_police:
 				patrol_cruiser_count += 1
 
-	for _k: int in range(mini(3, MAX_TRAFFIC_CARS - traffic_count)):
-		if GameState.wanted_level == 0 and patrol_cruiser_count < 2:
-			_spawn_random_traffic_car(false, "vcpd_cruiser")
-			patrol_cruiser_count += 1
-		else:
-			_spawn_random_traffic_car(false)
+	if traffic_count < MAX_TRAFFIC_CARS:
+		var spawn_burst: int = mini(2, MAX_TRAFFIC_CARS - traffic_count)
+		for _b: int in range(spawn_burst):
+			if GameState.wanted_level == 0 and patrol_cruiser_count < 1:
+				_spawn_random_traffic_car(false, "vcpd_cruiser")
+				patrol_cruiser_count += 1
+			else:
+				_spawn_random_traffic_car(false)
 
 	var ped_count: int = 0
 	var patrol_cop_count: int = 0
@@ -181,16 +284,17 @@ func _maintain_world_population() -> void:
 			continue
 		var d_n: float = npc.global_position.distance_to(p_pos)
 		var n_in_view: bool = (cam != null and cam.is_position_in_frustum(npc.global_position + Vector3(0.0, 1.0, 0.0)))
-		if d_n > 155.0 or (d_n > 112.0 and not n_in_view):
+		if d_n > 145.0 or (d_n > 98.0 and not n_in_view):
 			npc.queue_free()
 		elif npc.role == "civ":
 			ped_count += 1
 		elif npc.role == "police":
 			patrol_cop_count += 1
 
-	for _m: int in range(mini(4, MAX_PEDESTRIANS - ped_count)):
-		_spawn_random_pedestrian(false)
-	if GameState.wanted_level == 0 and patrol_cop_count < 4:
+	if ped_count < MAX_PEDESTRIANS:
+		for _pb: int in range(mini(2, MAX_PEDESTRIANS - ped_count)):
+			_spawn_random_pedestrian(false)
+	if GameState.wanted_level == 0 and patrol_cop_count < 2:
 		_spawn_random_pedestrian(false, "police")
 
 
@@ -224,8 +328,12 @@ func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> Vehi
 	var spawn_dist: float = randf_range(68.0, 88.0) if immediate_close else randf_range(135.0, 175.0)
 	var spawn_alt: float = maxf(p_pos.y + 30.0, 38.0) + float(active_helis) * 8.0
 	var h_pos: Vector3 = p_pos + back_dir * spawn_dist + side_dir * (side_sign * 28.0)
-	h_pos.x = clampf(h_pos.x, -560.0, 560.0)
-	h_pos.z = clampf(h_pos.z, -470.0, 470.0)
+	if GameState.use_real_vc_world:
+		h_pos.x = clampf(h_pos.x, -2050.0, 920.0)
+		h_pos.z = clampf(h_pos.z, -1850.0, 1950.0)
+	else:
+		h_pos.x = clampf(h_pos.x, -560.0, 560.0)
+		h_pos.z = clampf(h_pos.z, -470.0, 470.0)
 	h_pos.y = spawn_alt
 
 	var heli_Type: String = "buzzard_heli" if stars >= 6 else "vcpd_heli"
@@ -292,7 +400,41 @@ func _maintain_police_response() -> void:
 	if active_cop_cars >= desired_cars or active_cops >= max_total_officers:
 		return
 
-	# 在距离玩家 125m~225m 的镜头背后或建筑遮挡相邻干道生成 VCPD 警车 / NOOSE 特警重装越野，拉响警笛疾驰包抄！
+	# 在距离玩家 105m~205m 的镜头背后或建筑遮挡相邻干道生成 VCPD 警车 / SWAT 特警 / FBI / 军方载具，拉响警笛疾驰包抄！
+	var vc_w_pol: ViceCityWorld = _get_vc_world()
+	if GameState.use_real_vc_world and vc_w_pol != null:
+		for _vc_cop_try: int in range(20):
+			var samp_c: Dictionary = vc_w_pol.sample_road_spawn_near(p_pos, 95.0, 195.0)
+			if samp_c.is_empty():
+				break
+			var c_pos: Vector3 = samp_c["pos"] as Vector3
+			var c_yaw: float = float(samp_c["yaw"])
+			if not _is_hidden_from_player_camera(c_pos, 85.0, 185.0):
+				continue
+			if not _is_vehicle_space_free(c_pos, 14.0):
+				continue
+			var gy_c: float = _sample_dry_ground(c_pos.x, c_pos.z)
+			if gy_c > -50.0 and absf(gy_c - c_pos.y) < 4.5:
+				c_pos.y = gy_c + 0.16
+			var cop_arch_vc: String = "police"
+			var cop_paint_vc: Color = Color(0, 0, 0, 0)
+			if stars >= 6:
+				cop_arch_vc = "rhino_tank" if randf() < 0.48 else "barracks_ol"
+				cop_paint_vc = Color(0.28, 0.34, 0.22)
+			elif stars == 5:
+				cop_arch_vc = "fbi_rancher" if randf() < 0.72 else "fbi_washington"
+				cop_paint_vc = Color(0.08, 0.10, 0.14)
+			elif stars == 4:
+				cop_arch_vc = "enforcer" if randf() < 0.65 else "police"
+				cop_paint_vc = Color(0.10, 0.16, 0.28) if cop_arch_vc == "enforcer" else Color(0, 0, 0, 0)
+			elif stars == 3 and randf() < 0.45:
+				cop_arch_vc = "vice_cheetah"
+				cop_paint_vc = Color(0.16, 0.18, 0.24)
+			var cop_car_vc: VehicleActor = spawn_vehicle(cop_arch_vc, c_pos, c_yaw, "POLICE_PURSUIT", cop_paint_vc)
+			cop_car_vc.has_ai_driver = true
+			return
+		return
+
 	for _attempt: int in range(22):
 		var rx_cand: float = GameState.road_x_coords[randi() % GameState.road_x_coords.size()]
 		if absf(rx_cand - p_pos.x) > 260.0:
@@ -309,19 +451,22 @@ func _maintain_police_response() -> void:
 		if not _is_vehicle_space_free(cand, 15.0):
 			continue
 		var cop_yaw: float = PI if p_pos.z > cz else 0.0
-		# 经典罪恶都市 1~6 星阶梯式载具部署：
-		# 1~2★ VCPD 巡逻警车 | 3★ 警车 + 缉毒便衣跑车 (Vice Squad Cheetah) | 4~5★ SWAT 重装越野 | 6★ 美军 Rhino 坦克封城！
-		var cop_arch: String = "vcpd_cruiser"
+		# 经典罪恶都市 1~6 星阶梯式警力部署：
+		# 1~2★ VCPD 巡逻警车 | 3★ VCPD 缉毒便衣猎豹跑车 | 4★ SWAT 特警装甲车 Enforcer | 5★ FBI 联邦重装越野 | 6★ 美军 Rhino 坦克与军用运兵车！
+		var cop_arch: String = "police"
 		var cop_paint: Color = Color(0, 0, 0, 0)
-		if stars >= 6 and randf() < 0.45:
-			cop_arch = "rhino_tank"
+		if stars >= 6:
+			cop_arch = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 			cop_paint = Color(0.28, 0.34, 0.22)
-		elif stars >= 4 and randf() < 0.60:
-			cop_arch = "vice_suv"
-			cop_paint = Color(0.10, 0.14, 0.22)
-		elif stars == 3 and randf() < 0.38:
-			cop_arch = "vipera_gt"
-			cop_paint = Color(0.14, 0.16, 0.22)
+		elif stars == 5:
+			cop_arch = "fbi_rancher" if randf() < 0.72 else "fbi_washington"
+			cop_paint = Color(0.08, 0.10, 0.14)
+		elif stars == 4:
+			cop_arch = "enforcer" if randf() < 0.65 else "police"
+			cop_paint = Color(0.10, 0.16, 0.28) if cop_arch == "enforcer" else Color(0, 0, 0, 0)
+		elif stars == 3 and randf() < 0.45:
+			cop_arch = "vice_cheetah"
+			cop_paint = Color(0.16, 0.18, 0.24)
 		var cop_car: VehicleActor = spawn_vehicle(cop_arch, cand, cop_yaw, "POLICE_PURSUIT", cop_paint)
 		cop_car.has_ai_driver = true
 		return
@@ -335,13 +480,15 @@ func _sample_dry_ground(x: float, z: float) -> float:
 		if rect.grow(1.2).has_point(Vector2(x, z)):
 			return -999.0
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 15.0, z), Vector3(x, -1.0, z), 1)
+	var top_y: float = 45.0 if GameState.use_real_vc_world else 15.0
+	var max_y: float = 34.0 if GameState.use_real_vc_world else 7.5
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, top_y, z), Vector3(x, -1.0, z), 1)
 	var hit: Dictionary = space.intersect_ray(q)
 	if hit.is_empty():
 		return -999.0
 	var nrm: Vector3 = hit["normal"]
 	var hy: float = float(hit["position"].y)
-	if nrm.y < 0.85 or hy < -0.08 or hy > 7.5:
+	if nrm.y < 0.78 or hy < -0.08 or hy > max_y:
 		return -999.0
 	return hy
 
@@ -389,19 +536,66 @@ func _is_hidden_from_player_camera(cand_pos: Vector3, min_dist: float, min_unocc
 
 
 func _pick_district_vehicle_type(pos: Vector3) -> String:
-	# 原版《罪恶都市 (1986)》分区车池：海滩/海星岛多超跑与敞篷跑车，小海地/罪恶港多肌肉车与越野，市中心多轿车与出租车！
-	var pool: Array[String]
-	if pos.x >= 148.0 or (pos.x >= -55.0 and pos.x <= 75.0 and absf(pos.z) <= 115.0):
-		pool = ["ocean_cabrio", "ocean_cabrio", "vipera_gt", "vipera_gt", "vice_sedan", "vice_taxi", "sabre_muscle", "pcj_600", "faggio", "vice_suv"]
-	elif pos.x <= -120.0 and pos.z > -185.0:
-		pool = ["sabre_muscle", "sabre_muscle", "vice_sedan", "vice_sedan", "vice_suv", "vice_taxi", "pcj_600", "ocean_cabrio"]
+	var district_hint: String = GameState.current_district
+	if GameState.use_real_vc_world:
+		if pos.x <= -1180.0 and pos.z >= 150.0 and pos.z <= 850.0:
+			district_hint = "Fort Baxter Air Base"
+		elif pos.x <= -1050.0 and pos.z > 850.0:
+			district_hint = "Escobar International"
+		elif pos.x >= 40.0 or (pos.x >= -150.0 and pos.z >= 820.0):
+			district_hint = "Vice Point" if pos.z <= 220.0 else ("Washington Beach" if pos.z < 920.0 else "Ocean Beach")
+		elif pos.x > -720.0 and pos.z >= 260.0 and pos.z <= 820.0:
+			district_hint = "Starfish Island"
+		elif pos.x > -240.0 and pos.z < 260.0:
+			district_hint = "Prawn Island" if pos.z <= -760.0 else "Leaf Links"
+		else:
+			district_hint = "Downtown" if pos.z <= -380.0 else ("Little Haiti" if pos.z <= 320.0 else ("Little Havana" if pos.z <= 960.0 else "Viceport"))
+		return VehicleCatalog.pick_district_vehicle(district_hint)
+	if pos.z > 518.0 and pos.x <= -110.0:
+		district_hint = "Fort Baxter Air Base" if (pos.x <= -410.0 and pos.z <= 690.0) else "Escobar International"
+	elif pos.x >= 148.0:
+		district_hint = "Vice Point" if pos.z <= -160.0 else ("Washington Beach" if pos.z < 125.0 else "Ocean Beach")
+	elif pos.x > -120.0:
+		district_hint = "Starfish Island" if absf(pos.z) <= 120.0 else ("Leaf Links" if pos.z > -232.0 else "Prawn Island")
 	else:
-		pool = ["vice_sedan", "vice_sedan", "vice_taxi", "vice_taxi", "vipera_gt", "pcj_600", "vice_suv", "sabre_muscle"]
-	return pool[randi() % pool.size()]
+		district_hint = "Downtown" if pos.z <= -185.0 else ("Little Haiti" if pos.z <= 45.0 else ("Little Havana" if pos.z <= 268.0 else "Viceport"))
+	return VehicleCatalog.pick_district_vehicle(district_hint)
 
 
 func _spawn_random_traffic_car(is_initial: bool = false, forced_type: String = "") -> void:
-	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(266.0, 0.0, 215.0)
+	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(240.0, 4.3, 1272.0)
+
+	var vc_world: ViceCityWorld = _get_vc_world()
+	if GameState.use_real_vc_world and vc_world != null:
+		for _vc_try: int in range(22):
+			var samp: Dictionary = vc_world.sample_road_spawn_near(ref_pos, 38.0 if is_initial else 72.0, 185.0)
+			if samp.is_empty():
+				break
+			var sp_pos: Vector3 = samp["pos"] as Vector3
+			var sp_yaw: float = float(samp["yaw"])
+			if not is_initial and not _is_hidden_from_player_camera(sp_pos, 68.0, 155.0):
+				continue
+			var gy_t: float = _sample_dry_ground(sp_pos.x, sp_pos.z)
+			if gy_t > -50.0 and absf(gy_t - sp_pos.y) < 4.5:
+				sp_pos.y = gy_t + 0.16
+			if _is_vehicle_space_free(sp_pos, 15.0):
+				var chosen_vc: String = forced_type if forced_type != "" else _pick_district_vehicle_type(sp_pos)
+				var car_vc: VehicleActor = spawn_vehicle(chosen_vc, sp_pos, sp_yaw, "TRAFFIC")
+				if samp.has("cur_id") and samp.has("next_id"):
+					car_vc.bind_vc_road_link(
+						int(samp["cur_id"]),
+						int(samp["next_id"]),
+						int(samp.get("lanes", 1)),
+						float(samp.get("median", 0.0)),
+						int(samp.get("cross", 0)),
+						int(samp.get("lane_idx", 0))
+					)
+				var fwd_vc := Vector3(-sin(sp_yaw), 0.0, -cos(sp_yaw))
+				var spd_vc: float = randf_range(10.5, 14.8)
+				car_vc.current_speed = spd_vc
+				car_vc.velocity = fwd_vc * spd_vc
+				return
+		return
 
 	for _attempt: int in range(22):
 		var cand_x: float = 0.0
@@ -473,7 +667,35 @@ func _is_vehicle_space_free(pos: Vector3, min_dist: float) -> bool:
 
 
 func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = "civ") -> void:
-	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(266.0, 0.0, 215.0)
+	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(240.0, 4.4, 1272.0)
+	var vc_world: ViceCityWorld = _get_vc_world()
+	if GameState.use_real_vc_world and vc_world != null:
+		for _vc_p: int in range(20):
+			var p_samp: Dictionary = vc_world.sample_ped_spawn_near(ref_pos, 20.0 if is_initial else 42.0, 118.0)
+			if p_samp.is_empty():
+				break
+			var p_cand: Vector3 = p_samp["pos"] as Vector3
+			if p_cand == Vector3.ZERO:
+				break
+			if not is_initial and not _is_hidden_from_player_camera(p_cand, 38.0, 96.0):
+				continue
+			var gy_p: float = _sample_dry_ground(p_cand.x, p_cand.z)
+			if gy_p > -50.0 and absf(gy_p - p_cand.y) < 3.8:
+				p_cand.y = gy_p + 0.14
+			var chosen_role: String = role_override
+			if chosen_role == "civ":
+				var fac_pick: String = PedFactionData.pick_district_faction(GameState.current_district, GameState.vercetti_estate_owned)
+				if fac_pick in ["cubans", "haitians", "sharks", "bikers", "diaz_cartel", "vercetti_gang", "forelli"]:
+					chosen_role = "gang"
+				elif fac_pick == "army":
+					chosen_role = "swat"
+			var spawned_p: NpcActor = spawn_npc(chosen_role, p_cand)
+			var cid_p: int = int(p_samp.get("cur_id", -1))
+			var nid_p: int = int(p_samp.get("next_id", -1))
+			if spawned_p != null and cid_p >= 0 and nid_p >= 0:
+				spawned_p.bind_vc_ped_link(cid_p, nid_p, int(p_samp.get("cross", 0)))
+			return
+		return
 	var span_p: float = 105.0 if is_initial else 108.0
 	for _attempt: int in range(24):
 		var px: float = 266.0
@@ -579,6 +801,44 @@ func deploy_police_roadblock_ahead(immediate_for_test: bool = false) -> Node3D:
 		travel_dir = Vector3(-sin(cam_y), 0.0, -cos(cam_y))
 	travel_dir = travel_dir.normalized()
 
+	var vc_w_rb: ViceCityWorld = _get_vc_world()
+	if GameState.use_real_vc_world and vc_w_rb != null:
+		var rb_dists: Array[float] = [62.0, 78.0, 96.0] if immediate_for_test else [132.0, 155.0, 178.0]
+		for d_rb: float in rb_dists:
+			var probe_p: Vector3 = p_pos + travel_dir * d_rb
+			var snapped_rb: Dictionary = vc_w_rb.snap_vehicle_to_car_graph(probe_p, travel_dir)
+			if snapped_rb.is_empty():
+				continue
+			var u_rb: int = int(snapped_rb["cur_id"])
+			var w_rb: int = int(snapped_rb["next_id"])
+			var pu_rb: Vector3 = vc_w_rb.get_car_node_pos(u_rb)
+			var pw_rb: Vector3 = vc_w_rb.get_car_node_pos(w_rb)
+			var mid_rb: Vector3 = pu_rb.lerp(pw_rb, 0.5)
+			var gy_rb: float = _sample_dry_ground(mid_rb.x, mid_rb.z)
+			if gy_rb < -50.0:
+				continue
+			var rb_pos_vc := Vector3(mid_rb.x, gy_rb, mid_rb.z)
+			if rb_pos_vc.distance_to(p_pos) < 38.0:
+				continue
+			if not immediate_for_test and not _is_hidden_from_player_camera(rb_pos_vc, 108.0, 155.0):
+				continue
+			var too_close_vc: bool = false
+			for ex_n: Node in active_rbs:
+				var ex_r: Node3D = ex_n as Node3D
+				if ex_r != null and is_instance_valid(ex_r) and ex_r.global_position.distance_to(rb_pos_vc) < 75.0:
+					too_close_vc = true
+					break
+			if too_close_vc or not _is_vehicle_space_free(rb_pos_vc, 10.0):
+				continue
+			var seg_v_rb := Vector3(pw_rb.x - pu_rb.x, 0.0, pw_rb.z - pu_rb.z)
+			var app_yaw_vc: float = atan2(-seg_v_rb.x, -seg_v_rb.z) if seg_v_rb.length_squared() > 0.1 else atan2(-travel_dir.x, -travel_dir.z)
+			var rb_vc := PoliceRoadblock.new()
+			add_child(rb_vc)
+			rb_vc.setup_roadblock(self, rb_pos_vc, app_yaw_vc, 1.0)
+			GameState.push_feed("VCPD 前方封路", "特警已在前方干道架设双警车横排路障与破胎钉刺带！", Color(1.0, 0.42, 0.28))
+			return rb_vc
+		return null
+
 	var prefer_ns: bool = absf(travel_dir.z) >= absf(travel_dir.x)
 	var dist_candidates: Array[float] = []
 	if immediate_for_test:
@@ -678,8 +938,8 @@ func spawn_npc(role: String, pos: Vector3, tag: String = "", seed_override: int 
 	return npc
 
 
-func _spawn_leonida_wildlife() -> void:
-	# 罪恶海湾粉红火烈鸟与大西洋海豚生态（已移除沼泽鳄鱼，100% 还原 1986 迈阿密海湾生态！）
+func _spawn_vice_bay_wildlife() -> void:
+	# 罪恶海湾粉红火烈鸟与大西洋海豚生态
 	var seed_w: int = 1
 	var flamingo_spots: Array[Vector3] = [
 		Vector3(10.0, -0.30, -118.0),
@@ -835,6 +1095,16 @@ func _spawn_vice_city_world_pickups() -> void:
 		{"kind": "armor", "pos": Vector3(245.0, 1.05, 128.0)},
 		{"kind": "armor", "pos": Vector3(-310.0, 1.05, 148.0)},
 		{"kind": "armor", "pos": Vector3(-458.0, 1.05, 616.0)},
+		# 经典肾上腺素药丸 (Adrenaline Pill) 与全城隐秘武器拾取点
+		{"kind": "adrenaline", "pos": Vector3(242.0, 1.05, 212.0)},
+		{"kind": "adrenaline", "pos": Vector3(196.0, 1.05, -168.0)},
+		{"kind": "adrenaline", "pos": Vector3(-295.0, 1.05, -52.0)},
+		{"kind": "weapon", "weapon_id": "chainsaw", "pos": Vector3(242.0, 1.05, 185.0)},
+		{"kind": "weapon", "weapon_id": "python", "pos": Vector3(26.0, 1.05, -45.0)},
+		{"kind": "weapon", "weapon_id": "flamethrower", "pos": Vector3(-295.0, 1.05, 240.0)},
+		{"kind": "weapon", "weapon_id": "laserscope", "pos": Vector3(-242.0, 1.05, -268.0)},
+		{"kind": "weapon", "weapon_id": "minigun", "pos": Vector3(-448.0, 1.05, 628.0)},
+		{"kind": "weapon", "weapon_id": "m60", "pos": Vector3(-335.0, 1.05, 322.0)},
 	]
 	for sp: Dictionary in spots:
 		var kind: String = String(sp["kind"])
@@ -842,7 +1112,15 @@ func _spawn_vice_city_world_pickups() -> void:
 		holder.position = sp["pos"]
 		add_child(holder)
 
-		var col: Color = Color(0.24, 0.72, 1.0) if kind == "bribe" else (Color(1.0, 0.28, 0.66) if kind == "health" else Color(0.16, 0.96, 0.98))
+		var col: Color = Color(0.24, 0.72, 1.0)
+		if kind == "health":
+			col = Color(1.0, 0.28, 0.66)
+		elif kind == "armor":
+			col = Color(0.16, 0.96, 0.98)
+		elif kind == "adrenaline":
+			col = Color(1.0, 0.42, 0.92)
+		elif kind == "weapon":
+			col = Color(1.0, 0.80, 0.18)
 		var mesh_n := MeshInstance3D.new()
 		mesh_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if kind == "bribe":
@@ -882,7 +1160,7 @@ func _spawn_vice_city_world_pickups() -> void:
 		holder.add_child(ring_p)
 
 		AssetLibrary.apply_visibility_range(holder, 115.0)
-		_world_pickups.append({"node": holder, "kind": kind, "pos": sp["pos"], "respawn": 0.0, "phase": randf() * TAU})
+		_world_pickups.append({"node": holder, "kind": kind, "weapon_id": String(sp.get("weapon_id", "")), "pos": sp["pos"], "respawn": 0.0, "phase": randf() * TAU})
 
 
 func _update_world_pickups(delta: float) -> void:
@@ -929,6 +1207,18 @@ func _update_world_pickups(delta: float) -> void:
 				pl.armor = pl.max_armor
 				GameState.push_feed("🛡 防弹背心", "防弹护甲已补满至 100！", Color(0.18, 0.96, 0.98))
 				AudioManager.play_sfx("reload", -4.5, 1.15)
+				consumed = true
+			elif kind == "adrenaline":
+				GameState.trigger_adrenaline(16.0)
+				AudioManager.play_sfx("cash", -3.5, 1.35)
+				consumed = true
+			elif kind == "weapon":
+				var wid_p: String = String(wp.get("weapon_id", "pistol"))
+				if pl.has_method("give_weapon"):
+					pl.call("give_weapon", wid_p, true)
+				var winfo: Dictionary = WeaponCatalog.get_by_id(wid_p)
+				GameState.push_feed("🔫 拾取街头武器", "已获得：%s！" % String(winfo["name"]), Color(1.0, 0.82, 0.24))
+				AudioManager.play_sfx("reload", -3.5, 1.12)
 				consumed = true
 			if consumed:
 				holder.visible = false

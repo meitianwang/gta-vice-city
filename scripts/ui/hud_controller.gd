@@ -10,39 +10,77 @@ var car_hp_bar: ColorRect = null
 var gps_dist_label: Label = null
 var protag_badge_label: Label = null
 
+var player_info_root: Control = null
 var clock_label: Label = null
 var cash_label: Label = null
 var hp_num_label: Label = null
+var hp_icon_rect: TextureRect = null
+var armor_group: HBoxContainer = null
+var armor_icon_rect: TextureRect = null
 var armor_num_label: Label = null
+var stars_row: HBoxContainer = null
+var star_fill_rects: Array[TextureRect] = []
 var stars_label: Label = null
 var wanted_status_label: Label = null
 var cash_delta_label: Label = null
+var mission_timer_row: HBoxContainer = null
+var mission_timer_title_label: Label = null
+var mission_timer_val_label: Label = null
 var weapon_icon_rect: TextureRect = null
 var weapon_icon_atlas: AtlasTexture = null
 var weapon_title_label: Label = null
 var weapon_ammo_label: Label = null
 var weapon_slot_labels: Array[Label] = []
-var weapon_card_panel: PanelContainer = null
+var weapon_card_panel: Control = null
+var _vc_weapon_icons: Dictionary = {}
 var world_map_overlay: Control = null
 var world_map_open: bool = false
 var _font_num: Font = null
 var _font_script: Font = null
 var _font_display: Font = null
-const WEAPON_ICON_CELLS: Dictionary = {
-	0: Vector2i(0, 0),
-	1: Vector2i(2, 0),
-	2: Vector2i(3, 0),
-	3: Vector2i(0, 1),
-	4: Vector2i(1, 1),
-	5: Vector2i(3, 1),
-	6: Vector2i(1, 0),
-	7: Vector2i(2, 1),
+var _font_help: Font = null
+const VC_WEAPON_ICON_FILES: Dictionary = {
+	"fists": "T_hud_fist_BC.png",
+	"brass_knuckle": "T_hud_Brass-Knuckles_BC.png",
+	"screwdriver": "T_hud_screwdriver_BC.png",
+	"golf_club": "T_hud_golf_BC.png",
+	"nightstick": "T_hud_baton_BC.png",
+	"knife": "T_hud_knife_BC.png",
+	"baseball_bat": "T_hud_bat_BC.png",
+	"hammer": "T_hud_hammer_BC.png",
+	"cleaver": "T_hud_cleaver_BC.png",
+	"machete": "T_hud_machette_BC.png",
+	"katana": "T_hud_katana_BC.png",
+	"chainsaw": "T_hud_chainsaw_BC.png",
+	"grenade": "T_hud_grenade_BC.png",
+	"teargas": "T_hud_teargas_BC.png",
+	"molotov": "T_hud_molotov_BC.png",
+	"pistol": "T_hud_pistol_BC.png",
+	"python": "T_hud_python_BC.png",
+	"chromegun": "T_hud_chromedshotgun_BC.png",
+	"shotgun": "T_hud_spaz_BC.png",
+	"stubby": "T_hud_stubbs_BC.png",
+	"tec9": "T_hud_tec9_BC.png",
+	"uzi": "T_hud_uzi_BC.png",
+	"smg": "T_hud_uzi2_BC.png",
+	"mp5": "T_hud_mp5_BC.png",
+	"ruger": "T_hud_rugger_BC.png",
+	"carbine": "T_hud_m4_BC.png",
+	"rpg": "T_hud_rpg_BC.png",
+	"flamethrower": "T_hud_flame_BC.png",
+	"m60": "T_hud_m60_BC.png",
+	"minigun": "T_hud_minigun_BC.png",
+	"sniper": "T_hud_sniper_BC.png",
+	"laserscope": "T_hud_sniper2_BC.png",
+	"camera": "T_hud_camera_BC.png",
 }
 
 var objective_panel: PanelContainer = null
 var objective_label: Label = null
 var prompt_panel: PanelContainer = null
-var prompt_label: Label = null
+var prompt_rich_label: RichTextLabel = null
+var subtitle_label: Label = null
+var vehicle_title_label: Label = null
 
 var speedo_panel: PanelContainer = null
 var speed_num_label: Label = null
@@ -51,10 +89,25 @@ var speedo_radio_label: Label = null
 
 var radio_panel: PanelContainer = null
 var radio_panel_style: StyleBoxFlat = null
+var radio_logo_shadow_rect: TextureRect = null
+var radio_logo_rect: TextureRect = null
 var radio_badge: Control = null
 var radio_title_label: Label = null
 var radio_track_label: Label = null
 var radio_dots_label: Label = null
+
+const VC_RADIO_LOGO_MAP: Dictionary = {
+	"flash_fm": "res://assets/vc/hud/radio/T_hud_RFlash_BC.png",
+	"fever_105": "res://assets/vc/hud/radio/T_hud_RFever_BC.png",
+	"v_rock": "res://assets/vc/hud/radio/T_hud_RVRock_BC.png",
+	"wave_103": "res://assets/vc/hud/radio/T_hud_RWave_BC.png",
+	"emotion_983": "res://assets/vc/hud/radio/T_hud_REmotion_BC.png",
+	"wildstyle": "res://assets/vc/hud/radio/T_hud_RWildstyle_BC.png",
+	"radio_espantoso": "res://assets/vc/hud/radio/T_hud_REspantoso_BC.png",
+	"k_chat": "res://assets/vc/hud/radio/T_hud_RKchat_BC.png",
+	"vcpr": "res://assets/vc/hud/radio/T_hud_RVCPR_BC.png",
+	"off": "res://assets/vc/hud/radio/T_radio_none_BC.png",
+}
 
 var district_box: VBoxContainer = null
 var district_title_label: Label = null
@@ -86,11 +139,17 @@ var _stunt_bar_blend: float = 0.0
 
 var _cash_delta_timer: float = 0.0
 var _district_timer: float = 0.0
+var _vehicle_title_timer: float = 0.0
+var _timed_help_text: String = ""
+var _timed_help_timer: float = 0.0
+var _help_box_alpha: float = 0.0
+var _displayed_help_bbcode: String = ""
 var _banner_timer: float = 0.0
 var _hitmarker_timer: float = 0.0
 var _hitmarker_kill: bool = false
 var _headshot_flash_timer: float = 0.0
 var _wanted_flash: float = 0.0
+var _wanted_blink_clock: float = 0.0
 var _reticle_alpha: float = 0.0
 var _radio_popup_timer: float = 0.0
 var _radio_eq_time: float = 0.0
@@ -113,30 +172,46 @@ func _ready() -> void:
 
 func _load_retro_fonts() -> void:
 	var fallback_f: Font = ThemeDB.fallback_font
-	if ResourceLoader.exists("res://assets/fonts/DIN_Condensed_Bold.ttf"):
+	var f_price: FontFile = VCAssetLoader.load_font("res://assets/vc/hud/fonts/pricedown.ttf")
+	if f_price != null:
+		if fallback_f != null:
+			f_price.fallbacks = [fallback_f]
+		_font_num = f_price
+	elif ResourceLoader.exists("res://assets/fonts/DIN_Condensed_Bold.ttf"):
 		var f_num := load("res://assets/fonts/DIN_Condensed_Bold.ttf") as FontFile
 		if f_num != null:
-			var fv := FontVariation.new()
-			fv.base_font = f_num
 			if fallback_f != null:
 				f_num.fallbacks = [fallback_f]
-			_font_num = fv
-	if ResourceLoader.exists("res://assets/fonts/Brush_Script.ttf"):
+			_font_num = f_num
+	var f_rage: FontFile = VCAssetLoader.load_font("res://assets/vc/hud/fonts/rage_italic.ttf")
+	if f_rage != null:
+		if fallback_f != null:
+			f_rage.fallbacks = [fallback_f]
+		_font_script = f_rage
+	elif ResourceLoader.exists("res://assets/fonts/Brush_Script.ttf"):
 		var f_scr := load("res://assets/fonts/Brush_Script.ttf") as FontFile
 		if f_scr != null:
-			var fv2 := FontVariation.new()
-			fv2.base_font = f_scr
 			if fallback_f != null:
 				f_scr.fallbacks = [fallback_f]
-			_font_script = fv2
-	if ResourceLoader.exists("res://assets/fonts/Impact.ttf"):
+			_font_script = f_scr
+	var f_bank: FontFile = VCAssetLoader.load_font("res://assets/vc/hud/fonts/bank_gothic.ttf")
+	if f_bank != null:
+		if fallback_f != null:
+			f_bank.fallbacks = [fallback_f]
+		_font_display = f_bank
+	elif ResourceLoader.exists("res://assets/fonts/Impact.ttf"):
 		var f_imp := load("res://assets/fonts/Impact.ttf") as FontFile
 		if f_imp != null:
-			var fv3 := FontVariation.new()
-			fv3.base_font = f_imp
 			if fallback_f != null:
 				f_imp.fallbacks = [fallback_f]
-			_font_display = fv3
+			_font_display = f_imp
+	var f_twcen: FontFile = VCAssetLoader.load_font("res://assets/vc/hud/fonts/twcen_bold.ttf")
+	if f_twcen != null:
+		if fallback_f != null:
+			f_twcen.fallbacks = [fallback_f]
+		_font_help = f_twcen
+	else:
+		_font_help = fallback_f
 
 
 func _connect_signals() -> void:
@@ -152,6 +227,8 @@ func _connect_signals() -> void:
 	GameState.property_state_changed.connect(func() -> void: _refresh_empire_tab())
 	GameState.hidden_package_collected.connect(func(_c: int, _t: int) -> void: _update_phone_live_labels())
 	GameState.screen_fade_requested.connect(_on_screen_fade_requested)
+	GameState.help_message_pushed.connect(_on_help_message_pushed)
+	GameState.vehicle_title_pushed.connect(_on_vehicle_title_pushed)
 
 
 func _on_screen_fade_requested(duration: float, tint: Color) -> void:
@@ -188,6 +265,7 @@ func _process(delta: float) -> void:
 		screen_fade_rect.visible = _fade_timer > 0.0
 
 	_wanted_flash += real_dt * 7.5
+	_wanted_blink_clock += real_dt
 	_radio_eq_time += real_dt * 9.2
 	if _headshot_flash_timer > 0.0:
 		_headshot_flash_timer = maxf(0.0, _headshot_flash_timer - real_dt)
@@ -195,7 +273,7 @@ func _process(delta: float) -> void:
 	_update_help_overlay()
 	_update_status_bars()
 	_update_top_right(real_dt)
-	_update_prompts_and_objective()
+	_update_prompts_and_objective(real_dt)
 	_update_speedo_and_toasts(real_dt)
 	_update_stunt_letterbox(real_dt)
 	if GameState.phone_open:
@@ -204,11 +282,14 @@ func _process(delta: float) -> void:
 	var show_reticle: bool = false
 	if GameState.player != null and is_instance_valid(GameState.player) and GameState.player.has_method("is_reticle_visible"):
 		show_reticle = bool(GameState.player.call("is_reticle_visible"))
+	var prev_reticle_alpha: float = _reticle_alpha
 	_reticle_alpha = move_toward(_reticle_alpha, 1.0 if show_reticle else 0.0, real_dt * 9.5)
-	if crosshair_node != null:
+	if crosshair_node != null and (_reticle_alpha > 0.005 or prev_reticle_alpha > 0.005 or _hitmarker_timer > 0.0 or _headshot_flash_timer > 0.0):
 		crosshair_node.queue_redraw()
 	if wheel_node != null:
-		wheel_node.queue_redraw()
+		wheel_node.visible = GameState.weapon_wheel_open
+		if GameState.weapon_wheel_open:
+			wheel_node.queue_redraw()
 
 
 func _toggle_phone() -> void:
@@ -266,47 +347,32 @@ func _build_hud_tree() -> void:
 	help_panel.add_child(help_label)
 	_update_help_overlay()
 
-	# 2. 左下角原版《罪恶都市 (1986)》圆形雷达 + 汤米徽章 + 底部状态条
+	# 2. 左下角 1:1 原版《罪恶都市 (1986)》圆形雷达（纯净无多余底栏遮挡）
 	var radar_container := Control.new()
 	radar_container.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	radar_container.position = Vector2(22.0, -270.0)
-	radar_container.size = Vector2(228.0, 252.0)
+	radar_container.position = Vector2(44.0, -244.0)
+	radar_container.size = Vector2(214.0, 214.0)
 	add_child(radar_container)
 
 	protag_badge_label = Label.new()
-	protag_badge_label.position = Vector2(4.0, -20.0)
 	protag_badge_label.visible = false
 	radar_container.add_child(protag_badge_label)
 
 	radar = MinimapRadar.new()
-	radar.position = Vector2(4.0, 2.0)
-	radar.size = Vector2(212.0, 212.0)
+	radar.position = Vector2.ZERO
+	radar.size = Vector2(214.0, 214.0)
 	radar_container.add_child(radar)
 
-	var bar_bg := ColorRect.new()
-	bar_bg.position = Vector2(14.0, 218.0)
-	bar_bg.size = Vector2(192.0, 7.0)
-	bar_bg.color = Color(0.05, 0.04, 0.09, 0.92)
-	radar_container.add_child(bar_bg)
-
 	focus_bar = ColorRect.new()
-	focus_bar.position = Vector2(16.0, 220.0)
-	focus_bar.size = Vector2(92.0, 3.0)
-	focus_bar.color = Color(0.18, 0.94, 0.96)
+	focus_bar.visible = false
 	radar_container.add_child(focus_bar)
 
 	car_hp_bar = ColorRect.new()
-	car_hp_bar.position = Vector2(112.0, 220.0)
-	car_hp_bar.size = Vector2(92.0, 3.0)
-	car_hp_bar.color = Color(1.0, 0.44, 0.80)
+	car_hp_bar.visible = false
 	radar_container.add_child(car_hp_bar)
 
 	gps_dist_label = Label.new()
-	gps_dist_label.position = Vector2(4.0, 229.0)
-	gps_dist_label.add_theme_font_size_override("font_size", 12)
-	gps_dist_label.add_theme_constant_override("outline_size", 4)
-	gps_dist_label.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.08, 0.92))
-	gps_dist_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.98, 0.95))
+	gps_dist_label.visible = false
 	radar_container.add_child(gps_dist_label)
 
 	# 雷达上方 1986 寻呼机/街头动态消息流
@@ -324,144 +390,221 @@ func _build_hud_tree() -> void:
 	feed_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(feed_vbox)
 
-	# 3. 右上角原版 1986《罪恶都市》经典 HUD（左侧：天蓝时钟 / 8位绿钞 / 粉红血量+浅蓝防弹衣；右侧：方形武器盒；下方：6星金橙通缉）
-	var tr_vbox := VBoxContainer.new()
-	tr_vbox.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	tr_vbox.position = Vector2(-372.0, 14.0)
-	tr_vbox.custom_minimum_size = Vector2(352.0, 0.0)
-	tr_vbox.add_theme_constant_override("separation", 4)
-	add_child(tr_vbox)
-
-	var vc_top_row := HBoxContainer.new()
-	vc_top_row.alignment = BoxContainer.ALIGNMENT_END
-	vc_top_row.add_theme_constant_override("separation", 12)
-	tr_vbox.add_child(vc_top_row)
-
-	var stats_col := VBoxContainer.new()
-	stats_col.add_theme_constant_override("separation", 1)
-	vc_top_row.add_child(stats_col)
+	# 3. 右上角经典玩家信息与时间区（天蓝 24h 时钟 / 8 位绿钞 / 银灰护甲+粉红心形血量 / 6 枚右起通缉星 / 蓝粉透明窗武器框）
+	player_info_root = Control.new()
+	player_info_root.anchor_left = 1.0
+	player_info_root.anchor_right = 1.0
+	player_info_root.anchor_top = 0.0
+	player_info_root.anchor_bottom = 0.0
+	player_info_root.offset_left = -382.0
+	player_info_root.offset_top = 35.0
+	player_info_root.offset_right = -20.5
+	player_info_root.offset_bottom = 229.0
+	player_info_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(player_info_root)
 
 	clock_label = Label.new()
+	clock_label.position = Vector2(2.0, -4.0)
+	clock_label.size = Vector2(214.0, 34.0)
 	clock_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if _font_num != null:
-		clock_label.add_theme_font_override("font", _font_num)
-	clock_label.add_theme_font_size_override("font_size", 32)
-	clock_label.add_theme_color_override("font_color", Color(0.56, 0.88, 1.0))
-	clock_label.add_theme_constant_override("outline_size", 8)
-	clock_label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.07, 0.98))
-	clock_label.text = "17:09"
-	stats_col.add_child(clock_label)
+	clock_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_vc_hud_number(clock_label, Color(0.380, 0.757, 0.969, 1.0), 30)
+	clock_label.text = "22:00"
+	player_info_root.add_child(clock_label)
 
 	cash_label = Label.new()
+	cash_label.position = Vector2(-44.0, 27.0)
+	cash_label.size = Vector2(260.0, 34.0)
 	cash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	if _font_num != null:
-		cash_label.add_theme_font_override("font", _font_num)
-	cash_label.add_theme_font_size_override("font_size", 34)
-	cash_label.add_theme_color_override("font_color", Color(0.28, 0.90, 0.44))
-	cash_label.add_theme_constant_override("outline_size", 8)
-	cash_label.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.03, 0.98))
-	cash_label.text = "$00001000"
-	stats_col.add_child(cash_label)
+	cash_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_vc_hud_number(cash_label, Color(0.0, 0.808, 0.518, 1.0), 30)
+	cash_label.text = "$00000000"
+	player_info_root.add_child(cash_label)
 
 	var vitals_row := HBoxContainer.new()
+	vitals_row.position = Vector2(-45.0, 59.0)
+	vitals_row.size = Vector2(260.0, 34.0)
 	vitals_row.alignment = BoxContainer.ALIGNMENT_END
-	vitals_row.add_theme_constant_override("separation", 16)
-	stats_col.add_child(vitals_row)
+	vitals_row.add_theme_constant_override("separation", 10)
+	vitals_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player_info_root.add_child(vitals_row)
+
+	var armor_col := Color(0.714, 0.714, 0.714, 1.0)
+	armor_group = HBoxContainer.new()
+	armor_group.alignment = BoxContainer.ALIGNMENT_END
+	armor_group.add_theme_constant_override("separation", 4)
+	vitals_row.add_child(armor_group)
+
+	var shield_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_hud_ShieldIcon_BC.png")
+	var armor_icon_box := Control.new()
+	armor_icon_box.custom_minimum_size = Vector2(28.0, 28.0)
+	armor_icon_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if shield_tex != null:
+		var armor_sh := TextureRect.new()
+		armor_sh.position = Vector2(2.0, 1.0)
+		armor_sh.size = Vector2(28.0, 28.0)
+		armor_sh.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		armor_sh.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		armor_sh.texture = shield_tex
+		armor_sh.modulate = Color(0.0, 0.0, 0.0, 1.0)
+		armor_icon_box.add_child(armor_sh)
+	armor_icon_rect = TextureRect.new()
+	armor_icon_rect.position = Vector2.ZERO
+	armor_icon_rect.size = Vector2(28.0, 28.0)
+	armor_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	armor_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	armor_icon_rect.texture = shield_tex
+	armor_icon_rect.modulate = armor_col
+	armor_icon_box.add_child(armor_icon_rect)
+	armor_group.add_child(armor_icon_box)
 
 	armor_num_label = Label.new()
-	if _font_num != null:
-		armor_num_label.add_theme_font_override("font", _font_num)
-	armor_num_label.add_theme_font_size_override("font_size", 26)
-	armor_num_label.add_theme_color_override("font_color", Color(0.58, 0.88, 1.0))
-	armor_num_label.add_theme_constant_override("outline_size", 7)
-	armor_num_label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.07, 0.98))
-	armor_num_label.text = "◆ 035"
-	vitals_row.add_child(armor_num_label)
+	armor_num_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_vc_hud_number(armor_num_label, armor_col, 30)
+	armor_num_label.text = "000"
+	armor_group.add_child(armor_num_label)
+	armor_group.visible = false
+
+	var hp_col := Color(1.0, 0.584, 0.878, 1.0)
+	var hp_group := HBoxContainer.new()
+	hp_group.alignment = BoxContainer.ALIGNMENT_END
+	hp_group.add_theme_constant_override("separation", 7)
+	vitals_row.add_child(hp_group)
+
+	var heart_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_hud_HeartIcon_BC.png")
+	var hp_icon_box := Control.new()
+	hp_icon_box.custom_minimum_size = Vector2(29.0, 29.0)
+	hp_icon_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if heart_tex != null:
+		var hp_sh := TextureRect.new()
+		hp_sh.position = Vector2(2.0, 1.0)
+		hp_sh.size = Vector2(29.0, 29.0)
+		hp_sh.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		hp_sh.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		hp_sh.texture = heart_tex
+		hp_sh.modulate = Color(0.0, 0.0, 0.0, 1.0)
+		hp_icon_box.add_child(hp_sh)
+	hp_icon_rect = TextureRect.new()
+	hp_icon_rect.position = Vector2.ZERO
+	hp_icon_rect.size = Vector2(29.0, 29.0)
+	hp_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hp_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	hp_icon_rect.texture = heart_tex
+	hp_icon_rect.modulate = hp_col
+	hp_icon_box.add_child(hp_icon_rect)
+	hp_group.add_child(hp_icon_box)
 
 	hp_num_label = Label.new()
-	if _font_num != null:
-		hp_num_label.add_theme_font_override("font", _font_num)
-	hp_num_label.add_theme_font_size_override("font_size", 26)
-	hp_num_label.add_theme_color_override("font_color", Color(1.0, 0.44, 0.78))
-	hp_num_label.add_theme_constant_override("outline_size", 7)
-	hp_num_label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.06, 0.98))
-	hp_num_label.text = "♥ 150"
-	vitals_row.add_child(hp_num_label)
+	hp_num_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_vc_hud_number(hp_num_label, hp_col, 30)
+	hp_num_label.text = "100"
+	hp_group.add_child(hp_num_label)
 
-	# 右侧 1986 原版方形霓虹武器盒（使用专业绘制透明武器图集，零 Emoji！）
-	weapon_card_panel = PanelContainer.new()
-	var w_sb := StyleBoxFlat.new()
-	w_sb.bg_color = Color(0.06, 0.04, 0.12, 0.82)
-	w_sb.border_color = Color(1.0, 0.36, 0.80, 0.92)
-	w_sb.set_border_width_all(2)
-	w_sb.set_corner_radius_all(8)
-	w_sb.content_margin_left = 8
-	w_sb.content_margin_right = 8
-	w_sb.content_margin_top = 4
-	w_sb.content_margin_bottom = 4
-	weapon_card_panel.add_theme_stylebox_override("panel", w_sb)
-	weapon_card_panel.custom_minimum_size = Vector2(106.0, 106.0)
-	vc_top_row.add_child(weapon_card_panel)
+	# 6 枚通缉星（底边与右侧武器框底边齐平，由右向左依次点亮第 1~6 星）
+	stars_row = HBoxContainer.new()
+	stars_row.position = Vector2(42.0, 96.5)
+	stars_row.size = Vector2(174.0, 29.5)
+	stars_row.alignment = BoxContainer.ALIGNMENT_END
+	stars_row.add_theme_constant_override("separation", 0)
+	stars_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player_info_root.add_child(stars_row)
 
-	var w_vbox := VBoxContainer.new()
-	w_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	w_vbox.add_theme_constant_override("separation", 0)
-	weapon_card_panel.add_child(w_vbox)
+	var star_out_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_hud_StarIcon_Outline_BC.png")
+	var star_fallback_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_hud_StarIcon_BC.png")
+	var star_tex: Texture2D = star_out_tex if star_out_tex != null else star_fallback_tex
+	star_fill_rects.clear()
+	for _si: int in range(6):
+		var s_box := Control.new()
+		s_box.custom_minimum_size = Vector2(29.0, 29.5)
+		s_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var sf := TextureRect.new()
+		sf.set_anchors_preset(Control.PRESET_FULL_RECT)
+		sf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		sf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		sf.texture = star_tex
+		sf.modulate = Color(0.129, 0.349, 0.506, 1.0)
+		s_box.add_child(sf)
+		stars_row.add_child(s_box)
+		star_fill_rects.append(sf)
+
+	stars_label = Label.new()
+	stars_label.visible = false
+	player_info_root.add_child(stars_label)
+
+	# 右侧蓝粉圆角透明窗武器框（顶边与时钟顶边齐平，底边与通缉星底边齐平）
+	weapon_card_panel = Control.new()
+	weapon_card_panel.position = Vector2(226.5, 3.5)
+	weapon_card_panel.size = Vector2(121.0, 121.0)
+	weapon_card_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	player_info_root.add_child(weapon_card_panel)
+
+	var frame_rect := TextureRect.new()
+	frame_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	frame_rect.texture = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_FRAME_BC.png")
+	weapon_card_panel.add_child(frame_rect)
 
 	weapon_icon_rect = TextureRect.new()
-	weapon_icon_rect.custom_minimum_size = Vector2(72.0, 68.0)
+	weapon_icon_rect.position = Vector2(4.0, 1.5)
+	weapon_icon_rect.size = Vector2(113.0, 96.0)
 	weapon_icon_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	weapon_icon_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	weapon_icon_atlas = AtlasTexture.new()
-	if ResourceLoader.exists("res://assets/textures/custom/weapon_icons_atlas.png"):
-		weapon_icon_atlas.atlas = load("res://assets/textures/custom/weapon_icons_atlas.png") as Texture2D
-		weapon_icon_atlas.region = Rect2(0, 0, 256, 256)
-	weapon_icon_rect.texture = weapon_icon_atlas
-	w_vbox.add_child(weapon_icon_rect)
+	weapon_icon_rect.texture = VCAssetLoader.load_texture("res://assets/vc/hud/weapons/T_hud_fist_BC.png")
+	weapon_card_panel.add_child(weapon_icon_rect)
 
 	weapon_title_label = Label.new()
-	weapon_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	weapon_title_label.add_theme_font_size_override("font_size", 11)
-	weapon_title_label.add_theme_color_override("font_color", Color(0.95, 0.92, 0.98))
-	w_vbox.add_child(weapon_title_label)
+	weapon_title_label.visible = false
+	weapon_card_panel.add_child(weapon_title_label)
 
 	weapon_ammo_label = Label.new()
+	weapon_ammo_label.position = Vector2(5.0, 88.5)
+	weapon_ammo_label.size = Vector2(111.0, 26.5)
 	weapon_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	if _font_num != null:
-		weapon_ammo_label.add_theme_font_override("font", _font_num)
-	weapon_ammo_label.add_theme_font_size_override("font_size", 18)
-	weapon_ammo_label.add_theme_color_override("font_color", Color(0.56, 0.90, 1.0))
-	weapon_ammo_label.add_theme_constant_override("outline_size", 5)
-	weapon_ammo_label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.06, 0.96))
-	w_vbox.add_child(weapon_ammo_label)
+	weapon_ammo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if ThemeDB.fallback_font != null:
+		weapon_ammo_label.add_theme_font_override("font", ThemeDB.fallback_font)
+	weapon_ammo_label.add_theme_font_size_override("font_size", 15)
+	weapon_ammo_label.add_theme_color_override("font_color", Color(0.0, 0.0, 0.0, 1.0))
+	weapon_card_panel.add_child(weapon_ammo_label)
 	weapon_slot_labels.clear()
 
-	# 6 星罪恶都市金橙通缉星
-	stars_label = Label.new()
-	stars_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	stars_label.add_theme_font_size_override("font_size", 25)
-	stars_label.add_theme_constant_override("outline_size", 7)
-	stars_label.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.08, 0.96))
-	stars_label.text = "☆ ☆ ☆ ☆ ☆ ☆"
-	tr_vbox.add_child(stars_label)
-
 	wanted_status_label = Label.new()
-	wanted_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	wanted_status_label.add_theme_font_size_override("font_size", 12)
-	wanted_status_label.add_theme_constant_override("outline_size", 5)
-	wanted_status_label.add_theme_color_override("font_outline_color", Color(0.03, 0.02, 0.08, 0.94))
 	wanted_status_label.visible = false
-	tr_vbox.add_child(wanted_status_label)
+	player_info_root.add_child(wanted_status_label)
 
 	cash_delta_label = Label.new()
+	cash_delta_label.position = Vector2(0.0, 130.0)
+	cash_delta_label.size = Vector2(214.0, 26.0)
 	cash_delta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	cash_delta_label.add_theme_font_size_override("font_size", 17)
-	cash_delta_label.add_theme_constant_override("outline_size", 6)
-	cash_delta_label.add_theme_color_override("font_outline_color", Color(0.04, 0.05, 0.08, 0.92))
+	if _font_num != null:
+		cash_delta_label.add_theme_font_override("font", _font_num)
+	cash_delta_label.add_theme_font_size_override("font_size", 22)
+	cash_delta_label.add_theme_constant_override("outline_size", 5)
+	cash_delta_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
 	cash_delta_label.visible = false
-	tr_vbox.add_child(cash_delta_label)
+	player_info_root.add_child(cash_delta_label)
 
-	# 4. 顶部居中任务目标条 & 底部交互提示条
+	# 右侧限时任务/暴走/副业倒计时条（位于玩家信息框下方，对齐经典 TIME 00:00 计时样式）
+	mission_timer_row = HBoxContainer.new()
+	mission_timer_row.position = Vector2(72.0, 138.0)
+	mission_timer_row.size = Vector2(278.0, 34.0)
+	mission_timer_row.alignment = BoxContainer.ALIGNMENT_END
+	mission_timer_row.add_theme_constant_override("separation", 12)
+	mission_timer_row.visible = false
+	player_info_root.add_child(mission_timer_row)
+
+	mission_timer_title_label = Label.new()
+	mission_timer_title_label.text = "TIME"
+	_style_vc_hud_number(mission_timer_title_label, Color(0.380, 0.757, 0.969, 1.0), 26)
+	mission_timer_row.add_child(mission_timer_title_label)
+
+	mission_timer_val_label = Label.new()
+	mission_timer_val_label.text = "00:00"
+	_style_vc_hud_number(mission_timer_val_label, Color(0.380, 0.757, 0.969, 1.0), 28)
+	mission_timer_row.add_child(mission_timer_val_label)
+
+	# 4. Top-center active mission objective bar, top-left translucent help box, and bottom-center borderless subtitle.
 	objective_panel = _make_glass_panel(Color(0.08, 0.04, 0.14, 0.90), Color(1.0, 0.34, 0.78, 0.88))
 	objective_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	objective_panel.position = Vector2(-280.0, 14.0)
@@ -474,66 +617,118 @@ func _build_hud_tree() -> void:
 	objective_label.add_theme_color_override("font_color", Color(1.0, 0.94, 0.98))
 	objective_panel.add_child(objective_label)
 
-	prompt_panel = _make_glass_panel(Color(0.06, 0.04, 0.12, 0.92), Color(0.14, 0.94, 0.92, 0.88))
-	prompt_panel.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	prompt_panel.position = Vector2(-260.0, -74.0)
-	prompt_panel.custom_minimum_size = Vector2(520.0, 0.0)
+	prompt_panel = PanelContainer.new()
+	var help_box_sb := StyleBoxFlat.new()
+	help_box_sb.bg_color = Color(0.0, 0.0, 0.0, 0.72)
+	help_box_sb.set_border_width_all(0)
+	help_box_sb.set_corner_radius_all(0)
+	help_box_sb.shadow_size = 0
+	help_box_sb.content_margin_left = 16
+	help_box_sb.content_margin_right = 16
+	help_box_sb.content_margin_top = 12
+	help_box_sb.content_margin_bottom = 12
+	prompt_panel.add_theme_stylebox_override("panel", help_box_sb)
+	prompt_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	prompt_panel.position = Vector2(34.0, 28.0)
+	prompt_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	prompt_panel.visible = false
 	add_child(prompt_panel)
-	prompt_label = Label.new()
-	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt_label.add_theme_font_size_override("font_size", 15)
-	prompt_label.add_theme_color_override("font_color", Color(0.96, 0.99, 1.0))
-	prompt_panel.add_child(prompt_label)
 
-	# 4b. 顶部居中 1986 车载调频电台横幅 (Flash FM / Fever 105 / V-Rock / Wave 103 / Emotion 98.3 / Radio Espantoso)
+	prompt_rich_label = RichTextLabel.new()
+	prompt_rich_label.bbcode_enabled = true
+	prompt_rich_label.fit_content = true
+	prompt_rich_label.scroll_active = false
+	prompt_rich_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	prompt_rich_label.custom_minimum_size = Vector2(348.0, 0.0)
+	prompt_rich_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _font_help != null:
+		prompt_rich_label.add_theme_font_override("normal_font", _font_help)
+		prompt_rich_label.add_theme_font_override("bold_font", _font_help)
+	prompt_rich_label.add_theme_font_size_override("normal_font_size", 18)
+	prompt_rich_label.add_theme_color_override("default_color", Color(0.906, 0.906, 0.906, 1.0))
+	prompt_rich_label.add_theme_constant_override("outline_size", 0)
+	prompt_rich_label.add_theme_constant_override("line_separation", 3)
+	prompt_panel.add_child(prompt_rich_label)
+
+	subtitle_label = Label.new()
+	subtitle_label.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	subtitle_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	subtitle_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	subtitle_label.offset_left = -460.0
+	subtitle_label.offset_right = 460.0
+	subtitle_label.offset_top = -70.0
+	subtitle_label.offset_bottom = -26.0
+	subtitle_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	subtitle_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	subtitle_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _font_help != null:
+		subtitle_label.add_theme_font_override("font", _font_help)
+	subtitle_label.add_theme_font_size_override("font_size", 19)
+	subtitle_label.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96, 1.0))
+	subtitle_label.add_theme_constant_override("outline_size", 4)
+	subtitle_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.96))
+	subtitle_label.visible = false
+	add_child(subtitle_label)
+
+	# 4b. 顶部居中 1986 原版无框车载电台台标与金黄调频字样
 	radio_panel = PanelContainer.new()
 	radio_panel_style = StyleBoxFlat.new()
-	radio_panel_style.bg_color = Color(0.06, 0.04, 0.12, 0.92)
-	radio_panel_style.border_color = Color(1.0, 0.30, 0.80, 0.94)
-	radio_panel_style.set_border_width_all(2)
-	radio_panel_style.set_corner_radius_all(12)
-	radio_panel_style.content_margin_left = 14
-	radio_panel_style.content_margin_right = 16
-	radio_panel_style.content_margin_top = 10
-	radio_panel_style.content_margin_bottom = 10
+	radio_panel_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
+	radio_panel_style.border_color = Color(0.0, 0.0, 0.0, 0.0)
 	radio_panel.add_theme_stylebox_override("panel", radio_panel_style)
 	radio_panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	radio_panel.position = Vector2(-218.0, 56.0)
-	radio_panel.custom_minimum_size = Vector2(436.0, 70.0)
+	radio_panel.position = Vector2(-180.0, 26.0)
+	radio_panel.custom_minimum_size = Vector2(360.0, 126.0)
+	radio_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radio_panel.visible = false
 	add_child(radio_panel)
 
-	var r_hbox := HBoxContainer.new()
-	r_hbox.add_theme_constant_override("separation", 14)
-	radio_panel.add_child(r_hbox)
-
-	radio_badge = RadioDialBadge.new()
-	radio_badge.custom_minimum_size = Vector2(54.0, 54.0)
-	(radio_badge as RadioDialBadge).hud_owner = self
-	r_hbox.add_child(radio_badge)
-
 	var r_vbox := VBoxContainer.new()
-	r_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	r_vbox.add_theme_constant_override("separation", 2)
-	r_hbox.add_child(r_vbox)
+	r_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	r_vbox.add_theme_constant_override("separation", 4)
+	r_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radio_panel.add_child(r_vbox)
 
-	var r_top_row := HBoxContainer.new()
-	r_vbox.add_child(r_top_row)
+	var logo_wrap := Control.new()
+	logo_wrap.custom_minimum_size = Vector2(98.0, 98.0)
+	logo_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	logo_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r_vbox.add_child(logo_wrap)
+
+	radio_logo_shadow_rect = TextureRect.new()
+	radio_logo_shadow_rect.position = Vector2(3.0, 3.0)
+	radio_logo_shadow_rect.size = Vector2(94.0, 94.0)
+	radio_logo_shadow_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	radio_logo_shadow_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	radio_logo_shadow_rect.modulate = Color(0.0, 0.0, 0.0, 0.78)
+	radio_logo_shadow_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo_wrap.add_child(radio_logo_shadow_rect)
+
+	radio_logo_rect = TextureRect.new()
+	radio_logo_rect.position = Vector2.ZERO
+	radio_logo_rect.size = Vector2(94.0, 94.0)
+	radio_logo_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	radio_logo_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	radio_logo_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	logo_wrap.add_child(radio_logo_rect)
+
 	radio_title_label = Label.new()
-	radio_title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	radio_title_label.add_theme_font_size_override("font_size", 17)
-	radio_title_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.82))
-	r_top_row.add_child(radio_title_label)
+	radio_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if _font_display != null:
+		radio_title_label.add_theme_font_override("font", _font_display)
+	radio_title_label.add_theme_font_size_override("font_size", 22)
+	radio_title_label.add_theme_color_override("font_color", Color(0.94, 0.72, 0.24))
+	radio_title_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.96))
+	radio_title_label.add_theme_constant_override("outline_size", 6)
+	r_vbox.add_child(radio_title_label)
 
 	radio_dots_label = Label.new()
-	radio_dots_label.add_theme_font_size_override("font_size", 13)
-	radio_dots_label.add_theme_color_override("font_color", Color(0.88, 0.92, 0.98))
-	r_top_row.add_child(radio_dots_label)
+	radio_dots_label.visible = false
+	r_vbox.add_child(radio_dots_label)
 
 	radio_track_label = Label.new()
-	radio_track_label.add_theme_font_size_override("font_size", 13)
-	radio_track_label.add_theme_color_override("font_color", Color(0.92, 0.95, 1.0, 0.95))
+	radio_track_label.visible = false
 	r_vbox.add_child(radio_track_label)
 
 	# 5. 右下角复古霓虹车速表 & 原版罪恶都市粉红大字街区名（严格锁死右边界，绝不截断！）
@@ -584,18 +779,33 @@ func _build_hud_tree() -> void:
 	district_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	if _font_script != null:
 		district_title_label.add_theme_font_override("font", _font_script)
-	district_title_label.add_theme_font_size_override("font_size", 42)
-	district_title_label.add_theme_color_override("font_color", Color(1.0, 0.36, 0.80))
-	district_title_label.add_theme_constant_override("outline_size", 10)
-	district_title_label.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.08, 0.98))
+	district_title_label.add_theme_font_size_override("font_size", 46)
+	district_title_label.add_theme_color_override("font_color", Color(0.98, 0.54, 0.85))
+	district_title_label.add_theme_constant_override("outline_size", 8)
+	district_title_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
 	district_box.add_child(district_title_label)
 	district_sub_label = Label.new()
-	district_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	district_sub_label.add_theme_font_size_override("font_size", 14)
-	district_sub_label.add_theme_color_override("font_color", Color(0.76, 0.96, 1.0))
-	district_sub_label.add_theme_constant_override("outline_size", 6)
-	district_sub_label.add_theme_color_override("font_outline_color", Color(0.05, 0.02, 0.10, 0.94))
+	district_sub_label.visible = false
 	district_box.add_child(district_sub_label)
+
+	vehicle_title_label = Label.new()
+	vehicle_title_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	vehicle_title_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	vehicle_title_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	vehicle_title_label.offset_left = -460.0
+	vehicle_title_label.offset_right = -24.0
+	vehicle_title_label.offset_top = -278.0
+	vehicle_title_label.offset_bottom = -212.0
+	vehicle_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	vehicle_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _font_script != null:
+		vehicle_title_label.add_theme_font_override("font", _font_script)
+	vehicle_title_label.add_theme_font_size_override("font_size", 44)
+	vehicle_title_label.add_theme_color_override("font_color", Color(0.42, 0.90, 0.52, 1.0))
+	vehicle_title_label.add_theme_constant_override("outline_size", 8)
+	vehicle_title_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
+	vehicle_title_label.visible = false
+	add_child(vehicle_title_label)
 
 	# 6. 屏幕中央大横幅 (MISSION PASSED / PROPERTY ACQUIRED / CHEAT ACTIVATED)
 	banner_box = VBoxContainer.new()
@@ -1039,7 +1249,13 @@ func _refresh_empire_tab() -> void:
 			owned_n += 1
 			total_pending += int(p["pending_income"])
 	if empire_summary_label != null:
-		empire_summary_label.text = "维尔切蒂帝国产业：%d / %d  |  待领分红：$%s" % [owned_n, GameState.properties.size(), _format_thousands(total_pending)]
+		var cr: Dictionary = GameState.get_criminal_rating()
+		var cs_p: Dictionary = GameState.get_completion_stats()
+		empire_summary_label.text = "帝国产业 %d/%d · 待领 $%s · 评级：%s (%d)\n100%% 进度：%.1f%%（主线 %d/16 · 暴走 %d/8 · 副业 %d/5 · 包裹 %d/20）" % [
+			owned_n, GameState.properties.size(), _format_thousands(total_pending),
+			String(cr["title"]), int(cr["score"]),
+			float(cs_p["percent"]), int(cs_p["missions"]), int(cs_p["rampages"]), int(cs_p["side_jobs"]), int(cs_p["packages"])
+		]
 
 	for p: Dictionary in GameState.properties:
 		var pid: String = String(p["id"])
@@ -1150,119 +1366,200 @@ func _update_status_bars() -> void:
 		gps_dist_label.text = "%s · 产业 %d/%d · 包裹 %d/%d" % [GameState.current_district, owned_cnt, GameState.properties.size(), GameState.hidden_packages_collected.size(), GameState.HIDDEN_PACKAGES_TOTAL]
 
 
-func _update_top_right(delta: float) -> void:
-	# 1. 原版天蓝 24 小时游戏时钟
-	var h_i: int = int(floorf(GameState.time_of_day)) % 24
-	var m_i: int = int(floorf(fmod(GameState.time_of_day, 1.0) * 60.0)) % 60
-	clock_label.text = "%02d:%02d" % [h_i, m_i]
+func _style_vc_hud_number(lbl: Label, fill_col: Color, font_sz: int = 30) -> void:
+	if _font_num != null:
+		lbl.add_theme_font_override("font", _font_num)
+	lbl.add_theme_font_size_override("font_size", font_sz)
+	lbl.add_theme_color_override("font_color", fill_col)
+	lbl.add_theme_constant_override("outline_size", 5)
+	lbl.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
+	lbl.add_theme_constant_override("shadow_offset_x", 2)
+	lbl.add_theme_constant_override("shadow_offset_y", 0)
+	lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 1.0))
+	lbl.add_theme_constant_override("shadow_outline_size", 4)
 
-	# 2. 原版 8 位补零绿色美钞
+
+func _update_top_right(delta: float) -> void:
+	var ui_blocked: bool = GameState.is_ui_blocking_input()
+	if player_info_root != null:
+		player_info_root.visible = not ui_blocked
+	if district_box != null and ui_blocked:
+		district_box.visible = false
+	if ui_blocked:
+		return
+
+	# 1. 天蓝 24 小时游戏时钟
+	clock_label.text = GameState.format_clock_text()
+
+	# 2. 8 位补零美钞计数
 	cash_label.text = "$%08d" % maxi(0, GameState.cash)
 	if _cash_delta_timer > 0.0:
 		_cash_delta_timer -= delta
 		if _cash_delta_timer <= 0.0:
 			cash_delta_label.visible = false
 
-	# 3. 原版 6 星金橙通缉星
-	var stars: int = GameState.wanted_level
-	var s_txt: String = ""
-	for i: int in range(6):
-		s_txt += ("★ " if i < stars else "☆ ")
-	stars_label.text = s_txt.strip_edges()
+	# 3. 6 枚通缉星（右起第 1~6 星；常亮天蓝，脱离视野消星时按 0.10s/0.20s 周期明暗闪烁）
+	var stars: int = clampi(GameState.wanted_level, 0, 6)
+	var off_col := Color(0.129, 0.349, 0.506, 1.0)
+	var on_col := Color(0.380, 0.757, 0.969, 1.0)
+	if stars > 0 and GameState.wanted_flashing:
+		var blink_on: bool = fmod(_wanted_blink_clock, 0.30) < 0.10
+		on_col = Color(0.341, 0.678, 0.878, 1.0) if blink_on else off_col
+	var n_slots: int = star_fill_rects.size()
+	for i: int in range(n_slots):
+		var star_rank: int = n_slots - i
+		var is_lit: bool = (star_rank <= stars)
+		star_fill_rects[i].modulate = on_col if is_lit else off_col
+	if wanted_status_label != null:
+		wanted_status_label.visible = false
 
-	if stars > 0:
-		wanted_status_label.visible = true
-		if GameState.wanted_flashing:
-			var fade_a: float = 0.35 + 0.65 * absf(sin(_wanted_flash * 0.85))
-			stars_label.add_theme_color_override("font_color", Color(0.75, 0.88, 1.0, fade_a))
-			wanted_status_label.text = "◌ 已脱离 VCPD 视野 · 隐蔽消星中"
-			wanted_status_label.add_theme_color_override("font_color", Color(0.46, 0.94, 1.0))
+	# 4. 限时任务 / 街头暴走 / 载具副业倒计时显示
+	if mission_timer_row != null:
+		if GameState.active_mission_timer >= 0.0:
+			mission_timer_row.visible = true
+			var rem_sec: int = maxi(0, int(ceilf(GameState.active_mission_timer)))
+			mission_timer_val_label.text = "%02d:%02d" % [rem_sec / 60, rem_sec % 60]
+			var urgent: bool = (rem_sec <= 10 and fmod(_wanted_blink_clock, 0.50) < 0.25)
+			var t_col: Color = Color(1.0, 0.42, 0.74, 1.0) if urgent else Color(0.380, 0.757, 0.969, 1.0)
+			mission_timer_title_label.add_theme_color_override("font_color", t_col)
+			mission_timer_val_label.add_theme_color_override("font_color", t_col)
 		else:
-			var flash_col: Color = Color(1.0, 0.72, 0.16) if sin(_wanted_flash) > 0.0 else Color(1.0, 0.24, 0.34)
-			stars_label.add_theme_color_override("font_color", flash_col)
-			var clues: Array[String] = ["VCPD 追缉中"]
-			if stars == 1 and not GameState.violent_crime_committed:
-				clues.append("[步行按 X 缴罚单]")
-			clues.append("[驶入 Pay 'n' Spray 喷漆消星]")
-			wanted_status_label.text = " · ".join(clues)
-			wanted_status_label.add_theme_color_override("font_color", Color(1.0, 0.62, 0.72))
-	else:
-		if GameState.active_police_warning_text != "":
-			wanted_status_label.visible = true
-			wanted_status_label.text = GameState.active_police_warning_text
-			wanted_status_label.add_theme_color_override("font_color", Color(1.0, 0.74, 0.26))
-		elif GameState.active_witness_text != "":
-			wanted_status_label.visible = true
-			wanted_status_label.text = GameState.active_witness_text
-			wanted_status_label.add_theme_color_override("font_color", Color(1.0, 0.78, 0.28))
-		else:
-			wanted_status_label.visible = false
-		stars_label.add_theme_color_override("font_color", Color(0.54, 0.48, 0.62, 0.50))
+			mission_timer_row.visible = false
 
-	if weapon_card_panel != null:
-		weapon_card_panel.visible = not GameState.is_ui_blocking_input()
-	if district_box != null and GameState.is_ui_blocking_input():
-		district_box.visible = false
-
-	# 4. 原版粉红血量 + 浅蓝防弹衣 + 8 格罪恶都市专业武器图集盒
+	# 5. 粉红心形血量 + 银灰护盾防弹衣 + 33 款经典武器图标盒
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var pl: PlayerController = GameState.player as PlayerController
-		hp_num_label.text = "♥ %03d" % maxi(0, int(roundf(pl.hp)))
-		armor_num_label.text = "◆ %03d" % maxi(0, int(roundf(pl.armor)))
+		hp_num_label.text = "%03d" % maxi(0, int(roundf(pl.hp)))
+		var arm_i: int = maxi(0, int(roundf(pl.armor)))
+		if armor_group != null:
+			armor_group.visible = arm_i > 0
+		armor_num_label.text = "%03d" % arm_i
 
 		var wcfg: Dictionary = WeaponSystem.WEAPONS[pl.weapon_index]
-		if weapon_icon_atlas != null and weapon_icon_atlas.atlas != null:
-			var cell: Vector2i = WEAPON_ICON_CELLS.get(pl.weapon_index, Vector2i(0, 0))
-			weapon_icon_atlas.region = Rect2(float(cell.x) * 256.0, float(cell.y) * 256.0, 256.0, 256.0)
-		weapon_title_label.text = String(wcfg["short"])
-		if String(wcfg.get("category", "")) == "melee":
-			weapon_ammo_label.text = "MELEE"
+		var wid: String = String(wcfg.get("id", "fists"))
+		var icon_file: String = String(VC_WEAPON_ICON_FILES.get(wid, "T_hud_fist_BC.png"))
+		var w_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/weapons/" + icon_file)
+		if w_tex != null and weapon_icon_rect != null:
+			weapon_icon_rect.texture = w_tex
+		var w_cat: String = String(wcfg.get("category", ""))
+		if w_cat == "melee" or wid == "fists":
+			weapon_ammo_label.text = ""
+		elif w_cat == "utility":
+			weapon_ammo_label.text = ""
 		elif pl.is_reloading:
 			weapon_ammo_label.text = "RELOAD"
 		else:
 			weapon_ammo_label.text = "%d-%d" % [pl.clip_ammo[pl.weapon_index], pl.reserve_ammo[pl.weapon_index]]
 
 
-func _update_prompts_and_objective() -> void:
-	if GameState.active_mission_id != "":
+func _format_help_bbcode(raw_text: String) -> String:
+	if raw_text.contains("[color="):
+		return raw_text
+	var out: String = raw_text
+	for token: String in ["[B]", "[F]", "[E]", "[Space]", "[空格 Space]", "[空格]"]:
+		if out.contains(token):
+			out = out.replace(token, "[color=#dbffdb]%s[/color]" % token)
+	return out
+
+
+func _extract_vehicle_script_title(raw_name: String) -> String:
+	var cut_idx: int = -1
+	for i: int in range(raw_name.length()):
+		if raw_name.unicode_at(i) >= 0x2E80:
+			cut_idx = i
+			break
+	if cut_idx > 0:
+		var latin_part: String = raw_name.left(cut_idx).strip_edges()
+		if latin_part != "":
+			return latin_part
+	return raw_name.strip_edges()
+
+
+func _on_help_message_pushed(bbcode_text: String, duration: float) -> void:
+	_timed_help_text = bbcode_text
+	_timed_help_timer = maxf(0.0, duration) if bbcode_text != "" else 0.0
+
+
+func _on_vehicle_title_pushed(vehicle_name: String) -> void:
+	if vehicle_title_label == null:
+		return
+	var title_str: String = _extract_vehicle_script_title(vehicle_name)
+	if title_str == "":
+		return
+	vehicle_title_label.text = title_str
+	vehicle_title_label.visible = true
+	vehicle_title_label.modulate.a = 1.0
+	_vehicle_title_timer = 3.2
+
+
+func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
+	if GameState.active_mission_objective != "" and not GameState.is_ui_blocking_input():
 		objective_panel.visible = true
-		var t_suffix: String = ""
-		if GameState.active_mission_timer > 0.0:
-			t_suffix = "  ⏱ %02d:%02d" % [int(GameState.active_mission_timer) / 60, int(GameState.active_mission_timer) % 60]
-		objective_label.text = "【%s】%s%s" % [GameState.active_mission_title, GameState.active_mission_objective, t_suffix]
+		if GameState.active_mission_title != "":
+			objective_label.text = "【%s】%s" % [GameState.active_mission_title, GameState.active_mission_objective]
+		else:
+			objective_label.text = GameState.active_mission_objective
 	else:
 		objective_panel.visible = false
 
-	if GameState.player == null or not is_instance_valid(GameState.player):
+	if _timed_help_timer > 0.0:
+		_timed_help_timer = maxf(0.0, _timed_help_timer - real_dt)
+		if _timed_help_timer <= 0.0:
+			_timed_help_text = ""
+
+	if GameState.player == null or not is_instance_valid(GameState.player) or GameState.is_ui_blocking_input():
 		prompt_panel.visible = false
+		_help_box_alpha = 0.0
+		if subtitle_label != null:
+			subtitle_label.visible = false
 		return
 
 	var pl: PlayerController = GameState.player as PlayerController
-	var p_txt: String = ""
+	if pl.current_vehicle == null and _timed_help_text.contains("任务。"):
+		_timed_help_text = ""
+		_timed_help_timer = 0.0
 
-	# 与 PlayerController.get_primary_b_interaction() 共享同一优先级，保证 HUD 所见即所按！
-	if GameState.is_ui_blocking_input():
-		prompt_panel.visible = false
-		return
+	# Contextual top-left help box for pickup zones and timed event notices; bottom-center subtitle for runtime status.
+	var help_txt: String = ""
+	var sub_txt: String = ""
+	var sub_col := Color(0.96, 0.96, 0.96, 1.0)
 
 	var b_act: Dictionary = pl.get_primary_b_interaction()
-	if pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.is_on_fire:
-		p_txt = "! 警告：车辆引擎剧烈起火即将爆炸！立刻按 [F] 跳车逃生！"
-	elif GameState.mission_manager != null and GameState.mission_manager.has_method("get_side_job_hud_hint") and String(GameState.mission_manager.call("get_side_job_hud_hint")) != "":
-		p_txt = String(GameState.mission_manager.call("get_side_job_hud_hint"))
-	elif not b_act.is_empty() and String(b_act.get("text", "")) != "":
-		p_txt = String(b_act.get("text", ""))
-	elif pl.current_vehicle == null and pl.nearest_vehicle != null:
-		var act_verb: String = "登机起飞" if pl.nearest_vehicle.domain == "air" else ("登船掌舵" if pl.nearest_vehicle.domain == "water" else "上车驾驶")
-		p_txt = "按 [F] %s %s" % [act_verb, pl.nearest_vehicle.display_name]
-	elif GameState.mission_manager != null and GameState.mission_manager.has_method("get_nearby_corona_hint") and String(GameState.mission_manager.call("get_nearby_corona_hint", pl.global_position)) != "":
-		p_txt = String(GameState.mission_manager.call("get_nearby_corona_hint", pl.global_position))
+	if not b_act.is_empty() and String(b_act.get("text", "")) != "":
+		help_txt = _format_help_bbcode(String(b_act.get("text", "")))
 	elif pl.current_vehicle == null and not pl.is_on_floor() and not pl.is_parachuting and not pl.is_swimming and pl.global_position.y > 12.0 and pl.velocity.y < -3.0:
-		p_txt = "按 [空格 Space] 展开罪恶霓虹滑翔伞！"
+		help_txt = "按 [color=#dbffdb][空格][/color] 展开滑翔伞。"
+	elif _timed_help_timer > 0.0 and _timed_help_text != "":
+		help_txt = _format_help_bbcode(_timed_help_text)
 
-	prompt_panel.visible = (p_txt != "")
-	if prompt_panel.visible:
-		prompt_label.text = p_txt
+	if pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.is_on_fire:
+		sub_txt = "载具引擎起火即将爆炸，快离开载具！"
+		sub_col = Color(1.0, 0.42, 0.36, 1.0)
+	elif GameState.mission_manager != null and GameState.mission_manager.has_method("get_side_job_hud_hint"):
+		var sj_hint: String = String(GameState.mission_manager.call("get_side_job_hud_hint"))
+		if sj_hint != "":
+			sub_txt = sj_hint
+
+	if prompt_panel != null and prompt_rich_label != null:
+		var top_y: float = 28.0
+		if help_panel != null and help_panel.visible:
+			top_y = help_panel.position.y + help_panel.size.y + 12.0
+		prompt_panel.position = Vector2(34.0, top_y)
+		if help_txt != "":
+			if _displayed_help_bbcode != help_txt:
+				_displayed_help_bbcode = help_txt
+				prompt_rich_label.text = help_txt
+			_help_box_alpha = move_toward(_help_box_alpha, 1.0, real_dt * 8.0)
+		else:
+			_help_box_alpha = move_toward(_help_box_alpha, 0.0, real_dt * 6.0)
+		prompt_panel.visible = _help_box_alpha > 0.01
+		prompt_panel.modulate.a = _help_box_alpha
+
+	if subtitle_label != null:
+		subtitle_label.visible = (sub_txt != "")
+		if subtitle_label.visible:
+			subtitle_label.text = sub_txt
+			subtitle_label.add_theme_color_override("font_color", sub_col)
 
 
 func _find_nearby_property(p_pos: Vector3) -> Dictionary:
@@ -1280,7 +1577,7 @@ func _update_speedo_and_toasts(delta: float) -> void:
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var pl: PlayerController = GameState.player as PlayerController
 		if pl.current_vehicle != null and is_instance_valid(pl.current_vehicle):
-			speedo_panel.visible = true
+			speedo_panel.visible = not GameState.use_real_vc_world
 			var veh: VehicleActor = pl.current_vehicle
 			var kmh: int = int(veh.get_speed_kmh())
 			var fuel_i: int = int(veh.fuel_pct)
@@ -1314,7 +1611,7 @@ func _update_speedo_and_toasts(delta: float) -> void:
 			else:
 				var eq_bars: Array[String] = ["▁▃▆", "▃▆▄", "▆▂▅", "▄▇▃"]
 				var eq_s: String = eq_bars[int(_radio_eq_time * 0.85) % eq_bars.size()]
-				speedo_radio_label.text = "%s %s · ♪ %s [R切台]" % [eq_s, String(r_info["name"]), String(r_info["track"])]
+				speedo_radio_label.text = "%s %s · %s [R切台]" % [eq_s, String(r_info["freq"]), String(r_info["name"])]
 				speedo_radio_label.add_theme_color_override("font_color", r_col.lightened(0.22))
 		else:
 			speedo_panel.visible = false
@@ -1336,6 +1633,14 @@ func _update_speedo_and_toasts(delta: float) -> void:
 		district_box.modulate.a = clampf(_district_timer, 0.0, 1.0)
 		if _district_timer <= 0.0:
 			district_box.visible = false
+
+	if _vehicle_title_timer > 0.0 and vehicle_title_label != null:
+		if GameState.player != null and is_instance_valid(GameState.player) and (GameState.player as PlayerController).current_vehicle == null:
+			_vehicle_title_timer = minf(_vehicle_title_timer, 0.22)
+		_vehicle_title_timer -= delta
+		vehicle_title_label.modulate.a = clampf(_vehicle_title_timer, 0.0, 1.0)
+		if _vehicle_title_timer <= 0.0:
+			vehicle_title_label.visible = false
 
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
@@ -1430,7 +1735,7 @@ func _on_headshot() -> void:
 	_headshot_flash_timer = 0.55
 
 
-func _on_radio_changed(station_idx: int, station_info: Dictionary) -> void:
+func _on_radio_changed(_station_idx: int, station_info: Dictionary) -> void:
 	if radio_panel == null:
 		return
 	var in_veh: bool = false
@@ -1438,24 +1743,21 @@ func _on_radio_changed(station_idx: int, station_info: Dictionary) -> void:
 		in_veh = (GameState.player.get("current_vehicle") != null)
 	if not in_veh:
 		return
-	var accent: Color = station_info["color"]
-	radio_panel_style.border_color = Color(accent.r, accent.g, accent.b, 0.94)
-	radio_title_label.text = "📻 %s  |  %s" % [String(station_info["freq"]), String(station_info["name"])]
-	radio_title_label.add_theme_color_override("font_color", accent.lightened(0.18))
-	if String(station_info["id"]) == "off":
-		radio_track_label.text = "电台已静音 · [按 R / X 切换 1986 罪恶都市电台]"
-	else:
-		radio_track_label.text = "♪ 正在播放：《%s》 · %s  [R / X 切台]" % [String(station_info["track"]), String(station_info["genre"])]
-	var dots: String = ""
-	for i: int in range(GameState.RADIO_STATIONS.size()):
-		dots += ("● " if i == station_idx else "○ ")
-	radio_dots_label.text = dots.strip_edges()
-	radio_dots_label.add_theme_color_override("font_color", accent.lightened(0.25))
+	var sid: String = String(station_info.get("id", "off"))
+	if radio_logo_rect != null:
+		var logo_p: String = String(VC_RADIO_LOGO_MAP.get(sid, "res://assets/vc/hud/radio/T_radio_none_BC.png"))
+		var ltex: Texture2D = VCAssetLoader.load_texture(logo_p)
+		radio_logo_rect.texture = ltex
+		radio_logo_rect.visible = (ltex != null)
+		if radio_logo_shadow_rect != null:
+			radio_logo_shadow_rect.texture = ltex
+			radio_logo_shadow_rect.visible = (ltex != null)
+	var raw_nm: String = String(station_info.get("name", "RADIO OFF")).split("·")[0].strip_edges()
+	radio_title_label.text = "RADIO OFF" if sid == "off" else raw_nm
+	radio_title_label.add_theme_color_override("font_color", Color(0.62, 0.66, 0.72) if sid == "off" else Color(0.94, 0.72, 0.24))
 	radio_panel.visible = true
 	radio_panel.modulate.a = 1.0
-	_radio_popup_timer = 3.6
-	if radio_badge != null:
-		radio_badge.queue_redraw()
+	_radio_popup_timer = 2.8
 
 
 func _make_glass_panel(bg_col: Color, border_col: Color) -> PanelContainer:
@@ -1497,9 +1799,35 @@ class CrosshairCanvas extends Control:
 			return
 		var c: Vector2 = size * 0.5
 
-		if GameState.focus_active:
+		if GameState.focus_active or GameState.adrenaline_timer > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.10, 0.78, 0.96, 0.08), true)
 			draw_rect(Rect2(Vector2(6.0, 6.0), size - Vector2(12.0, 12.0)), Color(1.0, 0.38, 0.80, 0.42), false, 3.0)
+
+		var pl_sc: PlayerController = GameState.player as PlayerController
+		if pl_sc != null and pl_sc.is_sniper_scoped:
+			# 1986 罪恶都市狙击镜全屏瞄具遮罩（圆形镜筒 + 密位十字线 + PSG-1 激光瞄准点）
+			var r_scope: float = minf(size.x, size.y) * 0.40
+			draw_rect(Rect2(0.0, 0.0, size.x, maxf(0.0, c.y - r_scope)), Color(0.0, 0.0, 0.0, 0.94), true)
+			draw_rect(Rect2(0.0, c.y + r_scope, size.x, maxf(0.0, size.y - (c.y + r_scope))), Color(0.0, 0.0, 0.0, 0.94), true)
+			draw_rect(Rect2(0.0, c.y - r_scope, maxf(0.0, c.x - r_scope), r_scope * 2.0), Color(0.0, 0.0, 0.0, 0.94), true)
+			draw_rect(Rect2(c.x + r_scope, c.y - r_scope, maxf(0.0, size.x - (c.x + r_scope)), r_scope * 2.0), Color(0.0, 0.0, 0.0, 0.94), true)
+			draw_arc(c, r_scope + 42.0, 0.0, TAU, 64, Color(0.0, 0.0, 0.0, 0.96), 86.0, true)
+			draw_arc(c, r_scope, 0.0, TAU, 64, Color(0.16, 0.92, 0.42, 0.75), 2.5, true)
+			var is_laser: bool = String(WeaponSystem.WEAPONS[pl_sc.weapon_index]["id"]) == "laserscope"
+			var sc_col: Color = Color(0.18, 1.0, 0.44, 0.85) if is_laser else Color(0.06, 0.06, 0.08, 0.92)
+			draw_line(Vector2(c.x - r_scope, c.y), Vector2(c.x + r_scope, c.y), sc_col, 1.6)
+			draw_line(Vector2(c.x, c.y - r_scope), Vector2(c.x, c.y + r_scope), sc_col, 1.6)
+			for t_i: int in [-3, -2, -1, 1, 2, 3]:
+				var off_m: float = float(t_i) * (r_scope * 0.22)
+				draw_line(Vector2(c.x + off_m, c.y - 6.0), Vector2(c.x + off_m, c.y + 6.0), sc_col, 1.4)
+				draw_line(Vector2(c.x - 6.0, c.y + off_m), Vector2(c.x + 6.0, c.y + off_m), sc_col, 1.4)
+			if is_laser:
+				draw_circle(c, 3.2, Color(0.14, 1.0, 0.36, 0.95))
+			var sc_font: Font = ThemeDB.fallback_font
+			if sc_font != null:
+				var zoom_x: float = clampf(54.0 / maxf(pl_sc.sniper_zoom_fov, 10.0), 1.0, 5.0)
+				draw_string(sc_font, c + Vector2(-78.0, r_scope - 24.0), "ZOOM %.1fx  [滚轮调倍]" % zoom_x, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.24, 1.0, 0.52, 0.92))
+			return
 
 		var alpha: float = hud_owner._reticle_alpha
 		if alpha > 0.01:
@@ -1562,7 +1890,7 @@ class WeaponWheelCanvas extends Control:
 		if hud_owner == null or GameState.is_ui_blocking_input() or GameState.player == null or not is_instance_valid(GameState.player):
 			return
 		var pl: PlayerController = GameState.player as PlayerController
-		if not GameState.weapon_wheel_open and not pl.trunk_menu_open:
+		if not GameState.weapon_wheel_open:
 			return
 
 		var c: Vector2 = size * 0.5
@@ -1570,42 +1898,41 @@ class WeaponWheelCanvas extends Control:
 		if font == null:
 			return
 
-		if pl.trunk_menu_open:
-			var panel_sz := Vector2(460.0, 232.0)
-			var pr := Rect2(c - panel_sz * 0.5, panel_sz)
-			draw_rect(pr, Color(0.05, 0.03, 0.11, 0.92), true)
-			draw_rect(pr, Color(1.0, 0.36, 0.80, 0.94), false, 2.5)
-			var prof_t: Dictionary = GameState.get_active_profile()
-			var lg_name: String = String(WeaponSystem.get_by_id(String(prof_t.get("long_gun_id", "carbine"))).get("name", "M4 突击步枪"))
-			var sa_name: String = String(WeaponSystem.get_by_id(String(prof_t.get("sidearm_id", "pistol"))).get("name", ".357 左轮"))
-			var outfit_n: String = CharacterVisuals.get_outfit_name("tommy", int(prof_t.get("outfit_idx", 0)))
-			draw_string(font, pr.position + Vector2(20.0, 32.0), "★ 1986 汽车后备箱军火库 (TRUNK ARMORY)", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1.0, 0.44, 0.82))
-			draw_string(font, pr.position + Vector2(20.0, 68.0), "[1] 切换随身主长枪   · 当前：%s" % lg_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.36, 0.96, 1.0))
-			draw_string(font, pr.position + Vector2(20.0, 100.0), "[2] 切换腰间副武器   · 当前：%s" % sa_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.66, 0.88))
-			draw_string(font, pr.position + Vector2(20.0, 132.0), "[3] 补满防弹衣、全枪弹药与 3 个急救包 (-$160)", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(0.32, 1.0, 0.64))
-			draw_string(font, pr.position + Vector2(20.0, 164.0), "[4] 更换经典装束消除警方目击 · 当前：%s" % outfit_n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1.0, 0.84, 0.34))
-			draw_string(font, pr.position + Vector2(20.0, 206.0), "按 [B] / [F] / [Esc] 盖上后备箱", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.76, 0.82, 0.92))
-			return
+		draw_circle(c, 212.0, Color(0.05, 0.03, 0.10, 0.88))
+		draw_arc(c, 212.0, 0.0, TAU, 56, Color(1.0, 0.36, 0.80, 0.92), 3.0, true)
+		draw_circle(c, 64.0, Color(0.08, 0.06, 0.16, 0.96))
+		draw_arc(c, 64.0, 0.0, TAU, 36, Color(0.18, 0.94, 0.92, 0.88), 2.0, true)
 
-		draw_circle(c, 184.0, Color(0.05, 0.03, 0.10, 0.88))
-		draw_arc(c, 184.0, 0.0, TAU, 48, Color(1.0, 0.36, 0.80, 0.92), 3.0, true)
-		draw_circle(c, 58.0, Color(0.08, 0.06, 0.16, 0.96))
-		draw_arc(c, 58.0, 0.0, TAU, 36, Color(0.18, 0.94, 0.92, 0.88), 2.0, true)
+		var cur_wcfg: Dictionary = WeaponSystem.WEAPONS[pl.weapon_index]
+		draw_string(font, c + Vector2(-48.0, -8.0), "罪恶都市军火库", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.46, 0.84))
+		draw_string(font, c + Vector2(-42.0, 12.0), "1-9/0 切10槽", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.26, 0.96, 0.94))
+		draw_string(font, c + Vector2(-50.0, 30.0), String(cur_wcfg["short"]).left(10), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.88, 0.36))
 
-		draw_string(font, c + Vector2(-48.0, -4.0), "罪恶都市军火库", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.46, 0.84))
-		draw_string(font, c + Vector2(-38.0, 16.0), "1-8 自由切枪", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.26, 0.96, 0.94))
-
-		for i: int in range(WeaponSystem.WEAPONS.size()):
-			var ang: float = -PI * 0.5 + float(i) * (TAU / float(WeaponSystem.WEAPONS.size()))
-			var np: Vector2 = c + Vector2(cos(ang), sin(ang)) * 124.0
-			var active_w: bool = (i == pl.weapon_index)
-			var wcfg: Dictionary = WeaponSystem.WEAPONS[i]
-			draw_circle(np, 40.0, Color(0.18, 0.07, 0.22, 0.95) if active_w else Color(0.09, 0.08, 0.18, 0.92))
-			draw_arc(np, 40.0, 0.0, TAU, 28, Color(1.0, 0.38, 0.82, 0.96) if active_w else Color(0.24, 0.90, 0.96, 0.72), 2.2 if active_w else 1.5, true)
-			draw_string(font, np + Vector2(-28.0, -6.0), "[%d] %s" % [i + 1, String(wcfg["short"]).left(6)], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1.0, 0.86, 0.34))
-			var is_melee_s: bool = String(wcfg.get("category", "")) == "melee"
-			var ammo_s: String = "近战" if is_melee_s else ("%d/%d" % [pl.clip_ammo[i], pl.reserve_ammo[i]])
-			draw_string(font, np + Vector2(-24.0, 12.0), ammo_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.94, 0.96, 1.0))
+		var cur_slot: int = int(cur_wcfg.get("slot", 0))
+		for s_i: int in range(10):
+			var ang: float = -PI * 0.5 + float(s_i) * (TAU / 10.0)
+			var np: Vector2 = c + Vector2(cos(ang), sin(ang)) * 144.0
+			var best_idx: int = -1
+			if s_i == cur_slot:
+				best_idx = pl.weapon_index
+			else:
+				for wi: int in range(WeaponSystem.WEAPONS.size() - 1, -1, -1):
+					if int(WeaponSystem.WEAPONS[wi].get("slot", 0)) == s_i and wi < pl.owned_weapons.size() and pl.owned_weapons[wi]:
+						best_idx = wi
+						break
+			var active_w: bool = (s_i == cur_slot)
+			var has_w: bool = best_idx >= 0
+			var key_lbl: String = "0" if s_i == 9 else str(s_i + 1)
+			draw_circle(np, 38.0, Color(0.20, 0.07, 0.24, 0.96) if active_w else (Color(0.09, 0.08, 0.18, 0.92) if has_w else Color(0.06, 0.06, 0.10, 0.65)))
+			draw_arc(np, 38.0, 0.0, TAU, 28, Color(1.0, 0.38, 0.82, 0.98) if active_w else (Color(0.24, 0.90, 0.96, 0.76) if has_w else Color(0.35, 0.38, 0.45, 0.40)), 2.4 if active_w else 1.4, true)
+			if has_w:
+				var wcfg: Dictionary = WeaponSystem.WEAPONS[best_idx]
+				draw_string(font, np + Vector2(-28.0, -5.0), "[%s] %s" % [key_lbl, String(wcfg["short"]).left(6)], HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.86, 0.34))
+				var is_melee_s: bool = String(wcfg.get("category", "")) in ["melee", "utility"]
+				var ammo_s: String = "近战" if is_melee_s else ("%d/%d" % [pl.clip_ammo[best_idx], pl.reserve_ammo[best_idx]])
+				draw_string(font, np + Vector2(-22.0, 13.0), ammo_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.94, 0.96, 1.0))
+			else:
+				draw_string(font, np + Vector2(-18.0, 4.0), "[%s] 空" % key_lbl, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.55, 0.58, 0.65))
 
 
 class RadioDialBadge extends Control:
@@ -1640,27 +1967,115 @@ class RadioDialBadge extends Control:
 class WorldMapOverlay extends Control:
 	var hud_owner: HudController = null
 	var _map_rect: Rect2 = Rect2()
+	var _bounds_loaded: bool = false
+	var _ax: float = 0.00025
+	var _bx: float = 0.60
+	var _az: float = 0.00025
+	var _bz: float = 0.50
+	var _zoom: float = 1.0
+	var _pan_uv: Vector2 = Vector2(0.5, 0.5)
+	var _dragging: bool = false
+	var _blips: Dictionary = {}
+
+	func _ensure_assets() -> void:
+		if _bounds_loaded:
+			return
+		_bounds_loaded = true
+		var b_abs: String = ProjectSettings.globalize_path("res://assets/vc/hud/vc_radar_bounds.json")
+		if FileAccess.file_exists(b_abs):
+			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(b_abs))
+			if parsed is Dictionary:
+				var bd: Dictionary = parsed as Dictionary
+				_ax = float(bd.get("ax", _ax))
+				_bx = float(bd.get("bx", _bx))
+				_az = float(bd.get("az", _az))
+				_bz = float(bd.get("bz", _bz))
+		var bdir: String = "res://assets/vc/hud/blips/"
+		var bmap: Dictionary = {
+			"centre": "T_hud_radar_centre_BC.png",
+			"waypoint": "T_radar_waypoint_BC.png",
+			"save": "T_hud_radar_save_BC.png",
+			"spray": "T_hud_spray_BC.png",
+			"gun": "T_hud_gun_BC.png",
+			"hardware": "T_hud_hardware_BC.png",
+			"property": "T_hud_property_BC.png",
+			"L": "T_hud_radar_lawyer_BC.png",
+			"C": "T_hud_radar_cortez_BC.png",
+			"D": "T_hud_radar_diaz_BC.png",
+			"A": "T_hud_radar_avery_BC.png",
+			"K": "T_hud_radar_kent_BC.png",
+			"P": "T_hud_radar_phil_BC.png",
+			"V": "T_hud_tommy_BC.png",
+			"M": "T_hud_club_BC.png",
+		}
+		for k: String in bmap.keys():
+			var t: Texture2D = VCAssetLoader.load_texture(bdir + String(bmap[k]))
+			if t != null:
+				_blips[k] = t
+
+	func _uv_to_screen(u: float, v: float) -> Vector2:
+		var su: float = (u - _pan_uv.x) * _zoom + 0.5
+		var sv: float = (v - _pan_uv.y) * _zoom + 0.5
+		return _map_rect.position + Vector2(su * _map_rect.size.x, sv * _map_rect.size.y)
+
+	func _screen_to_uv(pt: Vector2) -> Vector2:
+		var su: float = (pt.x - _map_rect.position.x) / maxf(_map_rect.size.x, 1.0)
+		var sv: float = (pt.y - _map_rect.position.y) / maxf(_map_rect.size.y, 1.0)
+		return Vector2(
+			clampf((su - 0.5) / _zoom + _pan_uv.x, 0.0, 1.0),
+			clampf((sv - 0.5) / _zoom + _pan_uv.y, 0.0, 1.0)
+		)
 
 	func _world_to_screen(wx: float, wz: float) -> Vector2:
+		_ensure_assets()
+		if GameState.use_real_vc_world:
+			return _uv_to_screen(_ax * wx + _bx, _az * wz + _bz)
 		var u: float = clampf((wx + 660.0) / 1160.0, 0.0, 1.0)
 		var v: float = clampf((wz + 560.0) / 1520.0, 0.0, 1.0)
-		return _map_rect.position + Vector2(u * _map_rect.size.x, v * _map_rect.size.y)
+		return _uv_to_screen(u, v)
 
 	func _screen_to_world(pt: Vector2) -> Vector3:
-		var u: float = clampf((pt.x - _map_rect.position.x) / maxf(_map_rect.size.x, 1.0), 0.0, 1.0)
-		var v: float = clampf((pt.y - _map_rect.position.y) / maxf(_map_rect.size.y, 1.0), 0.0, 1.0)
-		return Vector3(-660.0 + u * 1160.0, 0.0, -560.0 + v * 1520.0)
+		_ensure_assets()
+		var uv: Vector2 = _screen_to_uv(pt)
+		if GameState.use_real_vc_world:
+			return Vector3((uv.x - _bx) / _ax, 5.0, (uv.y - _bz) / _az)
+		return Vector3(-660.0 + uv.x * 1160.0, 0.0, -560.0 + uv.y * 1520.0)
+
+	func _clamp_pan() -> void:
+		var half: float = 0.5 / maxf(_zoom, 1.0)
+		_pan_uv.x = clampf(_pan_uv.x, half, 1.0 - half)
+		_pan_uv.y = clampf(_pan_uv.y, half, 1.0 - half)
 
 	func _gui_input(event: InputEvent) -> void:
 		if not visible:
 			return
-		if event is InputEventMouseButton and (event as InputEventMouseButton).pressed:
+		if event is InputEventMouseMotion and _dragging:
+			var mm := event as InputEventMouseMotion
+			_pan_uv -= Vector2(mm.relative.x / maxf(_map_rect.size.x * _zoom, 1.0), mm.relative.y / maxf(_map_rect.size.y * _zoom, 1.0))
+			_clamp_pan()
+			queue_redraw()
+			return
+		if event is InputEventMouseButton:
 			var mb := event as InputEventMouseButton
-			if mb.button_index == MOUSE_BUTTON_RIGHT:
+			if mb.button_index == MOUSE_BUTTON_MIDDLE:
+				_dragging = mb.pressed
+				return
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP and _map_rect.has_point(mb.position):
+				var anchor_uv: Vector2 = _screen_to_uv(mb.position)
+				_zoom = clampf(_zoom * 1.25, 1.0, 6.0)
+				_pan_uv = _pan_uv.lerp(anchor_uv, 0.22)
+				_clamp_pan()
+				queue_redraw()
+				return
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN and _map_rect.has_point(mb.position):
+				_zoom = clampf(_zoom / 1.25, 1.0, 6.0)
+				_clamp_pan()
+				queue_redraw()
+				return
+			if mb.pressed and mb.button_index == MOUSE_BUTTON_RIGHT:
 				if hud_owner != null:
 					hud_owner.toggle_world_map(false)
-			elif mb.button_index == MOUSE_BUTTON_LEFT and _map_rect.has_point(mb.position):
-				# 点击已有自定义标点附近时直接取消导航，避免标点清不掉
+			elif mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and _map_rect.has_point(mb.position):
 				if GameState.has_gps_target:
 					var cur_gp: Vector2 = _world_to_screen(GameState.gps_target_pos.x, GameState.gps_target_pos.z)
 					if mb.position.distance_to(cur_gp) <= 16.0:
@@ -1668,10 +2083,9 @@ class WorldMapOverlay extends Control:
 						AudioManager.play_sfx("ui_click", -5.0, 0.88)
 						queue_redraw()
 						return
-				# 智能吸附附近任务/产业/喷漆行/军火店地标，直接显示地标名称！
 				var snap_pos: Vector3 = _screen_to_world(mb.position)
 				var snap_label: String = "自定义地图标点"
-				var snap_col: Color = Color(1.0, 0.34, 0.80)
+				var snap_col: Color = Color(1.0, 0.0, 0.90)
 				var best_px: float = 16.0
 				for m: Dictionary in MissionManager.MISSION_CATALOG:
 					if GameState.completed_missions.has(String(m.get("id", ""))):
@@ -1709,104 +2123,109 @@ class WorldMapOverlay extends Control:
 	func _draw() -> void:
 		if not visible:
 			return
+		_ensure_assets()
 		var sz: Vector2 = size
-		draw_rect(Rect2(Vector2.ZERO, sz), Color(0.04, 0.03, 0.08, 0.88), true)
+		draw_rect(Rect2(Vector2.ZERO, sz), Color(0.04, 0.03, 0.08, 0.90), true)
 
-		var mh: float = sz.y - 120.0
-		var mw: float = minf(sz.x - 140.0, mh * 0.82)
-		_map_rect = Rect2((sz.x - mw) * 0.5, 68.0, mw, mh)
+		var mh_sq: float = minf(sz.y - 116.0, sz.x - 140.0)
+		_map_rect = Rect2((sz.x - mh_sq) * 0.5, 62.0, mh_sq, mh_sq)
+		draw_rect(_map_rect.grow(4.0), Color(0.96, 0.56, 0.86, 0.98), false, 3.2)
 
-		# 1986 罪恶都市官方风格地图框（深青海域 + 粉红霓虹双描边）
-		draw_rect(_map_rect.grow(5.0), Color(1.0, 0.34, 0.78, 0.92), false, 3.0)
-		draw_rect(_map_rect, Color(0.09, 0.36, 0.48, 0.98), true)
-
-		var draw_island := func(x0: float, z0: float, x1: float, z1: float, col: Color) -> void:
-			var p0: Vector2 = _world_to_screen(x0, z0)
-			var p1: Vector2 = _world_to_screen(x1, z1)
-			draw_rect(Rect2(p0, p1 - p0), col, true)
-
-		# 全部 5 块陆地 + 黄金沙滩 + 机场跑道 + 3 座跨海大桥
-		draw_island.call(-600.0, -520.0, -120.0, 520.0, Color(0.28, 0.27, 0.34))
-		draw_island.call(-620.0, 520.0, -118.0, 910.0, Color(0.24, 0.26, 0.32))
-		draw_island.call(-55.0, -115.0, 75.0, 115.0, Color(0.32, 0.38, 0.32))
-		draw_island.call(26.0, -224.0, 118.0, -132.0, Color(0.22, 0.52, 0.28))
-		draw_island.call(-48.0, -364.0, 68.0, -244.0, Color(0.30, 0.30, 0.38))
-		draw_island.call(150.0, -520.0, 330.0, 520.0, Color(0.30, 0.29, 0.36))
-		draw_island.call(330.0, -520.0, 412.0, 520.0, Color(0.78, 0.70, 0.54))
-		# 机场双跑道
-		draw_island.call(-575.0, 756.0, -155.0, 788.0, Color(0.46, 0.48, 0.54))
-		draw_island.call(-575.0, 838.0, -155.0, 870.0, Color(0.46, 0.48, 0.54))
-
-		# 路网主干道
-		for seg: Dictionary in GameState.road_segments:
-			var a: Vector2 = seg["a"]
-			var b: Vector2 = seg["b"]
-			draw_line(_world_to_screen(a.x, a.y), _world_to_screen(b.x, b.y), Color(0.14, 0.14, 0.18, 0.92), 3.0)
+		var vc_map_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/vc_radar_map.png") if GameState.use_real_vc_world else null
+		if vc_map_tex != null:
+			var tsz: Vector2 = vc_map_tex.get_size()
+			var half_uv: float = 0.5 / _zoom
+			var src_rect := Rect2(
+				Vector2((_pan_uv.x - half_uv) * tsz.x, (_pan_uv.y - half_uv) * tsz.y),
+				Vector2(half_uv * 2.0 * tsz.x, half_uv * 2.0 * tsz.y)
+			)
+			draw_texture_rect_region(vc_map_tex, _map_rect, src_rect, Color.WHITE, false)
+		else:
+			draw_rect(_map_rect, Color(0.42, 0.54, 0.67, 0.98), true)
 
 		var f_lbl: Font = hud_owner._font_display if (hud_owner != null and hud_owner._font_display != null) else ThemeDB.fallback_font
 		var f_sub: Font = ThemeDB.fallback_font
-		# 11 大罪恶都市官方分区名称
 		var labels: Array[Dictionary] = [
-			{"t": "DOWNTOWN", "x": -360.0, "z": -330.0},
-			{"t": "LITTLE HAITI", "x": -350.0, "z": -60.0},
-			{"t": "LITTLE HAVANA", "x": -350.0, "z": 165.0},
-			{"t": "VICEPORT", "x": -350.0, "z": 395.0},
-			{"t": "ESCOBAR INT'L", "x": -360.0, "z": 715.0},
-			{"t": "FORT BAXTER", "x": -520.0, "z": 605.0},
-			{"t": "PRAWN ISLAND", "x": 10.0, "z": -305.0},
-			{"t": "LEAF LINKS", "x": 72.0, "z": -178.0},
-			{"t": "STARFISH ISLAND", "x": 10.0, "z": 0.0},
-			{"t": "VICE POINT", "x": 240.0, "z": -300.0},
-			{"t": "WASHINGTON BEACH", "x": 240.0, "z": 0.0},
-			{"t": "OCEAN BEACH", "x": 240.0, "z": 280.0},
+			{"t": "DOWNTOWN", "x": -820.0, "z": -1080.0},
+			{"t": "LITTLE HAITI", "x": -980.0, "z": -60.0},
+			{"t": "LITTLE HAVANA", "x": -980.0, "z": 580.0},
+			{"t": "VICEPORT", "x": -720.0, "z": 1260.0},
+			{"t": "ESCOBAR INT'L", "x": -1460.0, "z": 1220.0},
+			{"t": "FORT BAXTER", "x": -1520.0, "z": 320.0},
+			{"t": "PRAWN ISLAND", "x": -20.0, "z": -1020.0},
+			{"t": "LEAF LINKS", "x": 16.0, "z": -200.0},
+			{"t": "STARFISH ISLAND", "x": -380.0, "z": 430.0},
+			{"t": "VICE POINT", "x": 450.0, "z": -520.0},
+			{"t": "WASHINGTON BEACH", "x": 310.0, "z": 620.0},
+			{"t": "OCEAN BEACH", "x": 240.0, "z": 1290.0},
 		]
 		for lb: Dictionary in labels:
 			var lp: Vector2 = _world_to_screen(float(lb["x"]), float(lb["z"]))
-			draw_string(f_lbl, lp + Vector2(-46.0, 4.0), String(lb["t"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.86, 0.96, 0.86))
+			if _map_rect.grow(-18.0).has_point(lp):
+				draw_string_outline(f_lbl, lp + Vector2(-46.0, 4.0), String(lb["t"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, 4, Color.BLACK)
+				draw_string(f_lbl, lp + Vector2(-46.0, 4.0), String(lb["t"]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.72, 0.94, 0.95))
 
-		# 可收购产业 $ 标记 + 任务图标
 		for prop: Dictionary in GameState.properties:
 			var pp: Vector2 = _world_to_screen(float(prop["pos"].x), float(prop["pos"].z))
-			var pc: Color = Color(1.0, 0.36, 0.80) if bool(prop["owned"]) else Color(0.24, 0.98, 0.48)
-			draw_circle(pp, 7.0, Color(0.05, 0.04, 0.08))
-			draw_arc(pp, 6.5, 0.0, TAU, 16, pc, 1.8, true)
-			draw_string(f_sub, pp + Vector2(-3.5, 4.0), "$", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, pc)
-
-		for m: Dictionary in MissionManager.MISSION_CATALOG:
-			if GameState.completed_missions.has(String(m.get("id", ""))):
+			if not _map_rect.has_point(pp):
 				continue
-			var mp: Vector2 = _world_to_screen(float(m["start_pos"].x), float(m["start_pos"].z))
-			var mc: Color = m["color"]
-			draw_circle(mp, 8.5, Color(0.05, 0.04, 0.08))
-			draw_arc(mp, 8.0, 0.0, TAU, 16, mc, 2.0, true)
-			draw_string(f_sub, mp + Vector2(-4.0, 4.2), String(m.get("letter", "V")), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, mc)
+			if _blips.has("property"):
+				draw_texture_rect(_blips["property"], Rect2(pp - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+			else:
+				draw_circle(pp, 6.0, Color(0.24, 0.98, 0.48))
 
-		# 喷漆行 (P)、军火店 (A)、安全屋 (H) 服务点图标
 		for shop: Dictionary in GameState.shop_markers:
 			var sid_m: String = String(shop["id"])
 			if sid_m == "sky_elevator" or sid_m == "convenience_247":
 				continue
 			var sp_sc: Vector2 = _world_to_screen(float(shop["pos"].x), float(shop["pos"].z))
-			var s_tag: String = "P" if sid_m == "pay_n_spray" else ("H" if sid_m == "safehouse" else "A")
-			var s_col: Color = Color(0.18, 0.96, 0.92) if sid_m == "pay_n_spray" else (Color(1.0, 0.42, 0.82) if sid_m == "safehouse" else Color(1.0, 0.56, 0.24))
-			draw_circle(sp_sc, 7.0, Color(0.05, 0.04, 0.08))
-			draw_arc(sp_sc, 6.5, 0.0, TAU, 16, s_col, 1.8, true)
-			draw_string(f_sub, sp_sc + Vector2(-3.8, 4.0), s_tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, s_col)
+			if not _map_rect.has_point(sp_sc):
+				continue
+			var bkey: String = "spray" if sid_m.begins_with("pay_n_spray") else ("save" if sid_m == "safehouse" else "gun")
+			if _blips.has(bkey):
+				draw_texture_rect(_blips[bkey], Rect2(sp_sc - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
 
-		# GPS 导航标点
-		if GameState.has_gps_target:
+		var seen_letters_m: Dictionary = {}
+		for m: Dictionary in MissionManager.MISSION_CATALOG:
+			var mid_m: String = String(m.get("id", ""))
+			if GameState.completed_missions.has(mid_m):
+				continue
+			var ltr: String = String(m.get("letter", "V"))
+			if seen_letters_m.has(ltr):
+				continue
+			if ltr == "D" and not GameState.completed_missions.has("the_party"):
+				continue
+			if ltr == "V" and not GameState.completed_missions.has("rub_out"):
+				continue
+			seen_letters_m[ltr] = true
+			var mp: Vector2 = _world_to_screen(float(m["start_pos"].x), float(m["start_pos"].z))
+			if not _map_rect.has_point(mp):
+				continue
+			if _blips.has(ltr):
+				draw_texture_rect(_blips[ltr], Rect2(mp - Vector2(10.5, 10.5), Vector2(21.0, 21.0)), false)
+			else:
+				draw_circle(mp, 8.0, m["color"])
+
+		if GameState.has_gps_target and not GameState.gps_target_label.begins_with("["):
 			var gp: Vector2 = _world_to_screen(GameState.gps_target_pos.x, GameState.gps_target_pos.z)
-			draw_circle(gp, 9.0, Color(0.06, 0.02, 0.06))
-			draw_arc(gp, 8.5, 0.0, TAU, 20, Color(1.0, 0.34, 0.80), 2.5, true)
-			draw_circle(gp, 3.2, Color.WHITE)
+			if _map_rect.has_point(gp):
+				if _blips.has("waypoint"):
+					draw_texture_rect(_blips["waypoint"], Rect2(gp - Vector2(11.0, 11.0), Vector2(22.0, 22.0)), false)
+				else:
+					draw_circle(gp, 7.0, Color(1.0, 0.0, 0.90))
 
-		# 汤米当前位置高亮箭头
 		if GameState.player != null and is_instance_valid(GameState.player):
-			var tp: Vector2 = _world_to_screen(GameState.player.global_position.x, GameState.player.global_position.z)
-			draw_circle(tp, 8.0, Color(0.04, 0.03, 0.08))
-			draw_circle(tp, 5.5, Color(0.18, 0.96, 1.0))
+			var pl: PlayerController = GameState.player as PlayerController
+			var tp: Vector2 = _world_to_screen(pl.global_position.x, pl.global_position.z)
+			if _map_rect.has_point(tp):
+				var pyaw: float = pl.current_vehicle.rotation.y if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.rotation.y
+				if _blips.has("centre"):
+					draw_set_transform(tp, -pyaw, Vector2.ONE)
+					draw_texture_rect(_blips["centre"], Rect2(Vector2(-9.5, -11.0), Vector2(19.0, 22.0)), false)
+					draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+				else:
+					draw_circle(tp, 6.0, Color.WHITE)
 
-		# 顶部 1986 标题与底部操作说明
 		var f_scr: Font = hud_owner._font_script if (hud_owner != null and hud_owner._font_script != null) else f_lbl
-		draw_string(f_scr, Vector2(_map_rect.position.x, 48.0), "Vice City Map · 1986", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(1.0, 0.38, 0.80))
-		draw_string(f_sub, Vector2(_map_rect.position.x, _map_rect.end.y + 30.0), "左键点击设导航/吸附地标(P喷漆 A军火 H安全屋 $产业) · 点现有标点清除 · 右键/[M]/[ESC] 关闭", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.86, 0.92, 0.98))
+		draw_string(f_scr, Vector2(_map_rect.position.x, 44.0), "Map", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(0.96, 0.56, 0.86))
+		draw_string(f_sub, Vector2(_map_rect.position.x, _map_rect.end.y + 28.0), "滚轮缩放 · 中键拖拽平移 · 左键设导航/再点清除 · 右键/[M]/[ESC] 返回", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.88, 0.92, 0.98))

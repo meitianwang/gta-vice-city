@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode blend_mix, depth_prepass_alpha, cull_back, specular_schlick_ggx;
-// GTA 6 佛罗里达大西洋与罪恶海湾写实水体着色器：双层反向滚动海浪法线贴图 + 物理菲涅尔天空反射 + 浅滩绿松石到深海蓝过渡 + 动态白浪泡沫
+// 1986 罪恶都市大西洋与罪恶海湾写实水体着色器：双层反向滚动海浪法线贴图 + 物理菲涅尔天空反射 + 浅滩绿松石到深海蓝过渡 + 动态白浪泡沫
 
 uniform vec3 shallow_color : source_color = vec3(0.05, 0.62, 0.66);
 uniform vec3 lagoon_color : source_color = vec3(0.02, 0.36, 0.52);

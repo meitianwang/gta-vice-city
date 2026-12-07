@@ -1,13 +1,26 @@
 extends Node
-## 程序化 16-bit PCM 音效合成器：无需外部音频素材即可驱动枪声、爆炸、引擎轰鸣、漂移胎噪、警笛与任务结算音
+## 1986 罪恶都市原版全真音频总线：载具分车型双通道怠速/轰油门声浪、分枪械开火与上膛音、拳脚钝器利刃格斗音效、汤米与全城人物语音及 9 大车载电台
 
 const MIX_RATE: int = 22050
+const VC_AUDIO_DIR: String = "res://assets/vc/audio/"
 
 var _sfx_bank: Dictionary = {}
+var _sfx_variants: Dictionary = {} # key -> Array[AudioStream]
+var _engine_banks: Dictionary = {} # archetype -> {"idle": AudioStream, "rev": AudioStream, "accel": AudioStream}
+var _voice_banks: Dictionary = {} # group_key -> Array[AudioStream]
 var _pool: Array[AudioStreamPlayer] = []
 var _pool_idx: int = 0
+var _voice_pool: Array[AudioStreamPlayer] = []
+var _voice_pool_idx: int = 0
+var _tommy_voice_player: AudioStreamPlayer = null
+var _tommy_voice_cd: float = 0.0
+var _ped_voice_cd: float = 0.0
 var _engine_player: AudioStreamPlayer = null
+var _engine_idle_player: AudioStreamPlayer = null
+var _road_noise_player: AudioStreamPlayer = null
+var _active_engine_arch: String = ""
 var _heli_player: AudioStreamPlayer = null
+var _heli_tail_player: AudioStreamPlayer = null
 var _police_heli_player: AudioStreamPlayer = null
 var _siren_player: AudioStreamPlayer = null
 var _rain_player: AudioStreamPlayer = null
@@ -19,51 +32,120 @@ var _radio_tune_duck: float = 0.0
 var _screech_cooldown: float = 0.0
 var _rim_grind_cooldown: float = 0.0
 var _splash_cooldown: float = 0.0
+var _footstep_cooldown: float = 0.0
 var thunder_play_count: int = 0
 var last_thunder_type: String = ""
 var muted: bool = false
 
 
+static func _load_vc_ogg(rel_path: String, loop: bool = false) -> AudioStream:
+	var abs_p: String = ProjectSettings.globalize_path(VC_AUDIO_DIR + rel_path)
+	if not FileAccess.file_exists(abs_p):
+		return null
+	var st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_p)
+	if st != null:
+		st.loop = loop
+	return st
+
+
+func _register_variants(key: String, rel_paths: Array, fallback_stream: AudioStream = null) -> void:
+	var arr: Array[AudioStream] = []
+	for rp_raw: Variant in rel_paths:
+		var st: AudioStream = _load_vc_ogg(String(rp_raw), false)
+		if st != null:
+			arr.append(st)
+	if not arr.is_empty():
+		_sfx_variants[key] = arr
+		_sfx_bank[key] = arr[0]
+	elif fallback_stream != null:
+		_sfx_bank[key] = fallback_stream
+
+
+func _register_voice_group(group_key: String, rel_paths: Array) -> void:
+	var arr: Array[AudioStream] = []
+	for rp_raw: Variant in rel_paths:
+		var st: AudioStream = _load_vc_ogg(String(rp_raw), false)
+		if st != null:
+			arr.append(st)
+	if not arr.is_empty():
+		_voice_banks[group_key] = arr
+
+
 func _ready() -> void:
-	# 无头验证或无声卡环境下安全运行
 	if DisplayServer.get_name() == "headless":
 		muted = true
 	_build_sfx_bank()
-	for i: int in range(12):
+	_build_engine_banks()
+	_build_voice_banks()
+	for i: int in range(20):
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -6.0
 		add_child(p)
 		_pool.append(p)
+	for j: int in range(8):
+		var vp := AudioStreamPlayer.new()
+		vp.volume_db = -4.5
+		add_child(vp)
+		_voice_pool.append(vp)
+
+	_tommy_voice_player = AudioStreamPlayer.new()
+	_tommy_voice_player.volume_db = -2.5
+	add_child(_tommy_voice_player)
 
 	_engine_player = AudioStreamPlayer.new()
-	_engine_player.stream = _generate_engine_loop()
-	_engine_player.volume_db = -15.0
+	var def_rev: AudioStream = _load_vc_ogg("vehicles/porsche_rev.ogg", true)
+	_engine_player.stream = def_rev if def_rev != null else _generate_engine_loop()
+	_engine_player.volume_db = -14.0
 	add_child(_engine_player)
 
+	_engine_idle_player = AudioStreamPlayer.new()
+	var def_idle: AudioStream = _load_vc_ogg("vehicles/porsche_idle.ogg", true)
+	_engine_idle_player.stream = def_idle if def_idle != null else _generate_engine_loop()
+	_engine_idle_player.volume_db = -15.0
+	add_child(_engine_idle_player)
+
+	_road_noise_player = AudioStreamPlayer.new()
+	var rn_st: AudioStream = _load_vc_ogg("vehicles/road_noise.ogg", true)
+	if rn_st != null:
+		_road_noise_player.stream = rn_st
+	_road_noise_player.volume_db = -26.0
+	add_child(_road_noise_player)
+
 	_heli_player = AudioStreamPlayer.new()
-	_heli_player.stream = _generate_heli_rotor_loop()
-	_heli_player.volume_db = -14.0
+	var h_main: AudioStream = _load_vc_ogg("vehicles/heli_main.ogg", true)
+	_heli_player.stream = h_main if h_main != null else _generate_heli_rotor_loop()
+	_heli_player.volume_db = -11.5
 	add_child(_heli_player)
 
+	_heli_tail_player = AudioStreamPlayer.new()
+	var h_tail: AudioStream = _load_vc_ogg("vehicles/heli_tail.ogg", true)
+	if h_tail != null:
+		_heli_tail_player.stream = h_tail
+	_heli_tail_player.volume_db = -16.5
+	add_child(_heli_tail_player)
+
 	_police_heli_player = AudioStreamPlayer.new()
-	_police_heli_player.stream = _generate_heli_rotor_loop()
+	var ph_rear: AudioStream = _load_vc_ogg("vehicles/heli_rear.ogg", true)
+	_police_heli_player.stream = ph_rear if ph_rear != null else _generate_heli_rotor_loop()
 	_police_heli_player.volume_db = -22.0
-	_police_heli_player.pitch_scale = 0.92
+	_police_heli_player.pitch_scale = 0.94
 	add_child(_police_heli_player)
 
 	_siren_player = AudioStreamPlayer.new()
-	_siren_player.stream = _generate_siren_loop()
-	_siren_player.volume_db = -14.0
+	var sr_st: AudioStream = _load_vc_ogg("vehicles/siren_slow.ogg", true)
+	_siren_player.stream = sr_st if sr_st != null else _generate_siren_loop()
+	_siren_player.volume_db = -12.5
 	add_child(_siren_player)
 
 	_rain_player = AudioStreamPlayer.new()
-	_rain_player.stream = _generate_rain_loop()
+	var rain_st: AudioStream = _load_vc_ogg("sfx/rain_loop.ogg", true)
+	_rain_player.stream = rain_st if rain_st != null else _generate_rain_loop()
 	_rain_player.volume_db = -28.0
 	add_child(_rain_player)
 
 	_build_radio_streams()
 	_radio_player = AudioStreamPlayer.new()
-	_radio_player.volume_db = -10.0
+	_radio_player.volume_db = -9.5
 	add_child(_radio_player)
 
 	_thunder_player = AudioStreamPlayer.new()
@@ -78,19 +160,146 @@ func _process(delta: float) -> void:
 		_rim_grind_cooldown -= delta
 	if _splash_cooldown > 0.0:
 		_splash_cooldown -= delta
+	if _footstep_cooldown > 0.0:
+		_footstep_cooldown -= delta
+	if _tommy_voice_cd > 0.0:
+		_tommy_voice_cd -= delta
+	if _ped_voice_cd > 0.0:
+		_ped_voice_cd -= delta
 	if _radio_tune_duck > 0.0:
 		_radio_tune_duck = maxf(0.0, _radio_tune_duck - delta * 5.2)
 
 
 func play_sfx(key: String, volume_db: float = -6.0, pitch: float = 1.0) -> void:
-	if muted or not _sfx_bank.has(key):
+	if muted:
+		return
+	var stream_to_play: AudioStream = null
+	if _sfx_variants.has(key):
+		var vars_arr: Array = _sfx_variants[key] as Array
+		if not vars_arr.is_empty():
+			stream_to_play = vars_arr[randi() % vars_arr.size()] as AudioStream
+	elif _sfx_bank.has(key):
+		stream_to_play = _sfx_bank[key] as AudioStream
+	if stream_to_play == null:
 		return
 	var p: AudioStreamPlayer = _pool[_pool_idx]
 	_pool_idx = (_pool_idx + 1) % _pool.size()
-	p.stream = _sfx_bank[key]
+	p.stream = stream_to_play
 	p.volume_db = volume_db
 	p.pitch_scale = maxf(0.25, pitch)
 	p.play()
+
+
+func play_sfx_3d(key: String, source_pos: Vector3, base_vol_db: float = -4.5, pitch: float = 1.0, max_dist: float = 68.0) -> void:
+	if muted:
+		return
+	var listener_pos: Vector3 = source_pos
+	if GameState.player != null and is_instance_valid(GameState.player):
+		var cam: Camera3D = GameState.player.get("camera") as Camera3D
+		listener_pos = cam.global_position if (cam != null and is_instance_valid(cam)) else GameState.player.global_position
+	var d: float = listener_pos.distance_to(source_pos)
+	if d > max_dist:
+		return
+	var atten_db: float = -22.0 * clampf(d / maxf(1.0, max_dist), 0.0, 1.0)
+	play_sfx(key, base_vol_db + atten_db, pitch)
+
+
+func play_tommy_voice(event_key: String, force: bool = false, chance: float = 1.0) -> void:
+	if muted or _tommy_voice_player == null:
+		return
+	if not force and (_tommy_voice_cd > 0.0 or _tommy_voice_player.playing or randf() > chance):
+		return
+	var bank_key: String = "tommy_" + event_key
+	if not _voice_banks.has(bank_key):
+		return
+	var clips: Array = _voice_banks[bank_key] as Array
+	if clips.is_empty():
+		return
+	_tommy_voice_player.stream = clips[randi() % clips.size()] as AudioStream
+	_tommy_voice_player.pitch_scale = randf_range(0.98, 1.02)
+	_tommy_voice_player.volume_db = -1.8 if event_key in ["death", "pain_high"] else -2.8
+	_tommy_voice_player.play()
+	_tommy_voice_cd = 0.55 if force else 2.6
+
+
+func play_npc_voice(role: String, faction: String, is_female: bool, event_key: String, pos: Vector3, force: bool = false) -> void:
+	if muted:
+		return
+	if not force and _ped_voice_cd > 0.0:
+		return
+	var listener_pos: Vector3 = pos
+	if GameState.player != null and is_instance_valid(GameState.player):
+		var cam: Camera3D = GameState.player.get("camera") as Camera3D
+		listener_pos = cam.global_position if (cam != null and is_instance_valid(cam)) else GameState.player.global_position
+	var dist: float = listener_pos.distance_to(pos)
+	if dist > 48.0:
+		return
+	var group_key: String = ""
+	if role in ["police", "swat"]:
+		if event_key in ["chase", "arrest", "fight", "heli"]:
+			group_key = "cop_" + event_key
+		else:
+			group_key = "ped_m_" + event_key
+	elif role == "gang" and event_key in ["fight", "chase", "taunt"]:
+		if faction == "cubans":
+			group_key = "gang_cuban"
+		elif faction == "haitians":
+			group_key = "gang_haitian"
+		elif faction == "bikers":
+			group_key = "gang_biker"
+		else:
+			group_key = "gang_shark"
+	else:
+		group_key = ("ped_f_" if is_female else "ped_m_") + event_key
+	if not _voice_banks.has(group_key):
+		group_key = ("ped_f_" if is_female else "ped_m_") + ("grunt" if event_key in ["pain", "hit"] else "panic")
+	if not _voice_banks.has(group_key):
+		return
+	var clips: Array = _voice_banks[group_key] as Array
+	if clips.is_empty():
+		return
+	var vp: AudioStreamPlayer = _voice_pool[_voice_pool_idx]
+	_voice_pool_idx = (_voice_pool_idx + 1) % _voice_pool.size()
+	vp.stream = clips[randi() % clips.size()] as AudioStream
+	vp.pitch_scale = randf_range(0.95, 1.06)
+	vp.volume_db = -3.2 - 19.0 * clampf(dist / 48.0, 0.0, 1.0)
+	vp.play()
+	if not force:
+		_ped_voice_cd = 0.28
+
+
+func play_footstep(surface: String = "concrete", is_sprinting: bool = false) -> void:
+	if muted or _footstep_cooldown > 0.0:
+		return
+	_footstep_cooldown = 0.26 if is_sprinting else 0.38
+	var key: String = "step_" + surface
+	if not _sfx_variants.has(key):
+		key = "step_concrete"
+	play_sfx(key, -13.5 if is_sprinting else -16.5, randf_range(0.94, 1.08))
+
+
+func play_vehicle_horn(vehicle_type: String, vol_db: float = -5.0) -> void:
+	var arch: String = _resolve_engine_archetype(vehicle_type, "land")
+	var horn_key: String = "horn_sedan"
+	if arch in ["porsche", "spider", "cobra"]:
+		horn_key = "horn_sport"
+	elif arch == "truck":
+		horn_key = "horn_truck"
+	elif arch == "pathfinder":
+		horn_key = "horn_pickup"
+	elif arch in ["cadillac", "hotrod"]:
+		horn_key = "horn_classic"
+	play_sfx(horn_key, vol_db, randf_range(0.96, 1.05))
+
+
+func play_vehicle_door(vehicle_type: String, is_open: bool = true) -> void:
+	var arch: String = _resolve_engine_archetype(vehicle_type, "land")
+	if arch == "truck":
+		play_sfx("car_door_truck_open" if is_open else "car_door_truck_close", -4.0, randf_range(0.96, 1.04))
+	elif arch in ["cadillac", "hotrod", "pontiac"]:
+		play_sfx("car_door_old_open" if is_open else "car_door_old_close", -4.2, randf_range(0.96, 1.04))
+	else:
+		play_sfx("car_door_open" if is_open else "car_door_close", -4.2, randf_range(0.96, 1.04))
 
 
 func play_tire_screech() -> void:
@@ -167,45 +376,139 @@ func play_thunder(close_strike: bool = true, pitch: float = 1.0) -> void:
 	_thunder_player.play()
 
 
-func update_vehicle_engine(active: bool, rpm_norm: float, throttle_load: float = 0.0, speed_ratio: float = 0.0, domain: String = "land") -> void:
+static func _resolve_engine_archetype(vehicle_type: String, domain: String) -> String:
+	if domain == "water":
+		return "boat_cruiser" if vehicle_type in ["rio", "marquis", "reefer", "predator", "coastguard"] else "boat_v12"
+	if domain == "air":
+		return "seaplane" if vehicle_type == "skimmer" else "heli"
+	match vehicle_type:
+		"infernus", "vipera_gt", "cheetah", "vice_cheetah", "comet", "banshee", "deluxo", "hotring", "bloodring":
+			return "porsche"
+		"stinger", "ocean_cabrio", "phoenix":
+			return "spider"
+		"sabre", "sabre_turbo", "sabre_muscle", "stallion", "Idaho", "idaho", "virgo":
+			return "cobra"
+		"cuban_hermes", "hermes", "voodoo", "oceanic", "glendale", "greenwood", "esperanto":
+			return "cadillac"
+		"hotknife", "sandking", "bf_injection":
+			return "hotrod"
+		"admiral", "vice_sedan", "sentinel", "sentinel_xs", "washington", "fbi_washington", "stretch", "love_fist":
+			return "merc"
+		"police", "vcpd_cruiser", "taxi", "vice_taxi", "cabbie", "kaufman_cab", "manana", "blista_compact", "perennial", "regina":
+			return "pontiac"
+		"rancher", "vice_suv", "fbi_rancher", "landstalker", "mesa_grande", "bobcat", "walton", "burrito", "gang_burrito", "pony", "rumpo", "moonbeam", "caddy", "baggage":
+			return "pathfinder"
+		"pcj_600":
+			return "sportbike"
+		"freeway", "angel", "sanchez":
+			return "vtwin"
+		"faggio", "pizza_boy":
+			return "moped"
+		"linerunner", "trashmaster", "flatbed", "barracks_ol", "rhino_tank", "fire_truck", "ambulance", "enforcer", "securicar", "bus", "coach", "Yankee", "yankee", "mule", "benson", "packer", "mr_whoopee":
+			return "truck"
+	return "pontiac"
+
+
+func _stop_all_vehicle_loops() -> void:
+	for pl: AudioStreamPlayer in [_engine_player, _engine_idle_player, _road_noise_player, _heli_player, _heli_tail_player]:
+		if pl != null and pl.playing:
+			pl.stop()
+	_active_engine_arch = ""
+
+
+func update_vehicle_engine(active: bool, rpm_norm: float, throttle_load: float = 0.0, speed_ratio: float = 0.0, domain: String = "land", vehicle_type: String = "") -> void:
 	if muted or _engine_player == null or _heli_player == null:
 		return
 	if not active:
-		if _engine_player.playing:
-			_engine_player.stop()
-		if _heli_player.playing:
-			_heli_player.stop()
+		_stop_all_vehicle_loops()
 		return
+	var slowmo_mul: float = lerpf(0.68, 1.0, clampf(Engine.time_scale, 0.25, 1.0))
+	var arch: String = _resolve_engine_archetype(vehicle_type, domain)
 	if domain == "air":
 		if _engine_player.playing:
 			_engine_player.stop()
+		if _engine_idle_player != null and _engine_idle_player.playing:
+			_engine_idle_player.stop()
+		if _road_noise_player != null and _road_noise_player.playing:
+			_road_noise_player.stop()
+		if arch == "seaplane" and _engine_banks.has("seaplane"):
+			var sp_st: AudioStream = (_engine_banks["seaplane"] as Dictionary).get("rev") as AudioStream
+			if sp_st != null and _heli_player.stream != sp_st:
+				_heli_player.stream = sp_st
+		elif _engine_banks.has("heli"):
+			var hm_st: AudioStream = (_engine_banks["heli"] as Dictionary).get("rev") as AudioStream
+			if hm_st != null and _heli_player.stream != hm_st:
+				_heli_player.stream = hm_st
 		if not _heli_player.playing:
 			_heli_player.play()
+		if arch != "seaplane" and _heli_tail_player != null and _heli_tail_player.stream != null and not _heli_tail_player.playing:
+			_heli_tail_player.play()
+		elif arch == "seaplane" and _heli_tail_player != null and _heli_tail_player.playing:
+			_heli_tail_player.stop()
 		var rotor_r: float = clampf(rpm_norm, 0.2, 1.1)
-		_heli_player.pitch_scale = lerpf(_heli_player.pitch_scale, 0.72 + rotor_r * 0.42 + speed_ratio * 0.14, 0.20)
-		_heli_player.volume_db = lerpf(_heli_player.volume_db, -14.0 + rotor_r * 4.2 + clampf(throttle_load, 0.0, 1.0) * 1.8, 0.18)
+		_heli_player.pitch_scale = lerpf(_heli_player.pitch_scale, (0.84 + rotor_r * 0.26 + speed_ratio * 0.10) * slowmo_mul, 0.20)
+		_heli_player.volume_db = lerpf(_heli_player.volume_db, -11.5 + rotor_r * 3.8 + clampf(throttle_load, 0.0, 1.0) * 1.6, 0.18)
+		if _heli_tail_player != null and _heli_tail_player.playing:
+			_heli_tail_player.pitch_scale = lerpf(_heli_tail_player.pitch_scale, (0.90 + rotor_r * 0.22) * slowmo_mul, 0.20)
+			_heli_tail_player.volume_db = _heli_player.volume_db - 5.5
 		return
 
 	if _heli_player.playing:
 		_heli_player.stop()
+	if _heli_tail_player != null and _heli_tail_player.playing:
+		_heli_tail_player.stop()
+
+	if arch != _active_engine_arch and _engine_banks.has(arch):
+		_active_engine_arch = arch
+		var b_dict: Dictionary = _engine_banks[arch] as Dictionary
+		var rev_s: AudioStream = b_dict.get("rev") as AudioStream
+		var idle_s: AudioStream = b_dict.get("idle") as AudioStream
+		if rev_s != null:
+			_engine_player.stream = rev_s
+		if _engine_idle_player != null and idle_s != null:
+			_engine_idle_player.stream = idle_s
+
 	if not _engine_player.playing:
 		_engine_player.play()
+	if _engine_idle_player != null and _engine_idle_player.stream != null and not _engine_idle_player.playing:
+		_engine_idle_player.play()
+
 	var clamped_rpm: float = clampf(rpm_norm, 0.18, 1.08)
-	var load_boost: float = clampf(throttle_load, 0.0, 1.0) * 0.14
-	var base_pitch: float = 0.48 if domain == "water" else 0.58
-	var slowmo_mul: float = lerpf(0.68, 1.0, clampf(Engine.time_scale, 0.25, 1.0))
-	var target_pitch: float = (base_pitch + clamped_rpm * (1.05 if domain == "water" else 1.42) + speed_ratio * 0.22 + load_boost) * slowmo_mul
-	_engine_player.pitch_scale = lerpf(_engine_player.pitch_scale, target_pitch, 0.28)
-	var target_vol: float = -14.5 + clamped_rpm * 4.5 + clampf(throttle_load, 0.0, 1.0) * 2.5
-	_engine_player.volume_db = lerpf(_engine_player.volume_db, target_vol, 0.20)
+	var load_amt: float = clampf(throttle_load, 0.0, 1.0)
+	var rev_blend: float = clampf((clamped_rpm - 0.24) * 1.35 + load_amt * 0.45, 0.0, 1.0)
+
+	# 原版双通道动态混合：低转收油以厚重真实怠速声为主，踩下油门拉高转速平滑推起高亢原版引擎轰鸣！
+	var rev_pitch_min: float = 0.72 if domain == "water" else (0.78 if arch == "truck" else 0.74)
+	var rev_pitch_span: float = 0.56 if domain == "water" else (0.64 if arch in ["porsche", "spider", "sportbike"] else 0.54)
+	var target_rev_pitch: float = (rev_pitch_min + clamped_rpm * rev_pitch_span + speed_ratio * 0.12 + load_amt * 0.08) * slowmo_mul
+	_engine_player.pitch_scale = lerpf(_engine_player.pitch_scale, target_rev_pitch, 0.26)
+	_engine_player.volume_db = lerpf(_engine_player.volume_db, lerpf(-22.0, -7.2, rev_blend) + load_amt * 1.8, 0.22)
+
+	if _engine_idle_player != null and _engine_idle_player.playing:
+		_engine_idle_player.pitch_scale = lerpf(_engine_idle_player.pitch_scale, (0.90 + clamped_rpm * 0.34) * slowmo_mul, 0.22)
+		_engine_idle_player.volume_db = lerpf(_engine_idle_player.volume_db, lerpf(-9.5, -21.0, rev_blend), 0.22)
+
+	if _road_noise_player != null and _road_noise_player.stream != null:
+		if domain == "land" and speed_ratio > 0.06:
+			if not _road_noise_player.playing:
+				_road_noise_player.play()
+			_road_noise_player.pitch_scale = lerpf(0.78, 1.28, clampf(speed_ratio, 0.0, 1.0)) * slowmo_mul
+			_road_noise_player.volume_db = lerpf(-28.0, -13.5, clampf(speed_ratio, 0.0, 1.0))
+		elif _road_noise_player.playing:
+			_road_noise_player.stop()
 
 
 func update_police_siren(active: bool) -> void:
 	if muted or _siren_player == null:
 		return
-	if active and not _siren_player.playing:
-		_siren_player.play()
-	elif not active and _siren_player.playing:
+	if active:
+		var want_fast: bool = GameState.wanted_level >= 3
+		var target_key: String = "siren_fast_loop" if want_fast else "siren_slow_loop"
+		if _sfx_bank.has(target_key) and _siren_player.stream != _sfx_bank[target_key]:
+			_siren_player.stream = _sfx_bank[target_key]
+		if not _siren_player.playing:
+			_siren_player.play()
+	elif _siren_player.playing:
 		_siren_player.stop()
 
 
@@ -217,48 +520,197 @@ func update_police_chopper_overhead(active: bool, nearest_dist_m: float = 999.0)
 			_police_heli_player.play()
 		var prox: float = 1.0 - clampf((nearest_dist_m - 20.0) / 130.0, 0.0, 1.0)
 		_police_heli_player.volume_db = lerpf(-26.0, -9.5, prox)
-		_police_heli_player.pitch_scale = lerpf(0.84, 1.04, prox)
+		_police_heli_player.pitch_scale = lerpf(0.88, 1.04, prox)
 	elif _police_heli_player.playing:
 		_police_heli_player.stop()
 
 
+func _build_engine_banks() -> void:
+	for arch: String in ["porsche", "spider", "cobra", "hotrod", "pontiac", "cadillac", "merc", "pathfinder", "truck", "sportbike", "vtwin", "moped"]:
+		var idle_st: AudioStream = _load_vc_ogg("vehicles/%s_idle.ogg" % arch, true)
+		var rev_st: AudioStream = _load_vc_ogg("vehicles/%s_rev.ogg" % arch, true)
+		var acc_st: AudioStream = _load_vc_ogg("vehicles/%s_accel.ogg" % arch, false)
+		if idle_st != null or rev_st != null:
+			_engine_banks[arch] = {"idle": idle_st, "rev": rev_st if rev_st != null else idle_st, "accel": acc_st}
+	var b_v12: AudioStream = _load_vc_ogg("vehicles/boat_v12.ogg", true)
+	var b_wat: AudioStream = _load_vc_ogg("vehicles/boat_water.ogg", true)
+	var b_cru: AudioStream = _load_vc_ogg("vehicles/boat_cruiser.ogg", true)
+	if b_v12 != null:
+		_engine_banks["boat_v12"] = {"idle": b_wat if b_wat != null else b_v12, "rev": b_v12}
+	if b_cru != null:
+		_engine_banks["boat_cruiser"] = {"idle": b_wat if b_wat != null else b_cru, "rev": b_cru}
+	var hm: AudioStream = _load_vc_ogg("vehicles/heli_main.ogg", true)
+	if hm != null:
+		_engine_banks["heli"] = {"idle": hm, "rev": hm}
+	var sp: AudioStream = _load_vc_ogg("vehicles/seaplane_prop.ogg", true)
+	if sp != null:
+		_engine_banks["seaplane"] = {"idle": sp, "rev": sp}
+
+
+func _build_voice_banks() -> void:
+	_register_voice_group("tommy_fight", [
+		"voice/tommy/fight_1.ogg", "voice/tommy/fight_2.ogg", "voice/tommy/fight_3.ogg",
+		"voice/tommy/fight_4.ogg", "voice/tommy/fight_5.ogg", "voice/tommy/fight_6.ogg"
+	])
+	_register_voice_group("tommy_shoot", [
+		"voice/tommy/shoot_1.ogg", "voice/tommy/shoot_2.ogg", "voice/tommy/shoot_3.ogg",
+		"voice/tommy/shoot_4.ogg", "voice/tommy/shoot_5.ogg"
+	])
+	_register_voice_group("tommy_jacking", [
+		"voice/tommy/jacking_1.ogg", "voice/tommy/jacking_2.ogg", "voice/tommy/jacking_3.ogg",
+		"voice/tommy/jacking_4.ogg", "voice/tommy/jacking_5.ogg"
+	])
+	_register_voice_group("tommy_crash", [
+		"voice/tommy/crash_1.ogg", "voice/tommy/crash_2.ogg", "voice/tommy/crash_3.ogg", "voice/tommy/crash_4.ogg"
+	])
+	_register_voice_group("tommy_chased", [
+		"voice/tommy/chased_1.ogg", "voice/tommy/chased_2.ogg", "voice/tommy/chased_3.ogg"
+	])
+	_register_voice_group("tommy_pain_low", [
+		"voice/tommy/pain_low_1.ogg", "voice/tommy/pain_low_2.ogg", "voice/tommy/pain_low_3.ogg"
+	])
+	_register_voice_group("tommy_pain_high", [
+		"voice/tommy/pain_high_1.ogg", "voice/tommy/pain_high_2.ogg"
+	])
+	_register_voice_group("tommy_hit_ground", [
+		"voice/tommy/hit_ground_1.ogg", "voice/tommy/hit_ground_2.ogg"
+	])
+	_register_voice_group("tommy_death", ["voice/tommy/death.ogg"])
+
+	_register_voice_group("ped_m_grunt", [
+		"voice/ped_m/grunt_1.ogg", "voice/ped_m/grunt_2.ogg", "voice/ped_m/grunt_3.ogg", "voice/ped_m/grunt_4.ogg"
+	])
+	_register_voice_group("ped_m_panic", [
+		"voice/ped_m/panic_1.ogg", "voice/ped_m/panic_2.ogg", "voice/ped_m/panic_3.ogg"
+	])
+	_register_voice_group("ped_m_death", [
+		"voice/ped_m/death_1.ogg", "voice/ped_m/death_2.ogg", "voice/ped_m/death_3.ogg"
+	])
+	_register_voice_group("ped_m_bump", [
+		"voice/ped_m/bump_1.ogg", "voice/ped_m/bump_2.ogg", "voice/ped_m/bump_3.ogg"
+	])
+	_register_voice_group("ped_m_dodge", ["voice/ped_m/dodge_1.ogg", "voice/ped_m/dodge_2.ogg"])
+	_register_voice_group("ped_m_jacked", ["voice/ped_m/jacked_1.ogg", "voice/ped_m/jacked_2.ogg"])
+	_register_voice_group("ped_m_crash", ["voice/ped_m/crash_1.ogg", "voice/ped_m/crash_2.ogg"])
+
+	_register_voice_group("ped_f_grunt", ["voice/ped_f/grunt_1.ogg", "voice/ped_f/grunt_2.ogg", "voice/ped_f/grunt_3.ogg"])
+	_register_voice_group("ped_f_panic", ["voice/ped_f/panic_1.ogg", "voice/ped_f/panic_2.ogg", "voice/ped_f/panic_3.ogg"])
+	_register_voice_group("ped_f_death", ["voice/ped_f/death_1.ogg", "voice/ped_f/death_2.ogg"])
+	_register_voice_group("ped_f_bump", ["voice/ped_f/bump_1.ogg", "voice/ped_f/bump_2.ogg"])
+	_register_voice_group("ped_f_dodge", ["voice/ped_f/dodge_1.ogg"])
+	_register_voice_group("ped_f_jacked", ["voice/ped_f/jacked_1.ogg"])
+	_register_voice_group("ped_f_crash", ["voice/ped_f/crash_1.ogg"])
+
+	_register_voice_group("cop_chase", ["voice/cop/chase_1.ogg", "voice/cop/chase_2.ogg", "voice/cop/chase_3.ogg"])
+	_register_voice_group("cop_arrest", ["voice/cop/arrest_1.ogg", "voice/cop/arrest_2.ogg"])
+	_register_voice_group("cop_fight", ["voice/cop/fight_1.ogg", "voice/cop/fight_2.ogg"])
+	_register_voice_group("cop_heli", ["voice/cop/heli_1.ogg", "voice/cop/heli_2.ogg"])
+
+	_register_voice_group("gang_cuban", ["voice/gang/cuban_1.ogg", "voice/gang/cuban_2.ogg"])
+	_register_voice_group("gang_haitian", ["voice/gang/haitian_1.ogg", "voice/gang/haitian_2.ogg"])
+	_register_voice_group("gang_shark", ["voice/gang/shark_1.ogg", "voice/gang/shark_2.ogg"])
+	_register_voice_group("gang_biker", ["voice/gang/biker_1.ogg", "voice/gang/biker_2.ogg"])
+
+
 func _build_sfx_bank() -> void:
-	_sfx_bank["melee"] = _synth_burst(0.11, 150.0, 55.0, 0.55, 0.45)
-	_sfx_bank["katana"] = _synth_burst(0.16, 1680.0, 420.0, 0.72, 0.52)
-	_sfx_bank["pistol"] = _synth_burst(0.16, 420.0, 95.0, 0.78, 0.65)
-	_sfx_bank["python"] = _synth_burst(0.24, 310.0, 62.0, 0.84, 0.88)
-	_sfx_bank["smg"] = _synth_burst(0.10, 520.0, 140.0, 0.72, 0.58)
-	_sfx_bank["minigun"] = _synth_burst(0.065, 360.0, 110.0, 0.82, 0.68)
-	_sfx_bank["shotgun"] = _synth_burst(0.28, 240.0, 52.0, 0.92, 0.85)
-	_sfx_bank["rocket"] = _synth_burst(0.36, 190.0, 75.0, 0.85, 0.60)
-	_sfx_bank["tank_cannon"] = _synth_explosion(0.95)
-	_sfx_bank["explosion"] = _synth_explosion(0.75)
-	_sfx_bank["pickup"] = _synth_arpeggio([659.25, 880.0, 1318.5], 0.06, 0.36)
-	_sfx_bank["car_door"] = _synth_burst(0.14, 210.0, 80.0, 0.35, 0.55)
-	_sfx_bank["gear_shift"] = _synth_burst(0.075, 165.0, 68.0, 0.42, 0.38)
-	_sfx_bank["horn"] = _synth_chord([392.0, 493.88], 0.34, 0.5)
-	_sfx_bank["screech"] = _synth_screech(0.22)
-	_sfx_bank["cash"] = _synth_arpeggio([880.0, 1174.66, 1567.98], 0.075, 0.42)
-	_sfx_bank["phone"] = _synth_arpeggio([740.0, 987.77], 0.08, 0.35)
-	_sfx_bank["crash"] = _synth_burst(0.24, 185.0, 46.0, 0.82, 0.76)
-	_sfx_bank["shout"] = _synth_chord([245.0, 315.0], 0.18, 0.40)
-	_sfx_bank["dial_911"] = _synth_arpeggio([697.0, 1209.0, 941.0], 0.07, 0.38)
-	_sfx_bank["water_splash"] = _synth_burst(0.26, 520.0, 165.0, 0.94, 0.52)
-	_sfx_bank["spray_paint"] = _synth_burst(0.85, 1450.0, 920.0, 0.96, 0.46)
-	_sfx_bank["radio_tune"] = _synth_radio_tune(0.15)
+	# 1. 原版拳击挥拳/命中、球杆/棍棒、铁锤、刀具/武士刀、电锯音效
+	_register_variants("melee_swing", ["weapons/swing.ogg"], _synth_burst(0.11, 150.0, 55.0, 0.55, 0.45))
+	_register_variants("melee", ["weapons/swing.ogg"], _synth_burst(0.11, 150.0, 55.0, 0.55, 0.45))
+	_register_variants("fist_hit", ["weapons/fight_1.ogg", "weapons/fight_2.ogg", "weapons/fight_4.ogg", "weapons/fight_5.ogg"], _synth_burst(0.11, 150.0, 55.0, 0.55, 0.45))
+	_register_variants("bat_swing", ["weapons/swing.ogg"], _synth_burst(0.12, 180.0, 65.0, 0.55, 0.48))
+	_register_variants("bat_hit", ["weapons/bat_hit_1.ogg", "weapons/bat_hit_2.ogg"], _synth_burst(0.13, 190.0, 60.0, 0.58, 0.58))
+	_register_variants("golf_club", ["weapons/swing.ogg"], _synth_burst(0.12, 220.0, 75.0, 0.52, 0.48))
+	_register_variants("hammer", ["weapons/swing.ogg"], _synth_burst(0.12, 170.0, 60.0, 0.55, 0.52))
+	_register_variants("hammer_hit", ["weapons/hammer_hit_1.ogg", "weapons/hammer_hit_2.ogg"], _synth_burst(0.14, 175.0, 55.0, 0.62, 0.65))
+	_register_variants("knife", ["weapons/knife_swing.ogg"], _synth_burst(0.14, 1680.0, 420.0, 0.72, 0.52))
+	_register_variants("katana", ["weapons/knife_swing.ogg"], _synth_burst(0.16, 1680.0, 420.0, 0.72, 0.52))
+	_register_variants("blade_hit", ["weapons/knife_slash.ogg", "weapons/knife_stab.ogg"], _synth_burst(0.16, 1480.0, 340.0, 0.68, 0.62))
+	_register_variants("chainsaw", ["weapons/chainsaw_rev.ogg"], _synth_burst(0.14, 130.0, 92.0, 0.88, 0.62))
+
+	# 2. 原版全系独立枪械开火音、换弹音、弹着点与爆炸音
+	_register_variants("pistol", ["weapons/colt45_l.ogg", "weapons/colt45_r.ogg"], _synth_burst(0.16, 420.0, 95.0, 0.78, 0.65))
+	_register_variants("python", ["weapons/python_l.ogg", "weapons/python_r.ogg"], _synth_burst(0.24, 310.0, 62.0, 0.84, 0.88))
+	_register_variants("shotgun", ["weapons/shotgun_l.ogg", "weapons/shotgun_r.ogg"], _synth_burst(0.28, 240.0, 52.0, 0.92, 0.85))
+	_register_variants("spas12", ["weapons/spas12_l.ogg", "weapons/spas12_r.ogg"], _synth_burst(0.26, 260.0, 58.0, 0.90, 0.86))
+	_register_variants("tec9", ["weapons/tec9_l.ogg", "weapons/tec9_r.ogg"], _synth_burst(0.10, 520.0, 140.0, 0.72, 0.58))
+	_register_variants("uzi", ["weapons/uzi_l.ogg", "weapons/uzi_r.ogg"], _synth_burst(0.10, 520.0, 140.0, 0.72, 0.58))
+	_register_variants("smg", ["weapons/uzi_l.ogg", "weapons/uzi_r.ogg"], _synth_burst(0.10, 520.0, 140.0, 0.72, 0.58))
+	_register_variants("mp5", ["weapons/mp5_l.ogg", "weapons/mp5_r.ogg"], _synth_burst(0.10, 480.0, 130.0, 0.70, 0.62))
+	_register_variants("ruger", ["weapons/ruger_l.ogg", "weapons/ruger_r.ogg"], _synth_burst(0.18, 360.0, 82.0, 0.78, 0.76))
+	_register_variants("m4", ["weapons/m4_l.ogg", "weapons/m4_r.ogg"], _synth_burst(0.18, 360.0, 82.0, 0.78, 0.76))
+	_register_variants("rifle", ["weapons/m4_l.ogg", "weapons/m4_r.ogg"], _synth_burst(0.18, 360.0, 82.0, 0.78, 0.76))
+	_register_variants("m60", ["weapons/m60_l.ogg", "weapons/m60_r.ogg"], _synth_burst(0.20, 320.0, 74.0, 0.82, 0.84))
+	_register_variants("minigun", ["weapons/minigun_fire.ogg"], _synth_burst(0.065, 360.0, 110.0, 0.82, 0.68))
+	_register_variants("sniper", ["weapons/sniper_l.ogg", "weapons/sniper_r.ogg"], _synth_burst(0.24, 310.0, 62.0, 0.84, 0.88))
+	_register_variants("rocket", ["weapons/rocket_l.ogg", "weapons/rocket_r.ogg"], _synth_burst(0.36, 190.0, 75.0, 0.85, 0.60))
+	_register_variants("flame", ["weapons/flame_start.ogg", "weapons/flame_loop.ogg"], _synth_burst(0.22, 320.0, 110.0, 0.96, 0.44))
+	_register_variants("tank_cannon", ["weapons/explosion_1.ogg"], _synth_explosion(0.95))
+	_register_variants("explosion", ["weapons/explosion_1.ogg", "weapons/explosion_2.ogg", "weapons/explosion_3.ogg"], _synth_explosion(0.75))
+	_register_variants("reload", ["weapons/reload_pistol.ogg"], _synth_arpeggio([460.0, 740.0, 620.0], 0.042, 0.34))
+	_register_variants("reload_pistol", ["weapons/reload_pistol.ogg"], _synth_arpeggio([460.0, 740.0, 620.0], 0.042, 0.34))
+	_register_variants("reload_rifle", ["weapons/reload_rifle.ogg", "weapons/reload_ak.ogg"], _synth_arpeggio([460.0, 740.0, 620.0], 0.042, 0.34))
+	_register_variants("reload_rocket", ["weapons/reload_rocket.ogg"], _synth_arpeggio([460.0, 740.0, 620.0], 0.042, 0.34))
+	_register_variants("bullet_ped", ["weapons/bullet_ped.ogg"], _synth_burst(0.10, 260.0, 90.0, 0.68, 0.52))
+	_register_variants("bullet_car", ["weapons/bullet_car_1.ogg", "weapons/bullet_car_2.ogg"])
+	_register_variants("bullet_wall", ["weapons/bullet_wall_1.ogg", "weapons/bullet_wall_2.ogg"])
+	_register_variants("shell_drop", ["weapons/shell_1.ogg", "weapons/shell_2.ogg"])
+
+	# 3. 原版载具开关门、启动马达、倒车齿轮、多车型喇叭、漂移尖叫、爆胎、擦碰与猛烈撞击音
+	_register_variants("car_door", ["vehicles/door_open_new.ogg", "vehicles/door_close_new.ogg"], _synth_burst(0.14, 210.0, 80.0, 0.35, 0.55))
+	_register_variants("car_door_open", ["vehicles/door_open_new.ogg"], _synth_burst(0.14, 210.0, 80.0, 0.35, 0.55))
+	_register_variants("car_door_close", ["vehicles/door_close_new.ogg"], _synth_burst(0.14, 210.0, 80.0, 0.35, 0.55))
+	_register_variants("car_door_old_open", ["vehicles/door_open_old.ogg"])
+	_register_variants("car_door_old_close", ["vehicles/door_close_old.ogg"])
+	_register_variants("car_door_truck_open", ["vehicles/door_open_truck.ogg"])
+	_register_variants("car_door_truck_close", ["vehicles/door_close_truck.ogg"])
+	_register_variants("car_starter", ["vehicles/starter.ogg"])
+	_register_variants("gear_shift", ["vehicles/reverse_gear.ogg"], _synth_burst(0.075, 165.0, 68.0, 0.42, 0.38))
+	_register_variants("horn", ["vehicles/horn_sedan.ogg", "vehicles/horn_sport.ogg", "vehicles/horn_classic.ogg"], _synth_chord([392.0, 493.88], 0.34, 0.5))
+	_register_variants("horn_sport", ["vehicles/horn_sport.ogg"])
+	_register_variants("horn_sedan", ["vehicles/horn_sedan.ogg"])
+	_register_variants("horn_classic", ["vehicles/horn_classic.ogg"])
+	_register_variants("horn_pickup", ["vehicles/horn_pickup.ogg"])
+	_register_variants("horn_truck", ["vehicles/horn_truck.ogg"])
+	_register_variants("screech", ["vehicles/skid.ogg"], _synth_screech(0.22))
+	_register_variants("tire_pop", ["vehicles/tyre_burst.ogg"], _synth_tire_blowout(0.46))
+	_register_variants("rim_grind", ["vehicles/scrape_car.ogg"], _synth_rim_grind(0.19))
+	_register_variants("crash", ["vehicles/crash_car_1.ogg", "vehicles/crash_car_2.ogg", "vehicles/crash_car_3.ogg", "vehicles/crash_car_4.ogg", "vehicles/crash_car_5.ogg"], _synth_burst(0.24, 185.0, 46.0, 0.82, 0.76))
+	_register_variants("crash_light", ["vehicles/crash_panel_1.ogg", "vehicles/crash_panel_2.ogg", "vehicles/crash_panel_3.ogg"])
+	_register_variants("glass_smash", ["vehicles/glass_smash.ogg", "vehicles/glass_crack.ogg"])
+	_register_variants("water_splash", ["vehicles/splash_1.ogg", "vehicles/boat_splash_1.ogg"], _synth_burst(0.26, 520.0, 165.0, 0.94, 0.52))
+	var sr_slow: AudioStream = _load_vc_ogg("vehicles/siren_slow.ogg", true)
+	var sr_fast: AudioStream = _load_vc_ogg("vehicles/siren_fast.ogg", true)
+	if sr_slow != null:
+		_sfx_bank["siren_slow_loop"] = sr_slow
+	if sr_fast != null:
+		_sfx_bank["siren_fast_loop"] = sr_fast
+
+	# 4. 原版脚步、落地、拾取钞票/武器、电台旋钮调频、UI 音效与任务过关号角
+	_register_variants("step_concrete", ["sfx/step_concrete_1.ogg", "sfx/step_concrete_2.ogg", "sfx/step_concrete_3.ogg", "sfx/step_concrete_4.ogg"])
+	_register_variants("step_grass", ["sfx/step_grass_1.ogg", "sfx/step_grass_2.ogg"])
+	_register_variants("step_sand", ["sfx/step_sand_1.ogg", "sfx/step_sand_2.ogg"])
+	_register_variants("step_water", ["sfx/step_water_1.ogg", "sfx/step_water_2.ogg"])
+	_register_variants("body_land", ["sfx/body_land.ogg", "sfx/body_fall.ogg"])
+	_register_variants("ped_hit_car", ["sfx/ped_hit_car_1.ogg", "sfx/ped_hit_car_2.ogg", "sfx/ped_crunch_1.ogg"])
+	_register_variants("impact_flesh", ["weapons/bullet_ped.ogg", "weapons/fight_1.ogg"], _synth_burst(0.10, 260.0, 90.0, 0.68, 0.52))
+	_register_variants("cash", ["sfx/money_pickup.ogg"], _synth_arpeggio([880.0, 1174.66, 1567.98], 0.075, 0.42))
+	_register_variants("pickup", ["sfx/weapon_pickup.ogg", "sfx/info_pickup.ogg"], _synth_arpeggio([659.25, 880.0, 1318.5], 0.06, 0.36))
+	_register_variants("mission_start", ["sfx/part_mission_pass.ogg"], _synth_arpeggio([523.25, 659.25, 783.99], 0.11, 0.46))
+	_register_variants("mission_pass", ["sfx/mission_complete_theme.ogg", "sfx/part_mission_pass.ogg"], _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.13, 0.52))
+	_register_variants("phone", ["sfx/phone_ring.ogg", "sfx/pager.ogg"], _synth_arpeggio([740.0, 987.77], 0.08, 0.35))
+	_register_variants("dial_911", ["sfx/phone_ring.ogg"], _synth_arpeggio([697.0, 1209.0, 941.0], 0.07, 0.38))
+	_register_variants("radio_tune", ["sfx/radio_click.ogg", "sfx/radio_dial_1.ogg", "sfx/radio_dial_2.ogg", "sfx/radio_dial_3.ogg"], _synth_radio_tune(0.15))
+	_register_variants("ui_click", ["sfx/ui_select.ogg", "sfx/ui_highlight.ogg"], _synth_arpeggio([820.0, 1180.0], 0.032, 0.28))
+	_register_variants("buzzer_deny", ["sfx/ui_error.ogg"], _synth_arpeggio([196.0, 155.56], 0.11, 0.44))
+	_register_variants("elevator_ding", ["sfx/info_pickup.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.16, 0.40))
+	_register_variants("spray_paint", ["sfx/garage_door.ogg"], _synth_burst(0.85, 1450.0, 920.0, 0.96, 0.46))
+	_register_variants("hydrant", ["sfx/hydrant_hit.ogg"], _synth_burst(0.28, 760.0, 340.0, 0.95, 0.42))
+	_register_variants("stunt_land", ["vehicles/crash_panel_1.ogg"], _synth_burst(0.32, 195.0, 48.0, 0.74, 0.86))
+	_register_variants("stunt_slowmo", ["sfx/ui_back.ogg"], _synth_burst(0.58, 148.0, 42.0, 0.36, 0.72))
+	_register_variants("spike_deploy", ["vehicles/tyre_burst.ogg"], _synth_arpeggio([920.0, 1340.0, 1680.0], 0.045, 0.42))
+	_register_variants("shout", ["voice/ped_m/panic_1.ogg", "voice/ped_f/panic_1.ogg", "voice/ped_m/bump_1.ogg"], _synth_chord([245.0, 315.0], 0.18, 0.40))
 	_sfx_bank["thunder_crack"] = _synth_thunder(1.85, true)
 	_sfx_bank["thunder_roll"] = _synth_thunder(2.10, false)
-	_sfx_bank["stunt_slowmo"] = _synth_burst(0.58, 148.0, 42.0, 0.36, 0.72)
-	_sfx_bank["stunt_land"] = _synth_burst(0.32, 195.0, 48.0, 0.74, 0.86)
-	_sfx_bank["tire_pop"] = _synth_tire_blowout(0.46)
-	_sfx_bank["rim_grind"] = _synth_rim_grind(0.19)
-	_sfx_bank["spike_deploy"] = _synth_arpeggio([920.0, 1340.0, 1680.0], 0.045, 0.42)
-	_sfx_bank["mission_pass"] = _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.13, 0.52)
-	_sfx_bank["reload"] = _synth_arpeggio([460.0, 740.0, 620.0], 0.042, 0.34)
-	_sfx_bank["ui_click"] = _synth_arpeggio([820.0, 1180.0], 0.032, 0.28)
-	_sfx_bank["impact_flesh"] = _synth_burst(0.10, 260.0, 90.0, 0.68, 0.52)
-	_sfx_bank["elevator_ding"] = _synth_arpeggio([1046.5, 1318.5], 0.16, 0.40)
-	_sfx_bank["buzzer_deny"] = _synth_arpeggio([196.0, 155.56], 0.11, 0.44)
 
 
 func _synth_burst(duration: float, f_start: float, f_end: float, noise_mix: float, amp: float) -> AudioStreamWAV:
@@ -537,7 +989,15 @@ func _load_optional_radio_file(station_id: String) -> AudioStream:
 		if ResourceLoader.exists(p):
 			var st: AudioStream = load(p) as AudioStream
 			if st != null:
+				if st is AudioStreamOggVorbis:
+					(st as AudioStreamOggVorbis).loop = true
 				return st
+	var abs_ogg: String = ProjectSettings.globalize_path("res://assets/audio/radio/%s.ogg" % station_id)
+	if FileAccess.file_exists(abs_ogg):
+		var ogg_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_ogg)
+		if ogg_st != null:
+			ogg_st.loop = true
+			return ogg_st
 	return null
 
 
@@ -614,6 +1074,42 @@ func _build_radio_streams() -> void:
 			587.33, 739.99, 0.0, 880.0, 739.99, 659.25, 587.33, 0.0,
 		],
 		2
+	)
+	var custom_wildstyle: AudioStream = _load_optional_radio_file("wildstyle")
+	_radio_streams["wildstyle"] = custom_wildstyle if custom_wildstyle != null else _synth_groove_station(
+		106.0,
+		[55.0, 55.0, 65.41, 49.0],
+		[
+			220.0, 0.0, 329.63, 293.66, 0.0, 261.63, 220.0, 0.0,
+			440.0, 392.0, 0.0, 329.63, 293.66, 0.0, 261.63, 246.94,
+			220.0, 0.0, 261.63, 329.63, 392.0, 0.0, 329.63, 293.66,
+			246.94, 0.0, 293.66, 392.0, 0.0, 329.63, 293.66, 220.0,
+		],
+		1
+	)
+	var custom_kchat: AudioStream = _load_optional_radio_file("k_chat")
+	_radio_streams["k_chat"] = custom_kchat if custom_kchat != null else _synth_groove_station(
+		92.0,
+		[65.41, 49.0, 55.0, 43.65],
+		[
+			261.63, 0.0, 0.0, 329.63, 0.0, 293.66, 0.0, 0.0,
+			246.94, 0.0, 293.66, 0.0, 0.0, 220.0, 0.0, 0.0,
+			261.63, 0.0, 0.0, 349.23, 0.0, 329.63, 0.0, 0.0,
+			220.0, 0.0, 246.94, 0.0, 0.0, 196.0, 0.0, 0.0,
+		],
+		4
+	)
+	var custom_vcpr: AudioStream = _load_optional_radio_file("vcpr")
+	_radio_streams["vcpr"] = custom_vcpr if custom_vcpr != null else _synth_groove_station(
+		88.0,
+		[55.0, 65.41, 49.0, 55.0],
+		[
+			220.0, 0.0, 0.0, 261.63, 0.0, 0.0, 246.94, 0.0,
+			196.0, 0.0, 220.0, 0.0, 0.0, 0.0, 261.63, 0.0,
+			246.94, 0.0, 0.0, 220.0, 0.0, 0.0, 196.0, 0.0,
+			220.0, 0.0, 246.94, 0.0, 0.0, 220.0, 0.0, 0.0,
+		],
+		3
 	)
 
 

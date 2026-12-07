@@ -1,0 +1,396 @@
+extends RefCounted
+class_name WeaponCatalog
+## 1986 罪恶都市全套 10 槽位 33 款武器数据库与徒手格斗连招动作表
+
+const SLOT_NAMES: Array[String] = [
+	"徒手 / 指虎",
+	"近战冷兵器",
+	"投掷爆破物",
+	"手枪",
+	"霰弹枪",
+	"冲锋枪 (可车载扫射)",
+	"突击步枪",
+	"重型火力",
+	"狙击步枪",
+	"特殊装备",
+]
+
+const WEAPONS: Array[Dictionary] = [
+	# --- 槽位 0：徒手 / 指虎 ---
+	{
+		"id": "fists", "name": "徒手格斗 (Unarmed)", "short": "拳头",
+		"slot": 0, "category": "melee", "fire_type": "MELEE",
+		"damage": 8.0, "range": 2.4, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
+		"sfx": "melee", "model": "none", "projectile": ""
+	},
+	{
+		"id": "brass_knuckle", "name": "黄铜指虎 (Brass Knuckles)", "short": "指虎",
+		"slot": 0, "category": "melee", "fire_type": "MELEE",
+		"damage": 16.0, "range": 2.0, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 50, "shop": "hardware",
+		"sfx": "melee", "model": "brass_knuckle", "projectile": ""
+	},
+	# --- 槽位 1：近战冷兵器 ---
+	{
+		"id": "screwdriver", "name": "重型螺丝刀 (Screwdriver)", "short": "螺丝刀",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 35.0, "range": 1.8, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 10, "shop": "hardware",
+		"sfx": "bat_swing", "model": "screwdriver", "projectile": ""
+	},
+	{
+		"id": "golf_club", "name": "高尔夫球杆 (Golf Club)", "short": "球杆",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 21.0, "range": 2.0, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 120, "shop": "hardware",
+		"sfx": "golf_club", "model": "golf_club", "projectile": ""
+	},
+	{
+		"id": "nightstick", "name": "VCPD 警棍 (Nightstick)", "short": "警棍",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 21.0, "range": 1.9, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 80, "shop": "hardware",
+		"sfx": "bat_swing", "model": "nightstick", "projectile": ""
+	},
+	{
+		"id": "knife", "name": "战术短刀 (Knife)", "short": "短刀",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 21.0, "range": 1.85, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 90, "shop": "hardware",
+		"sfx": "knife", "model": "knife", "projectile": ""
+	},
+	{
+		"id": "baseball_bat", "name": "木质棒球棍 (Baseball Bat)", "short": "棒球棍",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 21.0, "range": 2.1, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 80, "shop": "hardware",
+		"sfx": "bat_swing", "model": "baseball_bat", "projectile": ""
+	},
+	{
+		"id": "hammer", "name": "铁匠羊角锤 (Hammer)", "short": "铁锤",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 21.0, "range": 1.8, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 20, "shop": "hardware",
+		"sfx": "hammer", "model": "hammer", "projectile": ""
+	},
+	{
+		"id": "cleaver", "name": "厨师砍骨刀 (Meat Cleaver)", "short": "砍骨刀",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 24.0, "range": 1.9, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 50, "shop": "hardware",
+		"sfx": "katana", "model": "cleaver", "projectile": ""
+	},
+	{
+		"id": "machete", "name": "丛林开山刀 (Machete)", "short": "开山刀",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 24.0, "range": 2.05, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 100, "shop": "hardware",
+		"sfx": "katana", "model": "machete", "projectile": ""
+	},
+	{
+		"id": "katana", "name": "东洋武士刀 (Katana)", "short": "武士刀",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 30.0, "range": 2.25, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 300, "shop": "hardware",
+		"sfx": "katana", "model": "katana", "projectile": ""
+	},
+	{
+		"id": "chainsaw", "name": "工业油锯 (Chainsaw)", "short": "电锯",
+		"slot": 1, "category": "melee", "fire_type": "MELEE",
+		"damage": 35.0, "range": 1.9, "fire_rate": 0.24, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
+		"auto": true, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.004, "recoil_yaw": 0.004, "price": 500, "shop": "hardware",
+		"sfx": "chainsaw", "model": "chainsaw", "projectile": ""
+	},
+	# --- 槽位 2：投掷爆破物 ---
+	{
+		"id": "grenade", "name": "M67 破片手雷 (Grenade)", "short": "手雷",
+		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"damage": 165.0, "range": 30.0, "fire_rate": 0.72, "pellets": 1, "spread": 0.01,
+		"clip_size": 1, "reserve_max": 24, "reload_time": 0.35,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 300, "shop": "ammu",
+		"sfx": "melee", "model": "grenade", "projectile": "grenade"
+	},
+	{
+		"id": "teargas", "name": "催泪瓦斯弹 (Tear Gas)", "short": "催泪弹",
+		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"damage": 18.0, "range": 30.0, "fire_rate": 0.72, "pellets": 1, "spread": 0.01,
+		"clip_size": 1, "reserve_max": 24, "reload_time": 0.35,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.010, "recoil_yaw": 0.0, "price": 250, "shop": "ammu",
+		"sfx": "melee", "model": "teargas", "projectile": "teargas"
+	},
+	{
+		"id": "molotov", "name": "莫洛托夫燃烧瓶 (Molotov)", "short": "燃烧瓶",
+		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"damage": 95.0, "range": 25.0, "fire_rate": 0.75, "pellets": 1, "spread": 0.012,
+		"clip_size": 1, "reserve_max": 24, "reload_time": 0.35,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 280, "shop": "ammu",
+		"sfx": "melee", "model": "molotov", "projectile": "molotov"
+	},
+	# --- 槽位 3：手枪 ---
+	{
+		"id": "pistol", "name": "Colt .45 经典手枪 (Pistol)", "short": "Colt.45",
+		"slot": 3, "category": "sidearm", "fire_type": "INSTANT_HIT",
+		"damage": 25.0, "range": 48.0, "fire_rate": 0.25, "pellets": 1, "spread": 0.012,
+		"clip_size": 17, "reserve_max": 170, "reload_time": 0.45,
+		"auto": false, "drive_by": true, "swim_fire": true,
+		"recoil_pitch": 0.016, "recoil_yaw": 0.005, "price": 100, "shop": "ammu",
+		"sfx": "pistol", "model": "pistol", "projectile": ""
+	},
+	{
+		"id": "python", "name": ".357 柯尔特蟒蛇左轮 (Python)", "short": ".357左轮",
+		"slot": 3, "category": "sidearm", "fire_type": "INSTANT_HIT",
+		"damage": 135.0, "range": 52.0, "fire_rate": 0.42, "pellets": 1, "spread": 0.006,
+		"clip_size": 6, "reserve_max": 72, "reload_time": 1.00,
+		"auto": false, "drive_by": true, "swim_fire": true,
+		"recoil_pitch": 0.036, "recoil_yaw": 0.010, "price": 2000, "shop": "ammu",
+		"sfx": "python", "model": "python", "projectile": ""
+	},
+	# --- 槽位 4：霰弹枪 ---
+	{
+		"id": "chromegun", "name": "镀铬泵动霰弹枪 (Chrome Shotgun)", "short": "泵动喷子",
+		"slot": 4, "category": "long_gun", "fire_type": "INSTANT_HIT",
+		"damage": 10.0, "range": 40.0, "fire_rate": 0.85, "pellets": 8, "spread": 0.056,
+		"clip_size": 8, "reserve_max": 64, "reload_time": 0.95,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.042, "recoil_yaw": 0.012, "price": 500, "shop": "ammu",
+		"sfx": "shotgun", "model": "shotgun", "projectile": ""
+	},
+	{
+		"id": "shotgun", "name": "SPAS-12 战斗霰弹枪 (S.P.A.S. 12)", "short": "SPAS-12",
+		"slot": 4, "category": "long_gun", "fire_type": "INSTANT_HIT",
+		"damage": 14.3, "range": 34.0, "fire_rate": 0.36, "pellets": 7, "spread": 0.060,
+		"clip_size": 7, "reserve_max": 70, "reload_time": 0.75,
+		"auto": true, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.040, "recoil_yaw": 0.014, "price": 4000, "shop": "ammu",
+		"sfx": "spas12", "model": "shotgun", "projectile": ""
+	},
+	{
+		"id": "stubby", "name": "短管双发霰弹枪 (Stubby Shotgun)", "short": "短管喷子",
+		"slot": 4, "category": "long_gun", "fire_type": "INSTANT_HIT",
+		"damage": 15.0, "range": 18.0, "fire_rate": 0.65, "pellets": 8, "spread": 0.095,
+		"clip_size": 1, "reserve_max": 48, "reload_time": 0.75,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.052, "recoil_yaw": 0.018, "price": 600, "shop": "ammu",
+		"sfx": "shotgun", "model": "stubby", "projectile": ""
+	},
+	# --- 槽位 5：冲锋枪（全部支持车载扫射 Drive-By） ---
+	{
+		"id": "tec9", "name": "TEC-9 街头冲锋枪 (Tec-9)", "short": "TEC-9",
+		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
+		"damage": 20.0, "range": 42.0, "fire_rate": 0.092, "pellets": 1, "spread": 0.032,
+		"clip_size": 50, "reserve_max": 350, "reload_time": 0.50,
+		"auto": true, "drive_by": true, "swim_fire": true,
+		"recoil_pitch": 0.010, "recoil_yaw": 0.010, "price": 300, "shop": "ammu",
+		"sfx": "tec9", "model": "smg", "projectile": ""
+	},
+	{
+		"id": "uzi", "name": "Uz-I 以色列冲锋枪 (Uz-I)", "short": "Uz-I",
+		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
+		"damage": 20.0, "range": 48.0, "fire_rate": 0.088, "pellets": 1, "spread": 0.025,
+		"clip_size": 30, "reserve_max": 300, "reload_time": 0.50,
+		"auto": true, "drive_by": true, "swim_fire": true,
+		"recoil_pitch": 0.010, "recoil_yaw": 0.008, "price": 400, "shop": "ammu",
+		"sfx": "uzi", "model": "smg", "projectile": ""
+	},
+	{
+		"id": "smg", "name": "Ingram Mac-10 消音冲锋枪 (Mac-10)", "short": "Mac-10",
+		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
+		"damage": 15.0, "range": 42.0, "fire_rate": 0.075, "pellets": 1, "spread": 0.024,
+		"clip_size": 30, "reserve_max": 300, "reload_time": 0.50,
+		"auto": true, "drive_by": true, "swim_fire": true,
+		"recoil_pitch": 0.009, "recoil_yaw": 0.008, "price": 300, "shop": "ammu",
+		"sfx": "uzi", "model": "smg", "projectile": ""
+	},
+	{
+		"id": "mp5", "name": "MP5 战术冲锋枪 (MP5)", "short": "MP5",
+		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
+		"damage": 35.0, "range": 58.0, "fire_rate": 0.085, "pellets": 1, "spread": 0.017,
+		"clip_size": 30, "reserve_max": 300, "reload_time": 0.50,
+		"auto": true, "drive_by": true, "swim_fire": true,
+		"recoil_pitch": 0.010, "recoil_yaw": 0.006, "price": 3000, "shop": "ammu",
+		"sfx": "mp5", "model": "mp5", "projectile": ""
+	},
+	# --- 槽位 6：突击步枪 ---
+	{
+		"id": "ruger", "name": "Kruger 突击步枪 (Kruger)", "short": "Kruger",
+		"slot": 6, "category": "long_gun", "fire_type": "INSTANT_HIT",
+		"damage": 35.0, "range": 115.0, "fire_rate": 0.105, "pellets": 1, "spread": 0.014,
+		"clip_size": 30, "reserve_max": 240, "reload_time": 1.00,
+		"auto": true, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.014, "recoil_yaw": 0.006, "price": 1000, "shop": "ammu",
+		"sfx": "ruger", "model": "carbine", "projectile": ""
+	},
+	{
+		"id": "carbine", "name": "M4 军用突击步枪 (M4)", "short": "M4 步枪",
+		"slot": 6, "category": "long_gun", "fire_type": "INSTANT_HIT",
+		"damage": 40.0, "range": 135.0, "fire_rate": 0.088, "pellets": 1, "spread": 0.011,
+		"clip_size": 30, "reserve_max": 270, "reload_time": 1.00,
+		"auto": true, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.013, "recoil_yaw": 0.005, "price": 5000, "shop": "ammu",
+		"sfx": "m4", "model": "carbine", "projectile": ""
+	},
+	# --- 槽位 7：重型火力 ---
+	{
+		"id": "rpg", "name": "RPG-7 火箭筒 (Rocket Launcher)", "short": "RPG-7",
+		"slot": 7, "category": "heavy", "fire_type": "PROJECTILE",
+		"damage": 320.0, "range": 160.0, "fire_rate": 1.20, "pellets": 1, "spread": 0.004,
+		"clip_size": 1, "reserve_max": 12, "reload_time": 1.20,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.052, "recoil_yaw": 0.008, "price": 8000, "shop": "ammu",
+		"sfx": "rocket", "model": "rpg", "projectile": "rocket"
+	},
+	{
+		"id": "flamethrower", "name": "军用火焰喷射器 (Flamethrower)", "short": "喷火器",
+		"slot": 7, "category": "heavy", "fire_type": "AREA_EFFECT",
+		"damage": 25.0, "range": 11.5, "fire_rate": 0.08, "pellets": 1, "spread": 0.08,
+		"clip_size": 500, "reserve_max": 1000, "reload_time": 0.6,
+		"auto": true, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.004, "recoil_yaw": 0.004, "price": 7500, "shop": "ammu",
+		"sfx": "flame", "model": "flamethrower", "projectile": "flame"
+	},
+	{
+		"id": "m60", "name": "M60 通用重机枪 (M60)", "short": "M60重机枪",
+		"slot": 7, "category": "heavy", "fire_type": "INSTANT_HIT",
+		"damage": 130.0, "range": 125.0, "fire_rate": 0.115, "pellets": 1, "spread": 0.022,
+		"clip_size": 100, "reserve_max": 400, "reload_time": 1.50,
+		"auto": true, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.017, "recoil_yaw": 0.010, "price": 8000, "shop": "ammu",
+		"sfx": "m60", "model": "m60", "projectile": ""
+	},
+	{
+		"id": "minigun", "name": "M134 六管加特林机枪 (Minigun)", "short": "加特林",
+		"slot": 7, "category": "heavy", "fire_type": "INSTANT_HIT",
+		"damage": 140.0, "range": 135.0, "fire_rate": 0.050, "pellets": 1, "spread": 0.024,
+		"clip_size": 500, "reserve_max": 1500, "reload_time": 1.80,
+		"auto": true, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.007, "recoil_yaw": 0.008, "price": 10000, "shop": "ammu",
+		"sfx": "minigun", "model": "minigun", "projectile": ""
+	},
+	# --- 槽位 8：狙击步枪 ---
+	{
+		"id": "sniper", "name": ".308 栓动狙击步枪 (Sniper Rifle)", "short": "栓动狙击",
+		"slot": 8, "category": "sniper", "fire_type": "SNIPER",
+		"damage": 125.0, "range": 260.0, "fire_rate": 0.95, "pellets": 1, "spread": 0.001,
+		"clip_size": 1, "reserve_max": 36, "reload_time": 1.40,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.038, "recoil_yaw": 0.004, "price": 1500, "shop": "ammu",
+		"sfx": "sniper", "model": "sniper", "projectile": ""
+	},
+	{
+		"id": "laserscope", "name": ".308 PSG-1 激光狙击镜 (PSG-1)", "short": "PSG-1",
+		"slot": 8, "category": "sniper", "fire_type": "SNIPER",
+		"damage": 125.0, "range": 280.0, "fire_rate": 0.28, "pellets": 1, "spread": 0.0005,
+		"clip_size": 7, "reserve_max": 56, "reload_time": 1.40,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.026, "recoil_yaw": 0.003, "price": 6000, "shop": "ammu",
+		"sfx": "sniper", "model": "sniper", "projectile": ""
+	},
+	# --- 槽位 9：特殊装备 ---
+	{
+		"id": "camera", "name": "1986 胶片照相机 (Camera)", "short": "照相机",
+		"slot": 9, "category": "special", "fire_type": "CAMERA",
+		"damage": 0.0, "range": 120.0, "fire_rate": 0.50, "pellets": 1, "spread": 0.0,
+		"clip_size": 36, "reserve_max": 36, "reload_time": 1.40,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
+		"sfx": "ui_click", "model": "camera", "projectile": ""
+	},
+]
+
+## 徒手格斗多段连招动作参数表（对应起手、摆拳、重钩拳、回旋踢与倒地补脚）
+const MELEE_COMBO_CHAIN: Array[Dictionary] = [
+	{"name": "Jab", "label": "左直拳", "dmg_mult": 1.0, "reach_mult": 1.0, "knockback": 3.4, "stagger": 0.35, "knockdown": false},
+	{"name": "PunchHook", "label": "右钩拳", "dmg_mult": 1.25, "reach_mult": 1.08, "knockback": 4.6, "stagger": 0.45, "knockdown": false},
+	{"name": "RoundHouse", "label": "旋风重踢", "dmg_mult": 1.65, "reach_mult": 1.22, "knockback": 7.5, "stagger": 0.72, "knockdown": true},
+]
+
+const MELEE_GROUND_KICK: Dictionary = {
+	"name": "GroundKick", "label": "倒地重踏", "dmg_mult": 1.5, "reach_mult": 1.1, "knockback": 4.2, "stagger": 0.6, "knockdown": true
+}
+
+const CHEAT_PACKS: Dictionary = {
+	"THUGSTOOLS": ["baseball_bat", "molotov", "pistol", "chromegun", "tec9", "ruger", "sniper", "rpg"],
+	"PROFESSIONALTOOLS": ["katana", "grenade", "python", "stubby", "mp5", "m4", "laserscope", "m60"],
+	"NUTTERTOOLS": ["chainsaw", "grenade", "python", "shotgun", "mp5", "m4", "laserscope", "minigun"],
+}
+
+const HIDDEN_PACKAGE_UNLOCKS: Array[Dictionary] = [
+	{"count": 2,  "reward_id": "armor",        "label": "防弹衣补给点（海景酒店 / 庄园）"},
+	{"count": 4,  "reward_id": "chainsaw",     "label": "工业油锯 (Chainsaw)"},
+	{"count": 6,  "reward_id": "python",       "label": ".357 柯尔特蟒蛇左轮 (Python)"},
+	{"count": 8,  "reward_id": "flamethrower", "label": "军用火焰喷射器 (Flamethrower)"},
+	{"count": 10, "reward_id": "laserscope",   "label": "PSG-1 激光狙击步枪"},
+	{"count": 12, "reward_id": "minigun",      "label": "M134 六管加特林机枪 (Minigun)"},
+	{"count": 15, "reward_id": "rpg",          "label": "RPG-7 反坦克火箭筒"},
+	{"count": 18, "reward_id": "rhino_tank",   "label": "Rhino 犀牛重型坦克（军营解锁）"},
+	{"count": 20, "reward_id": "hunter",       "label": "Hunter 阿帕奇武装直升机（庄园/空军基地解锁）+ $100,000"},
+]
+
+static var _id_to_index: Dictionary = {}
+
+
+static func _ensure_index() -> void:
+	if not _id_to_index.is_empty():
+		return
+	for i: int in range(WEAPONS.size()):
+		_id_to_index[String(WEAPONS[i]["id"])] = i
+	# 兼容常用别名
+	_id_to_index["m4"] = _id_to_index.get("carbine", 0)
+	_id_to_index["colt45"] = _id_to_index.get("pistol", 0)
+	_id_to_index["mac10"] = _id_to_index.get("smg", 0)
+	_id_to_index["spas12"] = _id_to_index.get("shotgun", 0)
+	_id_to_index["unarmed"] = 0
+
+
+static func find_index(weapon_id: String) -> int:
+	_ensure_index()
+	return int(_id_to_index.get(weapon_id.to_lower(), 0))
+
+
+static func index_of(weapon_id: String) -> int:
+	return find_index(weapon_id)
+
+
+static func get_by_id(weapon_id: String) -> Dictionary:
+	var idx: int = find_index(weapon_id)
+	return WEAPONS[idx]
+
+
+static func get_by_index(idx: int) -> Dictionary:
+	return WEAPONS[clampi(idx, 0, WEAPONS.size() - 1)]
+
+
+static func get_slot_weapons(slot_idx: int) -> Array[int]:
+	var out: Array[int] = []
+	for i: int in range(WEAPONS.size()):
+		if int(WEAPONS[i]["slot"]) == slot_idx:
+			out.append(i)
+	return out

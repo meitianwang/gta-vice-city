@@ -1,6 +1,6 @@
 extends Node3D
 class_name MissionManager
-## 《侠盗猎车手：罪恶都市 (1986)》8大原版主线剧情任务 + 9大产业收购/收租光柱 + 20个绿色提基隐藏包裹系统
+## 《侠盗猎车手：罪恶都市 (1986)》16大完整主线剧情任务 + 8处霓虹骷髅暴走挑战 (Rampages) + 9大产业光柱 + 20个隐藏包裹 + 5大载具职业副业
 
 const MISSION_CATALOG: Array[Dictionary] = [
 	{
@@ -9,9 +9,9 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "老朋友 (An Old Friend)",
 		"contact": "肯·罗森伯格律师 (Ken Rosenberg)",
 		"reward": 1000,
-		"start_pos": Vector3(260.0, 0.0, 55.0),
+		"start_pos": Vector3(112.7, 4.6, 1373.2),
 		"color": Color(0.98, 0.78, 0.24),
-		"desc": "前往华盛顿海滩 K. Rosenberg & Co. 律所听取肯的汇报，驾车返回海景酒店 (Ocean View Hotel) 门前重整旗鼓。"
+		"desc": "前往海滩区 K. Rosenberg & Co. 律所听取肯的汇报，驾车返回海景酒店 (Ocean View Hotel) 门前重整旗鼓。"
 	},
 	{
 		"id": "the_party",
@@ -19,7 +19,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "游艇派对 (The Party)",
 		"contact": "科尔特斯上校 (Colonel Cortez)",
 		"reward": 1500,
-		"start_pos": Vector3(154.0, 0.0, 305.0),
+		"start_pos": Vector3(-12.0, 4.6, 1335.0),
 		"color": Color(0.72, 0.42, 1.0),
 		"desc": "前往海湾游艇码头登上科尔特斯上校的豪华游艇，护送上校之女梅赛德斯前往海滩区的钢管舞俱乐部 (Pole Position Club)。"
 	},
@@ -29,9 +29,49 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "暗巷火并 (Back Alley Brawl)",
 		"contact": "肯·罗森伯格 / 兰斯·万斯",
 		"reward": 2500,
-		"start_pos": Vector3(194.0, 0.0, -195.0),
+		"start_pos": Vector3(492.0, 4.8, 82.0),
 		"color": Color(0.98, 0.78, 0.24),
 		"desc": "与兰斯·万斯在马里布夜总会外汇合，突袭海滩区暗巷中的厨师里奥·蒂尔及其打手，夺取关键手机并撤回海景酒店。"
+	},
+	{
+		"id": "jury_fury",
+		"letter": "L",
+		"title": "陪审团之怒 (Jury Fury)",
+		"contact": "肯·罗森伯格律师 (Ken Rosenberg)",
+		"reward": 2000,
+		"start_pos": Vector3(118.0, 4.6, 1368.0),
+		"color": Color(0.98, 0.78, 0.24),
+		"desc": "索尼·弗雷利的表兄面临庭审！手持重锤或棒球棍前往海滩区与华盛顿海滩，震慑 2 名顽固陪审员并砸毁他们的座驾。"
+	},
+	{
+		"id": "riot",
+		"letter": "L",
+		"title": "港口暴动 (Riot)",
+		"contact": "肯·罗森伯格律师 (Ken Rosenberg)",
+		"reward": 2500,
+		"start_pos": Vector3(-638.0, 4.8, 1482.0),
+		"color": Color(0.98, 0.78, 0.24),
+		"desc": "潜入罪恶港 Spand Express 物流货场，挑起罢工混乱并炸毁 3 辆敌对货运厢车，彻底瘫痪对手航运线！"
+	},
+	{
+		"id": "treacherous_swine",
+		"letter": "C",
+		"title": "叛徒冈萨雷斯 (Treacherous Swine)",
+		"contact": "科尔特斯上校 (Colonel Cortez)",
+		"reward": 3000,
+		"start_pos": Vector3(-18.0, 4.6, 1326.0),
+		"color": Color(0.72, 0.42, 1.0),
+		"desc": "冈萨雷斯向迪亚兹泄密！上校赐予汤米工业汽油电锯，冲向罪恶角公寓顶楼清算冈萨雷斯及其保镖并甩掉警星。"
+	},
+	{
+		"id": "mall_shootout",
+		"letter": "C",
+		"title": "商场枪战 (Mall Shootout)",
+		"contact": "科尔特斯上校 (Colonel Cortez)",
+		"reward": 4000,
+		"start_pos": Vector3(445.0, 4.8, -1085.0),
+		"color": Color(0.72, 0.42, 1.0),
+		"desc": "前往北角大型购物中心 (North Point Mall) 接应法国特使，在特工与特警伏击下杀出重围夺取导弹制导芯片！"
 	},
 	{
 		"id": "guardian_angels",
@@ -39,9 +79,19 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "守护天使 (Guardian Angels)",
 		"contact": "里卡多·迪亚兹 (Ricardo Diaz)",
 		"reward": 3500,
-		"start_pos": Vector3(10.0, 0.0, -20.0),
+		"start_pos": Vector3(-378.0, 10.4, 540.0),
 		"color": Color(1.0, 0.48, 0.16),
 		"desc": "在海星岛豪宅接下迪亚兹的护卫委托，随兰斯前往小海地街区击退 5 名海地帮伏击者并夺回交易公文包。"
+	},
+	{
+		"id": "phnom_penh_86",
+		"letter": "D",
+		"title": "金边 '86 (Phnom Penh '86)",
+		"contact": "里卡多·迪亚兹 · 直升机突袭",
+		"reward": 5000,
+		"start_pos": Vector3(-365.0, 6.2, 545.0),
+		"color": Color(1.0, 0.48, 0.16),
+		"desc": "装备重型 M60 机枪与兰斯突袭大虾岛鲨鱼帮废弃豪宅，清剿 6 名鲨鱼帮悍匪并夺回迪亚兹被劫的毒资箱！"
 	},
 	{
 		"id": "rub_out",
@@ -49,9 +99,39 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "血洗豪宅 (Rub Out)",
 		"contact": "兰斯·万斯 · 夺权决战",
 		"reward": 50000,
-		"start_pos": Vector3(-36.0, 0.0, 0.0),
+		"start_pos": Vector3(-405.0, 6.2, 520.0),
 		"color": Color(1.0, 0.26, 0.74),
 		"desc": "与兰斯联手攻入海星岛迪亚兹庄园，歼灭 6 名迪亚兹毒枭护卫并处决里卡多·迪亚兹，免费接管「维尔切蒂庄园」！"
+	},
+	{
+		"id": "shakedown",
+		"letter": "V",
+		"title": "收取保护费 (Shakedown)",
+		"contact": "维尔切蒂家族 · 地盘立威",
+		"reward": 8000,
+		"start_pos": Vector3(-378.0, 6.2, 560.0),
+		"color": Color(1.0, 0.26, 0.74),
+		"desc": "全城商铺都在观望新老大！限时 180 秒直奔北角购物中心，摆平 5 名敌对商场保安确立维尔切蒂家族威信！"
+	},
+	{
+		"id": "bar_brawl",
+		"letter": "V",
+		"title": "酒吧混战 (Bar Brawl)",
+		"contact": "维尔切蒂家族 · 清除竞争对手",
+		"reward": 9000,
+		"start_pos": Vector3(-392.0, 6.2, 560.0),
+		"color": Color(1.0, 0.26, 0.74),
+		"desc": "DBP 安保公司胆敢在海滩大道抢地盘！带兰斯杀向 Ocean Beach 露天咖啡街，全歼 5 名敌对保安头目！"
+	},
+	{
+		"id": "cop_land",
+		"letter": "V",
+		"title": "警界风云 (Cop Land)",
+		"contact": "维尔切蒂家族 · 假警爆破",
+		"reward": 15000,
+		"start_pos": Vector3(-362.0, 6.2, 562.0),
+		"color": Color(0.20, 0.62, 1.0),
+		"desc": "换上 VCPD 警服、驾驶警车潜入北角购物中心 Tarbrush 咖啡厅埋设炸药，并在 4 星追捕下冲回维尔切蒂庄园！"
 	},
 	{
 		"id": "the_job",
@@ -59,7 +139,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "大买卖：劫掠腐败大银行 (The Job)",
 		"contact": "马里布夜总会 · 金库劫案团队",
 		"reward": 50000,
-		"start_pos": Vector3(194.0, 0.0, -180.0),
+		"start_pos": Vector3(492.0, 4.8, 95.0),
 		"color": Color(0.16, 0.94, 0.90),
 		"desc": "从小海地 El Banco Corrupto Grande 大银行金库突围，击退 4 名 VCPD 特警 (SWAT) 并顶着 4 星通缉冲进喷漆行 (Pay 'n' Spray) 洗白逃生！"
 	},
@@ -69,7 +149,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "海上供需竞速 (Supply & Demand)",
 		"contact": "维尔切蒂庄园游艇码头",
 		"reward": 10000,
-		"start_pos": Vector3(68.0, 0.0, -48.0),
+		"start_pos": Vector3(-378.0, 5.2, 620.0),
 		"color": Color(0.24, 0.88, 1.0),
 		"desc": "与兰斯驾驶 Squalo 竞速快艇从海星岛码头出发，穿越罪恶湾航道赶到罪恶港接货点，击溃 3 名截货私枭后返航交货！"
 	},
@@ -79,33 +159,44 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"title": "终局：亲近朋友 (Keep Your Friends Close...)",
 		"contact": "维尔切蒂庄园 · 家族总决战",
 		"reward": 30000,
-		"start_pos": Vector3(10.0, 0.0, -32.0),
+		"start_pos": Vector3(-378.0, 10.4, 575.0),
 		"color": Color(1.0, 0.20, 0.34),
 		"desc": "桑尼·弗雷利亲率 8 名弗雷利黑手党枪手杀入维尔切蒂庄园！死守豪宅前庭，彻底清算桑尼，登顶罪恶都市之王！"
 	}
 ]
 
+const RAMPAGE_SPOTS: Array[Dictionary] = [
+	{"id": 1, "pos": Vector3(282.0, 4.6, 1295.0),  "weapon": "chainsaw",     "faction": "sharks",  "quota": 5, "reward": 1000, "title": "海滩电锯狂欢 (Ocean Beach · Chainsaw)"},
+	{"id": 2, "pos": Vector3(245.0, 4.6, 680.0),   "weapon": "molotov",      "faction": "forelli", "quota": 5, "reward": 1500, "title": "华盛顿火海 (Washington Beach · Molotov)"},
+	{"id": 3, "pos": Vector3(425.0, 4.8, -420.0),  "weapon": "spas12",       "faction": "sharks",  "quota": 6, "reward": 2000, "title": "罪恶角霰弹风暴 (Vice Point · SPAS-12)"},
+	{"id": 4, "pos": Vector3(-985.0, 5.2, 680.0),  "weapon": "flamethrower", "faction": "haitian", "quota": 6, "reward": 2500, "title": "小哈瓦那烈焰清场 (Little Havana · Flamethrower)"},
+	{"id": 5, "pos": Vector3(-1025.0, 5.2, 110.0), "weapon": "katana",       "faction": "haitian", "quota": 5, "reward": 2500, "title": "小海地武士刀无双 (Little Haiti · Katana)"},
+	{"id": 6, "pos": Vector3(-760.0, 5.2, -1080.0),"weapon": "minigun",      "faction": "bikers",  "quota": 7, "reward": 3000, "title": "市中心加特林扫射 (Downtown · Minigun)"},
+	{"id": 7, "pos": Vector3(-720.0, 5.0, 1265.0), "weapon": "rpg",          "faction": "cuban",   "quota": 5, "reward": 3500, "title": "罪恶港火箭筒轰炸 (Viceport · RPG)"},
+	{"id": 8, "pos": Vector3(-1520.0, 5.5, 420.0), "weapon": "m60",          "faction": "forelli", "quota": 8, "reward": 4000, "title": "空军基地 M60 终极暴走 (Fort Baxter · M60)"},
+]
+
 const HIDDEN_PACKAGE_SPOTS: Array[Dictionary] = [
-	{"id": 1,  "pos": Vector3(246.0, 0.45, 224.0),  "hint": "Ocean Beach · 海景酒店北侧棕榈小径"},
-	{"id": 2,  "pos": Vector3(368.0, 0.45, 472.0),  "hint": "Ocean Beach · 海洋海滩白红灯塔基座"},
-	{"id": 3,  "pos": Vector3(226.0, 0.45, 365.0),  "hint": "Ocean Beach · 钢管舞俱乐部后巷"},
-	{"id": 4,  "pos": Vector3(154.0, 0.45, 326.0),  "hint": "Ocean Beach · 科尔特斯游艇码头栈桥"},
-	{"id": 5,  "pos": Vector3(252.0, 0.45, 44.0),   "hint": "Washington Beach · 罗森伯格律所门口"},
-	{"id": 6,  "pos": Vector3(212.0, 0.45, 80.0),   "hint": "Washington Beach · 建筑工地塔吊脚下"},
-	{"id": 7,  "pos": Vector3(242.0, 14.45, -75.0), "hint": "Washington Beach · VCPD 警局停机坪"},
-	{"id": 8,  "pos": Vector3(204.0, 0.45, -206.0), "hint": "Vice Point · 马里布夜总会侧廊"},
-	{"id": 9,  "pos": Vector3(232.0, 0.45, -322.0), "hint": "Vice Point · 北角大型购物中心入口"},
-	{"id": 10, "pos": Vector3(356.0, 0.45, -160.0), "hint": "Vice Point · 黄金海滩救生塔旁"},
-	{"id": 11, "pos": Vector3(10.0, 0.45, -96.0),   "hint": "Starfish Island · 维尔切蒂庄园后院泳池"},
-	{"id": 12, "pos": Vector3(72.0, 0.45, -178.0),  "hint": "Leaf Links · 高尔夫球场果岭沙坑"},
-	{"id": 13, "pos": Vector3(10.0, 0.45, -312.0),  "hint": "Prawn Island · 星际环球制片厂水塔下"},
-	{"id": 14, "pos": Vector3(-450.0, 0.45, -305.0),"hint": "Downtown · 海曼纪念体育场广场"},
-	{"id": 15, "pos": Vector3(-315.0, 0.45, -315.0),"hint": "Downtown · VCN 新闻大厦入口"},
-	{"id": 16, "pos": Vector3(-448.0, 0.45, -40.0), "hint": "Little Haiti · 小海地印钞厂院墙"},
-	{"id": 17, "pos": Vector3(-315.0, 0.45, 226.0), "hint": "Little Havana · 阳光车行展厅前"},
-	{"id": 18, "pos": Vector3(-450.0, 0.45, 224.0), "hint": "Little Havana · 樱桃冰淇淋工厂门口"},
-	{"id": 19, "pos": Vector3(-164.0, 0.45, 372.0), "hint": "Viceport · 罪恶港造船厂码头"},
-	{"id": 20, "pos": Vector3(-480.0, 0.45, 625.0), "hint": "Fort Baxter Air Base · 空军基地停机坪"}
+	{"id": 1,  "pos": Vector3(236.0, 4.6, 1280.0),  "hint": "Ocean Beach · 海景酒店北侧棕榈小径"},
+	{"id": 2,  "pos": Vector3(475.0, 4.6, 1740.0),  "hint": "Ocean Beach · 海洋海滩白红灯塔基座"},
+	{"id": 3,  "pos": Vector3(95.0, 4.6, 1466.0),   "hint": "Ocean Beach · 钢管舞俱乐部后巷"},
+	{"id": 4,  "pos": Vector3(-15.0, 4.6, 1340.0),  "hint": "Ocean Beach · 科尔特斯游艇码头栈桥"},
+	{"id": 5,  "pos": Vector3(112.7, 4.6, 1373.2),  "hint": "Ocean Beach · 罗森伯格律所门口"},
+	{"id": 6,  "pos": Vector3(310.0, 4.6, 720.0),   "hint": "Washington Beach · 建筑工地塔吊脚下"},
+	{"id": 7,  "pos": Vector3(385.0, 4.6, 470.0),   "hint": "Washington Beach · VCPD 警局门口"},
+	{"id": 8,  "pos": Vector3(492.0, 4.8, 82.0),    "hint": "Vice Point · 马里布夜总会侧廊"},
+	{"id": 9,  "pos": Vector3(445.0, 4.8, -1085.0), "hint": "Vice Point · 北角大型购物中心入口"},
+	{"id": 10, "pos": Vector3(545.0, 4.6, -260.0),  "hint": "Vice Point · 黄金海滩救生塔旁"},
+	{"id": 11, "pos": Vector3(-378.0, 6.2, 575.0),  "hint": "Starfish Island · 维尔切蒂庄园后院泳池"},
+	{"id": 12, "pos": Vector3(16.7, 4.8, -199.0),   "hint": "Leaf Links · 高尔夫球场果岭沙坑"},
+	{"id": 13, "pos": Vector3(-48.9, 4.8, -950.7),  "hint": "Prawn Island · 星际环球制片厂水塔下"},
+	{"id": 14, "pos": Vector3(-1210.0, 5.2, -1350.0),"hint": "Downtown · 海曼纪念体育场广场"},
+	{"id": 15, "pos": Vector3(-680.0, 5.2, -1180.0),"hint": "Downtown · VCN 新闻大厦入口"},
+	{"id": 16, "pos": Vector3(-1089.9, 5.2, 229.7), "hint": "Little Haiti · 小海地印钞厂院墙"},
+	{"id": 17, "pos": Vector3(-1012.0, 5.2, 862.0), "hint": "Little Havana · 阳光车行展厅前"},
+	{"id": 18, "pos": Vector3(-865.0, 5.2, 585.0),  "hint": "Little Havana · 樱桃冰淇淋工厂门口"},
+	{"id": 19, "pos": Vector3(-638.0, 4.8, 1482.0), "hint": "Viceport · 罪恶港造船厂码头"},
+	{"id": 20, "pos": Vector3(-1520.0, 5.5, 440.0), "hint": "Fort Baxter Air Base · 空军基地停机坪"}
 ]
 
 var active_id: String = ""
@@ -115,6 +206,10 @@ var mission_timer: float = -1.0
 var _corona_nodes: Array[Dictionary] = []
 var _property_nodes: Array[Dictionary] = []
 var _package_nodes: Array[Dictionary] = []
+var _rampage_nodes: Array[Dictionary] = []
+var _active_rampage: Dictionary = {}
+var _rampage_enemies: Array = []
+var _rampage_timer: float = 0.0
 var _mission_entities: Array = []
 var _target_vehicle: VehicleActor = null
 var _target_enemies: Array = []
@@ -139,6 +234,7 @@ func _ready() -> void:
 	_build_mission_coronas()
 	_build_property_markers()
 	_build_hidden_packages()
+	_build_rampage_pickups()
 	_build_objective_beacon()
 
 	var first_m: Dictionary = MISSION_CATALOG[0]
@@ -153,6 +249,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_animate_coronas(delta)
 	_check_hidden_packages()
+	if not _active_rampage.is_empty():
+		_update_rampage(delta)
+	else:
+		_check_rampages()
 	_prop_refresh_timer += delta
 	if _prop_refresh_timer >= 0.45:
 		_prop_refresh_timer = 0.0
@@ -325,6 +425,132 @@ func _check_hidden_packages() -> void:
 			entry["collected"] = true
 			(entry["node"] as Node3D).visible = false
 			GameState.collect_hidden_package(pkg_id)
+			var collected_n: int = GameState.hidden_packages_collected.size()
+			for u_entry: Dictionary in WeaponCatalog.HIDDEN_PACKAGE_UNLOCKS:
+				if int(u_entry.get("count", -1)) == collected_n:
+					var unlock_wid: String = String(u_entry.get("reward_id", ""))
+					if WeaponCatalog.index_of(unlock_wid) > 0 and GameState.player != null and GameState.player.has_method("give_weapon"):
+						GameState.player.call("give_weapon", unlock_wid, false)
+					elif unlock_wid == "armor" and GameState.player != null:
+						GameState.player.set("armor", 100.0)
+					elif collected_n >= 20:
+						GameState.add_cash(100000, "集齐 20 个隐藏包裹终极悬赏")
+					GameState.show_banner("HIDDEN PACKAGE MILESTONE!", "收集 %d 个隐藏包裹 · 已解锁：%s！" % [collected_n, String(u_entry.get("label", unlock_wid))], Color(0.24, 1.0, 0.72))
+					break
+
+
+func _build_rampage_pickups() -> void:
+	for spot: Dictionary in RAMPAGE_SPOTS:
+		var holder := Node3D.new()
+		holder.position = spot["pos"]
+		add_child(holder)
+
+		var skull := MeshInstance3D.new()
+		var sp := SphereMesh.new()
+		sp.radius = 0.34
+		sp.height = 0.68
+		skull.mesh = sp
+		var rmat := StandardMaterial3D.new()
+		rmat.albedo_color = Color(1.0, 0.14, 0.62)
+		rmat.emission_enabled = true
+		rmat.emission = Color(1.0, 0.12, 0.58)
+		rmat.emission_energy_multiplier = 3.2
+		skull.material_override = rmat
+		holder.add_child(skull)
+
+		var ring := MeshInstance3D.new()
+		var tm := TorusMesh.new()
+		tm.inner_radius = 0.46
+		tm.outer_radius = 0.56
+		ring.mesh = tm
+		ring.rotation_degrees.x = 90.0
+		var bmat := StandardMaterial3D.new()
+		bmat.albedo_color = Color(0.14, 0.96, 1.0)
+		bmat.emission_enabled = true
+		bmat.emission = Color(0.10, 0.92, 1.0)
+		bmat.emission_energy_multiplier = 2.6
+		ring.material_override = bmat
+		holder.add_child(ring)
+
+		AssetLibrary.apply_visibility_range(holder, 110.0)
+		_rampage_nodes.append({"id": int(spot["id"]), "data": spot, "node": holder, "pos": spot["pos"]})
+
+
+func _check_rampages() -> void:
+	if active_id != "" or _side_job_type != "" or GameState.player == null or not is_instance_valid(GameState.player):
+		return
+	var ppos: Vector3 = GameState.player.global_position
+	for entry: Dictionary in _rampage_nodes:
+		var rid: int = int(entry["id"])
+		if GameState.rampages_completed.has(rid):
+			continue
+		if ppos.distance_to(entry["pos"]) < 2.2:
+			_start_rampage(entry["data"])
+			return
+
+
+func _start_rampage(spot: Dictionary) -> void:
+	var spawner: WorldSpawner = GameState.world_spawner as WorldSpawner
+	var pl: PlayerController = GameState.player as PlayerController
+	if spawner == null or pl == null:
+		return
+	_active_rampage = spot.duplicate(true)
+	_rampage_timer = 65.0
+	_rampage_enemies.clear()
+	var wid: String = String(spot["weapon"])
+	if pl.has_method("give_weapon"):
+		pl.call("give_weapon", wid, true)
+	var quota: int = int(spot["quota"])
+	var fac: String = String(spot["faction"])
+	var base_p: Vector3 = spot["pos"]
+	for i: int in range(quota):
+		var ang: float = float(i) * (TAU / maxf(1.0, float(quota)))
+		var off := Vector3(cos(ang) * randf_range(9.0, 16.0), 0.1, sin(ang) * randf_range(9.0, 16.0))
+		var en: NpcActor = _spawn_gang_enemy(spawner, Vector3(base_p.x + off.x, 0.15, base_p.z + off.z), fac, "rampage_target")
+		_rampage_enemies.append(en)
+	GameState.active_mission_title = "RAMPAGE · %s" % String(spot["title"])
+	GameState.active_mission_objective = "限时 65 秒消灭目标帮派成员 (0/%d)" % quota
+	GameState.active_mission_timer = _rampage_timer
+	GameState.show_banner("RAMPAGE! 街头暴走开始", "%s · 65秒内清除 %d 名目标！" % [String(spot["title"]), quota], Color(1.0, 0.18, 0.64))
+	AudioManager.play_sfx("mission_start", -3.0, 1.15)
+
+
+func _update_rampage(delta: float) -> void:
+	_rampage_timer -= delta
+	GameState.active_mission_timer = _rampage_timer
+	var alive: int = 0
+	for raw_e: Variant in _rampage_enemies:
+		if raw_e != null and is_instance_valid(raw_e):
+			var en: NpcActor = raw_e as NpcActor
+			if en != null and not en.is_dead:
+				alive += 1
+	var quota: int = int(_active_rampage.get("quota", 5))
+	GameState.active_mission_objective = "暴走挑战进度：已消灭 %d / %d" % [quota - alive, quota]
+	if alive == 0:
+		var rid: int = int(_active_rampage["id"])
+		var reward: int = int(_active_rampage["reward"])
+		if not GameState.rampages_completed.has(rid):
+			GameState.rampages_completed.append(rid)
+		GameState.add_cash(reward, "暴走挑战通关奖金")
+		AudioManager.play_sfx("mission_pass", -2.5, 1.1)
+		GameState.show_banner("RAMPAGE PASSED!", "暴走挑战达成！奖金 +$%d（进度 %d/8）" % [reward, GameState.rampages_completed.size()], Color(1.0, 0.34, 0.84))
+		_clear_rampage()
+	elif _rampage_timer <= 0.0 or (GameState.player != null and bool(GameState.player.get("is_wasted"))):
+		GameState.show_banner("RAMPAGE FAILED", "暴走挑战超时，街头骷髅图标已重新刷新。", Color(1.0, 0.32, 0.32))
+		_clear_rampage()
+
+
+func _clear_rampage() -> void:
+	for raw_e: Variant in _rampage_enemies:
+		if raw_e != null and is_instance_valid(raw_e):
+			(raw_e as Node).queue_free()
+	_rampage_enemies.clear()
+	_active_rampage.clear()
+	_rampage_timer = 0.0
+	if active_id == "":
+		GameState.active_mission_title = ""
+		GameState.active_mission_objective = ""
+		GameState.active_mission_timer = -1.0
 
 
 func _build_objective_beacon() -> void:
@@ -384,6 +610,15 @@ func _animate_coronas(delta: float) -> void:
 			pk_n.rotation.y += delta * 2.2
 			var base_pk: Vector3 = pkg_entry["pos"]
 			pk_n.position.y = base_pk.y + sin(t_bob * 1.15 + float(int(pkg_entry["id"])) * 0.7) * 0.10
+	for r_entry: Dictionary in _rampage_nodes:
+		var rn: Node3D = r_entry["node"] as Node3D
+		var r_id: int = int(r_entry["id"])
+		var done_r: bool = GameState.rampages_completed.has(r_id)
+		rn.visible = (not done_r) and active_id == "" and _active_rampage.is_empty()
+		if rn.visible:
+			rn.rotation.y += delta * 2.8
+			var r_base: Vector3 = r_entry["pos"]
+			rn.position.y = r_base.y + sin(t_bob * 1.3 + float(r_id)) * 0.14
 	if _objective_beacon != null and _objective_beacon.visible:
 		_objective_beacon.rotation.y += delta * 2.0
 	if _briefcase_node != null and is_instance_valid(_briefcase_node):
@@ -487,6 +722,108 @@ func start_mission(mission_id: String) -> void:
 				_mission_entities.append(thug)
 			_set_objective("与兰斯突袭海滩区暗巷，解决厨师里奥·蒂尔及其同伙 (0/3)", alley_pos, Color(0.98, 0.78, 0.24), false)
 			GameState.push_feed("兰斯·万斯", "肯·罗森伯格说那个厨子里奥知道交易埋伏的内幕，走，咱们去暗巷堵他！", chosen["color"])
+
+		"jury_fury":
+			var j1_pos := Vector3(262.0, 0.2, 290.0)
+			var j2_pos := Vector3(262.0, 0.2, -10.0)
+			_target_enemies.clear()
+			var j1: NpcActor = _spawn_gang_enemy(spawner, j1_pos, "forelli", "juror_one")
+			var j2: NpcActor = _spawn_gang_enemy(spawner, j2_pos, "forelli", "juror_two")
+			j1.say_overhead("别靠近我！我是联邦陪审员！", Color(1.0, 0.84, 0.24), 4.0)
+			j2.say_overhead("救命！我的 Sentinel 轿车！", Color(1.0, 0.84, 0.24), 4.0)
+			_target_enemies.append(j1)
+			_target_enemies.append(j2)
+			_mission_entities.append(j1)
+			_mission_entities.append(j2)
+			var j_car: VehicleActor = spawner.spawn_vehicle("sentinel", j2_pos + Vector3(3.2, 0.1, 0.0), 0.0, "PARKED", Color(0.76, 0.16, 0.22), "juror_car")
+			_mission_entities.append(j_car)
+			if GameState.player != null and GameState.player.has_method("give_weapon"):
+				GameState.player.call("give_weapon", "hammer", true)
+			_set_objective("手持铁锤前往海滩区与华盛顿海滩震慑 2 名顽固陪审员 (0/2)", j1_pos, Color(0.98, 0.78, 0.24), false)
+			GameState.push_feed("肯·罗森伯格", "汤米，那两位陪审员咬死不松口！给他们一点迈阿密式的『提醒』！", chosen["color"])
+
+		"riot":
+			var yard_pos := Vector3(-148.0, 0.2, 340.0)
+			_target_enemies.clear()
+			for r_off: Vector3 in [Vector3(-6.0, 0.0, -5.0), Vector3(6.0, 0.0, -5.0), Vector3(-5.0, 0.0, 6.0), Vector3(5.0, 0.0, 6.0)]:
+				var guard_r: NpcActor = _spawn_gang_enemy(spawner, yard_pos + r_off, "cuban", "spand_guard")
+				_target_enemies.append(guard_r)
+				_mission_entities.append(guard_r)
+			for v_off: Vector3 in [Vector3(-8.0, 0.2, 0.0), Vector3(0.0, 0.2, 8.0), Vector3(8.0, 0.2, 0.0)]:
+				var spand_van: VehicleActor = spawner.spawn_vehicle("boxville", yard_pos + v_off, 0.0, "PARKED", Color(0.94, 0.94, 0.92), "spand_van")
+				_mission_entities.append(spand_van)
+			_set_objective("潜入罪恶港货场，制服 4 名 Spand Express 护卫引发港口大暴动 (0/4)", yard_pos, Color(0.98, 0.78, 0.24), false)
+			GameState.push_feed("艾弗里·卡林顿", "把 Spand Express 货场搅个天翻地覆，汤米！让工会彻底停工！", chosen["color"])
+
+		"treacherous_swine":
+			var gonz_pos := Vector3(228.0, 0.2, -140.0)
+			_target_enemies.clear()
+			for g_off: Vector3 in [Vector3(-4.0, 0.0, -3.5), Vector3(4.0, 0.0, -3.5), Vector3(0.0, 0.0, 3.0)]:
+				var bodyg: NpcActor = _spawn_gang_enemy(spawner, gonz_pos + g_off, "diaz", "gonzalez_crew")
+				_target_enemies.append(bodyg)
+				_mission_entities.append(bodyg)
+			var gonz: NpcActor = _spawn_gang_enemy(spawner, gonz_pos, "diaz", "gonzalez_boss")
+			gonz.max_hp = 180.0
+			gonz.hp = 180.0
+			gonz.say_overhead("别拿电锯过来！上校饶命！", Color(1.0, 0.34, 0.42), 5.0)
+			_target_enemies.append(gonz)
+			_mission_entities.append(gonz)
+			if GameState.player != null and GameState.player.has_method("give_weapon"):
+				GameState.player.call("give_weapon", "chainsaw", true)
+			_set_objective("手持科尔特斯上校赐予的汽油电锯，清算叛徒冈萨雷斯与保镖 (0/4)", gonz_pos, Color(0.72, 0.42, 1.0), false)
+			GameState.push_feed("科尔特斯上校", "冈萨雷斯泄露了我们的交易情报！拿上这把电锯去罪恶角让他闭嘴！", chosen["color"])
+
+		"mall_shootout":
+			var mall_pos := Vector3(236.0, 0.2, -328.0)
+			_target_enemies.clear()
+			for m_off: Vector3 in [Vector3(-7.0, 0.0, -6.0), Vector3(7.0, 0.0, -6.0), Vector3(-6.0, 0.0, 6.0), Vector3(6.0, 0.0, 6.0), Vector3(0.0, 0.0, -10.0)]:
+				var ag: NpcActor = spawner.spawn_npc("fbi", mall_pos + m_off, "french_agent")
+				_target_enemies.append(ag)
+				_mission_entities.append(ag)
+			_set_objective("北角购物中心爆发枪战！歼灭 5 名法国特工夺取导弹制导芯片 (0/5)", mall_pos, Color(0.72, 0.42, 1.0), false)
+			GameState.push_feed("科尔特斯上校", "法国情报特工在北角购物中心设下埋伏！杀出重围，把制导芯片带回游艇！", chosen["color"])
+
+		"phnom_penh_86":
+			var prawn_pos := Vector3(12.0, 0.2, -295.0)
+			_target_enemies.clear()
+			for p_off: Vector3 in [Vector3(-10.0, 0.0, -8.0), Vector3(10.0, 0.0, -8.0), Vector3(-8.0, 0.0, 6.0), Vector3(8.0, 0.0, 6.0), Vector3(-4.0, 0.0, 14.0), Vector3(4.0, 0.0, 14.0)]:
+				var shark: NpcActor = _spawn_gang_enemy(spawner, prawn_pos + p_off, "sharks", "prawn_shark")
+				_target_enemies.append(shark)
+				_mission_entities.append(shark)
+			if GameState.player != null and GameState.player.has_method("give_weapon"):
+				GameState.player.call("give_weapon", "m60", true)
+			_set_objective("手持重型 M60 机枪与兰斯强攻大虾岛鲨鱼帮巢穴 (0/6)", prawn_pos, Color(1.0, 0.48, 0.16), false)
+			GameState.push_feed("兰斯·万斯", "就像回到 86 年金边一样，汤米！端起 M60 把大虾岛的鲨鱼帮全扫平！", chosen["color"])
+
+		"shakedown":
+			mission_timer = 180.0
+			var mall_s := Vector3(236.0, 0.2, -312.0)
+			_target_enemies.clear()
+			for s_off: Vector3 in [Vector3(-9.0, 0.0, -4.0), Vector3(9.0, 0.0, -4.0), Vector3(-7.0, 0.0, 8.0), Vector3(7.0, 0.0, 8.0), Vector3(0.0, 0.0, 12.0)]:
+				var sec: NpcActor = _spawn_gang_enemy(spawner, mall_s + s_off, "sharks", "mall_security")
+				_target_enemies.append(sec)
+				_mission_entities.append(sec)
+			_set_objective("限时 3 分钟！前往北角购物中心摆平 5 名敌对保安确立保护费权威 (0/5)", mall_s, Color(1.0, 0.26, 0.74), false)
+			GameState.push_feed("汤米·维尔切蒂", "想在罪恶都市做生意，就得认清楚现在谁说了算！走，去北角商场立威！", chosen["color"])
+
+		"bar_brawl":
+			var cafe_pos := Vector3(266.0, 0.2, 178.0)
+			_target_enemies.clear()
+			for b_off: Vector3 in [Vector3(-4.0, 0.0, -8.0), Vector3(4.0, 0.0, -8.0), Vector3(-4.0, 0.0, 2.0), Vector3(4.0, 0.0, 2.0), Vector3(0.0, 0.0, 10.0)]:
+				var dbp: NpcActor = _spawn_gang_enemy(spawner, cafe_pos + b_off, "forelli", "dbp_guard")
+				_target_enemies.append(dbp)
+				_mission_entities.append(dbp)
+			_set_objective("杀回海滩大道露天咖啡街，歼灭 5 名抢地盘的 DBP 安保武装 (0/5)", cafe_pos, Color(1.0, 0.26, 0.74), false)
+			GameState.push_feed("汤米·维尔切蒂", "DBP 安保敢在海滩大道抢维尔切蒂家族的保护费？一个不留！", chosen["color"])
+
+		"cop_land":
+			var cop_car: VehicleActor = spawner.spawn_vehicle("vcpd_cruiser", Vector3(48.0, 0.25, -24.0), 0.0, "PARKED", Color(0.10, 0.42, 0.22), "copland_cruiser")
+			_target_vehicle = cop_car
+			_mission_entities.append(cop_car)
+			if GameState.player != null and GameState.player.has_method("set_outfit_by_index"):
+				GameState.player.call("set_outfit_by_index", 5)
+			_set_objective("换上 VCPD 警服驾驶警车潜入北角购物中心 Tarbrush 咖啡厅安放定时炸药", Vector3(236.0, 0.2, -322.0), Color(0.20, 0.62, 1.0), true)
+			GameState.push_feed("兰斯·万斯", "警服真合身，汤米警官！开警车去北角商场把炸药埋进 Tarbrush 咖啡厅！", chosen["color"])
 
 		"guardian_angels":
 			var deal_pos := Vector3(-225.0, 0.2, 20.0)
@@ -625,6 +962,76 @@ func _update_active_mission(delta: float) -> void:
 			elif stage == 3:
 				if Vector2(pl.global_position.x - 266.0, pl.global_position.z - 215.0).length() < 7.0:
 					_complete_mission(2500)
+
+		"jury_fury":
+			var alive_j: int = _count_alive_targets()
+			GameState.active_mission_objective = "震慑顽固陪审员 (%d/2)" % (2 - alive_j)
+			if alive_j == 0:
+				_complete_mission(2000)
+
+		"riot":
+			var alive_r: int = _count_alive_targets()
+			GameState.active_mission_objective = "制服罪恶港 Spand Express 护卫引发大暴动 (%d/4)" % (4 - alive_r)
+			if alive_r == 0:
+				_complete_mission(2500)
+
+		"treacherous_swine":
+			var alive_g: int = _count_alive_targets()
+			GameState.active_mission_objective = "清算叛徒冈萨雷斯与保镖 (%d/4)" % (4 - alive_g)
+			if alive_g == 0:
+				_complete_mission(3000)
+
+		"mall_shootout":
+			if stage == 1:
+				var alive_ms: int = _count_alive_targets()
+				GameState.active_mission_objective = "歼灭北角购物中心法国特工 (%d/5)" % (5 - alive_ms)
+				if alive_ms == 0:
+					stage = 2
+					var chip_p := Vector3(236.0, 0.65, -328.0)
+					_spawn_briefcase(chip_p)
+					_set_objective("拾取导弹制导芯片公文包", chip_p, Color(0.72, 0.42, 1.0), true)
+			elif stage == 2:
+				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 4.2:
+					_complete_mission(4000)
+
+		"phnom_penh_86":
+			if stage == 1:
+				var alive_pp: int = _count_alive_targets()
+				GameState.active_mission_objective = "大虾岛鲨鱼帮巢穴清剿 (%d/6)" % (6 - alive_pp)
+				if alive_pp == 0:
+					stage = 2
+					var loot_p := Vector3(12.0, 0.65, -295.0)
+					_spawn_briefcase(loot_p)
+					_set_objective("拾取迪亚兹被劫毒资箱", loot_p, Color(1.0, 0.62, 0.20), true)
+			elif stage == 2:
+				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 4.5:
+					_complete_mission(5000)
+
+		"shakedown":
+			var alive_sd: int = _count_alive_targets()
+			GameState.active_mission_objective = "北角购物中心立威：摆平敌对保安 (%d/5)" % (5 - alive_sd)
+			if alive_sd == 0:
+				_complete_mission(8000)
+
+		"bar_brawl":
+			var alive_bb: int = _count_alive_targets()
+			GameState.active_mission_objective = "海滩大道清剿 DBP 敌对保安 (%d/5)" % (5 - alive_bb)
+			if alive_bb == 0:
+				_complete_mission(9000)
+
+		"cop_land":
+			if stage == 1:
+				var tarbrush := Vector3(236.0, 0.2, -322.0)
+				if Vector2(pl.global_position.x - tarbrush.x, pl.global_position.z - tarbrush.z).length() < 8.5:
+					stage = 2
+					WeaponSystem.spawn_explosion(get_parent(), tarbrush + Vector3(0.0, 1.2, 0.0), 10.0, 120.0, pl)
+					GameState.ensure_min_wanted_stars(4, 150.0, "北角购物中心爆破案", tarbrush, true)
+					_set_objective("炸弹已引爆！顶着 4 星追捕冲回海星岛维尔切蒂庄园！", Vector3(10.0, 0.2, -32.0), Color(0.20, 0.62, 1.0), true)
+					GameState.push_feed("兰斯·万斯", "轰隆！咖啡厅上天了！快踩油门冲回海星岛庄园！", Color(0.32, 0.94, 1.0))
+			elif stage == 2:
+				if Vector2(pl.global_position.x - 10.0, pl.global_position.z - (-32.0)).length() < 11.0:
+					GameState.clear_wanted(false)
+					_complete_mission(15000)
 
 		"guardian_angels":
 			if stage == 1:
@@ -827,7 +1234,7 @@ func try_toggle_vehicle_side_job(veh: VehicleActor) -> void:
 	if _side_job_type != "":
 		stop_vehicle_side_job(true)
 		return
-	if veh.vehicle_type == "vice_taxi":
+	if veh.is_taxi_vehicle():
 		_side_job_type = "taxi"
 		_side_job_level = 1
 		_side_job_vehicle = veh
@@ -836,7 +1243,7 @@ func try_toggle_vehicle_side_job(veh: VehicleActor) -> void:
 		AudioManager.play_sfx("phone", -4.0, 1.15)
 		GameState.show_banner("TAXI DRIVER · 出租车拉客", "按 [B] 可随时收工 · 连续接送乘客奖金翻倍！", Color(1.0, 0.84, 0.16))
 		_start_next_taxi_fare()
-	elif veh.vehicle_type in ["vcpd_cruiser", "buzzard_heli", "vcpd_heli"]:
+	elif veh.is_police or veh.is_tank() or veh.vehicle_type in ["hunter", "police_maverick"]:
 		_side_job_type = "vigilante"
 		_side_job_level = 1
 		_side_job_vehicle = veh
@@ -845,6 +1252,33 @@ func try_toggle_vehicle_side_job(veh: VehicleActor) -> void:
 		AudioManager.play_sfx("phone", -4.0, 1.25)
 		GameState.show_banner("VIGILANTE · 义警追缉", "锁定在逃罪犯并截停击毙 · 连胜等级悬赏递增！", Color(0.28, 0.72, 1.0))
 		_start_next_vigilante_wave()
+	elif veh.is_ambulance():
+		_side_job_type = "paramedic"
+		_side_job_level = 1
+		_side_job_vehicle = veh
+		GameState.active_mission_id = "side_paramedic"
+		GameState.active_mission_title = "急救医生 (Paramedic)"
+		AudioManager.play_sfx("phone", -4.0, 1.20)
+		GameState.show_banner("PARAMEDIC · 急救医生", "接送伤员返回就近医院 · 完成第 12 级永久解锁无限冲刺体力！", Color(1.0, 0.36, 0.48))
+		_start_next_paramedic_call()
+	elif veh.is_firetruck():
+		_side_job_type = "firefighter"
+		_side_job_level = 1
+		_side_job_vehicle = veh
+		GameState.active_mission_id = "side_firefighter"
+		GameState.active_mission_title = "消防员 (Firefighter)"
+		AudioManager.play_sfx("phone", -4.0, 1.10)
+		GameState.show_banner("FIREFIGHTER · 消防灭火", "火速驰援起火事故现场 · 按住鼠标左键喷射高压水炮灭火！", Color(1.0, 0.48, 0.18))
+		_start_next_firefighter_call()
+	elif veh.is_pizza_scooter():
+		_side_job_type = "pizza"
+		_side_job_level = 1
+		_side_job_vehicle = veh
+		GameState.active_mission_id = "side_pizza"
+		GameState.active_mission_title = "披萨速递 (Pizza Boy)"
+		AudioManager.play_sfx("phone", -4.0, 1.28)
+		GameState.show_banner("PIZZA BOY · 热披萨速递", "将热腾腾的 Well Stacked 披萨送达顾客手中！", Color(1.0, 0.74, 0.22))
+		_start_next_pizza_delivery()
 
 
 func stop_vehicle_side_job(notify: bool = true) -> void:
@@ -984,6 +1418,8 @@ func _update_vehicle_side_job(delta: float) -> void:
 				GameState.add_cash(fare, "考夫曼出租车第 %d 单车费" % _side_job_level)
 				AudioManager.play_sfx("cash", -3.5, 1.1)
 				GameState.show_banner("FARE DELIVERED!", "第 %d 单送达【%s】· 车费与小费 +$%d" % [_side_job_level, _side_job_target_name, fare], Color(1.0, 0.84, 0.18))
+				if not GameState.side_jobs_completed.has("taxi"):
+					GameState.side_jobs_completed.append("taxi")
 				_side_job_level += 1
 				_start_next_taxi_fare()
 	elif _side_job_type == "vigilante":
@@ -1005,7 +1441,122 @@ func _update_vehicle_side_job(delta: float) -> void:
 			GameState.add_cash(bounty, "VCPD 义警第 %d 级悬赏" % _side_job_level)
 			AudioManager.play_sfx("mission_pass", -3.5, 1.08)
 			GameState.show_banner("CRIMINALS ELIMINATED!", "VCPD 义警第 %d 级完成 · 悬赏 +$%d" % [_side_job_level, bounty], Color(0.28, 0.78, 1.0))
+			if not GameState.side_jobs_completed.has("vigilante"):
+				GameState.side_jobs_completed.append("vigilante")
 			_side_job_level += 1
 			_start_next_vigilante_wave()
+	elif _side_job_type == "paramedic":
+		var dist_pm: float = Vector2(pl.global_position.x - _side_job_target_pos.x, pl.global_position.z - _side_job_target_pos.z).length()
+		var slow_pm: bool = absf(_side_job_vehicle.current_speed) < 6.5
+		if _side_job_stage == 1:
+			if dist_pm < 9.0 and not slow_pm:
+				_side_job_brake_hint = "减速停稳在伤员身旁，抬上救护车担架！"
+			if dist_pm < 8.5 and slow_pm and pl.current_vehicle == _side_job_vehicle:
+				AudioManager.play_sfx("pickup", -4.0, 1.12)
+				_side_job_stage = 2
+				var hosp_pos: Vector3 = Vector3(254.0, 0.2, 210.0) if pl.global_position.x > 40.0 else Vector3(-254.0, 0.2, -210.0)
+				_side_job_target_pos = hosp_pos
+				_side_job_target_name = "海景医院急诊室" if pl.global_position.x > 40.0 else "市中心医院急诊室"
+				_side_job_timer = clampf(52.0 + pl.global_position.distance_to(hosp_pos) * 0.14, 58.0, 125.0)
+				_set_objective("伤员已上车！全速送往【%s】" % _side_job_target_name, _side_job_target_pos, Color(0.26, 0.98, 0.62), true)
+		elif _side_job_stage == 2:
+			if dist_pm < 10.0 and not slow_pm:
+				_side_job_brake_hint = "抵达急诊室门口！请减速停稳交付伤员！"
+			if dist_pm < 9.5 and slow_pm and pl.current_vehicle == _side_job_vehicle:
+				var med_pay: int = 180 * _side_job_level
+				GameState.add_cash(med_pay, "急救医生第 %d 级奖金" % _side_job_level)
+				AudioManager.play_sfx("mission_pass", -3.5, 1.10)
+				if _side_job_level >= 12 and not pl.infinite_sprint:
+					pl.infinite_sprint = true
+					GameState.show_banner("PARAMEDIC COMPLETE!", "急救第 12 级圆满达成 · 永久解锁【无限冲刺体力】！", Color(0.32, 1.0, 0.72))
+				else:
+					GameState.show_banner("PATIENT SAVED!", "伤员安全送达【%s】· 奖金 +$%d" % [_side_job_target_name, med_pay], Color(1.0, 0.36, 0.48))
+				if not GameState.side_jobs_completed.has("paramedic"):
+					GameState.side_jobs_completed.append("paramedic")
+				_side_job_level += 1
+				_start_next_paramedic_call()
+	elif _side_job_type == "firefighter":
+		if _side_job_criminal_car == null or not is_instance_valid(_side_job_criminal_car):
+			_start_next_firefighter_call()
+		else:
+			var dist_f: float = pl.global_position.distance_to(_side_job_criminal_car.global_position)
+			if dist_f < 22.0 and _side_job_criminal_car.is_on_fire:
+				_side_job_brake_hint = "按住鼠标左键喷射高压水炮，扑灭事故车辆大火！"
+			GameState.set_gps_target(_side_job_criminal_car.global_position, "着火事故车辆 (第%d级)" % _side_job_level, Color(1.0, 0.46, 0.16))
+			if not _side_job_criminal_car.is_on_fire:
+				var fire_pay: int = 220 * _side_job_level
+				GameState.add_cash(fire_pay, "消防灭火第 %d 级奖金" % _side_job_level)
+				AudioManager.play_sfx("mission_pass", -3.5, 1.12)
+				GameState.show_banner("FIRE EXTINGUISHED!", "第 %d 级火情成功扑灭 · 消防津贴 +$%d" % [_side_job_level, fire_pay], Color(1.0, 0.56, 0.20))
+				if not GameState.side_jobs_completed.has("firefighter"):
+					GameState.side_jobs_completed.append("firefighter")
+				_side_job_level += 1
+				_start_next_firefighter_call()
+	elif _side_job_type == "pizza":
+		var dist_pz: float = Vector2(pl.global_position.x - _side_job_target_pos.x, pl.global_position.z - _side_job_target_pos.z).length()
+		if dist_pz < 10.0:
+			var pz_pay: int = 120 + _side_job_level * 45
+			GameState.add_cash(pz_pay, "Well Stacked 披萨外卖第 %d 单" % _side_job_level)
+			AudioManager.play_sfx("cash", -4.0, 1.18)
+			GameState.show_banner("PIZZA DELIVERED!", "第 %d 单热披萨送达【%s】· 收入 +$%d" % [_side_job_level, _side_job_target_name, pz_pay], Color(1.0, 0.78, 0.24))
+			if not GameState.side_jobs_completed.has("pizza"):
+				GameState.side_jobs_completed.append("pizza")
+			_side_job_level += 1
+			_start_next_pizza_delivery()
 	_target_vehicle = null
 	_briefcase_node = null
+
+
+func _start_next_paramedic_call() -> void:
+	var pl_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3.ZERO
+	var cands: Array[Dictionary] = []
+	for d: Dictionary in TAXI_DESTINATIONS:
+		if (d["pos"] as Vector3).distance_to(pl_pos) > 70.0:
+			cands.append(d)
+	var pick: Dictionary = cands[randi() % cands.size()] if not cands.is_empty() else TAXI_DESTINATIONS[0]
+	_side_job_stage = 1
+	_side_job_target_pos = pick["pos"]
+	_side_job_target_name = String(pick["name"])
+	_side_job_timer = clampf(55.0 + pl_pos.distance_to(_side_job_target_pos) * 0.15, 62.0, 130.0)
+	GameState.active_mission_timer = _side_job_timer
+	_set_objective("急救第 %d 级：前往【%s】接载伤员（停稳入圈）" % [_side_job_level, _side_job_target_name], _side_job_target_pos, Color(1.0, 0.36, 0.48), true)
+
+
+func _start_next_firefighter_call() -> void:
+	if _side_job_criminal_car != null and is_instance_valid(_side_job_criminal_car):
+		_side_job_criminal_car.queue_free()
+		_side_job_criminal_car = null
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	if spawner == null:
+		stop_vehicle_side_job(false)
+		return
+	var pl_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(-254, 0, -220)
+	var pick: Dictionary = TAXI_DESTINATIONS[randi() % TAXI_DESTINATIONS.size()]
+	var fire_pos: Vector3 = pick["pos"]
+	var burn_car: VehicleActor = spawner.spawn_vehicle("admiral", fire_pos + Vector3(0.0, 0.22, 0.0), randf() * TAU, "PARKED", Color(0.88, 0.34, 0.22), "firefighter_target")
+	if burn_car != null:
+		burn_car.hp = burn_car.max_hp * 0.14
+		burn_car.is_on_fire = true
+		burn_car.fire_countdown = 90.0
+		_side_job_criminal_car = burn_car
+	_side_job_target_pos = fire_pos
+	_side_job_target_name = String(pick["name"])
+	_side_job_timer = clampf(68.0 + pl_pos.distance_to(fire_pos) * 0.15, 75.0, 145.0)
+	GameState.active_mission_timer = _side_job_timer
+	_set_objective("消防第 %d 级：驰援【%s】用水炮扑灭着火车辆！" % [_side_job_level, _side_job_target_name], fire_pos, Color(1.0, 0.48, 0.16), true)
+
+
+func _start_next_pizza_delivery() -> void:
+	var pl_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(260, 0, -162)
+	var cands: Array[Dictionary] = []
+	for d: Dictionary in TAXI_DESTINATIONS:
+		var dist_d: float = (d["pos"] as Vector3).distance_to(pl_pos)
+		if dist_d > 55.0 and dist_d < 360.0:
+			cands.append(d)
+	var pick: Dictionary = cands[randi() % cands.size()] if not cands.is_empty() else TAXI_DESTINATIONS[0]
+	_side_job_stage = 1
+	_side_job_target_pos = pick["pos"]
+	_side_job_target_name = String(pick["name"])
+	_side_job_timer = clampf(48.0 + pl_pos.distance_to(_side_job_target_pos) * 0.14, 52.0, 115.0)
+	GameState.active_mission_timer = _side_job_timer
+	_set_objective("披萨第 %d 单：将热披萨送往【%s】顾客手中！" % [_side_job_level, _side_job_target_name], _side_job_target_pos, Color(1.0, 0.74, 0.22), true)

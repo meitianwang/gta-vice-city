@@ -1,6 +1,6 @@
 extends CharacterBody3D
 class_name WildlifeActor
-## GTA 6 莱昂尼达野生动物生态演员：大沼泽地短吻鳄 (Alligator)、粉红火烈鸟群 (Flamingo) 与海湾跃水海豚 (Dolphin)
+## 1986 罪恶海湾热带海洋与海滨野生生态演员：粉红火烈鸟群 (Flamingo) 与大西洋跃水海豚 (Dolphin)
 
 var species: String = "alligator" # "alligator" | "flamingo" | "dolphin"
 var hp: float = 95.0

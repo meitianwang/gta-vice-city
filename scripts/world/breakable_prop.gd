@@ -1,60 +1,148 @@
 extends StaticBody3D
 class_name BreakableProp
-## 可撞飞街头设施（路灯、沙滩遮阳伞等）：低速/步行时实体阻挡绝不穿模，高速驾车撞击时迸发火花并向前侧方翻滚飞出
+## 1986 罪恶都市可破坏街头道具（路灯、消防栓高压喷泉、停车计时器爆金币、爆炸油桶、沙滩伞、邮箱与垃圾桶）
 
+var prop_kind: String = "generic"
 var is_broken: bool = false
 var _vel: Vector3 = Vector3.ZERO
 var _rot_axis: Vector3 = Vector3.RIGHT
 var _rot_speed: float = 0.0
 var _life: float = 0.0
+var _hp: float = 25.0
 
 
 func _ready() -> void:
 	add_to_group("breakable_props")
+	add_to_group("damageable")
+	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
+	_hp = float(prof.get("hp", 25.0))
 	set_physics_process(false)
+
+
+func configure_prop(kind: String) -> void:
+	prop_kind = kind
+	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
+	_hp = float(prof.get("hp", 25.0))
 
 
 func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 	if is_broken:
 		return
 	is_broken = true
+	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
+	var effect_type: String = String(prof.get("effect", "none"))
+	var base_pos: Vector3 = global_position
+
 	collision_layer = 0
 	collision_mask = 0
 	for c_node: Node in get_children():
 		if c_node is Light3D:
 			(c_node as Light3D).visible = false
 
+	var world_p: Node = get_parent()
+
+	# 1. 爆炸油桶：遭受撞击或射击瞬间引爆并留下一片持续火焰！
+	if effect_type == "explode":
+		if world_p != null:
+			WeaponSystem.spawn_explosion(world_p, base_pos + Vector3(0.0, 0.65, 0.0), 8.5, 115.0, GameState.player)
+			WeaponSystem.spawn_fire_patch(world_p, base_pos, 9.0, 2.8, GameState.player)
+		queue_free()
+		return
+
+	# 2. 消防栓：撞飞后原地喷出 12 秒高压白色水柱喷泉！
+	if effect_type == "hydrant_geyser" and world_p != null:
+		_spawn_hydrant_geyser(world_p, base_pos)
+
+	# 3. 停车计时器：撞毁爆出零散美钞与硬币！
+	if effect_type == "drop_coins" and GameState.spawner != null and GameState.spawner.has_method("spawn_loot_drop"):
+		for c_i: int in range(3):
+			var off := Vector3(randf_range(-1.4, 1.4), 0.45, randf_range(-1.4, 1.4))
+			GameState.spawner.call("spawn_loot_drop", base_pos + off, randi_range(15, 35), false)
+		AudioManager.play_sfx("cash", -6.0, randf_range(1.1, 1.3))
+
 	var horiz := Vector3(impact_vel.x, 0.0, impact_vel.z)
 	var impact_spd: float = horiz.length()
 	if impact_spd < 1.0:
-		horiz = (global_position - hit_pos)
+		horiz = (base_pos - hit_pos)
 		horiz.y = 0.0
 		impact_spd = 8.0
 	var push_dir: Vector3 = horiz.normalized() if horiz.length() > 0.01 else Vector3.FORWARD
 
-	# 根据撞击偏心方向附加侧向抛射分量，速度高于车速确保绝不被车体追上穿模
 	var lateral_axis := Vector3(-push_dir.z, 0.0, push_dir.x)
-	var offset_side: float = (global_position - hit_pos).dot(lateral_axis)
+	var offset_side: float = (base_pos - hit_pos).dot(lateral_axis)
 	var side_sign: float = 1.0 if offset_side >= 0.0 else -1.0
 
+	var mass_scale: float = clampf(140.0 / maxf(float(prof.get("mass", 140.0)), 18.0), 0.55, 1.65)
 	global_position.y += 0.28
-	_vel = push_dir * maxf(impact_spd * 1.32, 12.0) + lateral_axis * (side_sign * 5.2) + Vector3(0.0, 5.4, 0.0)
+	_vel = push_dir * maxf(impact_spd * 1.25 * mass_scale, 11.0) + lateral_axis * (side_sign * 4.8 * mass_scale) + Vector3(0.0, 4.8 * mass_scale, 0.0)
 	_rot_axis = (Vector3(push_dir.z, 0.0, -push_dir.x) + lateral_axis * 0.35 * side_sign).normalized()
 	if _rot_axis.length() < 0.1:
 		_rot_axis = Vector3.RIGHT
-	_rot_speed = 8.8
+	_rot_speed = 7.8 * mass_scale
 	_life = 4.2
 
-	AudioManager.play_sfx("melee", -4.0, randf_range(0.75, 0.95))
-	var world_p: Node = get_parent()
+	AudioManager.play_sfx("melee", -4.0, randf_range(0.75, 0.98))
 	if world_p != null:
-		WeaponSystem.spawn_impact_sparks(world_p, hit_pos + Vector3(0.0, 0.6, 0.0), Color(1.0, 0.82, 0.32))
+		var spark_col: Color = Color(0.55, 0.88, 1.0) if effect_type in ["sparks", "hydrant_geyser"] else Color(1.0, 0.82, 0.32)
+		WeaponSystem.spawn_impact_sparks(world_p, hit_pos + Vector3(0.0, 0.6, 0.0), spark_col)
 
 	set_physics_process(true)
 
 
+func _spawn_hydrant_geyser(world_p: Node, pos: Vector3) -> void:
+	var geyser := Node3D.new()
+	geyser.position = Vector3(pos.x, maxf(0.05, pos.y), pos.z)
+	world_p.add_child(geyser)
+
+	var stream := CPUParticles3D.new()
+	stream.amount = 72
+	stream.lifetime = 0.85
+	stream.emitting = true
+	stream.direction = Vector3(0.0, 1.0, 0.0)
+	stream.spread = 8.5
+	stream.gravity = Vector3(0.0, -16.5, 0.0)
+	stream.initial_velocity_min = 10.5
+	stream.initial_velocity_max = 14.2
+	stream.scale_amount_min = 0.65
+	stream.scale_amount_max = 1.45
+	var w_mat := StandardMaterial3D.new()
+	w_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	w_mat.albedo_color = Color(0.78, 0.94, 1.0, 0.68)
+	var sp := SphereMesh.new()
+	sp.radius = 0.14
+	sp.height = 0.28
+	sp.radial_segments = 6
+	sp.rings = 3
+	sp.material = w_mat
+	stream.mesh = sp
+	geyser.add_child(stream)
+
+	var col_mi := MeshInstance3D.new()
+	var cyl := CylinderMesh.new()
+	cyl.top_radius = 0.16
+	cyl.bottom_radius = 0.07
+	cyl.height = 4.6
+	col_mi.mesh = cyl
+	col_mi.position = Vector3(0.0, 2.3, 0.0)
+	var col_mat := StandardMaterial3D.new()
+	col_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	col_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	col_mat.albedo_color = Color(0.84, 0.96, 1.0, 0.44)
+	col_mi.material_override = col_mat
+	geyser.add_child(col_mi)
+
+	var tw: Tween = geyser.create_tween()
+	tw.tween_interval(11.5)
+	tw.tween_property(col_mat, "albedo_color:a", 0.0, 0.8)
+	tw.tween_callback(geyser.queue_free)
+
+
 func apply_damage(amount: float, hit_pos: Vector3, _attacker: Node = null) -> void:
-	if amount >= 18.0 and not is_broken:
+	if is_broken:
+		return
+	_hp -= amount
+	if _hp <= 0.0 or amount >= 22.0:
 		var away: Vector3 = (global_position - hit_pos)
 		away.y = 0.0
 		knock_down(hit_pos, away.normalized() * 10.0)

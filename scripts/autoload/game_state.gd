@@ -19,17 +19,53 @@ signal social_post_pushed(post: Dictionary)
 signal property_state_changed()
 signal hidden_package_collected(collected_count: int, total_count: int)
 signal screen_fade_requested(duration: float, tint: Color)
+signal help_message_pushed(bbcode_text: String, duration: float)
+signal vehicle_title_pushed(vehicle_name: String)
 
-const WORLD_HALF_SIZE: float = 560.0
-const OCEAN_SHORE_X: float = 330.0
-const OCEAN_WATER_X: float = 406.0
+const WORLD_HALF_SIZE: float = 2000.0
+const OCEAN_SHORE_X: float = 520.0
+const OCEAN_WATER_X: float = 680.0
 const WATER_SURFACE_Y: float = -0.35
 const TRAFFIC_CYCLE_SEC: float = 26.0
 const HIDDEN_PACKAGES_TOTAL: int = 20
 
 const SWAMP_ISLANDS: Array[Dictionary] = []
 
+var use_real_vc_world: bool = false
 var traffic_clock: float = 0.0
+var _grp_veh_frame: int = -1
+var _grp_veh_cache: Array[Node] = []
+var _grp_npc_frame: int = -1
+var _grp_npc_cache: Array[Node] = []
+var _grp_enemy_frame: int = -1
+var _grp_enemy_cache: Array[Node] = []
+
+
+func get_cached_vehicles() -> Array:
+	var f: int = (Engine.get_process_frames() << 4) ^ (Engine.get_physics_frames() & 15)
+	if f != _grp_veh_frame:
+		_grp_veh_frame = f
+		var t: SceneTree = get_tree()
+		_grp_veh_cache = t.get_nodes_in_group("vehicles") if t != null else []
+	return _grp_veh_cache
+
+
+func get_cached_npcs() -> Array:
+	var f: int = (Engine.get_process_frames() << 4) ^ (Engine.get_physics_frames() & 15)
+	if f != _grp_npc_frame:
+		_grp_npc_frame = f
+		var t: SceneTree = get_tree()
+		_grp_npc_cache = t.get_nodes_in_group("npcs") if t != null else []
+	return _grp_npc_cache
+
+
+func get_cached_enemies() -> Array:
+	var f: int = (Engine.get_process_frames() << 4) ^ (Engine.get_physics_frames() & 15)
+	if f != _grp_enemy_frame:
+		_grp_enemy_frame = f
+		var t: SceneTree = get_tree()
+		_grp_enemy_cache = t.get_nodes_in_group("enemies") if t != null else []
+	return _grp_enemy_cache
 
 
 func is_swamp_xz(_x: float, _z: float) -> bool:
@@ -37,6 +73,22 @@ func is_swamp_xz(_x: float, _z: float) -> bool:
 
 
 func is_water_xz(x: float, z: float) -> bool:
+	if use_real_vc_world:
+		# 真实 1:1 罪恶都市双主岛 + 中湾三岛陆域判定（Godot Z = -VC_Y）
+		# 东岛（海滩区 / 华盛顿海滩 / 罪恶角）
+		if x >= -160.0 and x <= 680.0 and z >= -1380.0 and z <= 1780.0:
+			if x >= 110.0 or z >= 920.0:
+				return false
+		# 西岸主大陆（市中心 / 小海地 / 小哈瓦那 / 罪恶港 / 埃斯科巴国际机场）
+		if x >= -1880.0 and x <= -580.0 and z >= -1680.0 and z <= 1760.0:
+			return false
+		# 海星岛 (Starfish Island) + 东西跨海大桥
+		if x >= -760.0 and x <= -110.0 and z >= 250.0 and z <= 810.0:
+			return false
+		# 绿叶高尔夫俱乐部 (Leaf Links) 与虾岛 (Prawn Island)
+		if x >= -220.0 and x <= 165.0 and z >= -1240.0 and z <= 240.0:
+			return false
+		return true
 	# 1. 三座跨海大桥（北桥经虾岛 Z=-260、中桥经海星岛 Z=0、南桥连海滩与罪恶港 Z=+260）与东海岸观景木栈桥
 	if absf(z + 260.0) <= 12.6 and x >= -125.0 and x <= 155.0:
 		return false
@@ -70,8 +122,8 @@ func is_water_xz(x: float, z: float) -> bool:
 		return false
 	return true
 
-## 1986 罪恶都市经典现金系统（纯现金，$00001000 绿字计数）
-var cash: int = 1000
+## 1986 罪恶都市经典现金系统（开局身无分文 $00000000，纯绿字 8 位计数）
+var cash: int = 0
 var bank_balance: int = 0
 var respect: int = 100
 var total_kills: int = 0
@@ -91,7 +143,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 0,
 		"pending_income": 0,
 		"owned": true,
-		"pos": Vector3(262.0, 0.0, 215.0),
+		"pos": Vector3(226.0, 4.5, 1275.0),
 		"desc": "汤米刚抵达罪恶都市的起点安全屋，内设存盘点与经典衣柜。"
 	},
 	{
@@ -102,7 +154,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 1500,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(236.0, 0.0, 355.0),
+		"pos": Vector3(95.0, 4.5, 1466.0),
 		"desc": "海滩区霓虹夜店，收购后持续产生现金收益。"
 	},
 	{
@@ -113,7 +165,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 1800,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(-168.0, 0.0, 355.0),
+		"pos": Vector3(-638.0, 4.5, 1482.0),
 		"desc": "罪恶港快艇码头与走私航运中心，停泊 Squalo / Jetmax 竞速艇。"
 	},
 	{
@@ -124,7 +176,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 2000,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(-348.0, 0.0, -56.0),
+		"pos": Vector3(-1008.0, 5.2, -198.0),
 		"desc": "小海地老牌出租车公司，院内常驻经典黄黑涂装考夫曼出租车。"
 	},
 	{
@@ -135,7 +187,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 2600,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(12.0, 0.0, -304.0),
+		"pos": Vector3(-48.9, 4.8, -950.7),
 		"desc": "虾岛传奇电影制片基地，拥有大型摄影棚与高额票房分成。"
 	},
 	{
@@ -146,7 +198,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 3200,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(-284.0, 0.0, 178.0),
+		"pos": Vector3(-1012.0, 5.2, 862.0),
 		"desc": "小哈瓦那双层豪车展厅，自带专属喷漆车库与名车收集榜单。"
 	},
 	{
@@ -157,7 +209,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 3800,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(-436.0, 0.0, -56.0),
+		"pos": Vector3(-1089.9, 5.2, 229.7),
 		"desc": "伪钞印制核心基地，触发罪恶都市终局主线的关键产业。"
 	},
 	{
@@ -168,7 +220,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 4500,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(192.0, 0.0, -195.0),
+		"pos": Vector3(492.0, 5.0, 82.0),
 		"desc": "罪恶角最负盛名的 80 年代霓虹夜总会，策划银行大劫案的据点。"
 	},
 	{
@@ -179,7 +231,7 @@ var properties: Array[Dictionary] = [
 		"daily_income": 5000,
 		"pending_income": 0,
 		"owned": false,
-		"pos": Vector3(10.0, 0.0, -39.0),
+		"pos": Vector3(-378.0, 10.4, 540.0),
 		"desc": "海星岛顶级意大利式宫殿豪宅（原迪亚兹庄园），带楼顶直升机坪与私人码头。"
 	}
 ]
@@ -249,13 +301,39 @@ var _police_bump_count: int = 0
 var _police_bump_timer: float = 0.0
 var _last_witness_spawn_ms: int = -5000
 
-## 时间与动态天气系统
-var time_of_day: float = 17.15
-var day_cycle_speed: float = 0.035
+## 时间与动态天气系统（24 小时时钟：1 秒现实时间对应 1 游戏分钟，新局默认 22:00）
+const DEFAULT_MS_PER_GAME_MINUTE: float = 1000.0
+const FAST_CLOCK_MS_PER_GAME_MINUTE: float = 33.333
+
+var ms_per_game_minute: float = DEFAULT_MS_PER_GAME_MINUTE
+var fast_clock_cheat: bool = false
+var clock_locked: bool = false
+var clock_days_passed: int = 0
+var clock_hours: int = 22
+var clock_minutes: int = 0
+var clock_seconds: int = 0
+var _clock_ms_accum: float = 0.0
+var _syncing_clock: bool = false
+
+var time_of_day: float = 22.0:
+	set(value):
+		var wrapped: float = fposmod(value, 24.0)
+		time_of_day = wrapped
+		if not _syncing_clock:
+			var total_sec: int = int(floorf(wrapped * 3600.0 + 0.001)) % 86400
+			clock_hours = (total_sec / 3600) % 24
+			clock_minutes = (total_sec / 60) % 60
+			clock_seconds = total_sec % 60
+			_clock_ms_accum = (float(clock_seconds) / 60.0) * maxf(ms_per_game_minute, 1.0)
+
+var day_cycle_speed: float = 1.0 / 60.0
 var night_factor: float = 0.0
-var weather_mode: String = "CLEAR"
+var weather_mode: String = "SUNNY" # SUNNY, EXTRASUNNY, CLOUDY, RAINY, FOGGY, HURRICANE
 var rain_intensity: float = 0.0
 var road_wetness: float = 0.0
+var adrenaline_timer: float = 0.0
+var flying_cars_cheat: bool = false
+var grip_cheat: bool = false
 ## 性能与温控画质档位："COOL"(默认低温流畅60FPS) | "ECO"(极致省电45FPS) | "CINEMA"(电影全特效60FPS)
 var graphics_preset: String = "COOL"
 
@@ -309,12 +387,36 @@ const RADIO_STATIONS: Array[Dictionary] = [
 		"color": Color(0.76, 0.44, 1.0)
 	},
 	{
+		"id": "wildstyle",
+		"freq": "91.4 FM",
+		"name": "WILDSTYLE · 80s 复古嘻哈电音",
+		"genre": "Old-School Hip-Hop & Electro · Mr. Magic",
+		"track": "Rockit / Planet Rock Vibe",
+		"color": Color(0.98, 0.52, 0.16)
+	},
+	{
 		"id": "radio_espantoso",
 		"freq": "94.6 FM",
 		"name": "RADIO ESPANTOSO · 拉丁热浪",
 		"genre": "Latin Jazz & Salsa · Pepe",
 		"track": "La Vida Es Una Lenteja Vibe",
 		"color": Color(0.18, 0.96, 0.68)
+	},
+	{
+		"id": "k_chat",
+		"freq": "101.2 FM",
+		"name": "K-CHAT · 罪恶都市名人访谈",
+		"genre": "Celebrity Talk Radio · Amy Sheckenhausen",
+		"track": "Vice City Star Interviews",
+		"color": Color(1.0, 0.62, 0.86)
+	},
+	{
+		"id": "vcpr",
+		"freq": "99.5 FM",
+		"name": "VCPR · 罪恶都市公共广播",
+		"genre": "Pressing Issues · Maurice Chavez",
+		"track": "Public Debate Live Broadcast",
+		"color": Color(0.62, 0.84, 1.0)
 	},
 	{
 		"id": "off",
@@ -465,6 +567,8 @@ func _refresh_time_scale() -> void:
 		target = minf(target, 0.28)
 	if impact_jolt_timer > 0.0:
 		target = minf(target, 0.42)
+	if adrenaline_timer > 0.0:
+		target = minf(target, 0.62)
 	if absf(Engine.time_scale - target) > 0.005:
 		Engine.time_scale = target
 
@@ -624,12 +728,29 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		for code: String in [
 			"ASPIRINE", "PRECIOUSPROTECTION", "THUGSTOOLS", "PROFESSIONALTOOLS",
 			"NUTTERTOOLS", "LEAVEMEALONE", "YOUWONTTAKEMEALIVE", "BIGBANG",
-			"GETTHEREFAST", "PANZER", "ALOVELYDAY", "CATSANDDOGS", "SEAWAYS", "HESOYAM"
+			"GETTHEREFAST", "GETTHEREAMAZINGLYFAST", "GETTHEREVERYFASTINDEED",
+			"GETTHEREQUICKLY", "TRAVELINSTYLE", "ROCKANDROLLCAR", "BETTERTHANWALKING",
+			"RUBBISHCAR", "THELASTRIDE", "PANZER", "ALOVELYDAY", "APLEASANTDAY",
+			"ABITDRIEG", "CATSANDDOGS", "CANTSEEATHING", "ONSPEED", "BOOOOOORING",
+			"LIFEISPASSINGMEBY", "STILLLIKEDRESSINGUP", "COMEFLYWITHME",
+			"GRIPISEVERYTHING", "SEAWAYS", "HESOYAM"
 		]:
 			if _cheat_buffer.ends_with(code):
 				_cheat_buffer = ""
 				trigger_cheat_code(code)
 				break
+
+
+func _spawn_cheat_vehicle(v_type: String, label: String, col: Color = Color(0, 0, 0, 0)) -> void:
+	var pl: CharacterBody3D = player
+	if pl != null and is_instance_valid(pl) and spawner != null and spawner.has_method("spawn_vehicle"):
+		var fwd: Vector3 = -pl.global_transform.basis.z
+		if pl.has_method("get_camera_yaw"):
+			var yw: float = float(pl.call("get_camera_yaw"))
+			fwd = Vector3(-sin(yw), 0.0, -cos(yw))
+		var spawn_p: Vector3 = pl.global_position + fwd * 8.2 + Vector3(0.0, 0.45, 0.0)
+		spawner.call("spawn_vehicle", v_type, spawn_p, atan2(fwd.x, fwd.z), "PARKED", col)
+	show_banner("CHEAT ACTIVATED", label, Color(1.0, 0.46, 0.84))
 
 
 func trigger_cheat_code(code_raw: String) -> void:
@@ -648,10 +769,13 @@ func trigger_cheat_code(code_raw: String) -> void:
 				pl.set("armor", 100.0)
 			show_banner("CHEAT ACTIVATED", "PRECIOUSPROTECTION · 防弹衣已拉满 (100)", Color(0.32, 0.88, 1.0))
 		"THUGSTOOLS", "PROFESSIONALTOOLS", "NUTTERTOOLS":
-			if pl != null and is_instance_valid(pl) and pl.has_method("refill_all_ammo"):
-				pl.call("refill_all_ammo")
+			if pl != null and is_instance_valid(pl):
+				if pl.has_method("grant_weapon_pack"):
+					pl.call("grant_weapon_pack", WeaponCatalog.CHEAT_PACKS.get(code, []))
+				elif pl.has_method("refill_all_ammo"):
+					pl.call("refill_all_ammo")
 				pl.set("armor", 100.0)
-			show_banner("CHEAT ACTIVATED", "%s · 罪恶都市全套武器与弹药已装满！" % code, Color(1.0, 0.80, 0.24))
+			show_banner("CHEAT ACTIVATED", "%s · 罪恶都市经典武器套装已配备！" % code, Color(1.0, 0.80, 0.24))
 		"LEAVEMEALONE":
 			clear_wanted(false)
 			show_banner("CHEAT ACTIVATED", "LEAVEMEALONE · 通缉星级已清零", Color(0.35, 1.0, 0.72))
@@ -669,35 +793,51 @@ func trigger_cheat_code(code_raw: String) -> void:
 						if vh.global_position.distance_to(p_pos) < 55.0:
 							vh.apply_damage(999.0, vh.global_position, pl)
 			show_banner("CHEAT ACTIVATED", "BIGBANG · 周围车辆瞬间引爆！", Color(1.0, 0.42, 0.16))
-		"GETTHEREFAST", "GETTHEREAMAZINGLYFAST", "ROCKANDROLLCAR":
-			if pl != null and is_instance_valid(pl) and spawner != null and spawner.has_method("spawn_vehicle"):
-				var fwd: Vector3 = -pl.global_transform.basis.z
-				if pl.has_method("get_camera_yaw"):
-					var yw: float = float(pl.call("get_camera_yaw"))
-					fwd = Vector3(-sin(yw), 0.0, -cos(yw))
-				var spawn_p: Vector3 = pl.global_position + fwd * 7.5 + Vector3(0.0, 0.35, 0.0)
-				var v_type: String = "sabre_muscle" if code == "GETTHEREFAST" else "vipera_gt"
-				var v_col: Color = Color(0.95, 0.14, 0.20) if code == "GETTHEREFAST" else Color(0.96, 0.96, 0.98)
-				spawner.call("spawn_vehicle", v_type, spawn_p, atan2(fwd.x, fwd.z), "PARKED", v_col)
-			show_banner("CHEAT ACTIVATED", "%s · 1986 经典超跑已空投在汤米面前！" % code, Color(1.0, 0.46, 0.84))
+		"GETTHEREFAST":
+			_spawn_cheat_vehicle("sabre_turbo", "GETTHEREFAST · Sabre Turbo 涡轮军刀已空投！")
+		"GETTHEREAMAZINGLYFAST", "GETTHEREVERYFASTINDEED":
+			_spawn_cheat_vehicle("hotring", "%s · Hotring Racer 赛道赛车已空投！" % code)
+		"GETTHEREQUICKLY", "TRAVELINSTYLE":
+			_spawn_cheat_vehicle("bloodring", "%s · Bloodring Banger 竞技车已空投！" % code)
+		"ROCKANDROLLCAR":
+			_spawn_cheat_vehicle("love_fist", "ROCKANDROLLCAR · Love Fist 摇滚礼宾车已空投！")
+		"BETTERTHANWALKING":
+			_spawn_cheat_vehicle("caddy", "BETTERTHANWALKING · 绿叶高尔夫球车已空投！")
+		"RUBBISHCAR":
+			_spawn_cheat_vehicle("trashmaster", "RUBBISHCAR · Trashmaster 重型垃圾车已空投！")
+		"THELASTRIDE":
+			_spawn_cheat_vehicle("voodoo", "THELASTRIDE · 复古低趴座驾已空投！")
 		"PANZER":
-			if pl != null and is_instance_valid(pl) and spawner != null and spawner.has_method("spawn_vehicle"):
-				var fwd_t: Vector3 = -pl.global_transform.basis.z
-				if pl.has_method("get_camera_yaw"):
-					var yw_t: float = float(pl.call("get_camera_yaw"))
-					fwd_t = Vector3(-sin(yw_t), 0.0, -cos(yw_t))
-				var spawn_t: Vector3 = pl.global_position + fwd_t * 9.5 + Vector3(0.0, 0.55, 0.0)
-				spawner.call("spawn_vehicle", "rhino_tank", spawn_t, atan2(fwd_t.x, fwd_t.z), "PARKED", Color(0.28, 0.34, 0.24))
-			show_banner("CHEAT ACTIVATED", "PANZER · Rhino 重型主战坦克已空投！(左键发射 120mm 主炮)", Color(0.74, 0.92, 0.42))
+			_spawn_cheat_vehicle("rhino_tank", "PANZER · Rhino 重型主战坦克已空投！(左键发射 120mm 主炮)", Color(0.28, 0.34, 0.24))
 		"ALOVELYDAY":
-			set_rain_weather(false, false, true)
+			set_weather_mode("EXTRASUNNY", false, true)
 			time_of_day = 15.0
-			night_factor = compute_night_factor(time_of_day)
-			road_wetness = 0.0
-			show_banner("CHEAT ACTIVATED", "ALOVELYDAY · 1986 罪恶都市晴朗阳光", Color(1.0, 0.88, 0.36))
+			show_banner("CHEAT ACTIVATED", "ALOVELYDAY · 1986 罪恶都市艳阳高照", Color(1.0, 0.88, 0.36))
+		"APLEASANTDAY":
+			set_weather_mode("SUNNY", false, true)
+			show_banner("CHEAT ACTIVATED", "APLEASANTDAY · 迈阿密海湾晴空万里", Color(1.0, 0.86, 0.44))
+		"ABITDRIEG":
+			set_weather_mode("CLOUDY", false, true)
+			show_banner("CHEAT ACTIVATED", "ABITDRIEG · 海滨多云阴天", Color(0.74, 0.80, 0.88))
 		"CATSANDDOGS":
-			set_rain_weather(true, false, true)
-			show_banner("CHEAT ACTIVATED", "CATSANDDOGS · 迈阿密热带雷暴降临", Color(0.36, 0.86, 1.0))
+			set_weather_mode("HURRICANE", false, true)
+			show_banner("CHEAT ACTIVATED", "CATSANDDOGS · 热带飓风暴雨降临", Color(0.36, 0.86, 1.0))
+		"CANTSEEATHING":
+			set_weather_mode("FOGGY", false, true)
+			show_banner("CHEAT ACTIVATED", "CANTSEEATHING · 海湾浓雾弥漫", Color(0.76, 0.82, 0.88))
+		"STILLLIKEDRESSINGUP":
+			cycle_active_outfit(true)
+			show_banner("CHEAT ACTIVATED", "STILLLIKEDRESSINGUP · 汤米已即时更换经典行头！", Color(1.0, 0.44, 0.82))
+		"LIFEISPASSINGMEBY":
+			fast_clock_cheat = not fast_clock_cheat
+			day_cycle_speed = (1000.0 / FAST_CLOCK_MS_PER_GAME_MINUTE) / 60.0 if fast_clock_cheat else (1.0 / 60.0)
+			show_banner("CHEAT ACTIVATED", "LIFEISPASSINGMEBY · 昼夜时钟加速 %s" % ("已开启" if fast_clock_cheat else "已恢复"), Color(1.0, 0.78, 0.34))
+		"COMEFLYWITHME":
+			flying_cars_cheat = not flying_cars_cheat
+			show_banner("CHEAT ACTIVATED", "COMEFLYWITHME · 飞车模式 %s" % ("已开启" if flying_cars_cheat else "已关闭"), Color(0.45, 0.94, 1.0))
+		"GRIPISEVERYTHING":
+			grip_cheat = not grip_cheat
+			show_banner("CHEAT ACTIVATED", "GRIPISEVERYTHING · 赛道级超高抓地力 %s" % ("已开启" if grip_cheat else "已关闭"), Color(0.36, 1.0, 0.74))
 		"ONSPEED":
 			Engine.time_scale = 1.35 if Engine.time_scale < 1.2 else 1.0
 			show_banner("CHEAT ACTIVATED", "ONSPEED · 罪恶都市极速时间 %s" % ("x1.35" if Engine.time_scale > 1.1 else "已恢复"), Color(1.0, 0.72, 0.28))
@@ -708,7 +848,7 @@ func trigger_cheat_code(code_raw: String) -> void:
 			amphibious_cheat = not amphibious_cheat
 			if pl != null and is_instance_valid(pl) and spawner != null and spawner.has_method("spawn_vehicle"):
 				var s_pos: Vector3 = Vector3(134.0, -0.24, 304.0) if pl.global_position.x > 80.0 else Vector3(-102.0, -0.24, 320.0)
-				spawner.call("spawn_vehicle", "jet_speedboat", s_pos, 0.0, "PARKED", Color(0.08, 0.94, 0.88))
+				spawner.call("spawn_vehicle", "squalo", s_pos, 0.0, "PARKED", Color(0.08, 0.94, 0.88))
 				set_gps_target(s_pos, "Squalo 竞速艇已备好", Color(0.12, 0.94, 0.92))
 			show_banner("CHEAT ACTIVATED", "SEAWAYS · 车辆水面浮行%s + Squalo 竞速艇已备好！" % ("已开启" if amphibious_cheat else "已关闭"), Color(0.12, 0.94, 0.92))
 		"HESOYAM":
@@ -728,20 +868,335 @@ func push_social_post(handle: String, tag: String, text: String, likes: String =
 	social_post_pushed.emit(post)
 
 
+var _cli_screenshot_path: String = ""
+var _cli_shot_mode: String = "sunset"
+var _cli_self_test_path: String = ""
+var _cli_frame_counter: int = 0
+var _cli_started: bool = false
+var _cli_start_pos: Vector3 = Vector3.ZERO
+
+
+func _parse_cli_args() -> void:
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	if args.is_empty():
+		args = OS.get_cmdline_args()
+	for i: int in range(args.size()):
+		if args[i] == "--screenshot" and i + 1 < args.size():
+			_cli_screenshot_path = args[i + 1]
+		elif args[i] == "--shot-mode" and i + 1 < args.size():
+			_cli_shot_mode = args[i + 1].to_lower()
+		elif args[i] == "--self-test" and i + 1 < args.size():
+			_cli_self_test_path = args[i + 1]
+
+
+func _tick_cli_automation() -> void:
+	if _cli_screenshot_path == "" and _cli_self_test_path == "":
+		return
+	if player == null or not is_instance_valid(player):
+		return
+	_cli_frame_counter += 1
+	var pl: PlayerController = player as PlayerController
+	if not _cli_started:
+		_cli_started = true
+		_cli_start_pos = pl.global_position
+		if _cli_screenshot_path != "":
+			match _cli_shot_mode:
+				"start", "clock":
+					set_clock_time(22, 22)
+					set_weather_mode("SUNNY", false, true)
+				"night":
+					time_of_day = 22.4
+					set_weather_mode("SUNNY", false, true)
+				"rain":
+					time_of_day = 21.8
+					set_weather_mode("HURRICANE", false, true)
+				"drive":
+					time_of_day = 17.35
+					set_weather_mode("SUNNY", false, true)
+					if spawner != null and spawner.has_method("spawn_vehicle"):
+						var dpos: Vector3 = Vector3(252.8, 4.15, 1265.0) if use_real_vc_world else Vector3(280.0, 0.3, 185.0)
+						var dyaw: float = -0.18 if use_real_vc_world else 0.0
+						var car: VehicleActor = spawner.call("spawn_vehicle", "infernus", dpos, dyaw, "PARKED", Color(0.96, 0.22, 0.26))
+						if car != null and pl.has_method("enter_vehicle"):
+							pl.call("enter_vehicle", car)
+							car.current_speed = 18.0
+				"alley":
+					set_clock_time(22, 22)
+					set_weather_mode("SUNNY", false, true)
+					pl.global_position = Vector3(84.5, 4.35, 1344.0)
+					pl.rotation.y = -2.35
+					pl.cam_yaw = -2.35
+					pl.cam_pitch = -0.10
+					if city_root is ViceCityWorld:
+						(city_root as ViceCityWorld).force_load_around(pl.global_position)
+				"ocean_sunset":
+					set_clock_time(18, 35)
+					set_weather_mode("EXTRASUNNY", false, true)
+					pl.global_position = Vector3(244.5, 4.35, 1286.0)
+					pl.rotation.y = 0.25
+					pl.cam_yaw = 0.25
+					pl.cam_pitch = -0.06
+				"map":
+					set_clock_time(17, 30)
+					set_weather_mode("SUNNY", false, true)
+					var hc: Node = get_tree().root.find_child("HudController", true, false)
+					if hc != null and hc.has_method("toggle_world_map"):
+						hc.call("toggle_world_map", true)
+				"suite":
+					set_clock_time(18, 35)
+					set_weather_mode("EXTRASUNNY", false, true)
+					pl.global_position = Vector3(244.5, 4.35, 1286.0)
+					pl.rotation.y = 0.25
+					pl.cam_yaw = 0.25
+					pl.cam_pitch = -0.06
+				"mansion":
+					time_of_day = 16.6
+					set_weather_mode("EXTRASUNNY", false, true)
+					pl.global_position = Vector3(-378.0, 10.6, 520.0)
+					if city_root is ViceCityWorld:
+						(city_root as ViceCityWorld).force_load_around(pl.global_position)
+				"combat":
+					time_of_day = 18.2
+					set_weather_mode("EXTRASUNNY", false, true)
+					if pl.has_method("give_weapon"):
+						pl.call("give_weapon", "m4", true)
+				_:
+					time_of_day = 17.25
+					set_weather_mode("SUNNY", false, true)
+		return
+
+	if _cli_screenshot_path != "" and _cli_shot_mode == "suite":
+		var base_s: String = _cli_screenshot_path.get_basename()
+		if _cli_frame_counter == 24:
+			var im1: Image = get_viewport().get_texture().get_image()
+			if im1 != null:
+				im1.save_png(base_s + "_1_sunset.png")
+			set_clock_time(22, 22)
+			set_weather_mode("SUNNY", false, true)
+			pl.global_position = Vector3(83.0, 4.35, 849.8)
+			pl.rotation.y = 2.65
+			pl.cam_yaw = -1.32
+			pl.cam_pitch = -0.05
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position)
+		elif _cli_frame_counter == 52:
+			var im2: Image = get_viewport().get_texture().get_image()
+			if im2 != null:
+				im2.save_png(base_s + "_2_alley.png")
+			set_clock_time(17, 35)
+			set_weather_mode("SUNNY", false, true)
+			if spawner != null and spawner.has_method("spawn_vehicle"):
+				var car_s: VehicleActor = spawner.call("spawn_vehicle", "oceanic", Vector3(252.8, 4.15, 1265.0), -0.18, "PARKED", Color(0.98, 0.88, 0.34))
+				if car_s != null and pl.has_method("enter_vehicle"):
+					pl.call("enter_vehicle", car_s)
+					car_s.current_speed = 16.0
+		elif _cli_frame_counter == 80:
+			var im3: Image = get_viewport().get_texture().get_image()
+			if im3 != null:
+				im3.save_png(base_s + "_3_drive.png")
+			var hc_s: Node = get_tree().root.find_child("HudController", true, false)
+			if hc_s != null and hc_s.has_method("toggle_world_map"):
+				hc_s.call("toggle_world_map", true)
+		elif _cli_frame_counter == 96:
+			var im4: Image = get_viewport().get_texture().get_image()
+			if im4 != null:
+				im4.save_png(base_s + "_4_map.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
+		var img: Image = get_viewport().get_texture().get_image()
+		if img != null:
+			img.save_png(_cli_screenshot_path)
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+		return
+
+	if _cli_self_test_path != "":
+		if _cli_frame_counter >= 4 and _cli_frame_counter <= 18:
+			pl.velocity.z = -6.5
+			pl.move_and_slide()
+		if _cli_frame_counter == 20:
+			if pl.has_method("give_weapon"):
+				pl.call("give_weapon", "python", true)
+				pl.call("give_weapon", "katana", false)
+				pl.call("give_weapon", "chainsaw", false)
+				pl.call("give_weapon", "m4", false)
+				pl.call("give_weapon", "laserscope", false)
+			set_weather_mode("RAINY", false, true)
+			set_weather_mode("SUNNY", false, true)
+			trigger_cheat_code("PRECIOUSPROTECTION")
+			AudioManager.play_sfx("fist_hit")
+			AudioManager.play_sfx("pistol")
+			AudioManager.play_sfx("m4")
+			AudioManager.play_tommy_voice("fight", true)
+			AudioManager.play_npc_voice("civ", "civ", false, "panic", pl.global_position, true)
+			AudioManager.update_vehicle_engine(true, 0.55, 0.8, 0.5, "land", "infernus")
+			AudioManager.update_vehicle_engine(false, 0.0, 0.0, 0.0)
+		if _cli_frame_counter == 180:
+			var moved_dist: float = pl.global_position.distance_to(_cli_start_pos)
+			var veh_nodes: Array[Node] = get_tree().get_nodes_in_group("vehicles")
+			var npc_nodes: Array[Node] = get_tree().get_nodes_in_group("npcs")
+			var veh_count: int = veh_nodes.size()
+			var npc_count: int = npc_nodes.size()
+			var moving_traffic: int = 0
+			var parked_count: int = 0
+			for vn: Node in veh_nodes:
+				var va: VehicleActor = vn as VehicleActor
+				if va != null and is_instance_valid(va):
+					if va.ai_mode == "TRAFFIC" and absf(va.current_speed) > 2.5:
+						moving_traffic += 1
+					elif va.ai_mode == "PARKED":
+						parked_count += 1
+			var walking_npcs: int = 0
+			for nn: Node in npc_nodes:
+				var na: NpcActor = nn as NpcActor
+				if na != null and is_instance_valid(na) and Vector2(na.velocity.x, na.velocity.z).length() > 0.4:
+					walking_npcs += 1
+			var prop_count: int = get_tree().get_nodes_in_group("breakable_props").size()
+			var hud_node: Node = get_tree().root.find_child("HudController", true, false)
+			var hud_ok: bool = (hud_node != null and is_instance_valid(hud_node))
+			var sfx_var_cnt: int = AudioManager._sfx_variants.size()
+			var eng_bank_cnt: int = AudioManager._engine_banks.size()
+			var voice_bank_cnt: int = AudioManager._voice_banks.size()
+			var ogg_radio_cnt: int = 0
+			for rs_val: Variant in AudioManager._radio_streams.values():
+				if rs_val is AudioStreamOggVorbis:
+					ogg_radio_cnt += 1
+			var audio_ok: bool = (sfx_var_cnt >= 35 and eng_bank_cnt >= 14 and voice_bank_cnt >= 22 and ogg_radio_cnt == 9)
+			var punch_after_hp: float = -1.0
+			var combo_kd_ok: bool = false
+			var bump_after_hp: float = -1.0
+			var bump_survived_ok: bool = false
+			var veh_1000_ok: bool = (is_equal_approx(float(VehicleCatalog.VEHICLES["infernus"]["max_hp"]), 1000.0) and is_equal_approx(float(VehicleCatalog.VEHICLES["faggio"]["max_hp"]), 1000.0) and is_equal_approx(float(VehicleCatalog.VEHICLES["bus"]["max_hp"]), 1000.0) and is_equal_approx(float(VehicleCatalog.VEHICLES["rhino_tank"]["max_hp"]), 5000.0))
+			var civ_cands: Array[NpcActor] = []
+			for nn2: Node in npc_nodes:
+				var na2: NpcActor = nn2 as NpcActor
+				if na2 != null and is_instance_valid(na2) and not na2.is_dead and na2.role == "civ":
+					civ_cands.append(na2)
+			if civ_cands.size() >= 2:
+				var c1: NpcActor = civ_cands[0]
+				c1.max_hp = 100.0
+				c1.hp = 100.0
+				var fist_dmg: float = float(WeaponCatalog.get_by_id("fists")["damage"])
+				c1.apply_melee_damage(fist_dmg, c1.global_position + Vector3(0.0, 1.0, 0.0), null, false)
+				punch_after_hp = c1.hp
+				c1.apply_melee_damage(fist_dmg * 1.65, c1.global_position + Vector3(0.0, 1.0, 0.0), null, true)
+				combo_kd_ok = (not c1.is_dead and c1._knockdown_timer > 0.0 and c1.hp > 70.0)
+				var c2: NpcActor = civ_cands[1]
+				c2.max_hp = 100.0
+				c2.hp = 100.0
+				c2.apply_vehicle_hit(c2.global_position - Vector3(0.0, 0.0, 1.5), Vector3(0.0, 0.0, 7.0), null)
+				bump_after_hp = c2.hp
+				bump_survived_ok = (not c2.is_dead and c2._knockdown_timer > 0.0 and c2.hp > 60.0)
+			var combat_hp_ok: bool = (veh_1000_ok and punch_after_hp >= 90.0 and combo_kd_ok and bump_survived_ok)
+			var move_ok: bool = moved_dist > 0.35
+			var act_ok: bool = (WeaponCatalog.WEAPONS.size() >= 30 and VehicleCatalog.VEHICLES.size() >= 75 and pl.armor >= 99.0 and moving_traffic >= 4 and walking_npcs >= 6 and prop_count > 10)
+			var fps_now: float = Engine.get_frames_per_second()
+			var proc_ms: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+			var phys_ms: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			var dc_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+			var prims_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+			var report: Dictionary = {
+				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok,
+				"perf": {
+					"fps": fps_now,
+					"process_ms": snappedf(proc_ms, 0.01),
+					"physics_ms": snappedf(phys_ms, 0.01),
+					"draw_calls": dc_now,
+					"primitives": prims_now
+				},
+				"steps": {
+					"move": {"passed": move_ok, "detail": "Tommy moved %.2fm on Ocean Beach" % moved_dist},
+					"act": {"passed": act_ok, "detail": "Weapons=%d Vehicles=%d ActiveVeh=%d MovingTraffic=%d Parked=%d NPCs=%d WalkingNPCs=%d Props=%d Armor=%.0f" % [WeaponCatalog.WEAPONS.size(), VehicleCatalog.VEHICLES.size(), veh_count, moving_traffic, parked_count, npc_count, walking_npcs, prop_count, pl.armor]},
+					"hud": {"passed": hud_ok, "detail": "HUD active, district=%s, radio_stations=%d, weather=%s" % [current_district, RADIO_STATIONS.size(), weather_mode]},
+					"audio": {"passed": audio_ok, "detail": "SfxVariants=%d EngineBanks=%d VoiceBanks=%d OggRadio=%d" % [sfx_var_cnt, eng_bank_cnt, voice_bank_cnt, ogg_radio_cnt]},
+					"combat_hp": {"passed": combat_hp_ok, "detail": "Veh1000=%s Punch1HP=%.1f ComboKD=%s CarBump25kmhHP=%.1f" % [str(veh_1000_ok), punch_after_hp, str(combo_kd_ok), bump_after_hp]}
+				}
+			}
+			var f := FileAccess.open(_cli_self_test_path, FileAccess.WRITE)
+			if f != null:
+				f.store_string(JSON.stringify(report, "\t"))
+				f.close()
+				get_tree().quit(0 if bool(report["passed"]) else 1)
+
+
 func _ready() -> void:
 	_register_input_actions()
+	_parse_cli_args()
 	night_factor = compute_night_factor(time_of_day)
 	road_wetness = compute_road_wetness(night_factor, rain_intensity)
+
+
+func set_clock_time(hours: int, minutes: int, seconds: int = 0) -> void:
+	clock_hours = posmod(hours, 24)
+	clock_minutes = posmod(minutes, 60)
+	clock_seconds = clampi(seconds, 0, 59)
+	var step_ms: float = maxf(ms_per_game_minute, 1.0)
+	_clock_ms_accum = (float(clock_seconds) / 60.0) * step_ms
+	_syncing_clock = true
+	time_of_day = float(clock_hours) + float(clock_minutes) / 60.0 + float(clock_seconds) / 3600.0
+	_syncing_clock = false
+	night_factor = compute_night_factor(time_of_day)
+	road_wetness = compute_road_wetness(night_factor, rain_intensity)
+
+
+func advance_game_hours(hours_delta: float) -> void:
+	if hours_delta <= 0.0:
+		return
+	var add_minutes: int = int(roundf(hours_delta * 60.0))
+	var cur_total_min: int = clock_hours * 60 + clock_minutes + add_minutes
+	if cur_total_min >= 1440:
+		clock_days_passed += cur_total_min / 1440
+		cur_total_min = cur_total_min % 1440
+	clock_hours = cur_total_min / 60
+	clock_minutes = cur_total_min % 60
+	clock_seconds = 0
+	_clock_ms_accum = 0.0
+	_syncing_clock = true
+	time_of_day = float(clock_hours) + float(clock_minutes) / 60.0
+	_syncing_clock = false
+	night_factor = compute_night_factor(time_of_day)
+	road_wetness = compute_road_wetness(night_factor, rain_intensity)
+
+
+func format_clock_text() -> String:
+	return "%02d:%02d" % [clock_hours, clock_minutes]
+
+
+func _advance_game_clock(delta: float) -> void:
+	if clock_locked or is_ui_blocking_input():
+		return
+	var step_ms: float = FAST_CLOCK_MS_PER_GAME_MINUTE if fast_clock_cheat else maxf(ms_per_game_minute, 1.0)
+	_clock_ms_accum += delta * 1000.0
+	while _clock_ms_accum >= step_ms:
+		_clock_ms_accum -= step_ms
+		clock_minutes += 1
+		if clock_minutes >= 60:
+			clock_minutes = 0
+			clock_hours += 1
+			if clock_hours >= 24:
+				clock_hours = 0
+				clock_days_passed += 1
+	clock_seconds = clampi(int((_clock_ms_accum * 60.0) / step_ms), 0, 59)
+	_syncing_clock = true
+	time_of_day = float(clock_hours) + (float(clock_minutes) + (_clock_ms_accum / step_ms)) / 60.0
+	_syncing_clock = false
 
 
 func _process(delta: float) -> void:
+	_tick_cli_automation()
 	var unscaled_dt: float = delta / maxf(Engine.time_scale, 0.1)
 	traffic_clock += delta
-	time_of_day = fmod(time_of_day + delta * day_cycle_speed, 24.0)
+	_advance_game_clock(delta)
 	night_factor = compute_night_factor(time_of_day)
-	var target_rain: float = 1.0 if weather_mode == "RAIN" else 0.0
+	var target_rain: float = 1.0 if weather_mode in ["HURRICANE", "RAIN"] else (0.76 if weather_mode == "RAINY" else 0.0)
 	rain_intensity = move_toward(rain_intensity, target_rain, delta * 1.8)
 	road_wetness = compute_road_wetness(night_factor, rain_intensity)
+	if adrenaline_timer > 0.0:
+		adrenaline_timer = maxf(0.0, adrenaline_timer - unscaled_dt)
+		if adrenaline_timer <= 0.0:
+			_refresh_time_scale()
 
 	if impact_jolt_timer > 0.0:
 		impact_jolt_timer = maxf(0.0, impact_jolt_timer - unscaled_dt)
@@ -869,11 +1324,12 @@ func withdraw_from_bank(_amount: int) -> bool:
 
 
 func apply_hospital_or_busted_fee(is_busted: bool = false) -> int:
-	# 原版《罪恶都市》经典设定：医院医疗费 $100，被捕保释金按星级 $100~$500
+	# 经典设定：医院医疗费 $100、被捕保释金按星级 $100~$600，出院/保释推进 12 小时游戏时间
 	var fee: int = (100 * maxi(1, wanted_level)) if is_busted else 100
 	var lost_cash: int = mini(cash, fee)
 	cash = maxi(0, cash - lost_cash)
 	cash_changed.emit(cash, -lost_cash)
+	advance_game_hours(12.0)
 	if is_busted:
 		push_feed("VCPD 华盛顿海滩警局", "缴纳保释金 $%d，已释放至警局门口" % lost_cash, Color(0.42, 0.88, 1.0))
 	else:
@@ -1580,6 +2036,14 @@ func show_banner(title: String, subtitle: String, accent: Color = Color(1.0, 0.7
 	banner_triggered.emit(title, subtitle, accent)
 
 
+func show_help_message(bbcode_text: String, duration: float = 5.2) -> void:
+	help_message_pushed.emit(bbcode_text, duration)
+
+
+func show_vehicle_title(vehicle_name: String) -> void:
+	vehicle_title_pushed.emit(vehicle_name)
+
+
 func notify_hit(is_kill: bool, is_headshot: bool = false) -> void:
 	if is_kill:
 		total_kills += 1
@@ -1610,21 +2074,108 @@ func cycle_radio_station(step: int = 1, notify: bool = true) -> void:
 	set_radio_station(radio_station_index + step, notify, true)
 
 
-func set_rain_weather(enable_rain: bool, announce: bool = true, instant: bool = false) -> void:
-	weather_mode = "RAIN" if enable_rain else "CLEAR"
+func set_weather_mode(mode_name: String, announce: bool = true, instant: bool = false) -> void:
+	var norm: String = mode_name.to_upper()
+	if norm == "CLEAR":
+		norm = "SUNNY"
+	elif norm == "RAIN":
+		norm = "RAINY"
+	if not (norm in TimeCycleData.WEATHER_TYPES):
+		norm = "SUNNY"
+	weather_mode = norm
+	var is_wet: bool = weather_mode in ["RAINY", "HURRICANE"]
 	if instant:
-		rain_intensity = 1.0 if enable_rain else 0.0
+		rain_intensity = 1.0 if weather_mode == "HURRICANE" else (0.78 if weather_mode == "RAINY" else 0.0)
 	night_factor = compute_night_factor(time_of_day)
 	road_wetness = compute_road_wetness(night_factor, rain_intensity)
 	if announce:
-		if enable_rain:
-			push_feed("气象播报", "热带雷暴登陆：倾盆暴雨与闪电炸雷已开启", Color(0.36, 0.88, 1.0))
-		else:
-			push_feed("气象播报", "海湾雷雨云散去：天气已放晴", Color(1.0, 0.86, 0.44))
+		var labels: Dictionary = {
+			"SUNNY": "晴朗海岸 (Sunny)",
+			"EXTRASUNNY": "艳阳热浪 (Extra Sunny)",
+			"CLOUDY": "热带多云 (Cloudy)",
+			"RAINY": "热带阵雨 (Rainy)",
+			"FOGGY": "海湾浓雾 (Foggy)",
+			"HURRICANE": "迈阿密热带雷暴飓风 (Hurricane)",
+		}
+		push_feed("气象播报", "罪恶都市天气已切换为：%s" % String(labels.get(weather_mode, weather_mode)), Color(0.36, 0.88, 1.0) if is_wet else Color(1.0, 0.86, 0.44))
+
+
+func set_rain_weather(enable_rain: bool, announce: bool = true, instant: bool = false) -> void:
+	set_weather_mode("HURRICANE" if enable_rain else "SUNNY", announce, instant)
 
 
 func toggle_weather() -> void:
-	set_rain_weather(weather_mode != "RAIN", true, false)
+	var idx: int = TimeCycleData.WEATHER_TYPES.find(weather_mode)
+	var next_mode: String = TimeCycleData.WEATHER_TYPES[(idx + 1) % TimeCycleData.WEATHER_TYPES.size()]
+	set_weather_mode(next_mode, true, false)
+
+
+func trigger_adrenaline(duration: float = 16.0) -> void:
+	adrenaline_timer = maxf(adrenaline_timer, duration)
+	Engine.time_scale = 0.62
+	push_feed("⚡ 肾上腺素药丸 (Adrenaline)", "时间流速放缓 · 近战与反应速度大幅强化 (%ds)" % int(duration), Color(1.0, 0.42, 0.88))
+
+
+func is_raining() -> bool:
+	return weather_mode in ["RAINY", "HURRICANE", "RAIN"]
+
+
+var rampages_completed: Array[int] = []
+var side_jobs_completed: Array[String] = []
+var stunt_jumps_completed: int = 0
+
+
+func get_criminal_rating() -> Dictionary:
+	var owned_props: int = 0
+	for p: Dictionary in properties:
+		if bool(p.get("owned", false)):
+			owned_props += 1
+	var score: int = int(cash / 500) + completed_missions.size() * 120 + owned_props * 180 + hidden_packages_collected.size() * 35 + rampages_completed.size() * 90 + total_kills * 8
+	var title: String = "Upstanding Citizen (守法市民)"
+	if score >= 5000:
+		title = "Godfather (罪恶教父)"
+	elif score >= 3200:
+		title = "Don (维尔切蒂教父)"
+	elif score >= 2000:
+		title = "Kingpin (海湾霸主)"
+	elif score >= 1200:
+		title = "Underboss (家族二把手)"
+	elif score >= 700:
+		title = "Capo (街区老大)"
+	elif score >= 380:
+		title = "Hitman (王牌枪手)"
+	elif score >= 180:
+		title = "Associate (黑帮干将)"
+	elif score >= 60:
+		title = "Cleaner (街头清道夫)"
+	return {"score": score, "title": title}
+
+
+func get_completion_stats() -> Dictionary:
+	var owned_props: int = 0
+	for p: Dictionary in properties:
+		if bool(p.get("owned", false)):
+			owned_props += 1
+	var m_done: int = mini(completed_missions.size(), 16)
+	var p_done: int = mini(owned_props, properties.size())
+	var pkg_done: int = mini(hidden_packages_collected.size(), 20)
+	var r_done: int = mini(rampages_completed.size(), 8)
+	var j_done: int = mini(side_jobs_completed.size(), 5)
+	var pct: float = (
+		(float(m_done) / 16.0) * 40.0
+		+ (float(p_done) / maxf(1.0, float(properties.size()))) * 20.0
+		+ (float(pkg_done) / 20.0) * 18.0
+		+ (float(r_done) / 8.0) * 12.0
+		+ (float(j_done) / 5.0) * 10.0
+	)
+	return {
+		"percent": clampf(pct, 0.0, 100.0),
+		"missions": m_done,
+		"properties": p_done,
+		"packages": pkg_done,
+		"rampages": r_done,
+		"side_jobs": j_done,
+	}
 
 
 func cycle_time_preset() -> void:
@@ -1669,6 +2220,52 @@ func cycle_graphics_preset() -> void:
 func _check_district(pos: Vector3) -> void:
 	var d_name: String = "DOWNTOWN"
 	var sub: String = "市中心 · 海曼纪念体育场与摩天楼群"
+	if use_real_vc_world:
+		# 原版罪恶都市 1:1 街区边界（Godot X = VC_X, Godot Z = -VC_Y）
+		if pos.x >= -1890.0 and pos.x <= -1208.0 and pos.z >= -230.0 and pos.z <= 1780.0:
+			if pos.z <= 280.0:
+				d_name = "FORT BAXTER AIR BASE"
+				sub = "巴克斯特空军基地 · 军事禁区与阿帕奇停机坪"
+			else:
+				d_name = "ESCOBAR INT'L AIRPORT"
+				sub = "埃斯科巴国际机场 · 航站楼、跑道与停机坪"
+		elif pos.x >= -253.0 and pos.z >= 930.0:
+			d_name = "OCEAN BEACH"
+			sub = "海滩区 · 海滩大道、海景酒店与科尔特斯码头"
+		elif pos.x >= -104.0 and pos.z >= 351.0 and pos.z < 930.0:
+			d_name = "WASHINGTON BEACH"
+			sub = "华盛顿海滩 · 肯·罗森伯格律所与海滩警局"
+		elif pos.x >= 163.0 and pos.z < 351.0:
+			d_name = "VICE POINT"
+			sub = "罪恶角 · 马里布夜总会与北点购物中心"
+		elif pos.x >= -748.0 and pos.x < -104.0 and pos.z >= 241.0 and pos.z <= 818.0:
+			d_name = "STARFISH ISLAND"
+			sub = "海星岛 · 迪亚兹豪宅 / 维尔切蒂庄园"
+		elif pos.x >= -214.0 and pos.x < 163.0 and pos.z >= -798.0 and pos.z < 241.0:
+			d_name = "LEAF LINKS"
+			sub = "绿叶高尔夫俱乐部 · 热带海湾球场"
+		elif pos.x >= -214.0 and pos.x < 163.0 and pos.z < -798.0:
+			d_name = "PRAWN ISLAND"
+			sub = "虾岛 · 星际环球电影制片厂"
+		elif pos.x < -214.0 and pos.z <= -413.0:
+			d_name = "DOWNTOWN"
+			sub = "市中心 · 海曼纪念体育场与摩天楼群"
+		elif pos.x < -578.0 and pos.z > -413.0 and pos.z <= 241.0:
+			d_name = "LITTLE HAITI"
+			sub = "小海地 · 印钞厂与考夫曼出租车行"
+		elif pos.x < -748.0 and pos.z > 241.0 and pos.z <= 899.0:
+			d_name = "LITTLE HAVANA"
+			sub = "小哈瓦那 · 阳光车行与古巴帮街区"
+		elif pos.x < -253.0 and pos.z > 899.0:
+			d_name = "VICEPORT"
+			sub = "罪恶港 · 造船厂与远洋深水码头"
+		else:
+			d_name = "VICE BAY"
+			sub = "罪恶海湾"
+		if d_name != current_district:
+			current_district = d_name
+			district_changed.emit(d_name, sub)
+		return
 	if pos.z > 518.0 and pos.x <= -110.0:
 		if pos.x <= -410.0 and pos.z <= 690.0:
 			d_name = "FORT BAXTER AIR BASE"

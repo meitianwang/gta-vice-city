@@ -1,0 +1,672 @@
+extends Node3D
+class_name ViceCityWorld
+## 《侠盗猎车手：罪恶都市 (1986)》全岛 1:1 实景开放世界流式加载器（22 大原版街区、真实路网与大西洋海面）
+
+const MANIFEST_PATH: String = "res://scripts/data/vc_world_manifest.json"
+const NAV_GRAPH_PATH: String = "res://scripts/data/vc_nav_graph.json"
+const BreakablePropScript = preload("res://scripts/world/breakable_prop.gd")
+const WORLD_Y_OFFSET: float = -6.0
+const PRELOAD_DISTRICTS: Array[String] = ["oceandrv", "oceandn", "washints"]
+const STREAM_LOAD_DIST: float = 435.0
+const STREAM_KEEP_DIST: float = 640.0
+const NAV_GRID_CELL: float = 80.0
+
+var _chunks_meta: Array[Dictionary] = []
+var _loaded_chunks: Dictionary = {} # name -> Node3D
+var _hlod_nodes: Dictionary = {} # name -> Node3D
+var _hlod_pending: Array[String] = []
+var _hlod_root: Node3D = null
+var _car_roads: Array = []
+var _ped_paths: Array = []
+var _car_nodes: Array = []
+var _ped_nodes: Array = []
+var _car_generators: Array = []
+var _car_grid: Dictionary = {} # Vector2i -> PackedInt32Array
+var _ped_grid: Dictionary = {} # Vector2i -> PackedInt32Array
+var _stream_timer: float = 0.0
+var _stream_queue: Array[Dictionary] = []
+var _async_task_id: int = -1
+var _async_chunk_name: String = ""
+var _async_parsed: Dictionary = {}
+
+
+func _ready() -> void:
+	GameState.use_real_vc_world = true
+	GameState.city_root = self
+	GameState.road_segments.clear()
+	GameState.building_footprints.clear()
+	GameState.shop_markers.clear()
+	GameState.helipad_markers.clear()
+	GameState.stunt_ramps.clear()
+	GameState.interior_buildings.clear()
+
+	_load_manifest()
+	_load_nav_graph()
+	_build_ocean_and_seabed()
+	_register_vc_landmarks_and_roads()
+
+	# 立即加载起点所在的海滩大道 / 海滩区 / 南华盛顿海滩视觉与原版碰撞网格，确保开局 100% 实景无缝落地
+	_hlod_root = Node3D.new()
+	_hlod_root.name = "DistantIslandSkyline"
+	add_child(_hlod_root)
+	for meta: Dictionary in _chunks_meta:
+		var nm: String = String(meta.get("name", ""))
+		if nm in PRELOAD_DISTRICTS:
+			_load_chunk_now(meta)
+		elif nm != "":
+			_mount_hlod_chunk(nm)
+	_spawn_vc_interactive_props()
+
+
+func _mount_hlod_chunk(nm: String) -> void:
+	if nm == "" or _hlod_nodes.has(nm) or _hlod_root == null:
+		return
+	var hpath: String = "res://assets/vc/world/hlod/" + nm + "_hlod.gltf"
+	var hnode: Node3D = VCAssetLoader.load_gltf_node(hpath, false, true)
+	if hnode == null:
+		return
+	hnode.name = "HLOD_" + nm
+	hnode.position = Vector3(0.0, WORLD_Y_OFFSET, 0.0)
+	hnode.visible = not _loaded_chunks.has(nm)
+	_hlod_root.add_child(hnode)
+	_hlod_nodes[nm] = hnode
+
+
+func _spawn_vc_interactive_props() -> void:
+	var props_root := Node3D.new()
+	props_root.name = "OceanDriveInteractiveProps"
+	add_child(props_root)
+	var specs: Array = [
+		["hydrant", Vector3(241.2, 4.05, 1260.0)],
+		["hydrant", Vector3(246.2, 4.05, 1215.0)],
+		["hydrant", Vector3(235.5, 4.05, 1308.0)],
+		["parking_meter", Vector3(243.2, 4.05, 1244.0)],
+		["parking_meter", Vector3(242.4, 4.05, 1252.0)],
+		["parking_meter", Vector3(239.2, 4.05, 1280.0)],
+		["parking_meter", Vector3(238.1, 4.05, 1288.0)],
+		["mailbox", Vector3(236.8, 4.05, 1296.0)],
+		["trash_bin", Vector3(244.6, 4.05, 1230.0)],
+		["newsstand", Vector3(233.6, 4.05, 1320.0)],
+		["phone_booth", Vector3(239.5, 4.05, 1242.0)],
+		["bollard", Vector3(240.8, 4.05, 1266.0)],
+	]
+	for sp: Array in specs:
+		var p: Node3D = BreakablePropScript.new()
+		p.position = sp[1] as Vector3
+		props_root.add_child(p)
+		if p.has_method("setup_prop"):
+			p.call("setup_prop", String(sp[0]), 0.0)
+
+
+func _process(delta: float) -> void:
+	if not _hlod_pending.is_empty():
+		var next_hlod: String = _hlod_pending.pop_front()
+		_mount_hlod_chunk(next_hlod)
+
+	# 1. 后台线程纯 CPU 解析完成后，在主线程瞬间生成场景节点并挂载预构建空间碰撞体
+	if _async_task_id != -1 and WorkerThreadPool.is_task_completed(_async_task_id):
+		WorkerThreadPool.wait_for_task_completion(_async_task_id)
+		_async_task_id = -1
+		if not _async_parsed.is_empty() and not _loaded_chunks.has(_async_chunk_name):
+			var n: Node3D = VCAssetLoader.finalize_gltf_node(_async_parsed, true)
+			if n != null:
+				n.name = "District_" + _async_chunk_name
+				n.position = Vector3(0.0, WORLD_Y_OFFSET, 0.0)
+				add_child(n)
+				var shapes: Array = _async_parsed.get("shapes", []) as Array
+				VCAssetLoader.attach_district_collision(n, _async_chunk_name, shapes)
+				_loaded_chunks[_async_chunk_name] = n
+				if _hlod_nodes.has(_async_chunk_name):
+					(_hlod_nodes[_async_chunk_name] as Node3D).visible = false
+		_async_parsed = {}
+		_async_chunk_name = ""
+
+	# 2. 按距离定期刷新待流式加载街区队列
+	_stream_timer += delta
+	if _stream_timer >= 0.45:
+		_stream_timer = 0.0
+		_update_chunk_streaming()
+
+	# 3. 后台空闲时派发下一个街区至 WorkerThreadPool 异步解码 glTF/纹理与原版碰撞体
+	if _async_task_id == -1 and not _stream_queue.is_empty():
+		var next_meta: Dictionary = _stream_queue.pop_front()
+		var nm: String = String(next_meta.get("name", ""))
+		var path: String = String(next_meta.get("path", ""))
+		if nm != "" and not _loaded_chunks.has(nm):
+			_async_chunk_name = nm
+			_async_parsed = {}
+			_async_task_id = WorkerThreadPool.add_task(func() -> void:
+				_async_parsed = VCAssetLoader.parse_gltf_async(path, nm)
+			)
+
+
+func _exit_tree() -> void:
+	if _async_task_id != -1:
+		WorkerThreadPool.wait_for_task_completion(_async_task_id)
+		_async_task_id = -1
+		_async_parsed = {}
+
+
+func _load_manifest() -> void:
+	var abs_p: String = ProjectSettings.globalize_path(MANIFEST_PATH)
+	if not FileAccess.file_exists(abs_p):
+		return
+	var txt: String = FileAccess.get_file_as_string(abs_p)
+	var parsed: Variant = JSON.parse_string(txt)
+	if not (parsed is Dictionary):
+		return
+	var data: Dictionary = parsed as Dictionary
+	var raw_chunks: Variant = data.get("chunks", [])
+	if raw_chunks is Array:
+		for c: Variant in raw_chunks:
+			if c is Dictionary:
+				_chunks_meta.append(c as Dictionary)
+	var raw_car: Variant = data.get("car_roads", [])
+	if raw_car is Array:
+		_car_roads = raw_car as Array
+	var raw_ped: Variant = data.get("ped_paths", [])
+	if raw_ped is Array:
+		_ped_paths = raw_ped as Array
+
+
+func _build_ocean_and_seabed() -> void:
+	var water_root := Node3D.new()
+	water_root.name = "ViceBayOcean"
+	add_child(water_root)
+
+	var sea_mesh := PlaneMesh.new()
+	sea_mesh.size = Vector2(6800.0, 6800.0)
+	sea_mesh.subdivide_width = 64
+	sea_mesh.subdivide_depth = 64
+	var sea_mi := MeshInstance3D.new()
+	sea_mi.mesh = sea_mesh
+	sea_mi.position = Vector3(-400.0, GameState.WATER_SURFACE_Y, 0.0)
+	var ocean_shader: Shader = load("res://shaders/ocean_water.gdshader") as Shader
+	if ocean_shader != null:
+		var smat := ShaderMaterial.new()
+		smat.shader = ocean_shader
+		sea_mi.material_override = smat
+	else:
+		var fallback := StandardMaterial3D.new()
+		fallback.albedo_color = Color(0.05, 0.34, 0.48, 0.88)
+		fallback.roughness = 0.14
+		fallback.metallic = 0.12
+		sea_mi.material_override = fallback
+	sea_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water_root.add_child(sea_mi)
+
+	# 海底安全拖底平面（防止载具或人物穿透海床坠入虚空）
+	var bed_body := StaticBody3D.new()
+	bed_body.collision_layer = 1
+	var bed_cs := CollisionShape3D.new()
+	var bed_box := BoxShape3D.new()
+	bed_box.size = Vector3(6800.0, 2.0, 6800.0)
+	bed_cs.shape = bed_box
+	bed_cs.position = Vector3(-400.0, -9.5, 0.0)
+	bed_body.add_child(bed_cs)
+	water_root.add_child(bed_body)
+
+
+func _load_chunk_now(meta: Dictionary) -> void:
+	var nm: String = String(meta.get("name", ""))
+	if nm == "" or _loaded_chunks.has(nm):
+		return
+	var path: String = String(meta.get("path", ""))
+	var node: Node3D = VCAssetLoader.load_gltf_node(path, false)
+	if node == null:
+		return
+	node.name = "District_" + nm
+	node.position = Vector3(0.0, WORLD_Y_OFFSET, 0.0)
+	add_child(node)
+	VCAssetLoader.attach_district_collision(node, nm)
+	_loaded_chunks[nm] = node
+	if _hlod_nodes.has(nm):
+		(_hlod_nodes[nm] as Node3D).visible = false
+
+
+func force_load_around(pos: Vector3, radius_extra: float = 550.0) -> void:
+	var p2 := Vector2(pos.x, pos.z)
+	for meta: Dictionary in _chunks_meta:
+		var nm: String = String(meta.get("name", ""))
+		if _loaded_chunks.has(nm):
+			continue
+		var c_arr: Array = meta.get("center", [0.0, 0.0, 0.0])
+		var rad: float = float(meta.get("radius", 320.0))
+		if p2.distance_to(Vector2(float(c_arr[0]), float(c_arr[2]))) - rad <= radius_extra:
+			_load_chunk_now(meta)
+
+
+func _update_chunk_streaming() -> void:
+	var focus_pos: Vector3 = Vector3(244.0, 4.0, 1265.0)
+	if GameState.player != null and is_instance_valid(GameState.player):
+		focus_pos = GameState.player.global_position
+	var p2 := Vector2(focus_pos.x, focus_pos.z)
+
+	for meta: Dictionary in _chunks_meta:
+		var nm: String = String(meta.get("name", ""))
+		var c_arr: Array = meta.get("center", [0.0, 0.0, 0.0])
+		var rad: float = float(meta.get("radius", 320.0))
+		var dist: float = p2.distance_to(Vector2(float(c_arr[0]), float(c_arr[2]))) - rad
+		if dist <= STREAM_LOAD_DIST:
+			if not _loaded_chunks.has(nm):
+				var queued: bool = false
+				for q: Dictionary in _stream_queue:
+					if String(q.get("name", "")) == nm:
+						q["_dist"] = dist
+						queued = true
+						break
+				if not queued:
+					var m_copy: Dictionary = meta.duplicate()
+					m_copy["_dist"] = dist
+					_stream_queue.append(m_copy)
+		elif dist > STREAM_KEEP_DIST and not (nm in PRELOAD_DISTRICTS):
+			if _loaded_chunks.has(nm):
+				var old_n: Node3D = _loaded_chunks[nm] as Node3D
+				if old_n != null and is_instance_valid(old_n):
+					old_n.queue_free()
+				_loaded_chunks.erase(nm)
+				if _hlod_nodes.has(nm):
+					(_hlod_nodes[nm] as Node3D).visible = true
+
+	if _stream_queue.size() > 1:
+		_stream_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			return float(a.get("_dist", 9999.0)) < float(b.get("_dist", 9999.0))
+		)
+
+
+func _register_vc_landmarks_and_roads() -> void:
+	# 1. 将 709 段原版罪恶都市真实机动车道写入全局路网（供雷达绘制与 AI 交通寻路）
+	for seg_raw: Variant in _car_roads:
+		if not (seg_raw is Array):
+			continue
+		var seg: Array = seg_raw as Array
+		if seg.size() < 2:
+			continue
+		for i: int in range(seg.size() - 1):
+			var a: Array = seg[i]
+			var b: Array = seg[i + 1]
+			var p0 := Vector3(float(a[0]), float(a[1]) + WORLD_Y_OFFSET, float(a[2]))
+			var p1 := Vector3(float(b[0]), float(b[1]) + WORLD_Y_OFFSET, float(b[2]))
+			if p0.distance_to(p1) > 1.5 and p0.distance_to(p1) < 180.0:
+				GameState.road_segments.append({"a": Vector2(p0.x, p0.z), "b": Vector2(p1.x, p1.z)})
+
+	# 2. 注册全城真实原版罪恶都市商店、喷漆行、医院、警局与安全屋坐标
+	var shops: Array[Dictionary] = [
+		{"id": "safehouse", "name": "海景酒店安全屋 Ocean View Hotel", "pos": Vector3(226.0, 4.5, 1275.0), "radius": 4.5, "cost": 0, "color": Color(1.0, 0.36, 0.80)},
+		{"id": "ammu_nation_beach", "name": "AMMU-NATION 海滩区军火店", "pos": Vector3(-66.0, 4.5, 1478.0), "radius": 5.0, "cost": 350, "color": Color(1.0, 0.24, 0.26)},
+		{"id": "ammu_nation", "name": "AMMU-NATION 市中心军火店", "pos": Vector3(-676.0, 5.2, -1197.0), "radius": 5.0, "cost": 350, "color": Color(1.0, 0.24, 0.26)},
+		{"id": "pay_n_spray_beach", "name": "海滩区 Pay 'n' Spray 喷漆行", "pos": Vector3(-8.0, 4.5, 1254.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+		{"id": "pay_n_spray_vp", "name": "罪恶角 Pay 'n' Spray 喷漆行", "pos": Vector3(326.0, 4.5, -438.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+		{"id": "pay_n_spray_lh", "name": "小海地 Pay 'n' Spray 喷漆行", "pos": Vector3(-872.0, 5.2, 109.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+		{"id": "pay_n_spray_docks", "name": "罪恶港 Pay 'n' Spray 喷漆行", "pos": Vector3(-903.0, 5.2, 1266.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+		{"id": "convenience_247", "name": "罪恶角 Well Stacked 披萨店", "pos": Vector3(419.8, 4.8, -88.3), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
+		{"id": "convenience_lh", "name": "小海地 Well Stacked 披萨店", "pos": Vector3(-1045.5, 5.2, -82.5), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
+		{"id": "convenience_dt", "name": "市中心 Well Stacked 披萨店", "pos": Vector3(-900.4, 5.2, -797.5), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
+	]
+	for sh: Dictionary in shops:
+		GameState.shop_markers.append(sh)
+
+	GameState.helipad_markers = [
+		{"name": "海星岛维尔切蒂庄园停机坪", "pos": Vector3(-378.0, 22.0, 575.0)},
+		{"name": "市中心海曼公寓楼顶停机坪", "pos": Vector3(-830.0, 48.0, -1310.0)},
+		{"name": "埃斯科巴国际机场停机坪", "pos": Vector3(-1355.0, 5.5, 1294.0)},
+	]
+
+
+func get_car_roads() -> Array:
+	return _car_roads
+
+
+func get_ped_paths() -> Array:
+	return _ped_paths
+
+
+func get_car_generators() -> Array:
+	return _car_generators
+
+
+func _load_nav_graph() -> void:
+	var abs_p: String = ProjectSettings.globalize_path(NAV_GRAPH_PATH)
+	if not FileAccess.file_exists(abs_p):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(abs_p))
+	if not (parsed is Dictionary):
+		return
+	var d: Dictionary = parsed as Dictionary
+	var cn: Variant = d.get("car_nodes", [])
+	if cn is Array:
+		_car_nodes = cn as Array
+	var pn: Variant = d.get("ped_nodes", [])
+	if pn is Array:
+		_ped_nodes = pn as Array
+	var cg: Variant = d.get("car_generators", [])
+	if cg is Array:
+		_car_generators = cg as Array
+
+	_car_grid.clear()
+	for i: int in range(_car_nodes.size()):
+		var p: Array = (_car_nodes[i] as Dictionary)["p"] as Array
+		var cell := Vector2i(int(floor(float(p[0]) / NAV_GRID_CELL)), int(floor(float(p[2]) / NAV_GRID_CELL)))
+		if not _car_grid.has(cell):
+			_car_grid[cell] = PackedInt32Array([i])
+		else:
+			var arr: PackedInt32Array = _car_grid[cell]
+			arr.append(i)
+			_car_grid[cell] = arr
+
+	_ped_grid.clear()
+	for j: int in range(_ped_nodes.size()):
+		var pp: Array = (_ped_nodes[j] as Dictionary)["p"] as Array
+		var pcell := Vector2i(int(floor(float(pp[0]) / NAV_GRID_CELL)), int(floor(float(pp[2]) / NAV_GRID_CELL)))
+		if not _ped_grid.has(pcell):
+			_ped_grid[pcell] = PackedInt32Array([j])
+		else:
+			var parr: PackedInt32Array = _ped_grid[pcell]
+			parr.append(j)
+			_ped_grid[pcell] = parr
+
+
+func get_car_node_pos(nid: int) -> Vector3:
+	if nid < 0 or nid >= _car_nodes.size():
+		return Vector3.ZERO
+	var p: Array = (_car_nodes[nid] as Dictionary)["p"] as Array
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))
+
+
+func get_car_node_speed_limit(nid: int) -> float:
+	if nid < 0 or nid >= _car_nodes.size():
+		return 14.5
+	var spd_code: int = int((_car_nodes[nid] as Dictionary).get("spd", 1))
+	match spd_code:
+		0:
+			return 12.2
+		1:
+			return 16.5
+		2:
+			return 22.0
+		_:
+			return 15.5
+
+
+func get_ped_node_pos(nid: int) -> Vector3:
+	if nid < 0 or nid >= _ped_nodes.size():
+		return Vector3.ZERO
+	var p: Array = (_ped_nodes[nid] as Dictionary)["p"] as Array
+	return Vector3(float(p[0]), float(p[1]), float(p[2]))
+
+
+func compute_lane_world_pos(from_pos: Vector3, to_pos: Vector3, lane_idx: int, lanes_fwd: int, median_half: float) -> Vector3:
+	var dir_v := Vector3(to_pos.x - from_pos.x, 0.0, to_pos.z - from_pos.z)
+	if dir_v.length_squared() < 0.001:
+		return from_pos
+	dir_v = dir_v.normalized()
+	# 右手通行法向：( -dir.z, 0, dir.x ) 精确指向车头右侧机动车道
+	var right_v := Vector3(-dir_v.z, 0.0, dir_v.x)
+	var clamped_lane: int = clampi(lane_idx, 0, maxi(0, lanes_fwd - 1))
+	var lat_off: float = median_half + 2.35 + float(clamped_lane) * 3.85
+	return from_pos + right_v * lat_off
+
+
+func pick_next_car_link(cur_nid: int, prev_nid: int, cur_lane: int = 0) -> Dictionary:
+	if cur_nid < 0 or cur_nid >= _car_nodes.size():
+		return {}
+	var adj: Array = (_car_nodes[cur_nid] as Dictionary).get("a", []) as Array
+	if adj.is_empty():
+		return {}
+	var cands: Array = []
+	for link_raw: Variant in adj:
+		var lk: Array = link_raw as Array
+		if int(lk[0]) != prev_nid:
+			cands.append(lk)
+	if cands.is_empty():
+		cands = adj
+	var chosen: Array = cands[randi() % cands.size()] as Array
+	var next_id: int = int(chosen[0])
+	var lanes_f: int = maxi(1, int(chosen[1]))
+	var med_h: float = float(chosen[2])
+	var is_cr: int = int(chosen[3])
+	return {
+		"next_id": next_id,
+		"lanes": lanes_f,
+		"median": med_h,
+		"cross": is_cr,
+		"lane_idx": clampi(cur_lane, 0, lanes_f - 1),
+	}
+
+
+func snap_vehicle_to_car_graph(pos: Vector3, fwd_dir: Vector3) -> Dictionary:
+	if _car_nodes.is_empty():
+		return {}
+	var cx: int = int(floor(pos.x / NAV_GRID_CELL))
+	var cz: int = int(floor(pos.z / NAV_GRID_CELL))
+	var best_u: int = -1
+	var best_lk: Array = []
+	var best_score: float = 1e9
+	for dx: int in range(-2, 3):
+		for dz: int in range(-2, 3):
+			var cell := Vector2i(cx + dx, cz + dz)
+			if not _car_grid.has(cell):
+				continue
+			var ids: PackedInt32Array = _car_grid[cell]
+			for u: int in ids:
+				var pu: Vector3 = get_car_node_pos(u)
+				var d2d: float = Vector2(pu.x - pos.x, pu.z - pos.z).length()
+				if d2d > 140.0 or absf(pu.y - pos.y) > 12.0:
+					continue
+				var adj: Array = (_car_nodes[u] as Dictionary).get("a", []) as Array
+				for lk_raw: Variant in adj:
+					var lk: Array = lk_raw as Array
+					var w: int = int(lk[0])
+					var pw: Vector3 = get_car_node_pos(w)
+					var seg_dir := Vector3(pw.x - pu.x, 0.0, pw.z - pu.z)
+					if seg_dir.length_squared() < 0.25:
+						continue
+					seg_dir = seg_dir.normalized()
+					var align: float = seg_dir.dot(fwd_dir)
+					var closest: Vector3 = Geometry3D.get_closest_point_to_segment(
+						Vector3(pos.x, 0.0, pos.z),
+						Vector3(pu.x, 0.0, pu.z),
+						Vector3(pw.x, 0.0, pw.z)
+					)
+					var seg_d: float = closest.distance_to(Vector3(pos.x, 0.0, pos.z))
+					var score: float = seg_d - align * 14.0
+					if score < best_score:
+						best_score = score
+						best_u = u
+						best_lk = lk
+	if best_u < 0 or best_lk.is_empty():
+		return {}
+	var lanes_f: int = maxi(1, int(best_lk[1]))
+	return {
+		"cur_id": best_u,
+		"next_id": int(best_lk[0]),
+		"lanes": lanes_f,
+		"median": float(best_lk[2]),
+		"cross": int(best_lk[3]),
+		"lane_idx": randi() % lanes_f,
+	}
+
+
+func pick_next_ped_node(cur_nid: int, prev_nid: int) -> Dictionary:
+	if cur_nid < 0 or cur_nid >= _ped_nodes.size():
+		return {}
+	var adj: Array = (_ped_nodes[cur_nid] as Dictionary).get("a", []) as Array
+	if adj.is_empty():
+		return {}
+	var cands: Array = []
+	for lk_raw: Variant in adj:
+		var lk: Array = lk_raw as Array
+		if int(lk[0]) != prev_nid:
+			cands.append(lk)
+	if cands.is_empty():
+		cands = adj
+	var chosen: Array = cands[randi() % cands.size()] as Array
+	return {"next_id": int(chosen[0]), "cross": int(chosen[1])}
+
+
+func snap_ped_to_graph(pos: Vector3) -> Dictionary:
+	if _ped_nodes.is_empty():
+		return {}
+	var cx: int = int(floor(pos.x / NAV_GRID_CELL))
+	var cz: int = int(floor(pos.z / NAV_GRID_CELL))
+	var best_u: int = -1
+	var best_d: float = 1e9
+	for dx: int in range(-2, 3):
+		for dz: int in range(-2, 3):
+			var cell := Vector2i(cx + dx, cz + dz)
+			if not _ped_grid.has(cell):
+				continue
+			var ids: PackedInt32Array = _ped_grid[cell]
+			for u: int in ids:
+				var nd: Dictionary = _ped_nodes[u] as Dictionary
+				if (nd.get("a", []) as Array).is_empty():
+					continue
+				var pu: Vector3 = get_ped_node_pos(u)
+				var d: float = Vector2(pu.x - pos.x, pu.z - pos.z).length() + absf(pu.y - pos.y) * 2.5
+				if d < best_d:
+					best_d = d
+					best_u = u
+	if best_u < 0:
+		return {}
+	var nxt: Dictionary = pick_next_ped_node(best_u, -1)
+	if nxt.is_empty():
+		return {}
+	return {"cur_id": best_u, "next_id": int(nxt["next_id"]), "cross": int(nxt["cross"])}
+
+
+func sample_road_spawn_near(center: Vector3, min_r: float = 55.0, max_r: float = 185.0) -> Dictionary:
+	if not _car_nodes.is_empty():
+		var cands: Array[Dictionary] = []
+		var c2 := Vector2(center.x, center.z)
+		var r_cells: int = int(ceil(max_r / NAV_GRID_CELL))
+		var cx: int = int(floor(center.x / NAV_GRID_CELL))
+		var cz: int = int(floor(center.z / NAV_GRID_CELL))
+		for dx: int in range(-r_cells, r_cells + 1):
+			for dz: int in range(-r_cells, r_cells + 1):
+				var cell := Vector2i(cx + dx, cz + dz)
+				if not _car_grid.has(cell):
+					continue
+				var ids: PackedInt32Array = _car_grid[cell]
+				for u: int in ids:
+					var nd: Dictionary = _car_nodes[u] as Dictionary
+					if float(nd.get("rate", 1.0)) <= 0.05:
+						continue
+					var pu: Vector3 = get_car_node_pos(u)
+					var d: float = c2.distance_to(Vector2(pu.x, pu.z))
+					if d < min_r or d > max_r or absf(pu.y - center.y) > 22.0:
+						continue
+					var adj: Array = nd.get("a", []) as Array
+					for lk_raw: Variant in adj:
+						var lk: Array = lk_raw as Array
+						var w: int = int(lk[0])
+						var lanes_f: int = maxi(1, int(lk[1]))
+						var med_h: float = float(lk[2])
+						var pw: Vector3 = get_car_node_pos(w)
+						var seg_v := Vector3(pw.x - pu.x, 0.0, pw.z - pu.z)
+						var seg_len: float = seg_v.length()
+						if seg_len < 6.0:
+							continue
+						var lane_i: int = randi() % lanes_f
+						var t_along: float = randf_range(0.18, 0.68)
+						var base_pt: Vector3 = pu.lerp(pw, t_along)
+						var lane_pt: Vector3 = compute_lane_world_pos(base_pt, base_pt + seg_v, lane_i, lanes_f, med_h)
+						var yaw: float = atan2(-seg_v.x, -seg_v.z)
+						cands.append({
+							"pos": lane_pt + Vector3(0.0, 0.22, 0.0),
+							"yaw": yaw,
+							"cur_id": u,
+							"next_id": w,
+							"lanes": lanes_f,
+							"median": med_h,
+							"cross": int(lk[3]),
+							"lane_idx": lane_i,
+						})
+		if not cands.is_empty():
+			return cands[randi() % cands.size()]
+
+	var best_list: Array[Dictionary] = []
+	var c2_fb := Vector2(center.x, center.z)
+	for seg_raw: Variant in _car_roads:
+		if not (seg_raw is Array):
+			continue
+		var seg: Array = seg_raw as Array
+		if seg.size() < 2:
+			continue
+		for i: int in range(seg.size() - 1):
+			var a: Array = seg[i]
+			var b: Array = seg[i + 1]
+			var p0 := Vector3(float(a[0]), float(a[1]) + WORLD_Y_OFFSET, float(a[2]))
+			var p1 := Vector3(float(b[0]), float(b[1]) + WORLD_Y_OFFSET, float(b[2]))
+			var d: float = c2_fb.distance_to(Vector2(p0.x, p0.z))
+			if d >= min_r and d <= max_r:
+				var dir_v := Vector3(p1.x - p0.x, 0.0, p1.z - p0.z)
+				if dir_v.length_squared() > 1.0:
+					var yaw: float = atan2(-dir_v.x, -dir_v.z)
+					best_list.append({"pos": p0 + Vector3(0.0, 0.35, 0.0), "yaw": yaw})
+	if best_list.is_empty():
+		return {}
+	return best_list[randi() % best_list.size()]
+
+
+func sample_ped_spawn_near(center: Vector3, min_r: float = 22.0, max_r: float = 115.0) -> Dictionary:
+	if not _ped_nodes.is_empty():
+		var cands: Array[Dictionary] = []
+		var c2 := Vector2(center.x, center.z)
+		var r_cells: int = int(ceil(max_r / NAV_GRID_CELL))
+		var cx: int = int(floor(center.x / NAV_GRID_CELL))
+		var cz: int = int(floor(center.z / NAV_GRID_CELL))
+		for dx: int in range(-r_cells, r_cells + 1):
+			for dz: int in range(-r_cells, r_cells + 1):
+				var cell := Vector2i(cx + dx, cz + dz)
+				if not _ped_grid.has(cell):
+					continue
+				var ids: PackedInt32Array = _ped_grid[cell]
+				for u: int in ids:
+					var nd: Dictionary = _ped_nodes[u] as Dictionary
+					if float(nd.get("rate", 1.0)) <= 0.05:
+						continue
+					var adj: Array = nd.get("a", []) as Array
+					if adj.is_empty():
+						continue
+					var pu: Vector3 = get_ped_node_pos(u)
+					var d: float = c2.distance_to(Vector2(pu.x, pu.z))
+					if d < min_r or d > max_r or absf(pu.y - center.y) > 16.0:
+						continue
+					# 绝不在斑马线过街连线上直接刷人，只在标准人行道/海滨步道段刷出
+					var sw_links: Array = []
+					for lk_raw: Variant in adj:
+						var lk: Array = lk_raw as Array
+						if int(lk[1]) == 0:
+							sw_links.append(lk)
+					if sw_links.is_empty():
+						continue
+					var chosen_lk: Array = sw_links[randi() % sw_links.size()] as Array
+					var w: int = int(chosen_lk[0])
+					var pw: Vector3 = get_ped_node_pos(w)
+					var spawn_p: Vector3 = pu.lerp(pw, randf_range(0.15, 0.75)) + Vector3(0.0, 0.14, 0.0)
+					cands.append({
+						"pos": spawn_p,
+						"cur_id": u,
+						"next_id": w,
+						"cross": 0,
+					})
+		if not cands.is_empty():
+			return cands[randi() % cands.size()]
+
+	var fb_cands: Array[Vector3] = []
+	var c2_fb := Vector2(center.x, center.z)
+	for seg_raw: Variant in _ped_paths:
+		if not (seg_raw is Array):
+			continue
+		var seg: Array = seg_raw as Array
+		for pt_raw: Variant in seg:
+			if not (pt_raw is Array):
+				continue
+			var pt: Array = pt_raw as Array
+			var p := Vector3(float(pt[0]), float(pt[1]) + WORLD_Y_OFFSET + 0.15, float(pt[2]))
+			var d: float = c2_fb.distance_to(Vector2(p.x, p.z))
+			if d >= min_r and d <= max_r:
+				fb_cands.append(p)
+	if fb_cands.is_empty():
+		return {}
+	return {"pos": fb_cands[randi() % fb_cands.size()], "cur_id": -1, "next_id": -1, "cross": 0}

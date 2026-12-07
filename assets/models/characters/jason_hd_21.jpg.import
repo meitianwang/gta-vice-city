@@ -2,39 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dajfhi5s6fyeg"
-path.s3tc="res://.godot/imported/jason_hd_21.jpg-7c1fb8db6d6a3b1b52de60bd54d009dd.s3tc.ctex"
+uid="uid://ckwgw44qr46mt"
+path="res://.godot/imported/jason_hd_21.jpg-7c1fb8db6d6a3b1b52de60bd54d009dd.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
-}
-generator_parameters={
-"md5": "a4397f799886500323183beec7f3bdf9"
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/models/characters/jason_hd_21.jpg"
-dest_files=["res://.godot/imported/jason_hd_21.jpg-7c1fb8db6d6a3b1b52de60bd54d009dd.s3tc.ctex"]
+dest_files=["res://.godot/imported/jason_hd_21.jpg-7c1fb8db6d6a3b1b52de60bd54d009dd.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
-compress/uastc_level=0
-compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
-process/channel_remap/red=0
-process/channel_remap/green=1
-process/channel_remap/blue=2
-process/channel_remap/alpha=3
 process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false

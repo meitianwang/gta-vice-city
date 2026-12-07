@@ -29,6 +29,7 @@ var _active_hdri_key: String = ""
 var _last_applied_hour: float = -999.0
 var _last_applied_rain: float = -1.0
 var _last_applied_flash: float = -1.0
+var _last_applied_weather: String = ""
 var _applied_preset: String = ""
 var _last_vp_width: int = -1
 
@@ -56,8 +57,8 @@ func _process(delta: float) -> void:
 		GameState.cycle_graphics_preset()
 		_apply_graphics_preset(GameState.graphics_preset)
 	if Input.is_action_just_pressed("thunder_bolt") and not GameState.is_ui_blocking_input():
-		if GameState.weather_mode != "RAIN":
-			GameState.set_rain_weather(true, true, true)
+		if not GameState.is_raining():
+			GameState.set_weather_mode("HURRICANE", true, true)
 		trigger_lightning_strike(true)
 	if GameState.graphics_preset != _applied_preset:
 		_apply_graphics_preset(GameState.graphics_preset)
@@ -75,13 +76,8 @@ func _sync_retina_render_scale() -> void:
 	if cur_w <= 0 or cur_w == _last_vp_width:
 		return
 	_last_vp_width = cur_w
-	var max_3d_w: float = 1680.0
-	if _applied_preset == "ECO":
-		max_3d_w = 1440.0
-	elif _applied_preset == "CINEMA":
-		max_3d_w = 1920.0
-	if float(cur_w) > max_3d_w + 64.0:
-		vp.scaling_3d_scale = clampf(max_3d_w / float(cur_w), 0.55, 1.0)
+	if _applied_preset == "ECO" and cur_w > 1600:
+		vp.scaling_3d_scale = clampf(1600.0 / float(cur_w), 0.65, 1.0)
 	else:
 		vp.scaling_3d_scale = 1.0
 
@@ -95,46 +91,49 @@ func _apply_graphics_preset(preset: String) -> void:
 	var vp: Viewport = get_viewport()
 	match preset:
 		"ECO":
-			Engine.max_fps = 40
+			Engine.max_fps = 60
 			env.sdfgi_enabled = false
 			env.ssil_enabled = false
 			env.ssao_enabled = false
 			env.ssr_enabled = false
 			env.volumetric_fog_enabled = false
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			sun_light.directional_shadow_max_distance = 120.0
+			sun_light.directional_shadow_max_distance = 135.0
 			sun_light.directional_shadow_blend_splits = false
 			if vp != null:
 				vp.msaa_3d = Viewport.MSAA_DISABLED
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 		"CINEMA":
-			Engine.max_fps = 60
+			Engine.max_fps = 120
 			env.sdfgi_enabled = false
 			env.ssil_enabled = false
 			env.ssao_enabled = true
 			env.ssr_enabled = true
-			env.ssr_max_steps = 32
+			env.ssr_max_steps = 40
 			env.volumetric_fog_enabled = true
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
-			sun_light.directional_shadow_max_distance = 260.0
+			sun_light.directional_shadow_split_1 = 0.08
+			sun_light.directional_shadow_split_2 = 0.22
+			sun_light.directional_shadow_split_3 = 0.50
+			sun_light.directional_shadow_max_distance = 280.0
 			sun_light.directional_shadow_blend_splits = true
 			if vp != null:
 				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 		_:
-			# COOL 默认低温流畅模式：保留 AgX + 2K HDRI + 实拍 PBR + SSAO + 光学泛光 + 清晰太阳阴影，显著降低功耗发热
-			Engine.max_fps = 60
+			Engine.max_fps = 120
 			env.sdfgi_enabled = false
 			env.ssil_enabled = false
 			env.ssao_enabled = true
-			env.ssr_enabled = false
+			env.ssr_enabled = true
+			env.ssr_max_steps = 20
 			env.volumetric_fog_enabled = false
 			sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-			sun_light.directional_shadow_split_1 = 0.24
+			sun_light.directional_shadow_split_1 = 0.18
 			sun_light.directional_shadow_max_distance = 165.0
-			sun_light.directional_shadow_blend_splits = false
+			sun_light.directional_shadow_blend_splits = true
 			if vp != null:
-				vp.msaa_3d = Viewport.MSAA_DISABLED
+				vp.msaa_3d = Viewport.MSAA_2X
 				vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_sync_retina_render_scale()
 
@@ -148,7 +147,7 @@ func _setup_environment() -> void:
 	night_sky_mat.ground_bottom_color = Color(0.012, 0.016, 0.042)
 	night_sky_mat.ground_horizon_color = Color(0.11, 0.055, 0.16)
 	night_sky_mat.ground_curve = 0.14
-	night_sky_mat.sun_angle_max = 12.0
+	night_sky_mat.sun_angle_max = 0.0
 	night_sky_mat.energy_multiplier = 1.0
 
 	if _hdri_sunset != null:
@@ -170,8 +169,8 @@ func _setup_environment() -> void:
 	env.sky = sky
 	env.sky_rotation = Vector3(0.0, deg_to_rad(-28.0), 0.0)
 
-	# 电影级 AgX 色调映射（告别荧光塑料过曝，还原 GTA 6 真实摄影级动态范围与高光滚降）
-	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	# 电影级 ACES 色调映射（真实摄影级动态范围与高光滚降）
+	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 0.94
 	env.tonemap_white = 6.5
 
@@ -184,7 +183,7 @@ func _setup_environment() -> void:
 	env.sdfgi_energy = 1.0
 	env.sdfgi_bounce_feedback = 0.4
 
-	env.ssao_enabled = true
+	env.ssao_enabled = false
 	env.ssao_radius = 1.15
 	env.ssao_intensity = 1.65
 	env.ssao_power = 1.35
@@ -240,23 +239,23 @@ func _setup_environment() -> void:
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 
 	world_env = WorldEnvironment.new()
-	world_env.name = "LeonidaEnvironment"
+	world_env.name = "ViceCityEnvironment"
 	world_env.environment = env
 	add_child(world_env)
 
 	sun_light = DirectionalLight3D.new()
-	sun_light.name = "LeonidaSun"
+	sun_light.name = "ViceCitySun"
 	sun_light.shadow_enabled = true
 	sun_light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 	sun_light.directional_shadow_split_1 = 0.08
 	sun_light.directional_shadow_split_2 = 0.22
-	sun_light.directional_shadow_split_3 = 0.52
+	sun_light.directional_shadow_split_3 = 0.50
 	sun_light.directional_shadow_blend_splits = true
-	sun_light.directional_shadow_max_distance = 360.0
-	sun_light.shadow_bias = 0.04
-	sun_light.shadow_normal_bias = 1.35
-	sun_light.shadow_blur = 1.15
-	sun_light.light_angular_distance = 0.75
+	sun_light.directional_shadow_max_distance = 240.0
+	sun_light.shadow_bias = 0.025
+	sun_light.shadow_normal_bias = 0.36
+	sun_light.shadow_blur = 0.85
+	sun_light.light_angular_distance = 0.55
 	add_child(sun_light)
 
 
@@ -624,18 +623,21 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		return
 
 	var rain_amt: float = GameState.rain_intensity
+	var w_mode: String = GameState.weather_mode
 	if not force_apply:
 		var hour_diff: float = absf(hour - _last_applied_hour)
 		var rain_diff: float = absf(rain_amt - _last_applied_rain)
 		var flash_active: bool = _lightning_flash > 0.005 or _last_applied_flash > 0.005
-		if hour_diff < 0.025 and rain_diff < 0.015 and not flash_active:
+		if hour_diff < 0.025 and rain_diff < 0.015 and w_mode == _last_applied_weather and not flash_active:
 			return
 	_last_applied_hour = hour
 	_last_applied_rain = rain_amt
 	_last_applied_flash = _lightning_flash
+	_last_applied_weather = w_mode
 
 	_select_hdri_for_hour(hour)
 	var env: Environment = world_env.environment
+	var tc: Dictionary = TimeCycleData.sample(w_mode, hour)
 	var day_angle: float = ((hour - 6.0) / 24.0) * TAU
 	var elevation: float = sin(day_angle)
 
@@ -652,61 +654,75 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	var active_yaw: float = lerpf(-118.0 + cos(day_angle) * 26.0, -58.0, smoothstep(0.25, 0.75, night_weight))
 	sun_light.rotation_degrees = Vector3(-active_pitch, active_yaw, 0.0)
 
-	# GTA 6 真实自然光学色温（告别廉价荧光滤镜）
-	var sun_day := Color(1.0, 0.96, 0.90)
-	var sun_sunset := Color(1.0, 0.74, 0.48)
-	var sun_dawn := Color(1.0, 0.80, 0.64)
-	var sun_night := Color(0.55, 0.70, 1.0)
+	# 1986 罪恶都市全天候 24 小时自然光学色温曲线（6 种气象平滑过渡）
+	var tc_dir: Color = tc.get("dir", Color(1.0, 0.94, 0.86))
+	var tc_amb: Color = tc.get("amb", Color(0.32, 0.34, 0.42))
+	var tc_sky_top: Color = tc.get("sky_top", Color(0.04, 0.08, 0.24))
+	var tc_sky_bot: Color = tc.get("sky_bot", Color(0.88, 0.56, 0.62))
+	var tc_fog: Color = tc.get("fog", Color(0.68, 0.76, 0.88))
+	var tc_fog_start: float = float(tc.get("fog_start", 120.0))
 
-	var fog_day := Color(0.74, 0.87, 0.97)
-	var fog_sunset := Color(0.96, 0.58, 0.56)
-	var fog_dawn := Color(0.90, 0.68, 0.68)
-	var fog_night := Color(0.055, 0.038, 0.125)
+	var sun_day := Color(1.0, 0.96, 0.90).lerp(tc_dir, 0.55)
+	var sun_sunset := Color(1.0, 0.72, 0.46).lerp(tc_dir, 0.45)
+	var sun_dawn := Color(1.0, 0.78, 0.62).lerp(tc_dir, 0.45)
+	var sun_night := Color(0.54, 0.68, 1.0).lerp(tc_amb, 0.35)
 
 	var light_col: Color = sun_day.lerp(sun_night, night_weight)
-	var fog_col: Color = fog_day.lerp(fog_night, night_weight)
+	var fog_col: Color = tc_fog
 
 	light_col = light_col.lerp(sun_sunset, sunset_weight * (1.0 - rain_amt * 0.7))
 	light_col = light_col.lerp(sun_dawn, dawn_weight * (1.0 - rain_amt * 0.7))
-	fog_col = fog_col.lerp(fog_sunset, sunset_weight * (1.0 - rain_amt * 0.65))
-	fog_col = fog_col.lerp(fog_dawn, dawn_weight * (1.0 - rain_amt * 0.65))
+
+	if night_sky_mat != null:
+		night_sky_mat.sky_top_color = tc_sky_top.lerp(Color(0.018, 0.025, 0.095), 0.35)
+		night_sky_mat.sky_horizon_color = tc_sky_bot.lerp(Color(0.22, 0.085, 0.28), 0.40)
 
 	if rain_amt > 0.01:
-		var storm_fog := Color(0.025, 0.045, 0.095) if night_weight > 0.35 else Color(0.36, 0.42, 0.50)
-		fog_col = fog_col.lerp(storm_fog, rain_amt * 0.88)
-		var storm_light := Color(0.38, 0.52, 0.76) if night_weight > 0.35 else Color(0.68, 0.76, 0.86)
-		light_col = light_col.lerp(storm_light, rain_amt * 0.70)
+		var storm_fog := Color(0.025, 0.045, 0.095) if night_weight > 0.35 else Color(0.34, 0.40, 0.48)
+		fog_col = fog_col.lerp(storm_fog, rain_amt * 0.82)
+		var storm_light := Color(0.38, 0.52, 0.76) if night_weight > 0.35 else Color(0.66, 0.74, 0.84)
+		light_col = light_col.lerp(storm_light, rain_amt * 0.68)
 		if _lightning_flash > 0.01:
 			fog_col = fog_col.lerp(Color(0.55, 0.72, 1.0), _lightning_flash * 0.45)
 
+	var overcast_dim: float = 0.72 if w_mode == "CLOUDY" else (0.58 if w_mode == "FOGGY" else (1.08 if w_mode == "EXTRASUNNY" else 1.0))
 	if sky_mat != null:
-		var sky_e: float = lerpf(1.02, 0.15, night_weight)
+		var sky_e: float = lerpf(1.02, 0.16, night_weight) * overcast_dim
 		if sunset_weight > 0.25:
-			sky_e = lerpf(sky_e, 0.78, sunset_weight)
-		sky_e *= lerpf(1.0, 0.12 if night_weight > 0.35 else 0.52, rain_amt)
+			sky_e = lerpf(sky_e, 0.82, sunset_weight)
+		sky_e *= lerpf(1.0, 0.14 if night_weight > 0.35 else 0.52, rain_amt)
 		sky_e += _lightning_flash * 0.55
 		sky_mat.energy_multiplier = maxf(sky_e, 0.018)
 
 	sun_light.light_color = light_col
-	var day_sun_e: float = lerpf(1.35, 1.95, clampf(day_weight, 0.0, 1.0))
+	var day_sun_e: float = lerpf(1.38, 1.96, clampf(day_weight, 0.0, 1.0)) * overcast_dim
 	if sunset_weight > 0.2 or dawn_weight > 0.2:
-		day_sun_e = lerpf(day_sun_e, 1.88, maxf(sunset_weight, dawn_weight))
-	var night_moon_e: float = 0.26 * (1.0 - rain_amt * 0.35)
+		day_sun_e = lerpf(day_sun_e, 1.92, maxf(sunset_weight, dawn_weight))
+	var night_moon_e: float = 0.48 * (1.0 - rain_amt * 0.35)
 	var base_sun_e: float = lerpf(day_sun_e, night_moon_e, night_weight)
 	sun_light.light_energy = base_sun_e * (1.0 - rain_amt * 0.55 * (1.0 - night_weight)) + _lightning_flash * 0.95
 
+	if sunset_weight > 0.05 and rain_amt < 0.3:
+		fog_col = fog_col.lerp(Color(1.0, 0.68, 0.54), sunset_weight * 0.55)
+
+	var fog_base: float = clampf(0.022 / maxf(tc_fog_start, 28.0), 0.00018, 0.0038)
+	if w_mode == "FOGGY":
+		fog_base = maxf(fog_base, 0.0034)
+	elif w_mode == "CLOUDY":
+		fog_base = maxf(fog_base, 0.00052)
 	env.fog_light_color = fog_col
-	env.fog_light_energy = lerpf(1.0, 0.42, night_weight)
-	env.fog_density = lerpf(0.00024, 0.00105 if night_weight > 0.35 else 0.00125, rain_amt)
-	env.fog_sky_affect = lerpf(0.10, 0.98 if night_weight > 0.35 else 0.55, rain_amt)
+	env.fog_light_energy = lerpf(1.0, 0.52, night_weight)
+	env.fog_density = lerpf(fog_base, maxf(fog_base, 0.00125 if night_weight > 0.35 else 0.00145), rain_amt)
+	env.fog_sky_affect = lerpf(0.06, 0.98 if night_weight > 0.35 else 0.55, rain_amt)
 	env.volumetric_fog_albedo = fog_col.lerp(Color(0.08, 0.14, 0.28) if night_weight > 0.35 else Color.WHITE, 0.24)
 	env.volumetric_fog_density = lerpf(0.00065, 0.0018 if night_weight > 0.35 else 0.0034, rain_amt)
 	env.volumetric_fog_sky_affect = lerpf(0.06, 0.85 if night_weight > 0.35 else 0.28, rain_amt)
 
-	var amb_col := Color(0.72, 0.76, 0.84).lerp(Color(0.14, 0.20, 0.36), night_weight)
+	var amb_col := Color(0.74, 0.77, 0.84).lerp(Color(0.48, 0.46, 0.54), night_weight)
+	env.ambient_light_sky_contribution = lerpf(0.68, 0.12, night_weight)
 	env.ambient_light_color = amb_col
-	env.ambient_light_energy = lerpf(0.88, 0.30, night_weight) * (1.0 - rain_amt * 0.15)
-	env.tonemap_exposure = lerpf(0.96, 1.02, night_weight)
+	env.ambient_light_energy = lerpf(0.58, 0.56, night_weight) * (1.0 - rain_amt * 0.15)
+	env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
 	env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
 
 	GameState.night_factor = GameState.compute_night_factor(hour)

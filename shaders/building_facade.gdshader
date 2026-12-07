@@ -1,6 +1,6 @@
 shader_type spatial;
 render_mode depth_draw_opaque, cull_back, specular_schlick_ggx;
-// GTA 6 级建筑立面着色器：真实 Ray-Box 视差室内映射 (Interior Mapping) + 实拍灰泥/混凝土 PBR 贴图 + 立体窗框凹陷法线 + 菲涅尔玻璃反射
+// 1986 罪恶都市建筑立面着色器：真实 Ray-Box 视差室内映射 (Interior Mapping) + 实拍灰泥/混凝土 PBR 贴图 + 立体窗框凹陷法线 + 菲涅尔玻璃反射
 
 uniform vec3 wall_color : source_color = vec3(0.84, 0.78, 0.72);
 uniform vec3 glass_tint : source_color = vec3(0.08, 0.14, 0.22);
