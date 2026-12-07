@@ -10,6 +10,12 @@ static var _splatter_tex: ImageTexture = null
 const MAX_BULLET_DECALS: int = 36
 
 
+static func clear_cache() -> void:
+	_decal_queue.clear()
+	_soft_puff_tex = null
+	_splatter_tex = null
+
+
 static func _get_soft_puff_texture() -> ImageTexture:
 	if _soft_puff_tex != null:
 		return _soft_puff_tex

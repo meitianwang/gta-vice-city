@@ -9,6 +9,16 @@ static var _vc_rigs_cache: Dictionary = {}
 static var _vc_rigs_loaded: bool = false
 static var _veh_underbody_shadow_mat: StandardMaterial3D = null
 
+
+static func clear_cache() -> void:
+	_body_mesh_cache.clear()
+	_glass_mesh_cache.clear()
+	_roof_cap_cache.clear()
+	_cleaned_veh_meshes.clear()
+	_vc_rigs_cache.clear()
+	_vc_rigs_loaded = false
+	_veh_underbody_shadow_mat = null
+
 const VC_VEH_DIR: String = "res://assets/vc/vehicles/"
 const VC_VEH_RIGS_PATH: String = "res://assets/vc/vehicles/vc_vehicle_rigs.json"
 

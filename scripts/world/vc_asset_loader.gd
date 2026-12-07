@@ -131,28 +131,40 @@ static func load_gltf_node(res_path: String, use_cache: bool = true, is_hlod: bo
 	return root3d
 
 
-static func _preload_normal_images_worker(mat_uris: Dictionary) -> Dictionary:
-	var out: Dictionary = {}
+static func snapshot_known_normal_paths() -> Dictionary:
+	var snap: Dictionary = {}
+	for k: Variant in _tex_cache.keys():
+		snap[k] = true
+	for k2: Variant in _missing_cache.keys():
+		snap[k2] = true
+	return snap
+
+
+static func _preload_normal_images_worker(mat_uris: Dictionary, known_paths: Dictionary = {}) -> Dictionary:
+	var images: Dictionary = {}
+	var missing: Array[String] = []
 	for mname: Variant in mat_uris.keys():
 		var tex_res: String = String(mat_uris[mname])
 		if tex_res == "":
 			continue
 		var stem: String = tex_res.get_file().get_basename()
 		var n_res: String = "res://assets/vc/world/tex_n/" + stem + ".jpg"
-		if _tex_cache.has(n_res) or _missing_cache.has(n_res) or out.has(n_res):
+		if known_paths.has(n_res) or images.has(n_res):
 			continue
 		var abs_n: String = ProjectSettings.globalize_path(n_res)
 		if not FileAccess.file_exists(abs_n):
-			_missing_cache[n_res] = true
+			known_paths[n_res] = true
+			missing.append(n_res)
 			continue
 		var img := Image.new()
 		if img.load(abs_n) == OK:
 			if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
 				img.generate_mipmaps(true)
-			out[n_res] = img
+			images[n_res] = img
 		else:
-			_missing_cache[n_res] = true
-	return out
+			known_paths[n_res] = true
+			missing.append(n_res)
+	return {"images": images, "missing": missing}
 
 
 static func _apply_world_pbr_detail(sm: StandardMaterial3D, mat_uris: Dictionary, is_hlod: bool, preloaded_normals: Dictionary = {}) -> void:
@@ -209,7 +221,8 @@ static func _fix_materials_recursive(
 	is_world_chunk: bool = false,
 	is_hlod: bool = false,
 	mat_uris: Dictionary = {},
-	preloaded_normals: Dictionary = {}
+	preloaded_normals: Dictionary = {},
+	visited_mats: Dictionary = {}
 ) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
@@ -221,17 +234,22 @@ static func _fix_materials_recursive(
 				var m: Material = mi.mesh.surface_get_material(i)
 				if m is StandardMaterial3D:
 					var sm := m as StandardMaterial3D
-					sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-					if disable_vertex_color:
-						sm.vertex_color_use_as_albedo = false
 					if sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
-						sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 						has_alpha_cutout = true
-					if is_world_chunk or is_hlod:
-						_apply_world_pbr_detail(sm, mat_uris, is_hlod, preloaded_normals)
+					var sm_id: int = sm.get_instance_id()
+					if not visited_mats.has(sm_id):
+						visited_mats[sm_id] = true
+						sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+						if disable_vertex_color:
+							sm.vertex_color_use_as_albedo = false
+						if sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+							sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+						if is_world_chunk or is_hlod:
+							_apply_world_pbr_detail(sm, mat_uris, is_hlod, preloaded_normals)
+		var is_macos: bool = (OS.get_name() == "macOS")
 		if is_hlod:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.visibility_range_end = 3800.0
+			mi.visibility_range_end = 3600.0 if is_macos else 3800.0
 		elif is_world_chunk:
 			var aabb_sz: Vector3 = mi.mesh.get_aabb().size if mi.mesh != null else Vector3.ZERO
 			var nm_low: String = mi.name.to_lower()
@@ -241,20 +259,25 @@ static func _fix_materials_recursive(
 			)
 			if is_flat_ground:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.visibility_range_end = 900.0
-			elif has_alpha_cutout or aabb_len < 11.5:
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if aabb_len >= 8.5 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.visibility_range_end = 250.0 if aabb_len < 9.0 else 400.0
+				mi.visibility_range_end = 760.0 if is_macos else 900.0
+			elif has_alpha_cutout or aabb_len < (12.0 if is_macos else 11.5):
+				# Apple Silicon TBDR 优化：Mac 上小栅栏/灌木关闭 Alpha-Scissor 阴影保护 Early-Z；Windows 独显保持全细节阴影
+				var shadow_min_len: float = 15.5 if is_macos else 8.5
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (aabb_len >= shadow_min_len) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if is_macos:
+					mi.visibility_range_end = 200.0 if aabb_len < 9.0 else 320.0
+				else:
+					mi.visibility_range_end = 250.0 if aabb_len < 9.0 else 400.0
 			elif aabb_len < 28.0:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				mi.visibility_range_end = 560.0
+				mi.visibility_range_end = 460.0 if is_macos else 560.0
 			else:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				mi.visibility_range_end = 920.0
+				mi.visibility_range_end = 760.0 if is_macos else 920.0
 		else:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for c: Node in node.get_children():
-		_fix_materials_recursive(c, disable_vertex_color, is_world_chunk, is_hlod, mat_uris, preloaded_normals)
+		_fix_materials_recursive(c, disable_vertex_color, is_world_chunk, is_hlod, mat_uris, preloaded_normals, visited_mats)
 
 
 static func load_district_collision_faces(chunk_name: String) -> PackedVector3Array:
@@ -339,27 +362,33 @@ static func attach_district_collision(root: Node3D, chunk_name: String, prebuilt
 	return shapes.size()
 
 
-static func parse_gltf_async(res_path: String, chunk_name: String = "") -> Dictionary:
-	if _missing_cache.has(res_path):
-		return {}
+static func parse_gltf_async(res_path: String, chunk_name: String = "", known_paths: Dictionary = {}) -> Dictionary:
 	var abs_path: String = ProjectSettings.globalize_path(res_path)
 	if not FileAccess.file_exists(abs_path):
-		_missing_cache[res_path] = true
-		return {}
+		return {"missing_gltf": res_path}
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
 	if doc.append_from_file(abs_path, state) != OK:
-		_missing_cache[res_path] = true
-		return {}
+		return {"missing_gltf": res_path}
 	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
-	var preloaded_normals: Dictionary = _preload_normal_images_worker(mat_uris) if chunk_name != "" else {}
-	var shapes: Array[ConcavePolygonShape3D] = build_spatial_collision_shapes(chunk_name) if chunk_name != "" else []
-	return {"doc": doc, "state": state, "shapes": shapes, "mat_uris": mat_uris, "normals": preloaded_normals}
+	var norm_pack: Dictionary = _preload_normal_images_worker(mat_uris, known_paths) if chunk_name != "" else {}
+	var preloaded_normals: Dictionary = norm_pack.get("images", {}) as Dictionary
+	var missing_normals: Array = norm_pack.get("missing", []) as Array
+	var shapes: Array[ConcavePolygonShape3D] = []
+	if chunk_name != "":
+		shapes = build_spatial_collision_shapes(chunk_name)
+	return {"doc": doc, "state": state, "shapes": shapes, "mat_uris": mat_uris, "normals": preloaded_normals, "missing_normals": missing_normals}
 
 
 static func finalize_gltf_node(parsed: Dictionary, is_world_chunk: bool = true) -> Node3D:
 	if parsed.is_empty():
 		return null
+	if parsed.has("missing_gltf"):
+		_missing_cache[String(parsed["missing_gltf"])] = true
+		return null
+	var missing_normals: Array = parsed.get("missing_normals", []) as Array
+	for mn: Variant in missing_normals:
+		_missing_cache[String(mn)] = true
 	var doc: GLTFDocument = parsed.get("doc") as GLTFDocument
 	var state: GLTFState = parsed.get("state") as GLTFState
 	if doc == null or state == null:
@@ -438,9 +467,14 @@ static func build_world_collisions(node: Node) -> int:
 
 static func clear_cache() -> void:
 	for k: Variant in _template_cache.keys():
-		var n: Node = _template_cache[k] as Node
-		if n != null and is_instance_valid(n):
-			n.queue_free()
+		var raw_n: Variant = _template_cache[k]
+		if is_instance_valid(raw_n):
+			var n: Node = raw_n as Node
+			if n != null:
+				if n.is_inside_tree():
+					n.queue_free()
+				else:
+					n.free()
 	_template_cache.clear()
 	_missing_cache.clear()
 	_tex_cache.clear()

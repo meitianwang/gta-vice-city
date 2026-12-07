@@ -8,6 +8,13 @@ static var _aabb_cache: Dictionary = {}
 static var _mat_cache: Dictionary = {}
 
 
+static func clear_cache() -> void:
+	_scene_cache.clear()
+	_tex_cache.clear()
+	_aabb_cache.clear()
+	_mat_cache.clear()
+
+
 static func get_tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
 		return _tex_cache[path] as Texture2D

@@ -29,6 +29,16 @@ static var _lance_head_tex: Texture2D = null
 static var _lance_body_tex: Texture2D = null
 static var _char_shadow_mat: StandardMaterial3D = null
 
+
+static func clear_cache() -> void:
+	_hawaiian_shirt_tex = null
+	_tommy_head_tex = null
+	_tommy_body_tex = null
+	_tommy_jeans_tex = null
+	_lance_head_tex = null
+	_lance_body_tex = null
+	_char_shadow_mat = null
+
 var _character_identity: String = ""
 var _contact_shadow_mi: MeshInstance3D = null
 

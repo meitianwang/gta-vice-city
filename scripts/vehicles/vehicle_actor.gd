@@ -62,6 +62,12 @@ var _body_paint_base_rough: float = 0.13
 var _body_paint_base_metal: float = 0.78
 static var _cracked_glass_tex: Texture2D = null
 static var _scorch_scuff_tex: Texture2D = null
+
+
+static func clear_cache() -> void:
+	_cracked_glass_tex = null
+	_scorch_scuff_tex = null
+	_soft_mist_tex = null
 var trunk_open: bool = false
 var _door_l_timer: float = 0.0
 var _door_r_timer: float = 0.0
