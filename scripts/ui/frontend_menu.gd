@@ -8,12 +8,7 @@ const UI_DIR: String = "res://assets/vc/ui/"
 const FONT_DIR: String = "res://assets/vc/hud/fonts/"
 const MAIN_SCENE_PATH: String = "res://scenes/main.tscn"
 const BOOT_SCENE_PATH: String = "res://scenes/boot.tscn"
-const HDRI_PATHS: Array[String] = [
-	"res://assets/hdri/sunset.hdr",
-	"res://assets/hdri/noon.hdr",
-	"res://assets/hdri/dawn.hdr",
-	"res://assets/hdri/night.hdr",
-]
+const HDRI_PATHS: Array[String] = []
 
 var _stage: String = "hidden" # hidden | stinger | intro | legal | main_menu | loading | pause
 var _initial_boot_completed: bool = false
@@ -849,8 +844,6 @@ func open_pause_menu(initial_section: String = "resume") -> void:
 	_confirm_overlay.visible = false
 	GameState.pause_menu_open = true
 	GameState.frontend_active = false
-	GameState.weapon_wheel_open = false
-	GameState.phone_open = false
 	if get_tree() != null:
 		get_tree().paused = true
 	AudioManager.set_gameplay_audio_paused(true)
@@ -1070,8 +1063,8 @@ func _begin_fade_to_stage(next_st: String, duration_sec: float = -1.0) -> void:
 
 func _refresh_legal_text() -> void:
 	_legal_copy_lbl.text = _tr(
-		"© 1986–2026 Klaus Games · Grand Theft Auto: Vice City。保留所有权利。\n本作品中的罪恶都市街区、帮派人物、电台节目、商铺品牌与故事剧情纯属艺术虚构，如有雷同，纯属巧合。\nKlaus Games 及 K★ 标志为工作室标识，未经授权严禁非法复制、篡改或用于商业发行。",
-		"© 1986–2026 Klaus Games. Grand Theft Auto: Vice City. All rights reserved.\nAll locations, characters, radio broadcasts, businesses, and storylines depicted in Vice City are entirely fictional.\nKlaus Games and the K★ mark are studio trademarks. Unauthorized duplication, modification, or distribution is strictly prohibited."
+		"© 1986–2026 Klaus Games · Vice City。保留所有权利。\n本作品中的罪恶都市街区、帮派人物、电台节目、商铺品牌与故事剧情纯属艺术虚构，如有雷同，纯属巧合。\nKlaus Games 及 K★ 标志为工作室标识，未经授权严禁非法复制、篡改或用于商业发行。",
+		"© 1986–2026 Klaus Games. Vice City. All rights reserved.\nAll locations, characters, radio broadcasts, businesses, and storylines depicted in Vice City are entirely fictional.\nKlaus Games and the K★ mark are studio trademarks. Unauthorized duplication, modification, or distribution is strictly prohibited."
 	)
 
 
@@ -1986,6 +1979,7 @@ func _build_stats_rows() -> void:
 		[_tr("已掌控商业资产与安全屋", "Properties Owned"), "%d / %d" % [owned_props, GameState.properties.size()]],
 		[_tr("每日资产分红总额", "Daily Asset Revenue"), "$%d / Day" % daily_rev],
 		[_tr("隐藏包裹收集进度", "Hidden Packages Found"), "%d / %d" % [GameState.hidden_packages_collected.size(), GameState.HIDDEN_PACKAGES_TOTAL]],
+		[_tr("街头暴走通关进度", "Rampages Passed"), "%d / %d" % [GameState.rampages_completed.size(), GameState.RAMPAGES_TOTAL]],
 		[_tr("累计击败敌对目标", "Hostiles Neutralized"), "%d" % GameState.total_kills],
 		[_tr("完成极限飞车特技", "Unique Stunt Jumps"), "%d" % GameState.stunts_completed],
 		[_tr("商铺突袭次数", "Stores Knocked Off"), "%d" % GameState.stores_robbed],

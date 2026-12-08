@@ -11,29 +11,33 @@ var _disco_lights: Array[OmniLight3D] = []
 var _disco_clock: float = 0.0
 
 const AMMU_STOCK: Array[Dictionary] = [
-	{"id": "python", "name": ".357 柯尔特蟒蛇左轮 (Python)", "price": 450},
-	{"id": "chrome_shotgun", "name": "镀铬泵动霰弹枪 (Chrome Shotgun)", "price": 500},
-	{"id": "mp5", "name": "MP5 战术冲锋枪", "price": 800},
-	{"id": "spas12", "name": "SPAS-12 战斗连发霰弹枪", "price": 1200},
-	{"id": "carbine", "name": "M4 卡宾突击步枪", "price": 1800},
-	{"id": "kruger", "name": "Ruger 突击步枪", "price": 1400},
-	{"id": "sniper", "name": "PSG-1 狙击步枪", "price": 2200},
-	{"id": "laserscope", "name": ".308 激光瞄准狙击步枪", "price": 2800},
+	{"id": "pistol", "name": "9mm 手枪 (Pistol · 68发)", "price": 100},
+	{"id": "uzi", "name": "乌兹冲锋枪 (Uz-I · 120发)", "price": 400},
+	{"id": "chrome_shotgun", "name": "镀铬泵动霰弹枪 (Chrome Shotgun · 32发)", "price": 500},
+	{"id": "kruger", "name": "Ruger 突击步枪 (150发)", "price": 1000},
+	{"id": "sniper", "name": "狙击步枪 (Sniper Rifle · 40发)", "price": 1500},
+	{"id": "python", "name": ".357 左轮手枪 (Python · 24发)", "price": 2000},
+	{"id": "mp5", "name": "MP5 战术冲锋枪 (120发)", "price": 3000},
+	{"id": "spas12", "name": "SPAS-12 战斗霰弹枪 (28发)", "price": 4000},
+	{"id": "carbine", "name": "M4 突击步枪 (150发)", "price": 5000},
+	{"id": "laserscope", "name": "PSG-1 狙击步枪 (28发)", "price": 6000},
 ]
 
 const HARDWARE_STOCK: Array[Dictionary] = [
-	{"id": "chainsaw", "name": "工业汽油电锯 (Chainsaw)", "price": 500},
-	{"id": "katana", "name": "锋利武士刀 (Katana)", "price": 400},
-	{"id": "machete", "name": "丛林开山刀 (Machete)", "price": 200},
-	{"id": "baseball_bat", "name": "硬木棒球棍 (Baseball Bat)", "price": 120},
-	{"id": "golf_club", "name": "高尔夫球杆 (Golf Club)", "price": 100},
-	{"id": "hammer", "name": "重型铁锤 (Hammer)", "price": 80},
+	{"id": "screwdriver", "name": "螺丝刀 (Screwdriver)", "price": 10},
+	{"id": "hammer", "name": "铁匠羊角锤 (Hammer)", "price": 20},
+	{"id": "cleaver", "name": "厨师砍骨刀 (Meat Cleaver)", "price": 50},
+	{"id": "baseball_bat", "name": "木质棒球棍 (Baseball Bat)", "price": 80},
+	{"id": "knife", "name": "战术短刀 (Knife)", "price": 90},
+	{"id": "machete", "name": "丛林开山刀 (Machete)", "price": 100},
+	{"id": "katana", "name": "武士刀 (Katana)", "price": 300},
+	{"id": "chainsaw", "name": "工业油锯 (Chainsaw)", "price": 500},
 ]
 
 const DEMO_STOCK: Array[Dictionary] = [
-	{"id": "grenade", "name": "M67 破片手雷 x8", "price": 350},
-	{"id": "molotov", "name": "燃烧瓶 (Molotov) x8", "price": 300},
-	{"id": "teargas", "name": "催泪瓦斯弹 x8", "price": 250},
+	{"id": "grenade", "name": "破片手雷 (Grenade · 8枚)", "price": 300},
+	{"id": "molotov", "name": "燃烧瓶 (Molotov · 8瓶)", "price": 300},
+	{"id": "teargas", "name": "催泪瓦斯弹 (Tear Gas · 8枚)", "price": 250},
 ]
 
 var clerk_npc: NpcActor = null
@@ -269,7 +273,7 @@ func get_interaction_prompt(player_pos: Vector3) -> Dictionary:
 			return {
 				"building": self,
 				"action": "wardrobe",
-				"text": "按 [B] 更换汤米 1986 经典服装（当前：%s · 换装可消除警方目击）" % cur_outfit
+				"text": "按 [B] 更换汤米随身服装（当前：%s · 换装可消除低星警方目击）" % cur_outfit
 			}
 		if player_pos.distance_to(rack_p) < 2.5:
 			return {
@@ -293,17 +297,14 @@ func execute_interaction(action: String, player: CharacterBody3D) -> void:
 				AudioManager.play_sfx("cash", -3.0, 1.12)
 				GameState.add_cash(cash_bag_amount, "洗劫 %s 收银机" % display_title)
 		"buy_supplies":
-			var prof_s: Dictionary = GameState.get_active_profile()
-			var cur_kits: int = int(prof_s.get("trauma_kits", 1))
-			if pl.hp >= pl.max_hp - 0.5 and cur_kits >= 5:
+			if pl.hp >= pl.max_hp - 0.5:
 				AudioManager.play_sfx("buzzer_deny", -6.0, 1.05)
-				GameState.push_feed(display_title, "汤米当前满血且随身急救包已满 (5/5)，无需重复购买。", Color(0.56, 0.92, 1.0))
+				GameState.show_help_message("当前生命值已满。", 3.2)
 				return
-			if GameState.spend_cash(45):
-				pl.hp = minf(pl.max_hp, pl.hp + 45.0)
-				prof_s["trauma_kits"] = mini(5, cur_kits + 1)
+			if GameState.spend_cash(10):
+				pl.hp = pl.max_hp
 				AudioManager.play_sfx("pickup", -4.0, 1.08)
-				GameState.push_feed(display_title, "热腾腾的披萨下肚！生命值 +45，随身急救包 %d/5" % int(prof_s["trauma_kits"]), accent_color)
+				GameState.show_help_message("已享用热食套餐，生命值已恢复 (-$10)。", 3.6)
 		"sleep_save":
 			GameState.trigger_screen_fade(0.48, Color(0.05, 0.02, 0.09, 0.92))
 			pl.hp = pl.max_hp

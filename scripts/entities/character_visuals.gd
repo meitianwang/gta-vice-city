@@ -72,12 +72,12 @@ static func _get_char_shadow_mat() -> StandardMaterial3D:
 var _minigun_barrels: Node3D = null
 var _minigun_spin_speed: float = 0.0
 
-const CHAR_GLB_FEMALE: String = "res://assets/models/characters/lucia.glb"
-const CHAR_GLB_FEMALE_CASUAL: String = "res://assets/models/characters/lucia_casual.glb"
-const CHAR_GLB_MALE: String = "res://assets/models/characters/jason_casual.glb"
-const CHAR_GLB_WOMAN_HD: String = "res://assets/models/characters/jason_hd.glb"
 const VC_CHAR_DIR: String = "res://assets/vc/characters/"
 const VC_WEAPON_DIR: String = "res://assets/vc/weapons/"
+const CHAR_GLB_FEMALE: String = "res://assets/vc/characters/civ_f1.glb"
+const CHAR_GLB_FEMALE_CASUAL: String = "res://assets/vc/characters/civ_f2.glb"
+const CHAR_GLB_MALE: String = "res://assets/vc/characters/civ_m1.glb"
+const CHAR_GLB_WOMAN_HD: String = "res://assets/vc/characters/civ_f3.glb"
 
 const VC_TOMMY_OUTFIT_FILES: Array[String] = [
 	"tommy.glb", "tommy_soiree.glb", "tommy_coveralls.glb", "tommy_golf.glb",
@@ -146,6 +146,8 @@ const VC_WEAPON_FILE_MAP: Dictionary = {
 	"brass_knuckle": "brass_knuckles.glb",
 	"brass_knuckles": "brass_knuckles.glb",
 	"grenade": "grenade.glb",
+	"remote_grenade": "grenade.glb",
+	"detonator": "grenade.glb",
 	"molotov": "molotov.glb",
 	"teargas": "teargas.glb",
 }
@@ -465,7 +467,7 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	scale = Vector3.ONE
 
 	var actual_preset: String = preset
-	if actual_preset == "player" or actual_preset == "lucia" or actual_preset == "jason":
+	if actual_preset == "player":
 		actual_preset = "tommy"
 	_character_identity = actual_preset
 
@@ -1824,10 +1826,10 @@ func trigger_hit_flinch(hit_from_world: Vector3, strength: float = 1.0, hit_zone
 	_hit_flinch_timer = _hit_flinch_dur
 
 
-func set_airborne_state(airborne: bool, vert_vel: float, parachuting: bool = false) -> void:
+func set_airborne_state(airborne: bool, vert_vel: float, _unused_flag: bool = false) -> void:
 	_is_airborne = airborne
 	_air_vert_vel = vert_vel
-	_is_parachuting = parachuting
+	_is_parachuting = false
 
 
 func trigger_landing(impact_speed: float) -> void:
@@ -3323,30 +3325,6 @@ func _apply_airborne_pose(
 	pelvis_root.position.y = lerpf(pelvis_root.position.y, 0.03 if _air_vert_vel > 1.0 else -0.02, clampf(delta * 10.0, 0.0, 1.0))
 	pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 10.0, 0.0, 1.0))
 
-	if _is_parachuting:
-		var sway: float = sin(_gesture_clock * 2.4) * 5.0
-		rotation.x = lerpf(rotation.x, deg_to_rad(-8.0), clampf(delta * 6.0, 0.0, 1.0))
-		rotation.z = lerpf(rotation.z, deg_to_rad(sway * 0.6), clampf(delta * 6.0, 0.0, 1.0))
-		_set_bone_model_euler("Hips", Vector3(-6.0, 0.0, sway * 0.5), b)
-		_set_bone_model_euler("Spine", Vector3(-4.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Spine1", Vector3(-4.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Spine2", Vector3(-2.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Head", Vector3(12.0, sway * 0.8, 0.0), b)
-		_set_bone_model_euler("LeftUpLeg", Vector3(-16.0 + sway * 0.6, 0.0, -6.0), b)
-		_set_bone_model_euler("RightUpLeg", Vector3(-8.0 - sway * 0.6, 0.0, 6.0), b)
-		_set_bone_model_euler("LeftLeg", Vector3(36.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightLeg", Vector3(26.0, 0.0, 0.0), b)
-		_set_bone_model_euler("LeftFoot", Vector3(24.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightFoot", Vector3(22.0, 0.0, 0.0), b)
-		if _skel != null:
-			_skel.force_update_all_bone_transforms()
-		var sy_p: float = _shoulder_rest_y
-		_solve_arm_ik("Left", pelvis_root.to_global(Vector3(-0.24, sy_p + 0.42, -0.06)), Vector3(-0.38, 0.08, 0.14), Vector3(1.0, 0.0, 0.0))
-		_solve_arm_ik("Right", pelvis_root.to_global(Vector3(0.24, sy_p + 0.42, -0.06)), Vector3(0.38, 0.08, 0.14), Vector3(-1.0, 0.0, 0.0))
-		_apply_grip_fingers(true, true, 0.96)
-		_using_gun_ik = true
-		return
-
 	# 跳跃腾空 (rise_f -> 1.0) 到 下落预备落地 (rise_f -> 0.0) 的自然运动弧线
 	var rise_f: float = clampf((_air_vert_vel + 1.2) / 8.2, 0.0, 1.0)
 	var fall_f: float = 1.0 - rise_f
@@ -3530,136 +3508,41 @@ func _apply_vehicle_seated_pose(
 func _apply_swimming_pose(
 	delta: float,
 	b: float,
-	move_speed: float,
-	is_aiming: bool,
-	aim_pitch: float,
-	is_reloading: bool,
-	reload_progress: float,
-	has_firearm: bool
+	_move_speed: float,
+	_is_aiming: bool,
+	_aim_pitch: float,
+	_is_reloading: bool,
+	_reload_progress: float,
+	_has_firearm: bool
 ) -> void:
-	var sprint_swim: bool = (move_speed > 4.6 and not is_aiming)
-	var freq: float = 7.4 if sprint_swim else (4.2 if move_speed > 0.35 else 2.8)
-	_anim_phase = fposmod(_anim_phase + delta * freq, TAU)
-	var sw_s: float = sin(_anim_phase)
-	var sw_c: float = cos(_anim_phase)
-	var cm_h: float = 0.88
-
-	if is_aiming:
-		# 水上踩水单手持枪瞄准：左臂弯曲划水稳住身体，右手稳稳托枪追踪准星俯仰
-		pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -0.42 + sw_s * 0.025, 0.0), clampf(delta * 9.0, 0.0, 1.0))
-		pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3(deg_to_rad(-10.0), 0.0, 0.0), clampf(delta * 9.0, 0.0, 1.0))
-		rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 9.0, 0.0, 1.0))
-		rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 8.0, 0.0, 1.0))
-		position.y = lerpf(position.y, 0.0, clampf(delta * 9.0, 0.0, 1.0))
-		position.z = lerpf(position.z, 0.0, clampf(delta * 9.0, 0.0, 1.0))
-		_set_bone_model_euler("Hips", Vector3(6.0, -10.0, 0.0), b)
-		_set_bone_model_euler("Spine", Vector3(4.0, -8.0, 0.0), b)
-		_set_bone_model_euler("Spine1", Vector3(4.0, -6.0, 0.0), b)
-		_set_bone_model_euler("Spine2", Vector3(2.0, -4.0, 0.0), b)
-		_set_bone_model_euler("Head", Vector3(clampf(-rad_to_deg(aim_pitch) * 0.5, -24.0, 22.0), 14.0, 0.0), b)
-		_set_bone_model_euler("LeftArm", Vector3(-42.0 + sw_s * 22.0, -12.0 + sw_c * 14.0, -_arm_relax_deg + 42.0 + sw_c * 16.0), b)
-		_set_elbow_bend("Left", 64.0 + sw_s * 16.0, b, 18.0)
-		_set_bone_model_euler("LeftUpLeg", Vector3(-24.0 + sw_s * 22.0, 0.0, -8.0), b)
-		_set_bone_model_euler("RightUpLeg", Vector3(-24.0 - sw_s * 22.0, 0.0, 8.0), b)
-		_set_bone_model_euler("LeftLeg", Vector3(54.0 - sw_c * 24.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightLeg", Vector3(54.0 + sw_c * 24.0, 0.0, 0.0), b)
-		_set_bone_model_euler("LeftFoot", Vector3(24.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightFoot", Vector3(24.0, 0.0, 0.0), b)
-		if has_firearm:
-			_apply_firearm_ik(delta, 1.0, aim_pitch, move_speed, is_reloading, reload_progress, false, true)
-		else:
-			_set_bone_model_euler("RightArm", Vector3(-42.0 - sw_s * 22.0, 12.0, _arm_relax_deg - 42.0), b)
-			_set_elbow_bend("Right", 64.0 - sw_s * 16.0, b, 18.0)
-		return
-
+	# 深水落水溺水扑腾姿态：头仰出水面、双臂高频拍水挣扎、双腿急促乱蹬下沉
+	_anim_phase = fposmod(_anim_phase + delta * 11.5, TAU)
+	var fl_s: float = sin(_anim_phase)
+	var fl_c: float = cos(_anim_phase)
+	var fl_fast: float = sin(_anim_phase * 1.7)
 	_clear_hand_ik_if_needed()
 	rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	position.y = lerpf(position.y, 0.0, clampf(delta * 9.0, 0.0, 1.0))
 	position.z = lerpf(position.z, 0.0, clampf(delta * 9.0, 0.0, 1.0))
-
-	if sprint_swim:
-		# 快速自由泳（冲刺游泳）：左右臂交替高肘移臂入水 + 躯干 24° 滚动换气 + 高频打水！
-		var pitch_rad: float = deg_to_rad(-78.0)
-		var roll_deg: float = sw_s * 24.0
-		var body_pos := Vector3(0.0, 0.84 - cm_h * cos(pitch_rad), -cm_h * sin(pitch_rad) - 0.16)
-		pelvis_root.position = pelvis_root.position.lerp(body_pos, clampf(delta * 8.5, 0.0, 1.0))
-		pelvis_root.rotation_degrees = pelvis_root.rotation_degrees.lerp(Vector3(-78.0, 0.0, roll_deg), clampf(delta * 9.5, 0.0, 1.0))
-		_set_bone_model_euler("Hips", Vector3(-4.0, sw_s * 10.0, -roll_deg * 0.25), b)
-		_set_bone_model_euler("Spine", Vector3(-8.0, -sw_s * 14.0, 0.0), b)
-		_set_bone_model_euler("Spine1", Vector3(-8.0, -sw_s * 10.0, 0.0), b)
-		_set_bone_model_euler("Spine2", Vector3(-6.0, 0.0, 0.0), b)
-		var breath_yaw: float = maxf(0.0, sw_s) * 34.0
-		_set_bone_model_euler("Head", Vector3(-56.0, breath_yaw, -roll_deg * 0.45), b)
-		# 左右臂相位相差 180°：前伸高肘移臂 (-158°/弯肘 78°) -> 水下抱水划至髋侧 (-30°/弯肘 46°)
-		var l_rec: float = clampf((sw_s + 1.0) * 0.5, 0.0, 1.0)
-		var r_rec: float = 1.0 - l_rec
-		var l_arm_x: float = lerpf(-28.0, -162.0, l_rec)
-		var r_arm_x: float = lerpf(-28.0, -162.0, r_rec)
-		var l_ab: float = 18.0 + maxf(0.0, sw_c) * 44.0
-		var r_ab: float = 18.0 + maxf(0.0, -sw_c) * 44.0
-		_set_bone_model_euler("LeftArm", Vector3(l_arm_x, -10.0, -_arm_relax_deg + l_ab), b)
-		_set_bone_model_euler("RightArm", Vector3(r_arm_x, 10.0, _arm_relax_deg - r_ab), b)
-		_set_elbow_bend("Left", 38.0 + maxf(0.0, sw_c) * 46.0 + maxf(0.0, -sw_c) * 20.0, b, 22.0)
-		_set_elbow_bend("Right", 38.0 + maxf(0.0, -sw_c) * 46.0 + maxf(0.0, sw_c) * 20.0, b, 22.0)
-		var k_flut: float = sin(_anim_phase * 3.0)
-		_set_bone_model_euler("LeftUpLeg", Vector3(-6.0 + k_flut * 18.0, 0.0, -3.0), b)
-		_set_bone_model_euler("RightUpLeg", Vector3(-6.0 - k_flut * 18.0, 0.0, 3.0), b)
-		_set_bone_model_euler("LeftLeg", Vector3(14.0 + maxf(0.0, -k_flut) * 22.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightLeg", Vector3(14.0 + maxf(0.0, k_flut) * 22.0, 0.0, 0.0), b)
-		_set_bone_model_euler("LeftFoot", Vector3(34.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightFoot", Vector3(34.0, 0.0, 0.0), b)
-		_apply_grip_fingers(true, true, 0.14)
-	elif move_speed > 0.35:
-		# 经典蛙泳（常态游泳）：贴水面前伸滑行 -> 双臂外划抱水微抬头换气 -> 收腿外翻蹬夹蛙泳腿！
-		var pitch_rad_b: float = deg_to_rad(-78.0)
-		var lift_breath: float = maxf(0.0, sw_s)
-		var body_pos_b := Vector3(0.0, 0.78 - cm_h * cos(pitch_rad_b) + lift_breath * 0.04, -cm_h * sin(pitch_rad_b) - 0.16)
-		pelvis_root.position = pelvis_root.position.lerp(body_pos_b, clampf(delta * 8.5, 0.0, 1.0))
-		pelvis_root.rotation_degrees = pelvis_root.rotation_degrees.lerp(Vector3(-78.0 + lift_breath * 5.0, 0.0, 0.0), clampf(delta * 8.5, 0.0, 1.0))
-		_set_bone_model_euler("Hips", Vector3(-4.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Spine", Vector3(-6.0 - lift_breath * 8.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Spine1", Vector3(-6.0 - lift_breath * 6.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Spine2", Vector3(-4.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Head", Vector3(-54.0 - lift_breath * 16.0, 0.0, 0.0), b)
-		# 划臂：sw_c > 0 前伸合掌，sw_s > 0 外展划水屈肘收胸
-		var reach_f: float = clampf((sw_c + 1.0) * 0.5, 0.0, 1.0)
-		var pull_f: float = maxf(0.0, sw_s)
-		var arm_x_br: float = lerpf(-78.0, -148.0, reach_f)
-		var arm_ab_br: float = 10.0 + pull_f * 58.0
-		_set_bone_model_euler("LeftArm", Vector3(arm_x_br, 10.0 * reach_f - 16.0 * pull_f, -_arm_relax_deg + arm_ab_br), b)
-		_set_bone_model_euler("RightArm", Vector3(arm_x_br, -10.0 * reach_f + 16.0 * pull_f, _arm_relax_deg - arm_ab_br), b)
-		_set_elbow_bend("Left", 18.0 + pull_f * 68.0, b, 24.0)
-		_set_elbow_bend("Right", 18.0 + pull_f * 68.0, b, 24.0)
-		# 蛙泳腿（相位略滞后于划臂）：收膝外展 -> 蹬夹伸直
-		var frog_tuck: float = maxf(0.0, -sw_c)
-		_set_bone_model_euler("LeftUpLeg", Vector3(-8.0 - frog_tuck * 42.0, 0.0, -4.0 - frog_tuck * 24.0), b)
-		_set_bone_model_euler("RightUpLeg", Vector3(-8.0 - frog_tuck * 42.0, 0.0, 4.0 + frog_tuck * 24.0), b)
-		_set_bone_model_euler("LeftLeg", Vector3(12.0 + frog_tuck * 86.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightLeg", Vector3(12.0 + frog_tuck * 86.0, 0.0, 0.0), b)
-		_set_bone_model_euler("LeftFoot", Vector3(lerpf(30.0, -14.0, frog_tuck), 0.0, 0.0), b)
-		_set_bone_model_euler("RightFoot", Vector3(lerpf(30.0, -14.0, frog_tuck), 0.0, 0.0), b)
-		_apply_grip_fingers(true, true, 0.16)
-	else:
-		# 静止水面踩水：微倾舒缓浮沉 + 双臂屈肘水平 8 字划水 + 交替踩水腿
-		pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -0.48 + sw_s * 0.032, 0.0), clampf(delta * 8.0, 0.0, 1.0))
-		pelvis_root.rotation_degrees = pelvis_root.rotation_degrees.lerp(Vector3(-12.0, 0.0, sw_s * 2.5), clampf(delta * 8.0, 0.0, 1.0))
-		_set_bone_model_euler("Hips", Vector3(6.0, sw_s * 6.0, 0.0), b)
-		_set_bone_model_euler("Spine", Vector3(4.0, -sw_s * 4.0, 0.0), b)
-		_set_bone_model_euler("Spine1", Vector3(2.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Spine2", Vector3(2.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Head", Vector3(-8.0, sin(_gesture_clock * 0.7) * 8.0, 0.0), b)
-		_set_bone_model_euler("LeftArm", Vector3(-42.0 - sw_s * 16.0, -12.0 + sw_c * 18.0, -_arm_relax_deg + 38.0 + sw_c * 14.0), b)
-		_set_bone_model_euler("RightArm", Vector3(-42.0 + sw_s * 16.0, 12.0 - sw_c * 18.0, _arm_relax_deg - 38.0 - sw_c * 14.0), b)
-		_set_elbow_bend("Left", 62.0 + sw_s * 14.0, b, 20.0)
-		_set_elbow_bend("Right", 62.0 - sw_s * 14.0, b, 20.0)
-		_set_bone_model_euler("LeftUpLeg", Vector3(-24.0 - sw_s * 24.0, 0.0, -8.0), b)
-		_set_bone_model_euler("RightUpLeg", Vector3(-24.0 + sw_s * 24.0, 0.0, 8.0), b)
-		_set_bone_model_euler("LeftLeg", Vector3(54.0 + sw_c * 28.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightLeg", Vector3(54.0 - sw_c * 28.0, 0.0, 0.0), b)
-		_set_bone_model_euler("LeftFoot", Vector3(22.0, 0.0, 0.0), b)
-		_set_bone_model_euler("RightFoot", Vector3(22.0, 0.0, 0.0), b)
-		_apply_grip_fingers(true, true, 0.22)
+	pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -0.56 + fl_fast * 0.065, 0.0), clampf(delta * 10.0, 0.0, 1.0))
+	pelvis_root.rotation_degrees = pelvis_root.rotation_degrees.lerp(Vector3(-8.0 + fl_c * 7.0, fl_s * 9.0, fl_s * 8.5), clampf(delta * 10.0, 0.0, 1.0))
+	_set_bone_model_euler("Hips", Vector3(4.0, fl_s * 12.0, fl_c * 6.0), b)
+	_set_bone_model_euler("Spine", Vector3(-6.0 + fl_c * 8.0, -fl_s * 10.0, 0.0), b)
+	_set_bone_model_euler("Spine1", Vector3(-8.0, -fl_s * 8.0, 0.0), b)
+	_set_bone_model_euler("Spine2", Vector3(-6.0, 0.0, 0.0), b)
+	_set_bone_model_euler("Head", Vector3(-28.0 + fl_fast * 10.0, fl_s * 18.0, fl_c * 10.0), b)
+	_set_bone_model_euler("LeftArm", Vector3(-92.0 - fl_s * 42.0, -14.0 + fl_c * 24.0, -_arm_relax_deg + 54.0 + fl_c * 22.0), b)
+	_set_bone_model_euler("RightArm", Vector3(-92.0 + fl_s * 42.0, 14.0 - fl_c * 24.0, _arm_relax_deg - 54.0 - fl_c * 22.0), b)
+	_set_elbow_bend("Left", 42.0 + maxf(0.0, fl_s) * 38.0, b, 24.0)
+	_set_elbow_bend("Right", 42.0 + maxf(0.0, -fl_s) * 38.0, b, 24.0)
+	_set_bone_model_euler("LeftUpLeg", Vector3(-28.0 - fl_s * 28.0, 0.0, -10.0), b)
+	_set_bone_model_euler("RightUpLeg", Vector3(-28.0 + fl_s * 28.0, 0.0, 10.0), b)
+	_set_bone_model_euler("LeftLeg", Vector3(58.0 + fl_c * 32.0, 0.0, 0.0), b)
+	_set_bone_model_euler("RightLeg", Vector3(58.0 - fl_c * 32.0, 0.0, 0.0), b)
+	_set_bone_model_euler("LeftFoot", Vector3(20.0, 0.0, 0.0), b)
+	_set_bone_model_euler("RightFoot", Vector3(20.0, 0.0, 0.0), b)
+	_apply_grip_fingers(true, true, 0.10)
 
 
 func _apply_cover_pose(

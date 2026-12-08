@@ -112,7 +112,7 @@ const LEGACY_ALIASES: Dictionary = {
 	"luxury_yacht": "marquis",
 	"swamp_airboat": "speeder",
 	"maverick_heli": "maverick",
-	"buzzard_heli": "hunter",
+	"attack_heli": "hunter",
 	"vcpd_heli": "police_maverick",
 	"hearse": "romero",
 }
@@ -821,7 +821,7 @@ const VEHICLES: Dictionary = {
 		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[75, 2]],
 	},
 	"hunter": {
-		"name": "Hunter 阿帕奇军用武装直升机", "domain": "air", "visual_class": "attack_heli", "mesh_base": "buzzard_heli",
+		"name": "Hunter 阿帕奇军用武装直升机", "domain": "air", "visual_class": "attack_heli", "mesh_base": "hunter",
 		"mass": 10000.0, "max_speed_kmh": 200.0, "max_speed": 64.00, "accel": 14.00, "brake": 19.00,
 		"gears": 1, "drive_type": "4", "engine_type": "P", "steer_lock": 30.0,
 		"wheelbase": 3.36, "max_lat_g": 9.00, "grip": 6.37, "drift_grip": 1.94, "roll_factor": 0.114,

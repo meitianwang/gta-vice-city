@@ -200,7 +200,7 @@ var _incident_impact_spd: float = 0.0
 var _incident_from_attack: bool = false
 var _hazard_timer: float = 0.0
 var _hazard_phase: float = 0.0
-var driver_personality: String = "auto" # auto, argue, call_police
+var driver_personality: String = "auto" # auto, argue
 var radio_station_idx: int = 0
 
 # 车内第一人称单手探窗射击状态 (-1 = 左手探窗射击+右手单手握盘, 1 = 右侧射击+左手单手握盘, 0 = 双手握盘)
@@ -210,6 +210,11 @@ var fp_drive_by_side: int = 0
 var is_stunt_jumping: bool = false
 var _stunt_reward_pending: bool = false
 var stunt_cam_side: float = 1.0
+var usj_fixed_cam_active: bool = false
+var usj_cam_pos: Vector3 = Vector3.ZERO
+var _active_usj_id: int = 0
+var _active_usj_target: Vector3 = Vector3.ZERO
+var _usj_target_reached: bool = false
 var _ground_slope_pitch: float = 0.0
 var _ground_slope_roll: float = 0.0
 var _recent_ramp_vy: float = 0.0
@@ -302,7 +307,7 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	is_police = (visual_class in ["police", "vice_police", "swat_van", "fbi_suv", "fbi_car", "police_heli", "police_boat", "military_truck", "tank"]) or (mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_HELI", "POLICE_MARINE"])
 	_ai_driver_seed = randi_range(1000, 999999)
 	_ai_driver_role = "police" if is_police else ("gang" if mode == "CONVOY" else "civ")
-	fuel_pct = randf_range(72.0, 100.0) if mode != "PLAYER" else 100.0
+	fuel_pct = 100.0
 	front_crumple = 0.0
 	trunk_open = false
 	_carjack_ejected = false
@@ -343,7 +348,7 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 func _pick_default_color(vtype: String) -> Color:
 	if vtype in ["vcpd_cruiser", "vcpd_heli"]:
 		return Color(0.95, 0.97, 1.0)
-	if vtype == "buzzard_heli":
+	if vtype in ["hunter", "attack_heli"]:
 		return Color(0.14, 0.16, 0.20)
 	if vtype == "luxury_yacht":
 		return Color(0.06, 0.88, 0.92)
@@ -642,8 +647,6 @@ func _physics_process(delta: float) -> void:
 	_step_impact_springs(delta)
 	_animate_articulated_panels(delta)
 	_update_vehicle_fire_state(delta)
-	if not is_destroyed and driver_player != null and is_instance_valid(driver_player) and absf(current_speed) > 1.0:
-		fuel_pct = maxf(0.0, fuel_pct - delta * (0.06 + clampf(absf(current_speed) / max_speed, 0.0, 1.0) * 0.14))
 
 	if is_submerged and domain == "land":
 		current_speed = move_toward(current_speed, 0.0, delta * 18.0)
@@ -916,15 +919,15 @@ func _process_air_physics(delta: float) -> void:
 			var down_amt: float = maxf(Input.get_action_strength("heli_descend"), Input.get_action_strength("sprint"))
 			lift_in = up_amt - down_amt
 
-			# Buzzard 武装直升机专属机载双联机炮 (鼠标左键) 与翼下火箭弹 (Q 键或切到 5 号槽开火)
-			if vehicle_type == "buzzard_heli":
+			# 武装直升机与水上麻雀机鼻重机枪及翼下火箭弹
+			if vehicle_type == "hunter":
+				if Input.is_action_pressed("fire") or Input.is_action_just_pressed("aircraft_rocket"):
+					_fire_heli_rockets()
+				if Input.is_action_pressed("aim"):
+					_fire_heli_cannon()
+			elif vehicle_type == "sea_sparrow":
 				if Input.is_action_pressed("fire"):
-					if driver_player.get("weapon_index") == 4:
-						_fire_buzzard_rockets()
-					else:
-						_fire_buzzard_miniguns()
-				if Input.is_action_just_pressed("aircraft_rocket"):
-					_fire_buzzard_rockets()
+					_fire_heli_cannon()
 	elif ai_flying:
 		var ai_flight: Vector4 = _compute_police_heli_ai(delta)
 		throttle = ai_flight.x
@@ -960,7 +963,7 @@ func _process_air_physics(delta: float) -> void:
 		v_fwd = move_toward(v_fwd, 0.0, 18.0 * delta)
 		v_lat = move_toward(v_lat, 0.0, 18.0 * delta)
 
-	var climb_max: float = 17.5 if vehicle_type == "buzzard_heli" else 15.0
+	var climb_max: float = 17.5 if vehicle_type == "hunter" else 15.0
 	if (driver_player != null or ai_flying) and rotor_rpm > 0.35:
 		if absf(lift_in) > 0.04:
 			velocity.y = move_toward(velocity.y, lift_in * climb_max, 24.0 * delta)
@@ -1020,14 +1023,15 @@ func _process_air_physics(delta: float) -> void:
 	_emit_progressive_engine_smoke(delta)
 
 
-func _fire_buzzard_miniguns() -> void:
+func _fire_heli_cannon() -> void:
 	if _heli_gun_cd > 0.0 or driver_player == null:
 		return
-	_heli_gun_cd = 0.085
+	_heli_gun_cd = 0.075
 	_gun_side_toggle = -_gun_side_toggle
-	AudioManager.play_sfx_3d("smg", global_position, -4.5, randf_range(0.84, 0.96), 105.0, 12.0)
+	AudioManager.play_sfx_3d("m60", global_position, -4.0, randf_range(0.92, 1.04), 115.0, 12.0)
 	var world_root: Node3D = get_parent() as Node3D
-	var muzzle: Vector3 = global_position + global_transform.basis.x * (1.28 * _gun_side_toggle) - global_transform.basis.z * 1.1 + Vector3(0.0, 0.72, 0.0)
+	var lat_off: float = (0.18 * _gun_side_toggle) if vehicle_type == "sea_sparrow" else 0.0
+	var muzzle: Vector3 = global_position + global_transform.basis.x * lat_off - global_transform.basis.z * 2.15 + Vector3(0.0, 0.45, 0.0)
 	var aim_dir: Vector3 = _get_aircraft_aim_dir(muzzle)
 	var end_pt: Vector3 = muzzle + aim_dir * 165.0
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
@@ -1040,14 +1044,14 @@ func _fire_buzzard_miniguns() -> void:
 		WeaponSystem.spawn_impact_sparks(world_root, hp_pos)
 		var col: Object = hit["collider"]
 		if col is VehicleActor:
-			(col as VehicleActor).apply_ballistic_damage(38.0, hp_pos, muzzle, driver_player)
+			(col as VehicleActor).apply_ballistic_damage(42.0, hp_pos, muzzle, driver_player)
 		elif col != null and col.has_method("apply_damage"):
-			col.call("apply_damage", 38.0, hp_pos, driver_player)
+			col.call("apply_damage", 42.0, hp_pos, driver_player)
 	else:
 		WeaponSystem.spawn_tracer(world_root, muzzle, end_pt, Color(1.0, 0.84, 0.28))
 
 
-func _fire_buzzard_rockets() -> void:
+func _fire_heli_rockets() -> void:
 	if _heli_rocket_cd > 0.0 or driver_player == null:
 		return
 	_heli_rocket_cd = 0.78
@@ -1163,8 +1167,6 @@ func _process_land_physics(delta: float) -> void:
 		front_blown = (1 if tire_blown[0] else 0) + (1 if tire_blown[1] else 0)
 		rear_blown = (1 if tire_blown[2] else 0) + (1 if tire_blown[3] else 0)
 	var eff_max_speed: float = max_speed * clampf(1.0 - float(blown_cnt) * 0.14 - front_crumple * 0.16, 0.38, 1.0)
-	if fuel_pct <= 0.1:
-		eff_max_speed = minf(eff_max_speed, 6.5)
 	var tire_accel_mult: float = clampf(1.0 - float(blown_cnt) * 0.15, 0.36, 1.0)
 
 	if blown_cnt > 0 and is_on_floor() and absf(v_fwd) > 0.8:
@@ -1338,6 +1340,7 @@ func _process_land_physics(delta: float) -> void:
 			var apex_gain: float = maxf(1.2, _jump_peak_y - minf(_jump_start_pos.y, global_position.y))
 			GameState.set_stunt_slowmo(false)
 			is_stunt_jumping = false
+			usj_fixed_cam_active = false
 			_stunt_reward_pending = false
 			_landing_jounce = -0.15
 			AudioManager.play_sfx("stunt_land", -3.0, 1.0)
@@ -1347,17 +1350,24 @@ func _process_land_physics(delta: float) -> void:
 			if w_root != null:
 				WeaponSystem.spawn_impact_sparks(w_root, global_position - new_right * 0.88 + Vector3(0.0, 0.18, 0.0))
 				WeaponSystem.spawn_impact_sparks(w_root, global_position + new_right * 0.88 + Vector3(0.0, 0.18, 0.0))
-			if jump_dist >= 12.0:
-				var bonus: int = clampi(420 + int(jump_dist * 8.5), 500, 1600)
-				GameState.stunts_completed += 1
-				GameState.add_cash(bonus, "高架特技飞跃完美着陆")
-				GameState.show_banner(
-					"STUNT JUMP!",
-					"飞跃距离 %.1f 米 · 峰值腾空 %.1f 米 · 奖励 +$%d" % [jump_dist, apex_gain, bonus],
-					Color(0.14, 0.98, 0.90)
-				)
+			var hit_usj: bool = (
+				_active_usj_id > 0
+				and (_usj_target_reached or Vector2(global_position.x - _active_usj_target.x, global_position.z - _active_usj_target.z).length() <= 16.5)
+				and jump_dist >= 11.0
+			)
+			if hit_usj:
+				GameState.register_unique_stunt(_active_usj_id)
+			elif jump_dist >= 14.0:
+				var bonus: int = clampi(80 + int(jump_dist * 3.5), 100, 600)
+				GameState.add_cash(bonus, "飞跃着陆特技奖")
+				GameState.show_help_message("疯狂特技奖：$%d  距离：%.1fm  高度：%.1fm" % [bonus, jump_dist, apex_gain], 3.4)
+			_active_usj_id = 0
+			_usj_target_reached = false
 		elif is_stunt_jumping:
 			is_stunt_jumping = false
+			usj_fixed_cam_active = false
+			_active_usj_id = 0
+			_usj_target_reached = false
 			GameState.set_stunt_slowmo(false)
 
 		_air_time = 0.0
@@ -1414,33 +1424,38 @@ func _process_land_physics(delta: float) -> void:
 
 		# 检测是否触发高架特技飞跃慢动作电影镜头（冲出高架特技坡唇或高速飞跃断桥高差）
 		if driver_player != null and is_instance_valid(driver_player) and not is_stunt_jumping and not GameState.is_ui_blocking_input():
-			var matched_ramp_name: String = ""
+			var matched_usj: Dictionary = {}
 			for sr: Dictionary in GameState.stunt_ramps:
-				var r_lip: Vector3 = sr["pos"]
-				if Vector2(global_position.x - r_lip.x, global_position.z - r_lip.z).length() < 24.0 and absf(global_position.y - r_lip.y) < 5.5:
-					matched_ramp_name = String(sr["name"])
+				var r_lip: Vector3 = sr["pos"] as Vector3
+				var r_ext: Vector3 = sr.get("ext", Vector3(6.5, 4.5, 6.5)) as Vector3
+				if (
+					absf(global_position.x - r_lip.x) <= r_ext.x + 2.8
+					and absf(global_position.y - r_lip.y) <= r_ext.y + 3.2
+					and absf(global_position.z - r_lip.z) <= r_ext.z + 2.8
+				):
+					matched_usj = sr
 					break
-			var ramp_qualified: bool = (matched_ramp_name != "" and absf(v_fwd) > 13.0 and velocity.y > 2.0)
-			var cliff_qualified: bool = (height_above_ground > 3.4 and absf(v_fwd) > 20.0 and velocity.y > 2.6)
-			if ramp_qualified or cliff_qualified:
+			var ramp_qualified: bool = (not matched_usj.is_empty() and absf(v_fwd) > 12.0 and velocity.y > 1.6)
+			if ramp_qualified:
 				is_stunt_jumping = true
 				_stunt_reward_pending = true
 				_stunt_real_elapsed = 0.0
-				GameState.stunt_ramp_name = matched_ramp_name if matched_ramp_name != "" else "高空飞跃跳台"
-				var origin_chk: Vector3 = global_position + Vector3(0.0, 1.5, 0.0)
-				var l_q := PhysicsRayQueryParameters3D.create(origin_chk, origin_chk - new_right * 8.5, 1)
-				var r_q := PhysicsRayQueryParameters3D.create(origin_chk, origin_chk + new_right * 8.5, 1)
-				var l_blocked: bool = not space_land.intersect_ray(l_q).is_empty()
-				var r_blocked: bool = not space_land.intersect_ray(r_q).is_empty()
-				if l_blocked and not r_blocked:
-					stunt_cam_side = 1.0
-				elif r_blocked and not l_blocked:
-					stunt_cam_side = -1.0
+				_active_usj_id = int(matched_usj.get("id", 0))
+				_usj_target_reached = false
+				if matched_usj.has("cam") and matched_usj.has("target"):
+					usj_fixed_cam_active = true
+					usj_cam_pos = matched_usj["cam"] as Vector3
+					_active_usj_target = matched_usj["target"] as Vector3
 				else:
-					stunt_cam_side = 1.0 if global_position.x < 100.0 else -1.0
+					usj_fixed_cam_active = false
+				GameState.stunt_ramp_name = "独特特技飞跃 #%d" % _active_usj_id if _active_usj_id > 0 else "高空飞跃跳台"
+				stunt_cam_side = 1.0 if global_position.x < 100.0 else -1.0
 				AudioManager.play_sfx("stunt_slowmo", -2.5, 1.0)
 
 		if is_stunt_jumping:
+			if _active_usj_id > 0 and not _usj_target_reached:
+				if Vector2(global_position.x - _active_usj_target.x, global_position.z - _active_usj_target.z).length() <= 14.5:
+					_usj_target_reached = true
 			var real_dt: float = delta / maxf(Engine.time_scale, 0.05)
 			_stunt_real_elapsed += real_dt
 			GameState.stunt_air_dist = Vector2(global_position.x - _jump_start_pos.x, global_position.z - _jump_start_pos.z).length()

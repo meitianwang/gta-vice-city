@@ -106,8 +106,7 @@ func _physics_process(delta: float) -> void:
 		collision_layer = 0
 		velocity = Vector3.ZERO
 		var open_cockpit: bool = p_veh.has_method("has_open_cockpit") and bool(p_veh.call("has_open_cockpit"))
-		var fp_hide: bool = p.has_method("is_in_first_person_vehicle") and bool(p.call("is_in_first_person_vehicle"))
-		visible = open_cockpit and not fp_hide
+		visible = open_cockpit
 
 		var seat_info: Dictionary = p_veh.call("get_seat_local_pose", true) if p_veh.has_method("get_seat_local_pose") else {"pos": Vector3(0.42, 0.50, 0.20), "scale": 0.82}
 		var seat_local: Vector3 = seat_info["pos"]
@@ -165,7 +164,7 @@ func _physics_process(delta: float) -> void:
 		global_position = p.global_position + p_right * 2.1 + Vector3(0.0, 0.35, 1.4)
 		velocity = Vector3.ZERO
 
-	var p_swimming: bool = bool(p.get("is_swimming"))
+	var p_drowning: bool = bool(p.get("is_drowning"))
 	var p_crouching: bool = bool(p.get("is_crouching"))
 	var target_enemy: Node3D = _find_hostile_target(38.0)
 	var in_combat: bool = (target_enemy != null) or (p.has_method("is_reticle_visible") and bool(p.call("is_reticle_visible")) and GameState.wanted_level > 0)
@@ -185,7 +184,7 @@ func _physics_process(delta: float) -> void:
 			spd = 2.35
 		desired_vel = to_goal.normalized() * spd
 
-	var in_water: bool = p_swimming or (global_position.y < -0.95 and GameState.is_water_xz(global_position.x, global_position.z))
+	var in_water: bool = p_drowning or (global_position.y < -0.95 and GameState.is_water_xz(global_position.x, global_position.z))
 	velocity.x = lerpf(velocity.x, desired_vel.x, clampf(delta * 9.0, 0.0, 1.0))
 	velocity.z = lerpf(velocity.z, desired_vel.z, clampf(delta * 9.0, 0.0, 1.0))
 	if in_water:

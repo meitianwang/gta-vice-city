@@ -40,6 +40,7 @@ var _banks_ready: bool = false
 var _bank_task_id: int = -1
 var _active_radio_id: String = ""
 var _menu_radio_id: String = ""
+var _dispatch_chatter_cd: float = 4.0
 var _gameplay_audio_paused: bool = false
 var _radio_tune_duck: float = 0.0
 var _screech_cooldown: float = 0.0
@@ -558,25 +559,54 @@ func trigger_radio_tune_sfx(turning_off: bool = false) -> void:
 	play_sfx("radio_tune", -9.0, 0.82 if turning_off else randf_range(0.96, 1.08))
 
 
-func update_radio_playback(in_vehicle: bool, station_id: String) -> void:
+func _get_station_clock_offset(station_id: String, st: AudioStream) -> float:
+	if st == null:
+		return 0.0
+	var dur: float = st.get_length()
+	if dur <= 1.0:
+		return 0.0
+	var phase_seed: float = float(absi(station_id.hash()) % 997) * 1.37
+	return fmod(float(Time.get_ticks_msec()) * 0.001 + phase_seed, dur)
+
+
+func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: String = "") -> void:
 	if _gameplay_audio_paused:
 		return
 	if not _banks_ready:
 		ensure_banks_ready()
+	if in_vehicle and not muted and dialogue_volume > 0.005:
+		var is_law_veh: bool = vehicle_type in ["police", "enforcer", "fbi_washington", "fbi_rancher", "barracks_ol", "rhino_tank", "police_maverick", "predator", "vice_cheetah"]
+		var is_cab_veh: bool = vehicle_type in ["taxi", "cabbie", "kaufman_cab", "zebra_cab"]
+		if (is_law_veh or is_cab_veh) and (station_id == "" or station_id == "off" or is_law_veh):
+			_dispatch_chatter_cd -= get_process_delta_time()
+			if _dispatch_chatter_cd <= 0.0:
+				_dispatch_chatter_cd = randf_range(9.5, 17.0)
+				if is_law_veh:
+					play_sfx("radio_tune", -16.5, randf_range(1.12, 1.28))
+					if _voice_banks.has("cop"):
+						var arr_c: Array = _voice_banks["cop"] as Array
+						if not arr_c.is_empty() and _tommy_voice_player != null and not _tommy_voice_player.playing:
+							_tommy_voice_player.stream = arr_c[randi() % arr_c.size()]
+							_tommy_voice_player.volume_db = -9.5 + _vol_offset_db(dialogue_volume)
+							_tommy_voice_player.pitch_scale = randf_range(0.96, 1.05)
+							_tommy_voice_player.play()
+				elif is_cab_veh:
+					play_sfx("phone", -15.5, randf_range(1.22, 1.34))
 	if not in_vehicle or station_id == "" or station_id == "off" or music_volume <= 0.005 or not _radio_streams.has(station_id):
 		_active_radio_id = ""
 		if _radio_player != null and _radio_player.playing:
 			_radio_player.stop()
 		return
 
+	var target_stream: AudioStream = _radio_streams[station_id] as AudioStream
 	if _active_radio_id != station_id:
 		_active_radio_id = station_id
-		if _radio_player != null:
-			_radio_player.stream = _radio_streams[station_id]
+		if _radio_player != null and target_stream != null:
+			_radio_player.stream = target_stream
 			if not muted:
-				_radio_player.play(fmod(float(Time.get_ticks_msec()) * 0.001, 3.8))
-	elif _radio_player != null and not muted and not _radio_player.playing:
-		_radio_player.play()
+				_radio_player.play(_get_station_clock_offset(station_id, target_stream))
+	elif _radio_player != null and not muted and not _radio_player.playing and target_stream != null:
+		_radio_player.play(_get_station_clock_offset(station_id, target_stream))
 
 	if _radio_player != null and not muted:
 		var duck_db: float = -12.0 * _radio_tune_duck
@@ -728,9 +758,10 @@ func preview_menu_radio(station_id: String) -> void:
 		return
 	if _menu_radio_id != station_id:
 		_menu_radio_id = station_id
-		_menu_radio_player.stream = _radio_streams[station_id]
+		var st_m: AudioStream = _radio_streams[station_id] as AudioStream
+		_menu_radio_player.stream = st_m
 		_menu_radio_player.volume_db = -11.6 + _vol_offset_db(music_volume * 0.787)
-		_menu_radio_player.play(fmod(float(Time.get_ticks_msec()) * 0.001, 4.2))
+		_menu_radio_player.play(_get_station_clock_offset(station_id, st_m))
 	else:
 		_menu_radio_player.volume_db = -11.6 + _vol_offset_db(music_volume * 0.787)
 		if not _menu_radio_player.playing:

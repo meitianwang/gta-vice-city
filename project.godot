@@ -1,12 +1,12 @@
 ; Engine configuration file.
-; Grand Theft Auto: Vice City (1986) — Godot 4 3D Open-World Project
+; Vice City (1986) — Godot 4 3D Open-World Project
 
 config_version=5
 
 [application]
 
-config/name="Grand Theft Auto: Vice City (1986)"
-config/description="《侠盗猎车手：罪恶都市 (1986)》Godot 4 3D 开放世界工程：汤米·维尔切蒂、双主岛与海湾群岛、主线任务、商业资产、隐藏包裹与80年代车载电台"
+config/name="Vice City (1986)"
+config/description="《罪恶都市 (1986)》Godot 4 3D 开放世界工程：汤米·维尔切蒂、双主岛与海湾群岛、主线任务、商业资产、隐藏包裹与80年代车载电台"
 run/main_scene="res://scenes/boot.tscn"
 run/max_fps=120
 run/max_fps.macos=60

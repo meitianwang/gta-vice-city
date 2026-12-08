@@ -38,7 +38,10 @@ const OCEAN_SHORE_X: float = 520.0
 const OCEAN_WATER_X: float = 680.0
 const WATER_SURFACE_Y: float = -0.35
 const TRAFFIC_CYCLE_SEC: float = 26.0
-const HIDDEN_PACKAGES_TOTAL: int = 20
+const HIDDEN_PACKAGES_TOTAL: int = 100
+const RAMPAGES_TOTAL: int = 35
+const UNIQUE_STUNTS_TOTAL: int = 36
+const ROBBABLE_STORES_TOTAL: int = 15
 
 const SWAMP_ISLANDS: Array[Dictionary] = []
 
@@ -230,108 +233,15 @@ var vercetti_estate_owned: bool = false
 var completed_missions: Array[String] = []
 var hidden_packages_collected: Array[int] = []
 
-## 1986 罪恶都市 9 大可收购产业资产
-var properties: Array[Dictionary] = [
-	{
-		"id": "ocean_view_hotel",
-		"name": "海景酒店 (Ocean View Hotel)",
-		"district": "Ocean Beach",
-		"price": 0,
-		"daily_income": 0,
-		"pending_income": 0,
-		"owned": true,
-		"pos": Vector3(230.8, 5.05, 1277.2),
-		"desc": "汤米刚抵达罪恶都市的起点安全屋，内设存盘点与专属衣柜。"
-	},
-	{
-		"id": "pole_position",
-		"name": "钢管舞俱乐部 (Pole Position Club)",
-		"district": "Ocean Beach",
-		"price": 4000,
-		"daily_income": 1500,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(95.0, 4.5, 1466.0),
-		"desc": "海滩区霓虹夜店，收购后持续产生现金收益。"
-	},
-	{
-		"id": "boatyard",
-		"name": "罪恶港造船厂 (The Boatyard)",
-		"district": "Viceport",
-		"price": 4500,
-		"daily_income": 1800,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(-638.0, 4.5, 1482.0),
-		"desc": "罪恶港快艇码头与走私航运中心，停泊 Squalo / Jetmax 竞速艇。"
-	},
-	{
-		"id": "kaufman_cabs",
-		"name": "考夫曼出租车行 (Kaufman Cabs)",
-		"district": "Little Haiti",
-		"price": 5500,
-		"daily_income": 2000,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(-1008.0, 5.2, -198.0),
-		"desc": "小海地老牌出租车公司，院内常驻黄黑涂装考夫曼出租车。"
-	},
-	{
-		"id": "interglobal_films",
-		"name": "星际环球电影制片厂 (InterGlobal Films)",
-		"district": "Prawn Island",
-		"price": 7500,
-		"daily_income": 2600,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(-48.9, 4.8, -950.7),
-		"desc": "虾岛传奇电影制片基地，拥有大型摄影棚与高额票房分成。"
-	},
-	{
-		"id": "sunshine_autos",
-		"name": "阳光车行 (Sunshine Autos)",
-		"district": "Little Havana",
-		"price": 9000,
-		"daily_income": 3200,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(-1012.0, 5.2, 862.0),
-		"desc": "小哈瓦那双层豪车展厅，自带专属喷漆车库与名车收集榜单。"
-	},
-	{
-		"id": "print_works",
-		"name": "小海地印钞厂 (Print Works)",
-		"district": "Little Haiti",
-		"price": 10000,
-		"daily_income": 3800,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(-1089.9, 5.2, 229.7),
-		"desc": "伪钞印制核心基地，触发罪恶都市终局主线的关键产业。"
-	},
-	{
-		"id": "malibu_club",
-		"name": "马里布夜总会 (The Malibu Club)",
-		"district": "Vice Point",
-		"price": 12000,
-		"daily_income": 4500,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(492.0, 5.0, 82.0),
-		"desc": "罪恶角最负盛名的 80 年代霓虹夜总会，策划银行大劫案的据点。"
-	},
-	{
-		"id": "vercetti_estate",
-		"name": "维尔切蒂庄园 (Vercetti Estate)",
-		"district": "Starfish Island",
-		"price": 20000,
-		"daily_income": 5000,
-		"pending_income": 0,
-		"owned": false,
-		"pos": Vector3(-378.0, 10.4, 540.0),
-		"desc": "海星岛顶级意大利式宫殿豪宅（原迪亚兹庄园），带楼顶直升机坪与私人码头。"
-	}
-]
+## 全城安全屋与商业资产列表
+var properties: Array[Dictionary] = _clone_default_properties()
+
+
+static func _clone_default_properties() -> Array[Dictionary]:
+	var arr: Array[Dictionary] = []
+	for p: Dictionary in PickupCatalog.PROPERTIES:
+		arr.append(p.duplicate(true))
+	return arr
 var _asset_income_tick: float = 0.0
 var _cheat_buffer: String = ""
 var _last_cheat_key_usec: int = 0
@@ -370,8 +280,7 @@ var protagonist_profiles: Dictionary = {
 		"armor": 0.0,
 		"outfit_idx": 0,
 		"sidearm_id": "",
-		"long_gun_id": "",
-		"trauma_kits": 2
+		"long_gun_id": ""
 	},
 	"lance": {
 		"display_name": "Lance Vance",
@@ -380,22 +289,16 @@ var protagonist_profiles: Dictionary = {
 		"armor": 60.0,
 		"outfit_idx": 0,
 		"sidearm_id": "smg",
-		"long_gun_id": "carbine",
-		"trauma_kits": 2
+		"long_gun_id": "carbine"
 	}
 }
 
-## 战术专注慢动作（Focus / Eagle Eye）与碰撞顿帧
-var focus_meter: float = 100.0
-var focus_active: bool = false
 var impact_jolt_timer: float = 0.0
-var weapon_wheel_open: bool = false
 var world_map_open: bool = false
 var frontend_active: bool = false
 var pause_menu_open: bool = false
 var pay_n_spray_busy: bool = false
 var amphibious_cheat: bool = false
-var help_overlay_expanded: bool = false
 
 const SAVE_DIR: String = "user://saves"
 const SETTINGS_PATH: String = "user://vc_settings.cfg"
@@ -584,6 +487,13 @@ var shop_markers: Array[Dictionary] = []
 var helipad_markers: Array[Dictionary] = []
 var stunt_ramps: Array[Dictionary] = []
 var interior_buildings: Array[Node3D] = []
+var active_interior_id: String = ""
+var active_showcase_store_id: String = ""
+var robbed_store_ids: Array[String] = []
+var unique_stunts_completed: Array[int] = []
+var completed_assets: Array[String] = []
+var stored_garage_vehicles: Dictionary = {}
+var sunshine_import_delivered: Array[String] = []
 var road_x_coords: Array[float] = [-520.0, -380.0, -250.0, -150.0, 185.0, 280.0]
 var all_avenue_x: Array[float] = [-520.0, -380.0, -250.0, -150.0, 10.0, 185.0, 280.0]
 var road_z_coords: Array[float] = [-440.0, -260.0, -130.0, 0.0, 130.0, 260.0, 440.0]
@@ -643,7 +553,6 @@ var active_mission_id: String = ""
 var active_mission_title: String = ""
 var active_mission_objective: String = ""
 var active_mission_timer: float = -1.0
-var phone_open: bool = false
 var intro_stage: int = 0
 var cell_phone_unlocked: bool = false
 var cutscene_active: bool = false
@@ -691,21 +600,8 @@ func trigger_impact_jolt(duration: float = 0.14) -> void:
 	_refresh_time_scale()
 
 
-func set_focus_mode(enable: bool) -> void:
-	if enable and focus_meter < 12.0:
-		push_feed("专注能量不足", "命中敌人或高速驾驶可充能 Focus 专注值", Color(1.0, 0.65, 0.28))
-		return
-	if focus_active == enable:
-		return
-	focus_active = enable
-	AudioManager.play_sfx("ui_click", -5.0, 0.72 if enable else 1.18)
-	if enable:
-		push_feed("汤米·维尔切蒂", "子弹时间专注模式已开启（再次按 CapsLock 或鼠标中键关闭）", Color(0.36, 0.96, 1.0))
-	_refresh_time_scale()
-
-
 func is_ui_blocking_input() -> bool:
-	return frontend_active or pause_menu_open or phone_open or world_map_open or cutscene_active
+	return frontend_active or pause_menu_open or world_map_open or cutscene_active or active_showcase_store_id != ""
 
 
 func trigger_screen_fade(duration: float = 0.42, tint: Color = Color(0.03, 0.02, 0.06, 0.92)) -> void:
@@ -713,16 +609,12 @@ func trigger_screen_fade(duration: float = 0.42, tint: Color = Color(0.03, 0.02,
 
 
 func _refresh_time_scale() -> void:
-	if frontend_active or pause_menu_open or phone_open or world_map_open:
+	if frontend_active or pause_menu_open or world_map_open:
 		Engine.time_scale = 1.0
 		return
 	var target: float = cheat_time_scale
 	if stunt_cam_active:
 		target = minf(target, stunt_time_scale)
-	if focus_active:
-		target = minf(target, 0.38)
-	if weapon_wheel_open:
-		target = minf(target, 0.28)
 	if impact_jolt_timer > 0.0:
 		target = minf(target, 0.42)
 	if adrenaline_timer > 0.0:
@@ -786,14 +678,30 @@ func is_partner_active() -> bool:
 	return partner_follow_enabled or (active_mission_id in ["back_alley_brawl", "guardian_angels", "rub_out", "the_job", "supply_and_demand"])
 
 
-func switch_protagonist() -> void:
-	# 按 [~ / F2] 快捷切换汤米·维尔切蒂 80 年代装束
-	cycle_active_outfit(true)
+const PROPERTY_ID_ALIASES: Dictionary = {
+	"prop_sunshine_autos": "sunshine_autos",
+	"prop_vercetti_estate": "vercetti_estate",
+	"prop_malibu_club": "malibu_club",
+	"prop_print_works": "print_works",
+	"prop_film_studio": "interglobal_films",
+	"prop_kaufman_cabs": "kaufman_cabs",
+	"prop_pole_position": "pole_position",
+	"prop_cherry_popper": "cherry_popper",
+	"prop_boatyard": "boatyard",
+	"safe_links_view": "links_view_apt",
+	"safe_hyman_condo": "hyman_condo",
+	"safe_ocean_heights": "ocean_heights_apt",
+	"safe_el_swanko": "el_swanko_casa",
+	"safe_1102_washington": "washington_1102",
+	"safe_3321_vice_point": "vice_point_3321",
+	"safe_skumole_shack": "skumole_shack",
+}
 
 
 func get_property_by_id(prop_id: String) -> Dictionary:
+	var canonical_id: String = String(PROPERTY_ID_ALIASES.get(prop_id, prop_id))
 	for p: Dictionary in properties:
-		if String(p["id"]) == prop_id:
+		if String(p["id"]) == canonical_id:
 			return p
 	return {}
 
@@ -803,6 +711,17 @@ func is_property_owned(prop_id: String) -> bool:
 	return not p.is_empty() and bool(p["owned"])
 
 
+func is_property_available_for_sale(prop_id: String) -> bool:
+	var p: Dictionary = get_property_by_id(prop_id)
+	if p.is_empty() or bool(p.get("owned", false)):
+		return false
+	if String(p.get("id", "")) == "vercetti_estate":
+		return false
+	if bool(p.get("requires_shakedown", false)) and not completed_missions.has("shakedown"):
+		return false
+	return true
+
+
 func buy_property(prop_id: String, free_unlock: bool = false) -> bool:
 	for i: int in range(properties.size()):
 		var p: Dictionary = properties[i]
@@ -810,6 +729,10 @@ func buy_property(prop_id: String, free_unlock: bool = false) -> bool:
 			continue
 		if bool(p["owned"]):
 			return true
+		if not free_unlock and bool(p.get("requires_shakedown", false)) and not completed_missions.has("shakedown"):
+			AudioManager.play_sfx("buzzer_deny", -5.0, 1.0)
+			show_help_message("该商业资产当前尚未对外挂牌出售。", 3.6)
+			return false
 		var price: int = int(p["price"])
 		if not free_unlock and not spend_cash(price):
 			return false
@@ -818,16 +741,78 @@ func buy_property(prop_id: String, free_unlock: bool = false) -> bool:
 			vercetti_estate_owned = true
 		properties[i] = p
 		AudioManager.play_sfx("mission_pass", -3.0, 1.06)
-		show_banner(
-			"资产已收购！PROPERTY ACQUIRED",
-			"%s · 每日分红 $%d（海星岛/大地图可收租）" % [String(p["name"]), int(p["daily_income"])],
-			Color(0.28, 1.0, 0.72)
+		var daily_rev: int = int(p.get("daily_income", 0))
+		var sub_msg: String = (
+			"%s · 每日最高分红 $%d（门口现已解锁存档点与收益图标）" % [String(p["name"]), daily_rev]
+			if daily_rev > 0
+			else "%s · 安全屋已购置，现可通过存档磁带随时保存进度" % String(p["name"])
 		)
-		push_social_post("房产过户", String(p["district"]), "汤米·维尔切蒂已正式买下「%s」！每日产生 $%d 产业分红。" % [String(p["name"]), int(p["daily_income"])], "ASSET")
+		show_banner("资产已购置！PROPERTY ACQUIRED", sub_msg, Color(0.28, 1.0, 0.72))
+		push_social_post("房产过户", String(p["district"]), "汤米·维尔切蒂已正式买下「%s」！" % String(p["name"]), "ASSET")
 		property_state_changed.emit()
 		trigger_autosave(String(p["name"]).split(" (")[0])
 		return true
 	return false
+
+
+func is_property_revenue_active(prop_id: String) -> bool:
+	if not is_property_owned(prop_id):
+		return false
+	if prop_id == "vercetti_estate":
+		return completed_missions.has("shakedown") or completed_assets.has(prop_id)
+	var p: Dictionary = get_property_by_id(prop_id)
+	if int(p.get("daily_income", 0)) <= 0:
+		return false
+	return completed_assets.has(prop_id)
+
+
+func complete_property_asset(prop_id: String, custom_sub: String = "") -> bool:
+	if prop_id == "" or completed_assets.has(prop_id):
+		return false
+	var p: Dictionary = get_property_by_id(prop_id)
+	if p.is_empty():
+		return false
+	completed_assets.append(prop_id)
+	var daily_rev: int = int(p.get("daily_income", 0))
+	AudioManager.play_sfx("mission_pass", -2.8, 1.04)
+	var sub_t: String = custom_sub if custom_sub != "" else ("%s 现已每日最高产出 $%d，记得定期前来收取分红" % [String(p.get("name", prop_id)).split(" (")[0], daily_rev])
+	show_banner("资产已掌控！ASSET COMPLETED", sub_t, Color(0.98, 0.78, 0.24))
+	property_state_changed.emit()
+	return true
+
+
+func is_wearing_cop_uniform() -> bool:
+	var t_prof: Dictionary = protagonist_profiles.get("tommy", {}) as Dictionary
+	var idx: int = int(t_prof.get("outfit_idx", 0))
+	if idx >= 0 and idx < CharacterVisuals.TOMMY_OUTFITS.size():
+		return bool(CharacterVisuals.TOMMY_OUTFITS[idx].get("is_cop", false))
+	return false
+
+
+func register_store_robbed(store_id: String) -> bool:
+	if store_id == "" or robbed_store_ids.has(store_id):
+		return false
+	robbed_store_ids.append(store_id)
+	stores_robbed = maxi(stores_robbed + 1, robbed_store_ids.size())
+	return true
+
+
+func register_unique_stunt(jump_id: int) -> int:
+	if jump_id <= 0:
+		return 0
+	if unique_stunts_completed.has(jump_id):
+		show_help_message("此处独特特技飞跃点此前已完成 (%d / %d)。" % [unique_stunts_completed.size(), UNIQUE_STUNTS_TOTAL], 3.8)
+		return 0
+	unique_stunts_completed.append(jump_id)
+	stunts_completed = unique_stunts_completed.size()
+	stunt_jumps_completed = stunts_completed
+	var reward: int = stunts_completed * 100
+	if stunts_completed >= UNIQUE_STUNTS_TOTAL:
+		reward = 10000
+	add_cash(reward, "独特特技飞跃 #%d" % jump_id)
+	AudioManager.play_sfx("mission_pass", -3.2, 1.08)
+	show_banner("独特特技飞跃奖励！$%d" % reward, "已完成 %d / %d 处独特特技飞跃" % [stunts_completed, UNIQUE_STUNTS_TOTAL], Color(0.32, 0.96, 0.98))
+	return reward
 
 
 func collect_property_income(prop_id: String = "") -> int:
@@ -838,14 +823,15 @@ func collect_property_income(prop_id: String = "") -> int:
 			continue
 		if prop_id != "" and String(p["id"]) != prop_id:
 			continue
-		var amt: int = int(p["pending_income"])
-		if amt > 0:
+		var amt: int = int(p.get("pending_income", 0))
+		if amt >= PickupCatalog.REVENUE_MIN_COLLECT_CASH:
 			total_got += amt
 			p["pending_income"] = 0
+			p["income_accum"] = 0.0
 			properties[i] = p
 	if total_got > 0:
-		add_cash(total_got, "罪恶都市产业分红")
-		AudioManager.play_sfx("pickup", -3.0, 1.15)
+		add_cash(total_got, "商业资产营业分红")
+		AudioManager.play_sfx("cash", -3.2, 1.08)
 		property_state_changed.emit()
 	return total_got
 
@@ -857,20 +843,13 @@ func collect_hidden_package(pkg_id: int) -> bool:
 	var cnt: int = hidden_packages_collected.size()
 	add_cash(100, "隐藏包裹 #%d" % pkg_id)
 	AudioManager.play_sfx("pickup", -2.0, 1.24)
-	var bonus_text: String = "已收集 %d / %d 个罪恶都市隐藏包裹 (+$100)" % [cnt, HIDDEN_PACKAGES_TOTAL]
-	if cnt == 5:
-		bonus_text += " · 解锁海景酒店护甲补给！"
-		if player != null and is_instance_valid(player):
-			player.set("armor", 100.0)
-	elif cnt == 10:
-		bonus_text += " · 解锁 SPAS-12 战斗霰弹枪！"
-		add_cash(2500, "隐藏包裹里程碑奖励")
-	elif cnt == 15:
-		bonus_text += " · 解锁 M4 突击步枪与大额奖金！"
-		add_cash(5000, "隐藏包裹里程碑奖励")
-	elif cnt >= HIDDEN_PACKAGES_TOTAL:
-		bonus_text += " · 全收集达成！奖励 $10,000 与巴克斯特基地阿帕奇武装直升机！"
-		add_cash(10000, "隐藏包裹全收集终极大奖")
+	var bonus_text: String = "已收集 %d / %d 个隐藏包裹 (+$100)" % [cnt, HIDDEN_PACKAGES_TOTAL]
+	for u_entry: Dictionary in WeaponCatalog.HIDDEN_PACKAGE_UNLOCKS:
+		if int(u_entry.get("count", -1)) == cnt:
+			bonus_text += " · 已解锁：%s！" % String(u_entry.get("label", ""))
+			break
+	if cnt == HIDDEN_PACKAGES_TOTAL:
+		add_cash(100000, "集齐全部 100 个隐藏包裹终极现金奖赏")
 	show_banner("HIDDEN PACKAGE %d / %d" % [cnt, HIDDEN_PACKAGES_TOTAL], bonus_text, Color(0.28, 1.0, 0.72))
 	hidden_package_collected.emit(cnt, HIDDEN_PACKAGES_TOTAL)
 	return true
@@ -1366,6 +1345,7 @@ var _cli_self_test_path: String = ""
 var _motion_suite_step: int = 0
 var _motion_suite_wait: float = 0.0
 var _cli_frame_counter: int = 0
+var _cli_settle_frames: int = 0
 var _cli_started: bool = false
 var _cli_start_pos: Vector3 = Vector3.ZERO
 
@@ -2072,6 +2052,9 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "evade_suite":
 		_tick_cli_evade_suite(pl)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "pickup_suite":
+		_tick_cli_pickup_suite(pl)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -2104,7 +2087,14 @@ func _tick_cli_automation() -> void:
 			AudioManager.play_npc_voice("civ", "civ", false, "panic", pl.global_position, true)
 			AudioManager.update_vehicle_engine(true, 0.55, 0.8, 0.5, "land", "infernus")
 			AudioManager.update_vehicle_engine(false, 0.0, 0.0, 0.0)
-		if _cli_frame_counter == 180:
+		var stream_idle: bool = true
+		if city_root != null and is_instance_valid(city_root) and ("_async_task_id" in city_root):
+			stream_idle = (int(city_root.get("_async_task_id")) == -1 and (city_root.get("_stream_queue") as Array).is_empty() and (city_root.get("_hlod_pending") as Array).is_empty())
+		if _cli_frame_counter >= 120 and stream_idle:
+			_cli_settle_frames += 1
+		else:
+			_cli_settle_frames = 0
+		if _cli_settle_frames == 135 or _cli_frame_counter == 720:
 			var moved_dist: float = pl.global_position.distance_to(_cli_start_pos)
 			var veh_nodes: Array[Node] = get_tree().get_nodes_in_group("vehicles")
 			var npc_nodes: Array[Node] = get_tree().get_nodes_in_group("npcs")
@@ -2382,7 +2372,7 @@ func _tick_cli_automation() -> void:
 				and aspirine_car_ok and outcar_block_ok and lance_on_ok and lance_toggle_off_ok
 				and speed_4x_ok and slow_half_ok and speed_restore_ok and bigbang_tank_ok
 			)
-			var cheats_detail: String = "Codes=%d Long26=%s SuffixLock=%s Timeout3s=%s NoArmorOnWep=%s SlotAmmo=%s PanzerRomero=%s AspirineRepair=%s OutCar=%s SkinToggle=%s TimeScale=%s BigBangTank=%s TimesCheated=%d" % [
+			var cheats_detail: String = "Codes=%d Long26=%s SuffixLock=%s Timeout3s=%s NoArmorOnWep=%s SlotAmmo=%s PanzerRomero=%s AspirineRepair=%s OutCar=%s SkinToggle=%s TimeScale=%s BigBangArmor=%s TimesCheated=%d" % [
 				CHEAT_CODE_LIST.size(), str(long26_ok), str(suffix_lock_ok), str(timeout_3s_ok),
 				str(no_wep_armor_ok), str(slot_replace_ok), str(panzer_replace_ok),
 				str(aspirine_car_ok), str(outcar_block_ok), str(lance_on_ok and lance_toggle_off_ok),
@@ -2446,8 +2436,133 @@ func _tick_cli_automation() -> void:
 					fg.queue_free()
 					ad.queue_free()
 					inf_t.queue_free()
+			var pickups_ok: bool = false
+			var pickups_detail: String = "spawner unavailable"
+			if spawner != null and spawner is WorldSpawner:
+				var ws: WorldSpawner = spawner as WorldSpawner
+				var catalog_counts_ok: bool = (
+					PickupCatalog.WORLD_PICKUPS.size() == 124
+					and PickupCatalog.PACKAGE_REWARD_PICKUPS.size() == 21
+					and PickupCatalog.OUTFIT_PICKUPS.size() == 14
+					and PickupCatalog.HIDDEN_PACKAGES.size() == 100
+					and PickupCatalog.RAMPAGES.size() == 35
+					and PickupCatalog.PROPERTIES.size() == 17
+					and ws._world_pickups.size() == 176
+				)
+				var saved_pl_pos: Vector3 = pl.global_position
+				var shop_hp_item: Dictionary = {}
+				var street_wep_item: Dictionary = {}
+				var bribe_item: Dictionary = {}
+				for wp_it: Dictionary in ws._world_pickups:
+					var wkind: String = String(wp_it.get("kind", ""))
+					var wmode: String = String(wp_it.get("mode", ""))
+					if shop_hp_item.is_empty() and wkind == "health" and wmode == PickupCatalog.MODE_IN_SHOP:
+						shop_hp_item = wp_it
+					elif street_wep_item.is_empty() and wkind == "weapon" and wmode == PickupCatalog.MODE_ON_STREET_SLOW and String(wp_it.get("unlock_prop", "")) == "" and String(wp_it.get("unlock_mission", "")) == "":
+						street_wep_item = wp_it
+					elif bribe_item.is_empty() and wkind == "bribe":
+						bribe_item = wp_it
+				var saved_cutscene_flag: bool = cutscene_active
+				cutscene_active = false
+				var shop_timer_gate_ok: bool = false
+				if not shop_hp_item.is_empty():
+					var sp_hp: Vector3 = shop_hp_item["pos"]
+					shop_hp_item["waiting_respawn"] = false
+					shop_hp_item["respawn"] = 0.0
+					pl.current_vehicle = null
+					pl.is_wasted = false
+					pl.is_busted = false
+					pl.hp = 40.0
+					pl.global_position = Vector3(sp_hp.x, sp_hp.y - 0.85, sp_hp.z)
+					ws._update_world_pickups(0.016)
+					var collected_5s: bool = (bool(shop_hp_item["waiting_respawn"]) and is_equal_approx(float(shop_hp_item["respawn"]), 5.0) and is_equal_approx(pl.hp, pl.max_hp))
+					pl.global_position = Vector3(sp_hp.x + 1.0, sp_hp.y - 0.85, sp_hp.z)
+					ws._update_world_pickups(5.2)
+					var blocked_inside_gate: bool = bool(shop_hp_item["waiting_respawn"])
+					pl.global_position = Vector3(sp_hp.x + 2.0, sp_hp.y - 0.85, sp_hp.z)
+					ws._update_world_pickups(0.1)
+					var respawned_outside_gate: bool = (not bool(shop_hp_item["waiting_respawn"]))
+					shop_timer_gate_ok = (collected_5s and blocked_inside_gate and respawned_outside_gate)
+				var street_timer_gate_ok: bool = false
+				if not street_wep_item.is_empty():
+					var sp_sw: Vector3 = street_wep_item["pos"]
+					street_wep_item["waiting_respawn"] = true
+					street_wep_item["respawn"] = 360.0
+					pl.global_position = Vector3(sp_sw.x + 8.0, sp_sw.y - 0.85, sp_sw.z)
+					ws._update_world_pickups(360.5)
+					var blocked_at_8m: bool = bool(street_wep_item["waiting_respawn"])
+					pl.global_position = Vector3(sp_sw.x + 11.5, sp_sw.y - 0.85, sp_sw.z)
+					ws._update_world_pickups(0.1)
+					var respawned_at_11m: bool = (not bool(street_wep_item["waiting_respawn"]))
+					street_timer_gate_ok = (blocked_at_8m and respawned_at_11m)
+				var veh_rule_ok: bool = false
+				if not shop_hp_item.is_empty() and not bribe_item.is_empty():
+					var test_car: VehicleActor = ws.spawn_vehicle("admiral", saved_pl_pos + Vector3(24.0, 0.25, 0.0), 0.0, "PARKED")
+					if test_car != null:
+						shop_hp_item["waiting_respawn"] = false
+						shop_hp_item["respawn"] = 0.0
+						pl.hp = 45.0
+						pl.current_vehicle = test_car
+						var sp_hp2: Vector3 = shop_hp_item["pos"]
+						test_car.global_position = sp_hp2
+						ws._update_world_pickups(0.016)
+						var health_ignored_in_car: bool = (not bool(shop_hp_item["waiting_respawn"]) and is_equal_approx(pl.hp, 45.0))
+						bribe_item["waiting_respawn"] = false
+						bribe_item["respawn"] = 0.0
+						wanted_level = 2
+						wanted_heat = 200.0
+						var sp_br: Vector3 = bribe_item["pos"]
+						test_car.global_position = Vector3(sp_br.x, sp_br.y - 0.75, sp_br.z)
+						ws._update_world_pickups(0.016)
+						var bribe_taken_in_car: bool = (bool(bribe_item["waiting_respawn"]) and wanted_level == 1 and is_equal_approx(float(bribe_item["respawn"]), 300.0))
+						bribe_item["waiting_respawn"] = false
+						bribe_item["respawn"] = 0.0
+						wanted_level = 0
+						wanted_heat = 0.0
+						pl.current_vehicle = null
+						pl.hp = 100.0
+						test_car.queue_free()
+						veh_rule_ok = (health_ignored_in_car and bribe_taken_in_car)
+				var saved_missions: Array[String] = completed_missions.duplicate()
+				var saved_assets: Array[String] = completed_assets.duplicate()
+				completed_missions.erase("shakedown")
+				var locked_pre_shakedown: bool = (not is_property_available_for_sale("malibu_club") and is_property_available_for_sale("links_view_apt"))
+				var malibu_p: Dictionary = get_property_by_id("malibu_club")
+				var rev_gate_ok: bool = false
+				if not malibu_p.is_empty():
+					var prev_owned: bool = bool(malibu_p["owned"])
+					malibu_p["owned"] = true
+					malibu_p["income_accum"] = 0.0
+					malibu_p["pending_income"] = 0
+					completed_assets.erase("malibu_club")
+					var rpos_m: Vector3 = malibu_p["revenue_pos"]
+					pl.global_position = rpos_m + Vector3(25.0, 0.0, 0.0)
+					_update_asset_revenue_accumulation(60.0)
+					var inactive_before_asset: bool = (int(malibu_p["pending_income"]) == 0)
+					completed_assets.append("malibu_club")
+					pl.global_position = rpos_m + Vector3(3.0, 0.0, 0.0)
+					_update_asset_revenue_accumulation(60.0)
+					var paused_near_10m: bool = (int(malibu_p["pending_income"]) == 0 and is_zero_approx(float(malibu_p["income_accum"])))
+					pl.global_position = rpos_m + Vector3(25.0, 0.0, 0.0)
+					_update_asset_revenue_accumulation(1.0)
+					var blocked_under_10_cash: bool = (int(malibu_p["pending_income"]) < 10 and collect_property_income("malibu_club") == 0)
+					_update_asset_revenue_accumulation(120.0)
+					var got_rev: int = collect_property_income("malibu_club")
+					rev_gate_ok = (inactive_before_asset and paused_near_10m and blocked_under_10_cash and got_rev >= 800)
+					malibu_p["owned"] = prev_owned
+					malibu_p["income_accum"] = 0.0
+					malibu_p["pending_income"] = 0
+				completed_missions = saved_missions
+				completed_assets = saved_assets
+				cutscene_active = saved_cutscene_flag
+				pl.global_position = saved_pl_pos
+				pickups_ok = (catalog_counts_ok and shop_timer_gate_ok and street_timer_gate_ok and veh_rule_ok and locked_pre_shakedown and rev_gate_ok)
+				pickups_detail = "World=%d Pkg=%d Rampage=%d Prop=%d Shop5sGate=%s Street360sGate=%s CarBribe300s=%s ShakedownLock=%s Rev10m10Cash=%s" % [
+					ws._world_pickups.size(), PickupCatalog.HIDDEN_PACKAGES.size(), PickupCatalog.RAMPAGES.size(), PickupCatalog.PROPERTIES.size(),
+					str(shop_timer_gate_ok), str(street_timer_gate_ok), str(veh_rule_ok), str(locked_pre_shakedown), str(rev_gate_ok)
+				]
 			var report: Dictionary = {
-				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok and respawn_ok and drops_ok and cheats_ok and veh_dmg_ok,
+				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok and respawn_ok and drops_ok and cheats_ok and veh_dmg_ok and pickups_ok,
 				"perf": {
 					"fps": fps_now,
 					"process_ms": snappedf(proc_ms, 0.01),
@@ -2464,7 +2579,8 @@ func _tick_cli_automation() -> void:
 					"respawn": {"passed": respawn_ok, "detail": "RotZero=%s Armor=%.0f WeaponIdx=%d AlignDot=%.4f PreSfx=%d PostSfx=%d FarCulled=%s ChaosWiped=%s CalmCars=%d" % [str(pl.rotation.length() < 0.001), pl.armor, resp_wep_idx, align_dot, pre_respawn_sfx_cnt, post_respawn_sfx_cnt, str(far_horn_culled), str(chaos_wiped_ok), calm_post_cars]},
 					"ped_drops": {"passed": drops_ok, "detail": drops_detail},
 					"cheats": {"passed": cheats_ok, "detail": cheats_detail},
-					"veh_damage": {"passed": veh_dmg_ok, "detail": veh_dmg_detail}
+					"veh_damage": {"passed": veh_dmg_ok, "detail": veh_dmg_detail},
+					"pickups": {"passed": pickups_ok, "detail": pickups_detail}
 				}
 			}
 			VCAssetLoader.clear_cache()
@@ -2615,28 +2731,10 @@ func _process(delta: float) -> void:
 		if impact_jolt_timer <= 0.0:
 			_refresh_time_scale()
 
-	if focus_active:
-		focus_meter = maxf(0.0, focus_meter - unscaled_dt * 14.5)
-		if focus_meter <= 0.5:
-			set_focus_mode(false)
-	else:
-		focus_meter = minf(100.0, focus_meter + unscaled_dt * 3.2)
-
 	_update_wanted_decay(unscaled_dt)
 	_update_crime_timers(unscaled_dt)
-	_asset_income_tick += unscaled_dt
-	if _asset_income_tick >= 45.0:
-		_asset_income_tick = 0.0
-		var generated_any: bool = false
-		for i: int in range(properties.size()):
-			var p: Dictionary = properties[i]
-			if bool(p["owned"]) and int(p["daily_income"]) > 0:
-				p["pending_income"] = mini(int(p["daily_income"]) * 4, int(p["pending_income"]) + int(p["daily_income"]))
-				properties[i] = p
-				generated_any = true
-		if generated_any:
-			property_state_changed.emit()
-	if phone_open or world_map_open or player == null or not is_instance_valid(player) or player.get("current_vehicle") == null:
+	_update_asset_revenue_accumulation(unscaled_dt)
+	if world_map_open or player == null or not is_instance_valid(player) or player.get("current_vehicle") == null:
 		if stunt_cam_active:
 			set_stunt_slowmo(false)
 	_refresh_time_scale()
@@ -2659,26 +2757,12 @@ func _register_input_actions() -> void:
 	_bind_keys("shop_buy", [KEY_B])
 	_bind_keys("horn", [KEY_H])
 	_bind_keys("camera_toggle", [KEY_V])
-	_bind_keys("time_cycle", [KEY_T])
-	_bind_keys("weather_toggle", [KEY_U])
-	_bind_keys("thunder_bolt", [KEY_L])
-	_bind_keys("wanted_boost", [KEY_P])
-	_bind_keys("roadblock_trigger", [KEY_O])
 	_bind_keys("radio_next", [KEY_X, KEY_PERIOD, KEY_BRACKETRIGHT])
 	_bind_keys("radio_prev", [KEY_Z, KEY_COMMA, KEY_BRACKETLEFT])
-	_bind_keys("mission_menu", [KEY_TAB])
-	_bind_keys("drop_car", [KEY_G])
-	_bind_keys("drop_heli", [KEY_J])
-	_bind_keys("drop_boat", [KEY_K])
-	_bind_keys("stunt_lineup", [KEY_Y])
+	_bind_keys("sub_mission", [KEY_CAPSLOCK, KEY_KP_ADD])
 	_bind_keys("heli_descend", [KEY_C, KEY_CTRL])
 	_bind_keys("aircraft_rocket", [KEY_Q])
 	_bind_keys("crouch_toggle", [KEY_C])
-	_bind_keys("cover_shoulder", [KEY_Q])
-	_bind_keys("char_switch", [KEY_QUOTELEFT, KEY_F2])
-	_bind_keys("focus_toggle", [KEY_CAPSLOCK])
-	_bind_keys("help_toggle", [KEY_F1])
-	_bind_keys("graphics_preset", [KEY_F3])
 	_bind_keys("surrender", [KEY_X])
 	_bind_keys("weapon_1", [KEY_1])
 	_bind_keys("weapon_2", [KEY_2])
@@ -2691,7 +2775,6 @@ func _register_input_actions() -> void:
 	_bind_keys("map_toggle", [KEY_M])
 	_bind_mouse("fire", MOUSE_BUTTON_LEFT)
 	_bind_mouse("aim", MOUSE_BUTTON_RIGHT)
-	_bind_mouse("focus_toggle", MOUSE_BUTTON_MIDDLE)
 
 
 func _bind_keys(action: String, keycodes: Array[int]) -> void:
@@ -2713,11 +2796,9 @@ func _bind_mouse(action: String, button: MouseButton) -> void:
 		InputMap.action_add_event(action, ev)
 
 
-func add_cash(amount: int, reason: String = "") -> void:
+func add_cash(amount: int, _reason: String = "") -> void:
 	cash = maxi(0, cash + amount)
 	cash_changed.emit(cash, amount)
-	if reason != "" and amount > 0:
-		push_feed("现金入账", "%s (+$%d)" % [reason, amount], Color(0.36, 0.94, 0.54))
 
 
 func spend_cash(cost: int) -> bool:
@@ -2725,7 +2806,7 @@ func spend_cash(cost: int) -> bool:
 		cash -= cost
 		cash_changed.emit(cash, -cost)
 		return true
-	push_feed("现金不足", "需要 $%d，汤米当前现金 $%d" % [cost, cash], Color(1.0, 0.36, 0.42))
+	show_help_message("现金不足，需要 $%d。" % cost, 3.0)
 	return false
 
 
@@ -3083,14 +3164,6 @@ func add_crime_heat(amount: float, reason: String = "") -> void:
 		wanted_changed.emit(wanted_level, wanted_heat)
 		if increased and reason != "":
 			AudioManager.play_tommy_voice("chased", false, 0.55)
-			var agency: String = "美国陆军装甲部队" if wanted_level >= 6 else ("VCPD 特警战术队 (SWAT)" if wanted_level >= 4 else ("罪恶都市缉毒重案组 (Vice Squad)" if wanted_level == 3 else "VCPD 警务调度"))
-			push_feed(agency, "通缉升至 %d 星：%s" % [wanted_level, reason], Color(1.0, 0.30, 0.42))
-			if wanted_level == 3:
-				push_feed("VCPD 空中支援", "3 星通缉生效：猎鹰警用直升机与前方钉刺带路障已获准出动！", Color(1.0, 0.52, 0.28))
-			elif wanted_level == 4:
-				push_social_post("VCPD 警务频道", "4 星通缉", "市区爆发重火力交火！SWAT 特警队与警用直升机已全面封锁街区！", "ALERT")
-			elif wanted_level == 6:
-				push_social_post("巴克斯特空军基地", "6 星戒严", "罪恶都市拉响最高 6 星通缉！国民警卫队与阿帕奇武装直升机正在封锁跨海大桥！", "LOCKDOWN")
 	else:
 		wanted_changed.emit(wanted_level, wanted_heat)
 
@@ -3154,8 +3227,6 @@ func clear_wanted(announce: bool = true) -> void:
 	if not had_wanted:
 		return
 	wanted_changed.emit(0, 0.0)
-	if announce:
-		push_feed("警报解除", "已彻底脱离警方视野搜捕锥，通缉清零", Color(0.35, 0.92, 1.0))
 
 
 func get_suspect_description_tag() -> String:
@@ -3171,26 +3242,6 @@ func get_suspect_description_tag() -> String:
 	if suspect_outfit_known:
 		tags.append("衣着已记录")
 	return " · ".join(tags)
-
-
-func trigger_helicopter_wanted_pursuit() -> void:
-	var target_heat: float = 240.0
-	if wanted_level == 3:
-		target_heat = 380.0
-	elif wanted_level == 4:
-		target_heat = 540.0
-	elif wanted_level >= 5:
-		target_heat = 720.0
-	add_crime_heat(maxf(30.0, target_heat - wanted_heat), "调度猎鹰警用/军用直升机探照灯搜捕锥")
-	if spawner != null and is_instance_valid(spawner) and spawner.has_method("dispatch_police_helicopter_if_needed"):
-		spawner.call("dispatch_police_helicopter_if_needed", true)
-
-
-func trigger_police_roadblock_pursuit() -> void:
-	var target_heat: float = maxf(240.0, wanted_heat)
-	add_crime_heat(maxf(30.0, target_heat - wanted_heat), "VCPD 在前方干道布设封锁路障与破胎钉刺带")
-	if spawner != null and is_instance_valid(spawner) and spawner.has_method("deploy_police_roadblock_ahead"):
-		spawner.call("deploy_police_roadblock_ahead", true)
 
 
 func get_police_search_target() -> Vector3:
@@ -3380,8 +3431,18 @@ func _nearest_coord(val: float, coords: Array[float]) -> float:
 
 
 func push_feed(speaker: String, text: String, accent: Color = Color(0.0, 0.96, 0.84)) -> void:
-	record_brief(speaker, text, accent)
-	feed_message_pushed.emit(speaker, text, accent)
+	var clean_txt: String = text.strip_edges()
+	if clean_txt == "":
+		return
+	for mute_prefix: String in ["现金入账", "警报解除", "更换逃逸车辆", "VCPD", "FIB", "SWAT", "国民警卫队", "美国陆军", "罪恶都市缉毒", "气象播报", "摄像机", "特技摄像机"]:
+		if speaker.begins_with(mute_prefix):
+			return
+	record_brief(speaker, clean_txt, accent)
+	for dlg_key: String in ["汤米", "兰斯", "肯", "罗森伯格", "科尔特斯", "迪亚兹", "桑尼", "梅赛德斯", "艾弗里", "乌姆贝托", "普莱特", "米奇", "菲尔", "肯特", "黑先生", "考夫曼", "电话", "大哥大", "对讲", "调度"]:
+		if speaker.contains(dlg_key):
+			subtitle_message_pushed.emit(clean_txt, 4.2)
+			return
+	help_message_pushed.emit(clean_txt, 3.8)
 
 
 func show_banner(title: String, subtitle: String, accent: Color = Color(1.0, 0.78, 0.22)) -> void:
@@ -3401,9 +3462,6 @@ func show_vehicle_title(vehicle_name: String) -> void:
 func notify_hit(is_kill: bool, is_headshot: bool = false) -> void:
 	if is_kill:
 		total_kills += 1
-		focus_meter = minf(100.0, focus_meter + (18.0 if is_headshot else 10.0))
-	else:
-		focus_meter = minf(100.0, focus_meter + 3.5)
 	if is_headshot:
 		headshot_triggered.emit()
 	hitmarker_triggered.emit(is_kill)
@@ -3437,21 +3495,11 @@ func set_weather_mode(mode_name: String, announce: bool = true, instant: bool = 
 	if not (norm in TimeCycleData.WEATHER_TYPES):
 		norm = "SUNNY"
 	weather_mode = norm
-	var is_wet: bool = weather_mode in ["RAINY", "HURRICANE"]
 	if instant:
 		rain_intensity = 1.0 if weather_mode == "HURRICANE" else (0.78 if weather_mode == "RAINY" else 0.0)
 	night_factor = compute_night_factor(time_of_day)
 	road_wetness = compute_road_wetness(night_factor, rain_intensity)
-	if announce:
-		var labels: Dictionary = {
-			"SUNNY": "晴朗海岸 (Sunny)",
-			"EXTRASUNNY": "艳阳热浪 (Extra Sunny)",
-			"CLOUDY": "热带多云 (Cloudy)",
-			"RAINY": "热带阵雨 (Rainy)",
-			"FOGGY": "海湾浓雾 (Foggy)",
-			"HURRICANE": "迈阿密热带雷暴飓风 (Hurricane)",
-		}
-		push_feed("气象播报", "罪恶都市天气已切换为：%s" % String(labels.get(weather_mode, weather_mode)), Color(0.36, 0.88, 1.0) if is_wet else Color(1.0, 0.86, 0.44))
+	var _unused_announce: bool = announce
 
 
 func set_rain_weather(enable_rain: bool, announce: bool = true, instant: bool = false) -> void:
@@ -3464,7 +3512,41 @@ func toggle_weather() -> void:
 	set_weather_mode(next_mode, true, false)
 
 
-func trigger_adrenaline(duration: float = 16.0) -> void:
+func _update_asset_revenue_accumulation(unscaled_dt: float) -> void:
+	if unscaled_dt <= 0.0:
+		return
+	var has_pl: bool = (player != null and is_instance_valid(player))
+	var pl_pos: Vector3 = player.global_position if has_pl else Vector3(99999.0, 99999.0, 99999.0)
+	var notify_changed: bool = false
+	for i: int in range(properties.size()):
+		var p: Dictionary = properties[i]
+		if not bool(p.get("owned", false)):
+			continue
+		if not is_property_revenue_active(String(p.get("id", ""))):
+			continue
+		var daily_rate: int = int(p.get("daily_income", 0))
+		if daily_rate <= 0:
+			continue
+		var max_cap: float = float(int(p.get("max_income", daily_rate)))
+		var accum: float = float(p.get("income_accum", float(int(p.get("pending_income", 0)))))
+		if accum >= max_cap:
+			continue
+		var rev_pos: Vector3 = p.get("revenue_pos", p.get("pos", Vector3.ZERO)) as Vector3
+		if has_pl and pl_pos.distance_squared_to(rev_pos) <= PickupCatalog.REVENUE_ACCUM_MIN_DIST_SQ:
+			continue
+		var prev_int: int = int(p.get("pending_income", 0))
+		accum = minf(max_cap, accum + float(daily_rate) * (unscaled_dt / 1440.0))
+		var cur_int: int = int(floor(accum))
+		p["income_accum"] = accum
+		p["pending_income"] = cur_int
+		properties[i] = p
+		if (prev_int < PickupCatalog.REVENUE_MIN_COLLECT_CASH and cur_int >= PickupCatalog.REVENUE_MIN_COLLECT_CASH) or (cur_int / 50) != (prev_int / 50):
+			notify_changed = true
+	if notify_changed:
+		property_state_changed.emit()
+
+
+func trigger_adrenaline(duration: float = 20.0) -> void:
 	adrenaline_timer = maxf(adrenaline_timer, duration)
 	Engine.time_scale = 0.62
 	push_feed("⚡ 肾上腺素药丸 (Adrenaline)", "时间流速放缓 · 近战与反应速度大幅强化 (%ds)" % int(duration), Color(1.0, 0.42, 0.88))
@@ -3513,15 +3595,19 @@ func get_completion_stats() -> Dictionary:
 	var total_m: int = maxi(1, MissionManager.MISSION_CATALOG.size())
 	var m_done: int = mini(completed_missions.size(), total_m)
 	var p_done: int = mini(owned_props, properties.size())
-	var pkg_done: int = mini(hidden_packages_collected.size(), 20)
-	var r_done: int = mini(rampages_completed.size(), 8)
+	var pkg_done: int = mini(hidden_packages_collected.size(), HIDDEN_PACKAGES_TOTAL)
+	var r_done: int = mini(rampages_completed.size(), RAMPAGES_TOTAL)
+	var u_done: int = mini(unique_stunts_completed.size(), UNIQUE_STUNTS_TOTAL)
+	var s_done: int = mini(robbed_store_ids.size(), ROBBABLE_STORES_TOTAL)
 	var j_done: int = mini(side_jobs_completed.size(), 5)
 	var pct: float = (
-		(float(m_done) / float(total_m)) * 40.0
-		+ (float(p_done) / maxf(1.0, float(properties.size()))) * 20.0
-		+ (float(pkg_done) / 20.0) * 18.0
-		+ (float(r_done) / 8.0) * 12.0
-		+ (float(j_done) / 5.0) * 10.0
+		(float(m_done) / float(total_m)) * 34.0
+		+ (float(p_done) / maxf(1.0, float(properties.size()))) * 18.0
+		+ (float(pkg_done) / float(HIDDEN_PACKAGES_TOTAL)) * 16.0
+		+ (float(r_done) / float(RAMPAGES_TOTAL)) * 10.0
+		+ (float(u_done) / float(UNIQUE_STUNTS_TOTAL)) * 8.0
+		+ (float(s_done) / float(ROBBABLE_STORES_TOTAL)) * 6.0
+		+ (float(j_done) / 5.0) * 8.0
 	)
 	return {
 		"percent": clampf(pct, 0.0, 100.0),
@@ -3530,6 +3616,8 @@ func get_completion_stats() -> Dictionary:
 		"properties": p_done,
 		"packages": pkg_done,
 		"rampages": r_done,
+		"unique_stunts": u_done,
+		"stores_robbed": s_done,
 		"side_jobs": j_done,
 	}
 
@@ -4012,7 +4100,8 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 		props_state.append({
 			"id": String(p.get("id", "")),
 			"owned": bool(p.get("owned", false)),
-			"pending_income": int(p.get("pending_income", 0))
+			"pending_income": int(p.get("pending_income", 0)),
+			"income_accum": float(p.get("income_accum", float(int(p.get("pending_income", 0)))))
 		})
 	var p_state: Dictionary = {
 		"pos": [NEW_GAME_SPAWN_POS.x, NEW_GAME_SPAWN_POS.y, NEW_GAME_SPAWN_POS.z],
@@ -4059,6 +4148,13 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 		"cell_phone_unlocked": cell_phone_unlocked,
 		"completed_missions": completed_missions.duplicate(),
 		"hidden_packages_collected": hidden_packages_collected.duplicate(),
+		"rampages_completed": rampages_completed.duplicate(),
+		"unique_stunts_completed": unique_stunts_completed.duplicate(),
+		"robbed_store_ids": robbed_store_ids.duplicate(),
+		"completed_assets": completed_assets.duplicate(),
+		"side_jobs_completed": side_jobs_completed.duplicate(),
+		"stored_garage_vehicles": stored_garage_vehicles.duplicate(true),
+		"sunshine_import_delivered": sunshine_import_delivered.duplicate(),
 		"properties_state": props_state,
 		"radio_station_index": radio_station_index,
 		"player_state": p_state,
@@ -4098,8 +4194,6 @@ func reset_for_main_menu() -> void:
 	pending_save_to_apply.clear()
 	pause_menu_open = false
 	world_map_open = false
-	weapon_wheel_open = false
-	phone_open = false
 	cutscene_active = false
 	cutscene_cam_active = false
 	cutscene_cam_roll = 0.0
@@ -4108,7 +4202,6 @@ func reset_for_main_menu() -> void:
 	cutscene_card_title = ""
 	cutscene_bistro_backdrop = false
 	cutscene_skip_hint = ""
-	focus_active = false
 	stunt_cam_active = false
 	adrenaline_timer = 0.0
 	impact_jolt_timer = 0.0
@@ -4130,22 +4223,27 @@ func prepare_new_game_state() -> void:
 	respect = 100
 	total_kills = 0
 	stunts_completed = 0
+	stunt_jumps_completed = 0
 	stores_robbed = 0
+	active_interior_id = ""
+	active_showcase_store_id = ""
 	vercetti_estate_owned = false
 	completed_missions.clear()
 	hidden_packages_collected.clear()
-	for i: int in range(properties.size()):
-		var p: Dictionary = properties[i]
-		p["owned"] = (String(p.get("id", "")) == "ocean_view_hotel")
-		p["pending_income"] = 0
-		properties[i] = p
+	rampages_completed.clear()
+	unique_stunts_completed.clear()
+	robbed_store_ids.clear()
+	completed_assets.clear()
+	side_jobs_completed.clear()
+	stored_garage_vehicles.clear()
+	sunshine_import_delivered.clear()
+	properties = _clone_default_properties()
 	var t_prof: Dictionary = protagonist_profiles["tommy"]
 	t_prof["hp"] = 100.0
 	t_prof["armor"] = 0.0
 	t_prof["outfit_idx"] = 0
 	t_prof["sidearm_id"] = ""
 	t_prof["long_gun_id"] = ""
-	t_prof["trauma_kits"] = 2
 	clear_wanted(false)
 	active_mission_id = ""
 	active_mission_title = ""
@@ -4163,11 +4261,7 @@ func prepare_new_game_state() -> void:
 	cutscene_bistro_backdrop = false
 	cutscene_skip_hint = ""
 	clear_gps_target()
-	phone_open = false
 	world_map_open = false
-	weapon_wheel_open = false
-	focus_active = false
-	focus_meter = 100.0
 	stunt_cam_active = false
 	reset_active_cheats()
 	clock_days_passed = 0
@@ -4216,6 +4310,30 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	hidden_packages_collected.clear()
 	for pk_v: Variant in (d.get("hidden_packages_collected", []) as Array):
 		hidden_packages_collected.append(int(pk_v))
+	rampages_completed.clear()
+	for rp_v: Variant in (d.get("rampages_completed", []) as Array):
+		rampages_completed.append(int(rp_v))
+	unique_stunts_completed.clear()
+	for us_v: Variant in (d.get("unique_stunts_completed", []) as Array):
+		unique_stunts_completed.append(int(us_v))
+	if not unique_stunts_completed.is_empty():
+		stunts_completed = unique_stunts_completed.size()
+		stunt_jumps_completed = stunts_completed
+	robbed_store_ids.clear()
+	for rs_v: Variant in (d.get("robbed_store_ids", []) as Array):
+		robbed_store_ids.append(String(rs_v))
+	if not robbed_store_ids.is_empty():
+		stores_robbed = maxi(stores_robbed, robbed_store_ids.size())
+	completed_assets.clear()
+	for ca_v: Variant in (d.get("completed_assets", []) as Array):
+		completed_assets.append(String(ca_v))
+	side_jobs_completed.clear()
+	for sj_v: Variant in (d.get("side_jobs_completed", []) as Array):
+		side_jobs_completed.append(String(sj_v))
+	stored_garage_vehicles = (d.get("stored_garage_vehicles", {}) as Dictionary).duplicate(true)
+	sunshine_import_delivered.clear()
+	for im_v: Variant in (d.get("sunshine_import_delivered", []) as Array):
+		sunshine_import_delivered.append(String(im_v))
 	var saved_props: Array = d.get("properties_state", []) as Array
 	for sp_v: Variant in saved_props:
 		if typeof(sp_v) != TYPE_DICTIONARY:
@@ -4226,7 +4344,9 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 			if String(properties[i].get("id", "")) == pid:
 				var cur_p: Dictionary = properties[i]
 				cur_p["owned"] = bool(spd.get("owned", cur_p["owned"]))
-				cur_p["pending_income"] = int(spd.get("pending_income", 0))
+				var pend_v: int = int(spd.get("pending_income", 0))
+				cur_p["pending_income"] = pend_v
+				cur_p["income_accum"] = float(spd.get("income_accum", float(pend_v)))
 				properties[i] = cur_p
 				break
 	clock_days_passed = int(d.get("clock_days_passed", 0))
@@ -4267,7 +4387,7 @@ func apply_pending_save_if_any() -> void:
 	pending_save_to_apply = {}
 	var p_state: Dictionary = d.get("player_state", {}) as Dictionary
 	var t_prof: Dictionary = protagonist_profiles["tommy"]
-	t_prof["outfit_idx"] = clampi(int(p_state.get("outfit_idx", 0)), 0, 4)
+	t_prof["outfit_idx"] = clampi(int(p_state.get("outfit_idx", 0)), 0, CharacterVisuals.TOMMY_OUTFITS.size() - 1)
 	if player.has_method("apply_save_dict"):
 		player.call("apply_save_dict", p_state)
 	if city_root is ViceCityWorld:
@@ -4789,6 +4909,84 @@ func _tick_cli_evade_suite(pl: Node3D) -> void:
 		if rf != null:
 			rf.store_string(JSON.stringify(rep, "\t"))
 			rf.close()
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+
+
+var _pickup_suite_cam: Camera3D = null
+
+
+func _tick_cli_pickup_suite(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	if _cli_frame_counter == 6:
+		set_clock_time(14, 30, 0)
+		set_weather_mode("EXTRASUNNY", false, true)
+		_pickup_suite_cam = Camera3D.new()
+		_pickup_suite_cam.fov = 56.0
+		get_tree().current_scene.add_child(_pickup_suite_cam)
+		_pickup_suite_cam.make_current()
+		hidden_packages_collected.clear()
+		for pi: int in range(1, 71):
+			hidden_packages_collected.append(pi)
+		var ve_prop: Dictionary = get_property_by_id("vercetti_estate")
+		if not ve_prop.is_empty():
+			ve_prop["owned"] = true
+		var ve_pos := Vector3(-318.2, 4.3, 548.2)
+		pl.teleport_to_world_pos(ve_pos, deg_to_rad(90.0))
+		if city_root is ViceCityWorld:
+			(city_root as ViceCityWorld).force_load_around(ve_pos, 520.0)
+		if spawner != null and spawner.has_method("force_materialize_world_pickups_near"):
+			spawner.call("force_materialize_world_pickups_near", Vector3(-303.0, 4.3, 551.2), 80.0)
+		_pickup_suite_cam.look_at_from_position(Vector3(-318.4, 5.85, 548.0), Vector3(-300.5, 4.3, 551.2), Vector3.UP)
+	elif _cli_frame_counter == 30:
+		var im1: Image = get_viewport().get_texture().get_image()
+		if im1 != null:
+			im1.save_png(base_p + "_1_ocean_view_rewards.png")
+		var br_pos := Vector3(393.7, 4.7, 660.6)
+		pl.teleport_to_world_pos(br_pos + Vector3(4.5, 0.0, 3.5), deg_to_rad(135.0))
+		if city_root is ViceCityWorld:
+			(city_root as ViceCityWorld).force_load_around(br_pos, 520.0)
+		if spawner != null and spawner.has_method("force_materialize_world_pickups_near"):
+			spawner.call("force_materialize_world_pickups_near", br_pos, 80.0)
+		_pickup_suite_cam.look_at_from_position(br_pos + Vector3(3.4, 1.35, 3.1), br_pos + Vector3(0.0, 0.05, 0.0), Vector3.UP)
+	elif _cli_frame_counter == 54:
+		var im2: Image = get_viewport().get_texture().get_image()
+		if im2 != null:
+			im2.save_png(base_p + "_2_bribe_pickup.png")
+		var mal_prop: Dictionary = get_property_by_id("malibu_club")
+		if not mal_prop.is_empty():
+			mal_prop["owned"] = true
+			mal_prop["income_accum"] = 2500.0
+			mal_prop["pending_income"] = 2500
+		if not completed_assets.has("malibu_club"):
+			completed_assets.append("malibu_club")
+		if mission_manager != null and mission_manager.has_method("_refresh_property_marker_labels"):
+			mission_manager.call("_refresh_property_marker_labels")
+		var rev_p := Vector3(487.2, 5.4, 81.5)
+		pl.teleport_to_world_pos(rev_p + Vector3(12.0, 0.0, 6.0), deg_to_rad(110.0))
+		if city_root is ViceCityWorld:
+			(city_root as ViceCityWorld).force_load_around(rev_p, 520.0)
+		if spawner != null and spawner.has_method("force_materialize_world_pickups_near"):
+			spawner.call("force_materialize_world_pickups_near", rev_p, 80.0)
+		_pickup_suite_cam.look_at_from_position(rev_p + Vector3(4.2, 1.5, 4.0), rev_p + Vector3(0.0, 0.1, 0.0), Vector3.UP)
+	elif _cli_frame_counter == 78:
+		var im3: Image = get_viewport().get_texture().get_image()
+		if im3 != null:
+			im3.save_png(base_p + "_3_malibu_revenue.png")
+		hidden_packages_collected.clear()
+		if mission_manager != null and mission_manager.has_method("refresh_world_markers_from_state"):
+			mission_manager.call("refresh_world_markers_from_state")
+		var pkg_pos := Vector3(491.8, 4.0, 45.3)
+		pl.teleport_to_world_pos(pkg_pos + Vector3(4.2, 0.0, 3.8), deg_to_rad(135.0))
+		if city_root is ViceCityWorld:
+			(city_root as ViceCityWorld).force_load_around(pkg_pos, 520.0)
+		if mission_manager != null and mission_manager.has_method("force_materialize_collectibles_near"):
+			mission_manager.call("force_materialize_collectibles_near", pkg_pos, 80.0)
+		_pickup_suite_cam.look_at_from_position(pkg_pos + Vector3(2.8, 1.25, 2.9), pkg_pos + Vector3(0.0, 0.05, 0.0), Vector3.UP)
+	elif _cli_frame_counter == 102:
+		var im4: Image = get_viewport().get_texture().get_image()
+		if im4 != null:
+			im4.save_png(base_p + "_4_hidden_package.png")
 		VCAssetLoader.clear_cache()
 		get_tree().quit(0)
 

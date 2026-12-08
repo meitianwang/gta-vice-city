@@ -381,14 +381,24 @@ func _draw() -> void:
 		else:
 			_draw_blip_icon("hardware", pt_s, 18.0, Color(0.92, 0.88, 0.48))
 
-	# 2) 资产与产业标记
+	# 2) 资产、安全屋与产业标记
 	for p: Dictionary in GameState.properties:
-		if String(p.get("id", "")) == "ocean_view_hotel":
+		var pid_m: String = String(p.get("id", ""))
+		var owned: bool = bool(p.get("owned", false))
+		if pid_m == "ocean_view_hotel":
+			var ov_sv: Vector3 = p.get("save_pos", p.get("pos", Vector3.ZERO))
+			var pt_ov: Vector2 = _uv_to_screen(_world_to_uv(ov_sv.x, ov_sv.z))
+			_draw_blip_icon("save", pt_ov, 24.0, Color(1.0, 0.38, 0.78))
+			continue
+		if pid_m == "vercetti_estate" and not owned:
+			continue
+		if not owned and bool(p.get("requires_shakedown", false)) and not GameState.completed_missions.has("shakedown"):
 			continue
 		var pp: Vector3 = p.get("pos", Vector3.ZERO)
 		var pt_p: Vector2 = _uv_to_screen(_world_to_uv(pp.x, pp.z))
-		var owned: bool = bool(p.get("owned", false))
-		_draw_blip_icon("V" if owned else "property", pt_p, 23.0, Color(1.0, 0.34, 0.78) if owned else Color(0.24, 0.96, 0.54))
+		var is_commercial: bool = (int(p.get("daily_income", 0)) > 0 or pid_m == "vercetti_estate")
+		var blip_key: String = ("V" if is_commercial else "save") if owned else "property"
+		_draw_blip_icon(blip_key, pt_p, 23.0, Color(1.0, 0.34, 0.78) if owned else Color(0.24, 0.96, 0.54))
 
 	# 3) 当前已解锁剧情任务起点标记
 	var seen_pm_contacts: Dictionary = {}

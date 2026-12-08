@@ -4,9 +4,8 @@ class_name DayNightController
 
 var world_env: WorldEnvironment = null
 var sun_light: DirectionalLight3D = null
-var sky_mat: PanoramaSkyMaterial = null
-var night_sky_mat: ProceduralSkyMaterial = null
-var fallback_sky_mat: ProceduralSkyMaterial = null
+var _sky_mat: ProceduralSkyMaterial = null
+var _cached_ocean_mat: ShaderMaterial = null
 var rain_streaks: CPUParticles3D = null
 var rain_splashes: CPUParticles3D = null
 var lightning_bolt_mesh: MeshInstance3D = null
@@ -21,11 +20,6 @@ var _was_raining: bool = false
 var _strike_counter: int = 0
 var _pending_thunders: Array[Dictionary] = []
 
-var _hdri_sunset: Texture2D = null
-var _hdri_noon: Texture2D = null
-var _hdri_dawn: Texture2D = null
-var _hdri_night: Texture2D = null
-var _active_hdri_key: String = ""
 var _last_applied_hour: float = -999.0
 var _last_applied_rain: float = -1.0
 var _last_applied_flash: float = -1.0
@@ -35,10 +29,6 @@ var _last_vp_width: int = -1
 
 
 func _ready() -> void:
-	_hdri_sunset = AssetLibrary.get_tex("res://assets/hdri/sunset.hdr")
-	_hdri_noon = AssetLibrary.get_tex("res://assets/hdri/noon.hdr")
-	_hdri_dawn = AssetLibrary.get_tex("res://assets/hdri/dawn.hdr")
-	_hdri_night = AssetLibrary.get_tex("res://assets/hdri/night.hdr")
 	_setup_environment()
 	_setup_rain_particles()
 	_setup_lightning_rig()
@@ -47,19 +37,6 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("time_cycle"):
-		GameState.cycle_time_preset()
-		_apply_time(GameState.time_of_day, delta, true)
-	if Input.is_action_just_pressed("weather_toggle"):
-		GameState.toggle_weather()
-		_apply_time(GameState.time_of_day, delta, true)
-	if Input.is_action_just_pressed("graphics_preset"):
-		GameState.cycle_graphics_preset()
-		_apply_graphics_preset(GameState.graphics_preset)
-	if Input.is_action_just_pressed("thunder_bolt") and not GameState.is_ui_blocking_input():
-		if not GameState.is_raining():
-			GameState.set_weather_mode("HURRICANE", true, true)
-		trigger_lightning_strike(true)
 	if GameState.graphics_preset != _applied_preset:
 		_apply_graphics_preset(GameState.graphics_preset)
 	_sync_retina_render_scale()
@@ -182,29 +159,19 @@ func apply_custom_graphics_overrides() -> void:
 
 func _setup_environment() -> void:
 	var sky := Sky.new()
-	night_sky_mat = ProceduralSkyMaterial.new()
-	night_sky_mat.sky_top_color = Color(0.018, 0.025, 0.095)
-	night_sky_mat.sky_horizon_color = Color(0.19, 0.075, 0.24)
-	night_sky_mat.sky_curve = 0.22
-	night_sky_mat.ground_bottom_color = Color(0.012, 0.016, 0.042)
-	night_sky_mat.ground_horizon_color = Color(0.11, 0.055, 0.16)
-	night_sky_mat.ground_curve = 0.14
-	night_sky_mat.sun_angle_max = 0.0
-	night_sky_mat.energy_multiplier = 1.0
-
-	if _hdri_sunset != null:
-		sky_mat = PanoramaSkyMaterial.new()
-		sky_mat.panorama = _hdri_sunset
-		sky_mat.filter = true
-		sky_mat.energy_multiplier = 1.0
-		sky.sky_material = sky_mat
-		_active_hdri_key = "sunset"
-	else:
-		fallback_sky_mat = ProceduralSkyMaterial.new()
-		fallback_sky_mat.sun_angle_max = 32.0
-		fallback_sky_mat.sun_curve = 0.08
-		sky.sky_material = fallback_sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_256
+	_sky_mat = ProceduralSkyMaterial.new()
+	_sky_mat.sky_top_color = Color(0.19, 0.42, 0.78)
+	_sky_mat.sky_horizon_color = Color(0.88, 0.58, 0.52)
+	_sky_mat.sky_curve = 0.16
+	_sky_mat.ground_bottom_color = Color(0.03, 0.12, 0.22)
+	_sky_mat.ground_horizon_color = Color(0.56, 0.44, 0.46)
+	_sky_mat.ground_curve = 0.12
+	_sky_mat.sun_angle_max = 18.0
+	_sky_mat.sun_curve = 0.09
+	_sky_mat.energy_multiplier = 1.0
+	sky.sky_material = _sky_mat
+	sky.radiance_size = Sky.RADIANCE_SIZE_128
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_SKY
@@ -633,31 +600,17 @@ func _update_rain_rig(delta: float) -> void:
 			trigger_lightning_strike(is_close_bolt)
 
 
-func _select_hdri_for_hour(hour: float) -> void:
-	if sky_mat == null or world_env == null or world_env.environment == null or world_env.environment.sky == null:
-		return
-	var sky_res: Sky = world_env.environment.sky
-	var target_key := "sunset"
-	var target_tex: Texture2D = _hdri_sunset
-	if hour >= 20.0 or hour < 5.0:
-		target_key = "night_vc86"
-	elif hour >= 5.0 and hour < 8.5:
-		target_key = "dawn"
-		target_tex = _hdri_dawn if _hdri_dawn != null else _hdri_sunset
-	elif hour >= 8.5 and hour < 16.0:
-		target_key = "noon"
-		target_tex = _hdri_noon if _hdri_noon != null else _hdri_sunset
-	else:
-		target_key = "sunset"
-		target_tex = _hdri_sunset
-
-	if target_key != _active_hdri_key:
-		if target_key == "night_vc86" and night_sky_mat != null:
-			sky_res.sky_material = night_sky_mat
-		elif target_tex != null:
-			sky_mat.panorama = target_tex
-			sky_res.sky_material = sky_mat
-		_active_hdri_key = target_key
+func _resolve_ocean_shader_mat() -> ShaderMaterial:
+	if _cached_ocean_mat != null and is_instance_valid(_cached_ocean_mat):
+		return _cached_ocean_mat
+	if GameState.city_root != null and is_instance_valid(GameState.city_root):
+		var ocean_n: Node3D = GameState.city_root.get_node_or_null("ViceBayOcean") as Node3D
+		if ocean_n != null:
+			for ch: Node in ocean_n.get_children():
+				if ch is MeshInstance3D and (ch as MeshInstance3D).material_override is ShaderMaterial:
+					_cached_ocean_mat = (ch as MeshInstance3D).material_override as ShaderMaterial
+					return _cached_ocean_mat
+	return null
 
 
 func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) -> void:
@@ -677,7 +630,6 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	_last_applied_flash = _lightning_flash
 	_last_applied_weather = w_mode
 
-	_select_hdri_for_hour(hour)
 	var env: Environment = world_env.environment
 	var tc: Dictionary = TimeCycleData.sample(w_mode, hour)
 	var day_angle: float = ((hour - 6.0) / 24.0) * TAU
@@ -688,36 +640,62 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	var day_weight: float = clampf(elevation, 0.0, 1.0)
 	var night_weight: float = clampf(-elevation * 1.35, 0.0, 1.0)
 
-	# 黄金时刻太阳以真实低仰角斜射入迈阿密街景，拉出修长温暖建筑与棕榈树影；夜间切换柔和月光
 	var sun_pitch: float = lerpf(16.0, 56.0, smoothstep(0.0, 0.85, day_weight))
 	if sunset_weight > 0.35 or dawn_weight > 0.35:
-		sun_pitch = lerpf(sun_pitch, 15.5, maxf(sunset_weight, dawn_weight))
-	var active_pitch: float = lerpf(sun_pitch, 44.0, smoothstep(0.25, 0.75, night_weight))
+		sun_pitch = lerpf(sun_pitch, 14.5, maxf(sunset_weight, dawn_weight))
+	var active_pitch: float = lerpf(sun_pitch, 42.0, smoothstep(0.25, 0.75, night_weight))
 	var active_yaw: float = lerpf(-118.0 + cos(day_angle) * 26.0, -58.0, smoothstep(0.25, 0.75, night_weight))
 	sun_light.rotation_degrees = Vector3(-active_pitch, active_yaw, 0.0)
 
-	# 1986 罪恶都市全天候 24 小时自然光学色温曲线（6 种气象平滑过渡）
 	var tc_dir: Color = tc.get("dir", Color(1.0, 0.94, 0.86))
 	var tc_amb: Color = tc.get("amb", Color(0.32, 0.34, 0.42))
 	var tc_sky_top: Color = tc.get("sky_top", Color(0.04, 0.08, 0.24))
 	var tc_sky_bot: Color = tc.get("sky_bot", Color(0.88, 0.56, 0.62))
-	var tc_fog: Color = tc.get("fog", Color(0.68, 0.76, 0.88))
-	var tc_fog_start: float = float(tc.get("fog_start", 120.0))
+	var tc_sun_core: Color = tc.get("sun_core", Color(1.0, 0.68, 0.26))
+	var tc_water: Color = tc.get("water", Color(0.24, 0.58, 0.76, 0.76))
+	var tc_fog: Color = tc.get("fog", tc_sky_bot)
+	var tc_far_clip: float = float(tc.get("far_clip", 1800.0))
+	var tc_fog_start: float = float(tc.get("fog_start", 100.0))
 
-	var sun_day := Color(1.0, 0.96, 0.90).lerp(tc_dir, 0.55)
-	var sun_sunset := Color(1.0, 0.72, 0.46).lerp(tc_dir, 0.45)
-	var sun_dawn := Color(1.0, 0.78, 0.62).lerp(tc_dir, 0.45)
-	var sun_night := Color(0.54, 0.68, 1.0).lerp(tc_amb, 0.35)
+	var sun_day := Color(1.0, 0.96, 0.90).lerp(tc_dir, 0.65)
+	var sun_sunset := Color(1.0, 0.70, 0.48).lerp(tc_dir, 0.55)
+	var sun_dawn := Color(1.0, 0.78, 0.62).lerp(tc_dir, 0.55)
+	var sun_night := Color(0.56, 0.70, 0.98).lerp(tc_amb, 0.38)
 
 	var light_col: Color = sun_day.lerp(sun_night, night_weight)
 	var fog_col: Color = tc_fog
-
 	light_col = light_col.lerp(sun_sunset, sunset_weight * (1.0 - rain_amt * 0.7))
 	light_col = light_col.lerp(sun_dawn, dawn_weight * (1.0 - rain_amt * 0.7))
 
-	if night_sky_mat != null:
-		night_sky_mat.sky_top_color = tc_sky_top.lerp(Color(0.018, 0.025, 0.095), 0.35)
-		night_sky_mat.sky_horizon_color = tc_sky_bot.lerp(Color(0.22, 0.085, 0.28), 0.40)
+	var overcast_dim: float = 0.76 if w_mode == "CLOUDY" else (0.64 if w_mode == "FOGGY" else (1.06 if w_mode == "EXTRASUNNY" else 1.0))
+	if _sky_mat != null:
+		var top_c: Color = tc_sky_top
+		var bot_c: Color = tc_sky_bot
+		if rain_amt > 0.01:
+			var storm_top := Color(0.03, 0.05, 0.10) if night_weight > 0.35 else Color(0.22, 0.27, 0.34)
+			var storm_bot := Color(0.05, 0.08, 0.14) if night_weight > 0.35 else Color(0.36, 0.41, 0.48)
+			top_c = top_c.lerp(storm_top, rain_amt * 0.78)
+			bot_c = bot_c.lerp(storm_bot, rain_amt * 0.78)
+		_sky_mat.sky_top_color = top_c
+		_sky_mat.sky_horizon_color = bot_c
+		_sky_mat.ground_horizon_color = bot_c.darkened(0.22)
+		_sky_mat.ground_bottom_color = Color(tc_water.r, tc_water.g, tc_water.b).darkened(0.45)
+		_sky_mat.sky_curve = lerpf(0.15, 0.24, night_weight)
+		var disc_hide: float = clampf(rain_amt * 1.35 + (0.75 if w_mode in ["CLOUDY", "FOGGY"] else 0.0), 0.0, 1.0)
+		_sky_mat.sun_angle_max = lerpf(lerpf(22.0, 7.5, night_weight), 0.0, disc_hide)
+		_sky_mat.sun_curve = lerpf(0.075, 0.025, night_weight)
+		var sky_e: float = lerpf(1.04, 0.86, night_weight) * overcast_dim
+		sky_e *= lerpf(1.0, 0.62, rain_amt)
+		sky_e += _lightning_flash * 1.25
+		_sky_mat.energy_multiplier = maxf(sky_e, 0.08)
+
+	var ocean_smat: ShaderMaterial = _resolve_ocean_shader_mat()
+	if ocean_smat != null:
+		var w_rgb := Color(tc_water.r, tc_water.g, tc_water.b, 1.0)
+		ocean_smat.set_shader_parameter("shallow_color", w_rgb.lightened(0.14))
+		ocean_smat.set_shader_parameter("lagoon_color", w_rgb.darkened(0.18))
+		ocean_smat.set_shader_parameter("deep_color", w_rgb.darkened(0.48))
+		ocean_smat.set_shader_parameter("sunset_glint", tc_sun_core.lerp(light_col, 0.45))
 
 	if rain_amt > 0.01:
 		var storm_fog := Color(0.025, 0.045, 0.095) if night_weight > 0.35 else Color(0.34, 0.40, 0.48)
@@ -726,15 +704,6 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		light_col = light_col.lerp(storm_light, rain_amt * 0.68)
 		if _lightning_flash > 0.01:
 			fog_col = fog_col.lerp(Color(0.55, 0.72, 1.0), _lightning_flash * 0.45)
-
-	var overcast_dim: float = 0.72 if w_mode == "CLOUDY" else (0.58 if w_mode == "FOGGY" else (1.08 if w_mode == "EXTRASUNNY" else 1.0))
-	if sky_mat != null:
-		var sky_e: float = lerpf(1.02, 0.16, night_weight) * overcast_dim
-		if sunset_weight > 0.25:
-			sky_e = lerpf(sky_e, 0.82, sunset_weight)
-		sky_e *= lerpf(1.0, 0.14 if night_weight > 0.35 else 0.52, rain_amt)
-		sky_e += _lightning_flash * 0.55
-		sky_mat.energy_multiplier = maxf(sky_e, 0.018)
 
 	sun_light.light_color = light_col
 	var day_sun_e: float = lerpf(1.38, 1.96, clampf(day_weight, 0.0, 1.0)) * overcast_dim
@@ -747,25 +716,30 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	if sunset_weight > 0.05 and rain_amt < 0.3:
 		fog_col = fog_col.lerp(Color(1.0, 0.68, 0.54), sunset_weight * 0.55)
 
-	var fog_base: float = clampf(0.022 / maxf(tc_fog_start, 28.0), 0.00018, 0.0038)
+	var fog_span: float = maxf(180.0, tc_far_clip - maxf(0.0, tc_fog_start))
+	var fog_base: float = clampf(1.45 / fog_span, 0.00020, 0.0038)
 	if w_mode == "FOGGY":
 		fog_base = maxf(fog_base, 0.0034)
 	elif w_mode == "CLOUDY":
-		fog_base = maxf(fog_base, 0.00052)
+		fog_base = maxf(fog_base, 0.00062)
 	env.fog_light_color = fog_col
-	env.fog_light_energy = lerpf(1.0, 0.52, night_weight)
+	env.fog_light_energy = lerpf(1.0, 0.54, night_weight)
 	env.fog_density = lerpf(fog_base, maxf(fog_base, 0.00125 if night_weight > 0.35 else 0.00145), rain_amt)
-	env.fog_sky_affect = lerpf(0.06, 0.98 if night_weight > 0.35 else 0.55, rain_amt)
+	env.fog_sky_affect = lerpf(0.08, 0.92 if night_weight > 0.35 else 0.52, rain_amt)
 	env.volumetric_fog_albedo = fog_col.lerp(Color(0.08, 0.14, 0.28) if night_weight > 0.35 else Color.WHITE, 0.24)
 	env.volumetric_fog_density = lerpf(0.00065, 0.0018 if night_weight > 0.35 else 0.0034, rain_amt)
 	env.volumetric_fog_sky_affect = lerpf(0.06, 0.85 if night_weight > 0.35 else 0.28, rain_amt)
 
-	var amb_col := Color(0.74, 0.77, 0.84).lerp(Color(0.48, 0.46, 0.54), night_weight)
-	env.ambient_light_sky_contribution = lerpf(0.68, 0.12, night_weight)
+	var amb_col: Color = tc_amb.lerp(Color(0.74, 0.77, 0.84), 0.38).lerp(Color(0.44, 0.44, 0.54), night_weight * 0.45)
+	env.ambient_light_sky_contribution = lerpf(0.66, 0.18, night_weight)
 	env.ambient_light_color = amb_col
-	env.ambient_light_energy = lerpf(0.58, 0.56, night_weight) * (1.0 - rain_amt * 0.15)
+	env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15)
 	env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
 	env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
+
+	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
+	if active_cam != null:
+		active_cam.far = clampf(tc_far_clip * 1.35, 900.0, 3200.0)
 
 	GameState.night_factor = GameState.compute_night_factor(hour)
 	GameState.road_wetness = GameState.compute_road_wetness(GameState.night_factor, rain_amt)

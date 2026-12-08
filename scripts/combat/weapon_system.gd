@@ -784,8 +784,38 @@ static func spawn_thrown_projectile(world_root: Node3D, start_pos: Vector3, thro
 	var dir_n: Vector3 = throw_dir.normalized() if throw_dir.length() > 0.01 else Vector3.FORWARD
 	var p_scale: float = clampf(power_scale, 0.45, 1.45)
 	mover.velocity = dir_n * (19.5 * p_scale) + Vector3(0.0, 5.8 * lerpf(0.68, 1.15, clampf((p_scale - 0.5) / 0.85, 0.0, 1.0)), 0.0)
-	mover.fuse = 2.15 if kind == "grenade" else (1.35 if kind == "teargas" else 4.0)
+	if kind == "remote_grenade":
+		mover.fuse = 86400.0
+		holder.add_to_group("remote_grenade_charges")
+	else:
+		mover.fuse = 2.15 if kind == "grenade" else (1.35 if kind == "teargas" else 4.0)
 	holder.add_child(mover)
+
+
+static func detonate_all_remote_charges(world_root: Node3D, shooter: Node = null) -> int:
+	if world_root == null or world_root.get_tree() == null:
+		return 0
+	var tree: SceneTree = world_root.get_tree()
+	var triggered: int = 0
+	for n: Node in tree.get_nodes_in_group("remote_grenade_charges"):
+		if n is Node3D and is_instance_valid(n):
+			var p_charge: Vector3 = (n as Node3D).global_position
+			spawn_explosion(world_root, p_charge + Vector3(0.0, 0.35, 0.0), 9.5, 235.0, shooter)
+			n.queue_free()
+			triggered += 1
+	for v_raw: Variant in GameState.get_cached_vehicles():
+		if v_raw is VehicleActor and is_instance_valid(v_raw):
+			var veh := v_raw as VehicleActor
+			if bool(veh.get_meta("car_bomb_armed", false)):
+				veh.set_meta("car_bomb_armed", false)
+				var vp: Vector3 = veh.global_position
+				spawn_explosion(world_root, vp + Vector3(0.0, 0.75, 0.0), 12.0, 320.0, shooter)
+				if veh.has_method("apply_damage"):
+					veh.apply_damage(2500.0, vp, shooter)
+				triggered += 1
+	if triggered > 0 and shooter is Node3D:
+		GameState.evaluate_crime("explosion", (shooter as Node3D).global_position)
+	return triggered
 
 
 static func spawn_fire_patch(world_root: Node3D, center: Vector3, duration: float = 6.5, radius: float = 3.2, shooter: Node = null) -> void:

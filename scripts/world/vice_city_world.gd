@@ -4,7 +4,7 @@ class_name ViceCityWorld
 
 const MANIFEST_PATH: String = "res://scripts/data/vc_world_manifest.json"
 const NAV_GRAPH_PATH: String = "res://scripts/data/vc_nav_graph.json"
-const BreakablePropScript = preload("res://scripts/world/breakable_prop.gd")
+const WorldGameplayDirectorScript = preload("res://scripts/world/world_gameplay_director.gd")
 const WORLD_Y_OFFSET: float = -6.0
 const PRELOAD_DISTRICTS: Array[String] = ["oceandrv", "oceandn", "washints", "washintn", "landmarks_ext"]
 const STREAM_LOAD_DIST_MAC: float = 340.0
@@ -39,6 +39,8 @@ var _boot_district_queue: Array[Dictionary] = []
 var _boot_hlod_queue: Array[Dictionary] = []
 var _timed_nodes_by_chunk: Dictionary = {} # chunk_name -> Array
 var _last_sched_hour_bucket: int = -1
+var _interior_chunks: Dictionary = {} # int_id -> Node3D
+var _gameplay_director: Node3D = null
 
 
 static func set_preloaded_bundle(bundle: Dictionary) -> void:
@@ -427,30 +429,55 @@ func _mount_hlod_chunk(nm: String) -> void:
 	_hlod_nodes[nm] = hnode
 
 
+func _set_chunk_active(root: Node3D, active: bool) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	root.visible = active
+	for ch: Node in root.get_children():
+		if ch is StaticBody3D:
+			(ch as StaticBody3D).collision_layer = 1 if active else 0
+
+
+func _is_standalone_interior_active() -> bool:
+	return GameState.active_interior_id != "" and WorldGameplayCatalog.INTERIOR_CHUNKS.has(GameState.active_interior_id)
+
+
+func set_active_interior(int_id: String) -> void:
+	GameState.active_interior_id = int_id
+	var standalone: bool = (int_id != "" and WorldGameplayCatalog.INTERIOR_CHUNKS.has(int_id))
+	if standalone and not _interior_chunks.has(int_id):
+		var ipath: String = String(WorldGameplayCatalog.INTERIOR_CHUNKS[int_id])
+		var inode: Node3D = VCAssetLoader.load_gltf_node(ipath, false)
+		if inode != null:
+			inode.name = "Interior_" + int_id
+			inode.position = Vector3(0.0, WORLD_Y_OFFSET, 0.0)
+			add_child(inode)
+			VCAssetLoader.attach_district_collision(inode, int_id)
+			_interior_chunks[int_id] = inode
+
+	for k_int: Variant in _interior_chunks.keys():
+		var in_nd: Node3D = _interior_chunks[k_int] as Node3D
+		_set_chunk_active(in_nd, standalone and String(k_int) == int_id)
+
+	for k_ext: Variant in _loaded_chunks.keys():
+		var ex_nd: Node3D = _loaded_chunks[k_ext] as Node3D
+		_set_chunk_active(ex_nd, not standalone)
+
+	if _hlod_root != null and is_instance_valid(_hlod_root):
+		_hlod_root.visible = not standalone
+	var ocean_n: Node3D = get_node_or_null("ViceBayOcean") as Node3D
+	if ocean_n != null:
+		ocean_n.visible = not standalone
+
+
 func _spawn_vc_interactive_props() -> void:
-	var props_root := Node3D.new()
-	props_root.name = "OceanDriveInteractiveProps"
-	add_child(props_root)
-	var specs: Array = [
-		["hydrant", Vector3(241.2, 4.05, 1260.0)],
-		["hydrant", Vector3(246.2, 4.05, 1215.0)],
-		["hydrant", Vector3(235.5, 4.05, 1308.0)],
-		["parking_meter", Vector3(243.2, 4.05, 1244.0)],
-		["parking_meter", Vector3(242.4, 4.05, 1252.0)],
-		["parking_meter", Vector3(239.2, 4.05, 1280.0)],
-		["parking_meter", Vector3(238.1, 4.05, 1288.0)],
-		["mailbox", Vector3(236.8, 4.05, 1296.0)],
-		["trash_bin", Vector3(244.6, 4.05, 1230.0)],
-		["newsstand", Vector3(233.6, 4.05, 1320.0)],
-		["phone_booth", Vector3(239.5, 4.05, 1242.0)],
-		["bollard", Vector3(240.8, 4.05, 1266.0)],
-	]
-	for sp: Array in specs:
-		var p: Node3D = BreakablePropScript.new()
-		p.position = sp[1] as Vector3
-		props_root.add_child(p)
-		if p.has_method("setup_prop"):
-			p.call("setup_prop", String(sp[0]), 0.0)
+	if _gameplay_director != null and is_instance_valid(_gameplay_director):
+		return
+	var dir_node: Node3D = WorldGameplayDirectorScript.new()
+	if dir_node.has_method("setup"):
+		dir_node.call("setup", self)
+	add_child(dir_node)
+	_gameplay_director = dir_node
 
 
 func _process(delta: float) -> void:
@@ -475,6 +502,8 @@ func _process(delta: float) -> void:
 				VCAssetLoader.attach_district_collision(n, _async_chunk_name, shapes)
 				_loaded_chunks[_async_chunk_name] = n
 				_register_chunk_timed_nodes(_async_chunk_name, n)
+				if _is_standalone_interior_active():
+					_set_chunk_active(n, false)
 				if _hlod_nodes.has(_async_chunk_name):
 					(_hlod_nodes[_async_chunk_name] as Node3D).visible = false
 		_async_parsed = {}
@@ -517,6 +546,7 @@ func _exit_tree() -> void:
 	_async_parsed.clear()
 	_stream_queue.clear()
 	_loaded_chunks.clear()
+	_interior_chunks.clear()
 	_timed_nodes_by_chunk.clear()
 	_hlod_nodes.clear()
 
@@ -663,6 +693,8 @@ func _load_chunk_now(meta: Dictionary) -> void:
 	VCAssetLoader.attach_district_collision(node, nm)
 	_loaded_chunks[nm] = node
 	_register_chunk_timed_nodes(nm, node)
+	if _is_standalone_interior_active():
+		_set_chunk_active(node, false)
 	if _hlod_nodes.has(nm):
 		(_hlod_nodes[nm] as Node3D).visible = false
 
@@ -797,19 +829,21 @@ func _register_vc_landmarks_and_roads() -> void:
 			if p0.distance_to(p1) > 1.5 and p0.distance_to(p1) < 180.0:
 				GameState.road_segments.append({"a": Vector2(p0.x, p0.z), "b": Vector2(p1.x, p1.z)})
 
-	# 2. 注册全城商店、喷漆行、医院、警局与安全屋坐标
-	var shops: Array[Dictionary] = [
-		{"id": "safehouse", "name": "海景酒店安全屋 Ocean View Hotel", "pos": Vector3(230.8, 5.05, 1277.2), "radius": 3.2, "cost": 0, "color": Color(1.0, 0.36, 0.80)},
-		{"id": "ammu_nation_beach", "name": "AMMU-NATION 海滩区军火店", "pos": Vector3(-66.0, 4.5, 1478.0), "radius": 5.0, "cost": 350, "color": Color(1.0, 0.24, 0.26)},
-		{"id": "ammu_nation", "name": "AMMU-NATION 市中心军火店", "pos": Vector3(-676.0, 5.2, -1197.0), "radius": 5.0, "cost": 350, "color": Color(1.0, 0.24, 0.26)},
-		{"id": "pay_n_spray_beach", "name": "海滩区 Pay 'n' Spray 喷漆行", "pos": Vector3(-8.0, 4.5, 1254.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
-		{"id": "pay_n_spray_vp", "name": "罪恶角 Pay 'n' Spray 喷漆行", "pos": Vector3(326.0, 4.5, -438.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
-		{"id": "pay_n_spray_lh", "name": "小海地 Pay 'n' Spray 喷漆行", "pos": Vector3(-872.0, 5.2, 109.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
-		{"id": "pay_n_spray_docks", "name": "罪恶港 Pay 'n' Spray 喷漆行", "pos": Vector3(-903.0, 5.2, 1266.0), "radius": 6.0, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+	# 2. 注册全城军火店、五金店、喷漆房与街边餐厅坐标
+	var shops: Array[Dictionary] = []
+	for st: Dictionary in PickupCatalog.STORE_LOCATIONS:
+		shops.append(st.duplicate(true))
+	var extra_shops: Array[Dictionary] = [
+		{"id": "pay_n_spray_beach", "name": "海滩区 Pay 'n' Spray 喷漆行", "pos": Vector3(-3.8, 6.0, 1265.8), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+		{"id": "pay_n_spray_vp", "name": "罪恶角 Pay 'n' Spray 喷漆行", "pos": Vector3(319.0, 6.0, -441.3), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+		{"id": "pay_n_spray_lh", "name": "小海地 Pay 'n' Spray 喷漆行", "pos": Vector3(-876.2, 6.0, 105.5), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
+		{"id": "pay_n_spray_docks", "name": "罪恶港 Pay 'n' Spray 喷漆行", "pos": Vector3(-903.0, 6.0, 1261.1), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
 		{"id": "convenience_247", "name": "罪恶角 Well Stacked 披萨店", "pos": Vector3(419.8, 4.8, -88.3), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
 		{"id": "convenience_lh", "name": "小海地 Well Stacked 披萨店", "pos": Vector3(-1045.5, 5.2, -82.5), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
 		{"id": "convenience_dt", "name": "市中心 Well Stacked 披萨店", "pos": Vector3(-900.4, 5.2, -797.5), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
 	]
+	for esh: Dictionary in extra_shops:
+		shops.append(esh)
 	for sh: Dictionary in shops:
 		GameState.shop_markers.append(sh)
 
@@ -817,6 +851,19 @@ func _register_vc_landmarks_and_roads() -> void:
 	GameState.helipad_markers.append({"name": "海星岛维尔切蒂庄园停机坪", "pos": Vector3(-378.0, 22.0, 575.0)})
 	GameState.helipad_markers.append({"name": "市中心海曼公寓楼顶停机坪", "pos": Vector3(-830.0, 48.0, -1310.0)})
 	GameState.helipad_markers.append({"name": "埃斯科巴国际机场停机坪", "pos": Vector3(-1355.0, 5.5, 1294.0)})
+
+	GameState.stunt_ramps.clear()
+	for usj: Dictionary in WorldGameplayCatalog.UNIQUE_STUNT_JUMPS:
+		var tk: Vector3 = usj["takeoff"] as Vector3
+		var ext: Vector3 = usj["takeoff_ext"] as Vector3
+		GameState.stunt_ramps.append({
+			"id": int(usj["id"]),
+			"pos": tk,
+			"ext": ext,
+			"cam": usj["cam"] as Vector3,
+			"target": usj["target"] as Vector3,
+			"radius": maxf(ext.x, ext.z) + 2.5,
+		})
 
 
 func get_car_roads() -> Array:

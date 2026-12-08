@@ -154,6 +154,15 @@ const WEAPONS: Array[Dictionary] = [
 		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 280, "shop": "ammu",
 		"sfx": "melee", "model": "molotov", "projectile": "molotov"
 	},
+	{
+		"id": "remote_grenade", "name": "遥控破片手雷 (Remote Grenade)", "short": "遥控手雷",
+		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"damage": 175.0, "range": 30.0, "fire_rate": 0.72, "pellets": 1, "spread": 0.01,
+		"clip_size": 1, "reserve_max": 24, "reload_time": 0.35,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 1000, "shop": "phil",
+		"sfx": "melee", "model": "grenade", "projectile": "grenade"
+	},
 	# --- 槽位 3：手枪 ---
 	{
 		"id": "pistol", "name": "Colt .45 半自动手枪 (Pistol)", "short": "Colt.45",
@@ -161,7 +170,7 @@ const WEAPONS: Array[Dictionary] = [
 		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": true,
 		"damage": 25.0, "range": 35.0, "fire_rate": 0.25, "pellets": 1, "spread": 0.012,
 		"clip_size": 17, "reserve_max": 170, "reload_time": 0.45,
-		"auto": false, "drive_by": false, "swim_fire": true,
+		"auto": false, "drive_by": false, "swim_fire": false,
 		"recoil_pitch": 0.016, "recoil_yaw": 0.005, "price": 100, "shop": "ammu",
 		"sfx": "pistol", "model": "pistol", "projectile": ""
 	},
@@ -171,7 +180,7 @@ const WEAPONS: Array[Dictionary] = [
 		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
 		"damage": 135.0, "range": 38.0, "fire_rate": 0.42, "pellets": 1, "spread": 0.006,
 		"clip_size": 6, "reserve_max": 72, "reload_time": 1.00,
-		"auto": false, "drive_by": false, "swim_fire": true,
+		"auto": false, "drive_by": false, "swim_fire": false,
 		"recoil_pitch": 0.036, "recoil_yaw": 0.010, "price": 2000, "shop": "ammu",
 		"sfx": "python", "model": "python", "projectile": ""
 	},
@@ -213,7 +222,7 @@ const WEAPONS: Array[Dictionary] = [
 		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": true,
 		"damage": 20.0, "range": 30.0, "fire_rate": 0.092, "pellets": 1, "spread": 0.032,
 		"clip_size": 50, "reserve_max": 350, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": true,
+		"auto": true, "drive_by": true, "swim_fire": false,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.010, "price": 300, "shop": "ammu",
 		"sfx": "tec9", "model": "tec9", "projectile": ""
 	},
@@ -223,7 +232,7 @@ const WEAPONS: Array[Dictionary] = [
 		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
 		"damage": 20.0, "range": 45.0, "fire_rate": 0.088, "pellets": 1, "spread": 0.025,
 		"clip_size": 30, "reserve_max": 300, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": true,
+		"auto": true, "drive_by": true, "swim_fire": false,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.008, "price": 400, "shop": "ammu",
 		"sfx": "uzi", "model": "uzi", "projectile": ""
 	},
@@ -233,7 +242,7 @@ const WEAPONS: Array[Dictionary] = [
 		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": true,
 		"damage": 15.0, "range": 30.0, "fire_rate": 0.075, "pellets": 1, "spread": 0.024,
 		"clip_size": 30, "reserve_max": 300, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": true,
+		"auto": true, "drive_by": true, "swim_fire": false,
 		"recoil_pitch": 0.009, "recoil_yaw": 0.008, "price": 300, "shop": "ammu",
 		"sfx": "uzi", "model": "smg", "projectile": ""
 	},
@@ -243,7 +252,7 @@ const WEAPONS: Array[Dictionary] = [
 		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
 		"damage": 35.0, "range": 45.0, "fire_rate": 0.085, "pellets": 1, "spread": 0.017,
 		"clip_size": 30, "reserve_max": 300, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": true,
+		"auto": true, "drive_by": true, "swim_fire": false,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.006, "price": 3000, "shop": "ammu",
 		"sfx": "mp5", "model": "mp5", "projectile": ""
 	},
@@ -341,6 +350,16 @@ const WEAPONS: Array[Dictionary] = [
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
 		"sfx": "ui_click", "model": "camera", "projectile": ""
 	},
+	{
+		"id": "detonator", "name": "遥控引爆器 (Detonator)", "short": "引爆器",
+		"slot": 9, "category": "special", "fire_type": "DETONATOR",
+		"aim_mode": "none", "sight_kind": "none", "aim_move": true,
+		"damage": 0.0, "range": 250.0, "fire_rate": 0.45, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.10,
+		"auto": false, "drive_by": false, "swim_fire": false,
+		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
+		"sfx": "ui_click", "model": "detonator", "projectile": ""
+	},
 ]
 
 ## 徒手格斗多段连招动作参数表（直拳、重勾拳/贴身顶膝、回旋重踢、冲刺摆拳与倒地补脚）
@@ -399,15 +418,16 @@ const CHEAT_PACK_AMMO: Dictionary = {
 }
 
 const HIDDEN_PACKAGE_UNLOCKS: Array[Dictionary] = [
-	{"count": 2,  "reward_id": "armor",        "label": "防弹衣补给点（海景酒店 / 庄园）"},
-	{"count": 4,  "reward_id": "chainsaw",     "label": "工业油锯 (Chainsaw)"},
-	{"count": 6,  "reward_id": "python",       "label": ".357 柯尔特蟒蛇左轮 (Python)"},
-	{"count": 8,  "reward_id": "flamethrower", "label": "军用火焰喷射器 (Flamethrower)"},
-	{"count": 10, "reward_id": "laserscope",   "label": "PSG-1 激光狙击步枪"},
-	{"count": 12, "reward_id": "minigun",      "label": "M134 六管加特林机枪 (Minigun)"},
-	{"count": 15, "reward_id": "rpg",          "label": "RPG-7 反坦克火箭筒"},
-	{"count": 18, "reward_id": "rhino_tank",   "label": "Rhino 犀牛重型坦克（军营解锁）"},
-	{"count": 20, "reward_id": "hunter",       "label": "Hunter 阿帕奇武装直升机（庄园/空军基地解锁）+ $100,000"},
+	{"count": 10,  "reward_id": "armor",        "label": "防弹护甲常驻补给（海景酒店 / 庄园 / 海曼顶层公寓）"},
+	{"count": 20,  "reward_id": "chainsaw",     "label": "工业汽油电锯常驻补给 (Chainsaw)"},
+	{"count": 30,  "reward_id": "python",       "label": ".357 蟒蛇左轮常驻补给 (Python)"},
+	{"count": 40,  "reward_id": "flamethrower", "label": "军用火焰喷射器常驻补给 (Flamethrower)"},
+	{"count": 50,  "reward_id": "laserscope",   "label": "PSG-1 激光狙击步枪常驻补给"},
+	{"count": 60,  "reward_id": "minigun",      "label": "M134 六管加特林常驻补给 (Minigun)"},
+	{"count": 70,  "reward_id": "rpg",          "label": "RPG-7 火箭筒常驻补给"},
+	{"count": 80,  "reward_id": "sea_sparrow",  "label": "水上麻雀直升机（维尔切蒂庄园后院解锁）"},
+	{"count": 90,  "reward_id": "rhino_tank",   "label": "犀牛重型坦克（巴克斯特空军基地解锁）"},
+	{"count": 100, "reward_id": "hunter",       "label": "阿帕奇武装直升机 + $100,000 终极现金奖赏"},
 ]
 
 static var _id_to_index: Dictionary = {}
@@ -430,6 +450,7 @@ static func _ensure_index() -> void:
 	_id_to_index["brass_knuckles"] = _id_to_index.get("brass_knuckle", 0)
 	_id_to_index["meat_cleaver"] = _id_to_index.get("cleaver", 0)
 	_id_to_index["tear_gas"] = _id_to_index.get("teargas", 0)
+	_id_to_index["bomb"] = _id_to_index.get("remote_grenade", 0)
 	_id_to_index["unarmed"] = 0
 
 

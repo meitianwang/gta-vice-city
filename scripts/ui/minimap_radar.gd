@@ -277,7 +277,7 @@ class _RadarOverlayCanvas extends Control:
 					draw_rect(Rect2(ep - Vector2(4.5, 4.5), Vector2(9.0, 9.0)), Color.BLACK, true)
 					draw_rect(Rect2(ep - Vector2(3.4, 3.4), Vector2(6.8, 6.8)), Color(0.96, 0.18, 0.22), true)
 
-		# 3. 视野内商铺与安全屋图标
+		# 3. 视野内商铺与已拥有安全屋图标
 		for shop: Dictionary in GameState.shop_markers:
 			var sid: String = String(shop["id"])
 			var sp_raw: Vector2 = owner_radar.world_to_radar(shop["pos"], p_pos, yaw, anchor)
@@ -287,8 +287,18 @@ class _RadarOverlayCanvas extends Control:
 				draw_texture_rect(owner_radar._blip_tex["save"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
 			elif sid.begins_with("pay_n_spray") and owner_radar._blip_tex.has("spray"):
 				draw_texture_rect(owner_radar._blip_tex["spray"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
-			elif sid.begins_with("ammu_nation") and owner_radar._blip_tex.has("gun"):
+			elif sid.begins_with("ammu") and owner_radar._blip_tex.has("gun"):
 				draw_texture_rect(owner_radar._blip_tex["gun"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+			elif sid.begins_with("hardware") and owner_radar._blip_tex.has("hardware"):
+				draw_texture_rect(owner_radar._blip_tex["hardware"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+		if owner_radar._blip_tex.has("save"):
+			for prop_r: Dictionary in GameState.properties:
+				if not bool(prop_r.get("owned", false)):
+					continue
+				var sv_pos: Vector3 = prop_r.get("save_pos", prop_r.get("pos", Vector3.ZERO))
+				var sv_raw: Vector2 = owner_radar.world_to_radar(sv_pos, p_pos, yaw, anchor)
+				if (sv_raw - disc_center).length() <= rad - 2.0:
+					draw_texture_rect(owner_radar._blip_tex["save"], Rect2(sv_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
 
 		# 4. 当前已解锁剧情联络人图标（自由漫游时显示于盘内或贴合雷达外环边缘）
 		if GameState.active_mission_id == "":

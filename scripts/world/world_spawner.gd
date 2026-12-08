@@ -399,7 +399,7 @@ func _spawn_marina_vessels_and_helicopters() -> void:
 	# 3. 七大停机坪直升机：维尔切蒂庄园屋顶 Maverick、巴克斯特空军基地阿帕奇 Hunter、VCPD警局楼顶警直、VCN新闻大楼与埃斯科巴机场
 	var helis: Array[Dictionary] = [
 		{"type": "maverick_heli", "pos": Vector3(10.0, 18.28, -62.0),    "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
-		{"type": "buzzard_heli",  "pos": Vector3(-495.0, 0.30, 625.0),   "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)},
+		{"type": "hunter",        "pos": Vector3(-495.0, 0.30, 625.0),   "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)},
 		{"type": "vcpd_heli",     "pos": Vector3(242.0, 14.28, -65.0),   "yaw": PI * 0.5,  "col": Color(0.14, 0.22, 0.38)},
 		{"type": "maverick_heli", "pos": Vector3(322.0, 0.28, 225.0),    "yaw": PI * 0.5,  "col": Color(1.0, 0.24, 0.68)},
 		{"type": "maverick_heli", "pos": Vector3(-315.0, 96.28, -350.0), "yaw": -PI * 0.5, "col": Color(1.0, 0.30, 0.74)},
@@ -593,7 +593,7 @@ func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> Vehi
 		h_pos.z = clampf(h_pos.z, -470.0, 470.0)
 	h_pos.y = spawn_alt
 
-	var heli_Type: String = "buzzard_heli" if stars >= 6 else "vcpd_heli"
+	var heli_Type: String = "hunter" if stars >= 6 else "police_maverick"
 	var face_yaw: float = atan2(-(p_pos.x - h_pos.x), -(p_pos.z - h_pos.z))
 	var cop_heli: VehicleActor = spawn_vehicle(heli_Type, h_pos, face_yaw, "POLICE_HELI")
 	cop_heli.has_ai_driver = true
@@ -1244,35 +1244,8 @@ func spawn_npc(role: String, pos: Vector3, tag: String = "", seed_override: int 
 
 
 func _spawn_vice_bay_wildlife() -> void:
-	# 罪恶海湾粉红火烈鸟与大西洋海豚生态
-	var seed_w: int = 1
-	var flamingo_spots: Array[Vector3] = [
-		Vector3(10.0, -0.30, -118.0),
-		Vector3(16.0, -0.30, -120.0),
-		Vector3(4.0, -0.30, -119.0),
-		Vector3(104.0, -0.30, -126.0),
-		Vector3(110.0, -0.30, -130.0),
-		Vector3(388.0, -0.30, 395.0),
-		Vector3(384.0, -0.30, 405.0),
-	]
-	for fp: Vector3 in flamingo_spots:
-		var fl := WildlifeActor.new()
-		add_child(fl)
-		fl.setup_wildlife("flamingo", fp, seed_w)
-		seed_w += 1
-
-	var dolphin_spots: Array[Vector3] = [
-		Vector3(114.0, -0.45, 12.0),
-		Vector3(-82.0, -0.45, -26.0),
-		Vector3(108.0, -0.45, 132.0),
-		Vector3(442.0, -0.45, -18.0),
-		Vector3(456.0, -0.45, 44.0),
-	]
-	for dp: Vector3 in dolphin_spots:
-		var dl := WildlifeActor.new()
-		add_child(dl)
-		dl.setup_wildlife("dolphin", dp, seed_w)
-		seed_w += 1
+	if GameState.use_real_vc_world:
+		return
 
 
 func spawn_ejected_driver(pos: Vector3, is_police: bool, seed_override: int = -1, vehicle_type: String = "") -> NpcActor:
@@ -1336,7 +1309,7 @@ func spawn_player_supercar_drop() -> VehicleActor:
 	return car
 
 
-func spawn_player_heli_drop(heli_type: String = "buzzard_heli") -> VehicleActor:
+func spawn_player_heli_drop(heli_type: String = "hunter") -> VehicleActor:
 	if GameState.player == null or not is_instance_valid(GameState.player):
 		return null
 	var p: CharacterBody3D = GameState.player
@@ -1354,7 +1327,7 @@ func spawn_player_heli_drop(heli_type: String = "buzzard_heli") -> VehicleActor:
 			break
 	var heli: VehicleActor = spawn_vehicle(heli_type, drop_pos, cam_y, "PARKED")
 	AudioManager.play_sfx("phone", -4.0, 1.2)
-	GameState.push_feed("帕加索斯航空调度", "已将 %s 送达前方空地/楼顶！按 F 登机起飞" % heli.display_name, Color(1.0, 0.72, 0.20))
+	GameState.push_feed("海湾航空调度", "已将 %s 送达前方空地/楼顶！按 F 登机起飞" % heli.display_name, Color(1.0, 0.72, 0.20))
 	return heli
 
 
@@ -1387,61 +1360,47 @@ func spawn_player_boat_drop(boat_type: String = "jet_speedboat") -> VehicleActor
 func _get_world_pickup_spots() -> Array[Dictionary]:
 	var spots: Array[Dictionary] = []
 	if GameState.use_real_vc_world:
-		spots = [
-			{"kind": "save_icon", "pos": Vector3(230.8, 5.62, 1277.2)},
-			{"kind": "health", "pos": Vector3(241.8, 4.95, 1268.4)},
-			{"kind": "health", "pos": Vector3(-70.5, 4.95, 1474.0)},
-			{"kind": "health", "pos": Vector3(416.0, 5.15, -91.5)},
-			{"kind": "health", "pos": Vector3(-834.0, 5.65, -690.0)},
-			{"kind": "armor", "pos": Vector3(222.5, 5.05, 1292.0)},
-			{"kind": "armor", "pos": Vector3(392.0, 4.25, 470.0)},
-			{"kind": "armor", "pos": Vector3(-372.0, 6.95, 566.0)},
-			{"kind": "armor", "pos": Vector3(-672.0, 5.85, -1192.0)},
-			{"kind": "bribe", "pos": Vector3(168.0, 4.95, 1345.0)},
-			{"kind": "bribe", "pos": Vector3(318.0, 4.95, 695.0)},
-			{"kind": "bribe", "pos": Vector3(468.0, 5.15, 75.0)},
-			{"kind": "bribe", "pos": Vector3(332.0, 5.05, -430.0)},
-			{"kind": "bribe", "pos": Vector3(-866.0, 5.85, 114.0)},
-			{"kind": "bribe", "pos": Vector3(-1005.0, 5.85, 855.0)},
-			{"kind": "bribe", "pos": Vector3(-896.0, 5.85, 1260.0)},
-			{"kind": "bribe", "pos": Vector3(-765.0, 5.85, -1080.0)},
-			{"kind": "adrenaline", "pos": Vector3(248.5, 4.95, 1242.0)},
-			{"kind": "adrenaline", "pos": Vector3(440.0, 5.35, -1078.0)},
-			{"kind": "adrenaline", "pos": Vector3(-1038.2, 5.45, -78.0)},
-			{"kind": "weapon", "weapon_id": "chainsaw", "pos": Vector3(89.5, 4.45, 1458.5)},
-			{"kind": "weapon", "weapon_id": "python", "pos": Vector3(488.0, 5.35, 86.0)},
-			{"kind": "weapon", "weapon_id": "flamethrower", "pos": Vector3(-632.0, 5.45, 1476.0)},
-			{"kind": "weapon", "weapon_id": "laserscope", "pos": Vector3(-384.0, 6.95, 580.0)},
-			{"kind": "weapon", "weapon_id": "minigun", "pos": Vector3(-1512.0, 6.15, 446.0)},
-			{"kind": "weapon", "weapon_id": "m60", "pos": Vector3(-1084.0, 5.85, 224.0)},
-		]
+		for wp: Dictionary in PickupCatalog.WORLD_PICKUPS:
+			spots.append(wp.duplicate(true))
+		for pr: Dictionary in PickupCatalog.PACKAGE_REWARD_PICKUPS:
+			spots.append(pr.duplicate(true))
+		for op: Dictionary in PickupCatalog.OUTFIT_PICKUPS:
+			spots.append(op.duplicate(true))
+		for prop: Dictionary in PickupCatalog.PROPERTIES:
+			spots.append({
+				"kind": "save_icon",
+				"mode": PickupCatalog.MODE_ON_STREET,
+				"pos": prop["save_pos"],
+				"save_prop_id": String(prop["id"]),
+				"save_title": String(prop["name"]),
+			})
 	else:
 		spots = [
-			{"kind": "bribe", "pos": Vector3(248.0, 1.05, 165.0)},
-			{"kind": "bribe", "pos": Vector3(212.0, 1.05, -28.0)},
-			{"kind": "bribe", "pos": Vector3(178.0, 1.05, -225.0)},
-			{"kind": "bribe", "pos": Vector3(38.0, 1.05, 68.0)},
-			{"kind": "bribe", "pos": Vector3(10.0, 1.05, -285.0)},
-			{"kind": "bribe", "pos": Vector3(-245.0, 1.05, -210.0)},
-			{"kind": "bribe", "pos": Vector3(-318.0, 1.05, 198.0)},
-			{"kind": "bribe", "pos": Vector3(-248.0, 1.05, 760.0)},
-			{"kind": "health", "pos": Vector3(260.0, 1.05, 224.0)},
-			{"kind": "health", "pos": Vector3(268.0, 1.05, -242.0)},
-			{"kind": "health", "pos": Vector3(-265.0, 1.05, -242.0)},
-			{"kind": "health", "pos": Vector3(10.0, 1.05, -22.0)},
-			{"kind": "armor", "pos": Vector3(254.0, 1.05, -52.0)},
-			{"kind": "armor", "pos": Vector3(245.0, 1.05, 128.0)},
-			{"kind": "armor", "pos": Vector3(-310.0, 1.05, 148.0)},
-			{"kind": "armor", "pos": Vector3(-458.0, 1.05, 616.0)},
-			{"kind": "adrenaline", "pos": Vector3(242.0, 1.05, 212.0)},
-			{"kind": "adrenaline", "pos": Vector3(196.0, 1.05, -168.0)},
-			{"kind": "adrenaline", "pos": Vector3(-295.0, 1.05, -52.0)},
-			{"kind": "weapon", "weapon_id": "chainsaw", "pos": Vector3(242.0, 1.05, 185.0)},
-			{"kind": "weapon", "weapon_id": "python", "pos": Vector3(26.0, 1.05, -45.0)},
-			{"kind": "weapon", "weapon_id": "flamethrower", "pos": Vector3(-295.0, 1.05, 240.0)},
-			{"kind": "weapon", "weapon_id": "laserscope", "pos": Vector3(-242.0, 1.05, -268.0)},
-			{"kind": "weapon", "weapon_id": "minigun", "pos": Vector3(-448.0, 1.05, 628.0)},
-			{"kind": "weapon", "weapon_id": "m60", "pos": Vector3(-335.0, 1.05, 322.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(248.0, 1.05, 165.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(212.0, 1.05, -28.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(178.0, 1.05, -225.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(38.0, 1.05, 68.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(10.0, 1.05, -285.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(-245.0, 1.05, -210.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(-318.0, 1.05, 198.0)},
+			{"kind": "bribe", "mode": "on_street_slow", "pos": Vector3(-248.0, 1.05, 760.0)},
+			{"kind": "health", "mode": "on_street_slow", "pos": Vector3(260.0, 1.05, 224.0)},
+			{"kind": "health", "mode": "on_street_slow", "pos": Vector3(268.0, 1.05, -242.0)},
+			{"kind": "health", "mode": "on_street_slow", "pos": Vector3(-265.0, 1.05, -242.0)},
+			{"kind": "health", "mode": "on_street_slow", "pos": Vector3(10.0, 1.05, -22.0)},
+			{"kind": "armor", "mode": "on_street_slow", "pos": Vector3(254.0, 1.05, -52.0)},
+			{"kind": "armor", "mode": "on_street_slow", "pos": Vector3(245.0, 1.05, 128.0)},
+			{"kind": "armor", "mode": "on_street_slow", "pos": Vector3(-310.0, 1.05, 148.0)},
+			{"kind": "armor", "mode": "on_street_slow", "pos": Vector3(-458.0, 1.05, 616.0)},
+			{"kind": "adrenaline", "mode": "on_street_slow", "pos": Vector3(242.0, 1.05, 212.0)},
+			{"kind": "adrenaline", "mode": "on_street_slow", "pos": Vector3(196.0, 1.05, -168.0)},
+			{"kind": "adrenaline", "mode": "on_street_slow", "pos": Vector3(-295.0, 1.05, -52.0)},
+			{"kind": "weapon", "mode": "on_street_slow", "weapon_id": "chainsaw", "ammo": 1, "pos": Vector3(242.0, 1.05, 185.0)},
+			{"kind": "weapon", "mode": "on_street_slow", "weapon_id": "python", "ammo": 12, "pos": Vector3(26.0, 1.05, -45.0)},
+			{"kind": "weapon", "mode": "on_street_slow", "weapon_id": "flamethrower", "ammo": 150, "pos": Vector3(-295.0, 1.05, 240.0)},
+			{"kind": "weapon", "mode": "on_street_slow", "weapon_id": "laserscope", "ammo": 14, "pos": Vector3(-242.0, 1.05, -268.0)},
+			{"kind": "weapon", "mode": "on_street_slow", "weapon_id": "minigun", "ammo": 500, "pos": Vector3(-448.0, 1.05, 628.0)},
+			{"kind": "weapon", "mode": "on_street_slow", "weapon_id": "m60", "ammo": 100, "pos": Vector3(-335.0, 1.05, 322.0)},
 		]
 	return spots
 
@@ -1454,20 +1413,55 @@ func _spawn_vice_city_world_pickups() -> void:
 func _spawn_single_world_pickup(sp: Dictionary) -> void:
 	var kind: String = String(sp["kind"])
 	var spawn_pos: Vector3 = sp["pos"]
-	if GameState.use_real_vc_world:
+	if not GameState.use_real_vc_world or spawn_pos.y <= -90.0:
 		var gy_s: float = _sample_node_ground(spawn_pos, 3.0, 6.0, false)
 		if gy_s > -900.0:
 			spawn_pos.y = gy_s + 0.86
+	var mode: String = String(sp.get("mode", PickupCatalog.MODE_ON_STREET_SLOW))
+	var wid: String = String(sp.get("weapon_id", ""))
+	var ammo_cnt: int = int(sp.get("ammo", PickupCatalog.STREET_DEFAULT_AMMO.get(wid, 1)))
+	var entry: Dictionary = {
+		"node": null,
+		"kind": kind,
+		"mode": mode,
+		"weapon_id": wid,
+		"ammo": ammo_cnt,
+		"price": int(sp.get("price", 0)),
+		"hint": String(sp.get("hint", "")),
+		"outfit_idx": int(sp.get("outfit_idx", 0)),
+		"label": String(sp.get("label", "")),
+		"min_packages": int(sp.get("min_packages", 0)),
+		"safehouse": String(sp.get("safehouse", "")),
+		"save_prop_id": String(sp.get("save_prop_id", "")),
+		"save_title": String(sp.get("save_title", "")),
+		"unlock_prop": String(sp.get("unlock_prop", "")),
+		"unlock_mission": String(sp.get("unlock_mission", "")),
+		"unlock_100pct": bool(sp.get("unlock_100pct", false)),
+		"pos": spawn_pos,
+		"respawn": 0.0,
+		"waiting_respawn": false,
+		"consumed_once": false,
+		"phase": randf() * TAU,
+	}
+	_world_pickups.append(entry)
+
+
+func _ensure_world_pickup_visual(wp: Dictionary) -> Node3D:
+	var existing: Node3D = wp.get("node", null) as Node3D
+	if existing != null and is_instance_valid(existing):
+		return existing
+	var kind: String = String(wp["kind"])
+	var spawn_pos: Vector3 = wp["pos"]
 	var holder := Node3D.new()
 	holder.position = spawn_pos
 	add_child(holder)
 
 	if kind == "weapon":
-		var wid_spot: String = String(sp.get("weapon_id", "pistol"))
+		var wid_spot: String = String(wp.get("weapon_id", "pistol"))
 		holder.add_child(_build_weapon_pickup_visual(wid_spot))
 		AssetLibrary.apply_visibility_range(holder, 115.0)
-		_world_pickups.append({"node": holder, "kind": kind, "weapon_id": wid_spot, "pos": spawn_pos, "respawn": 0.0, "phase": randf() * TAU})
-		return
+		wp["node"] = holder
+		return holder
 
 	var glb_name: String = "bribe.glb"
 	var glow_c := Color(1.0, 0.88, 0.42)
@@ -1485,72 +1479,239 @@ func _spawn_single_world_pickup(sp: Dictionary) -> void:
 	elif kind == "save_icon":
 		glb_name = "pickupsave.glb"
 		glow_c = Color(1.0, 0.58, 0.98)
+	elif kind == "info":
+		glb_name = "info.glb"
+		glow_c = Color(0.46, 0.94, 1.0)
+	elif kind == "outfit":
+		glb_name = "clothesp.glb"
+		glow_c = Color(1.0, 0.72, 0.34)
 
 	holder.add_child(build_pickup_prop_visual(glb_name, glow_c, sc_m, -0.82, 0.52))
 	AssetLibrary.apply_visibility_range(holder, 115.0)
-	_world_pickups.append({"node": holder, "kind": kind, "weapon_id": String(sp.get("weapon_id", "")), "pos": spawn_pos, "respawn": 0.0, "phase": randf() * TAU})
+	wp["node"] = holder
+	return holder
+
+
+func _is_world_pickup_unlocked(wp: Dictionary) -> bool:
+	if bool(wp.get("consumed_once", false)):
+		return false
+	var min_pkg: int = int(wp.get("min_packages", 0))
+	if min_pkg > 0:
+		if GameState.hidden_packages_collected.size() < min_pkg:
+			return false
+		var sh_id: String = String(wp.get("safehouse", ""))
+		if sh_id != "" and not GameState.is_property_owned(sh_id):
+			return false
+	var save_pid: String = String(wp.get("save_prop_id", ""))
+	if save_pid != "":
+		if GameState.active_mission_id != "" or not GameState.is_property_owned(save_pid):
+			return false
+	var u_prop: String = String(wp.get("unlock_prop", ""))
+	if u_prop != "" and not GameState.is_property_owned(u_prop):
+		return false
+	var u_mis: String = String(wp.get("unlock_mission", ""))
+	if u_mis != "" and not GameState.completed_missions.has(u_mis):
+		return false
+	if bool(wp.get("unlock_100pct", false)):
+		if float(GameState.get_completion_stats().get("percent", 0.0)) < 99.9:
+			return false
+	return true
+
+
+func _consume_world_pickup_entry(wp: Dictionary) -> void:
+	var holder: Node3D = wp.get("node", null) as Node3D
+	if holder != null and is_instance_valid(holder):
+		holder.visible = false
+	var mode: String = String(wp.get("mode", PickupCatalog.MODE_ON_STREET_SLOW))
+	var kind: String = String(wp.get("kind", ""))
+	if mode == PickupCatalog.MODE_ONCE:
+		wp["consumed_once"] = true
+		wp["waiting_respawn"] = false
+		wp["respawn"] = 0.0
+		return
+	var delay_sec: float = PickupCatalog.get_respawn_seconds(mode, kind)
+	if delay_sec < 0.0:
+		wp["consumed_once"] = true
+		wp["waiting_respawn"] = false
+		wp["respawn"] = 0.0
+	else:
+		wp["waiting_respawn"] = true
+		wp["respawn"] = delay_sec
+
+
+func force_materialize_world_pickups_near(center: Vector3, radius: float = 140.0) -> void:
+	var r2: float = radius * radius
+	for wp: Dictionary in _world_pickups:
+		if not _is_world_pickup_unlocked(wp):
+			continue
+		var bp: Vector3 = wp["pos"]
+		var dx: float = bp.x - center.x
+		var dz: float = bp.z - center.z
+		if dx * dx + dz * dz <= r2:
+			var h: Node3D = _ensure_world_pickup_visual(wp)
+			h.visible = not bool(wp.get("waiting_respawn", false))
 
 
 func _update_world_pickups(delta: float) -> void:
 	if _world_pickups.is_empty() or GameState.player == null or not is_instance_valid(GameState.player):
 		return
 	var pl: PlayerController = GameState.player as PlayerController
-	var p_pos: Vector3 = pl.current_vehicle.global_position if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.global_position
-	var grab_r: float = 3.8 if pl.current_vehicle != null else 2.2
+	var in_veh: bool = (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle))
+	var actor_pos: Vector3 = pl.current_vehicle.global_position if in_veh else pl.global_position
+	var can_collect_foot: bool = (not in_veh and not pl.is_wasted and not pl.is_busted and not GameState.cutscene_active)
+	var foot_center: Vector3 = pl.global_position + Vector3(0.0, 0.85, 0.0)
+	var now_ms_bob: float = float(Time.get_ticks_msec()) * 0.0036
+	var best_swap_d2: float = 999.0
+	if pl.has_pending_weapon_swap():
+		var cur_n: Node3D = pl.pending_weapon_swap.get("node", null) as Node3D
+		if cur_n != null and is_instance_valid(cur_n):
+			var sdx: float = foot_center.x - cur_n.global_position.x
+			var sdz: float = foot_center.z - cur_n.global_position.z
+			best_swap_d2 = sdx * sdx + sdz * sdz
+
 	for wp: Dictionary in _world_pickups:
-		var holder: Node3D = wp["node"]
-		if holder == null or not is_instance_valid(holder):
+		var unlocked: bool = _is_world_pickup_unlocked(wp)
+		var holder: Node3D = wp.get("node", null) as Node3D
+		if not unlocked:
+			if holder != null and is_instance_valid(holder):
+				holder.visible = false
 			continue
-		var resp: float = float(wp["respawn"])
-		if resp > 0.0:
-			resp = maxf(0.0, resp - delta)
+
+		var base_p: Vector3 = wp["pos"]
+		var dx_h: float = actor_pos.x - base_p.x
+		var dz_h: float = actor_pos.z - base_p.z
+		var d2_horiz: float = dx_h * dx_h + dz_h * dz_h
+
+		if bool(wp.get("waiting_respawn", false)):
+			var resp: float = maxf(0.0, float(wp.get("respawn", 0.0)) - delta)
 			wp["respawn"] = resp
 			if resp <= 0.0:
-				holder.visible = true
+				var gate_sq: float = PickupCatalog.get_respawn_distance_gate_sq(String(wp.get("mode", "")))
+				if d2_horiz > gate_sq:
+					wp["waiting_respawn"] = false
+					if holder != null and is_instance_valid(holder):
+						holder.visible = true
 			continue
-		holder.rotation.y += delta * PI
-		var base_p: Vector3 = wp["pos"]
-		var bob_ph: float = float(wp.get("phase", 0.0)) + Time.get_ticks_msec() * 0.0036
-		holder.position.y = base_p.y + sin(bob_ph) * 0.08
+
+		if d2_horiz > 18225.0:
+			continue
+
+		if holder == null or not is_instance_valid(holder):
+			holder = _ensure_world_pickup_visual(wp)
+		if not holder.visible:
+			holder.visible = true
+
+		if d2_horiz <= 9025.0:
+			holder.rotation.y += delta * PI
+			var bob_ph: float = float(wp.get("phase", 0.0)) + now_ms_bob
+			holder.position.y = base_p.y + sin(bob_ph) * 0.075
+
 		var kind: String = String(wp["kind"])
-		if kind == "save_icon":
+		if in_veh:
+			if kind == "bribe" and GameState.wanted_level > 0 and not pl.is_wasted and not pl.is_busted and not GameState.cutscene_active:
+				if d2_horiz < PickupCatalog.COLLECT_VEHICLE_BRIBE_D2 and absf(actor_pos.y - base_p.y) < PickupCatalog.COLLECT_VEHICLE_BRIBE_DY:
+					_apply_bribe_pickup_effect()
+					_consume_world_pickup_entry(wp)
 			continue
-		if holder.global_position.distance_squared_to(p_pos) <= grab_r * grab_r:
-			var consumed: bool = false
-			if kind == "bribe" and GameState.wanted_level > 0:
-				var new_w: int = maxi(0, GameState.wanted_level - 1)
-				if new_w == 0:
-					GameState.clear_wanted(false)
-				else:
-					GameState.wanted_level = new_w
-					GameState.wanted_heat = maxf(0.0, GameState.wanted_heat - 95.0)
-					GameState.wanted_changed.emit(GameState.wanted_level, GameState.wanted_heat)
-				GameState.push_feed("★ 消星警徽 (Police Bribe)", "拾取警徽贿赂成功！通缉星级立即下降 1 星！", Color(0.28, 0.78, 1.0))
-				AudioManager.play_sfx("cash", -3.5, 1.22)
+
+		if not can_collect_foot:
+			continue
+		if absf(foot_center.y - base_p.y) >= PickupCatalog.COLLECT_FOOT_DY:
+			continue
+		var fdx: float = foot_center.x - base_p.x
+		var fdz: float = foot_center.z - base_p.z
+		var fd2: float = fdx * fdx + fdz * fdz
+		if fd2 >= PickupCatalog.COLLECT_FOOT_D2:
+			continue
+
+		var consumed: bool = false
+		if kind == "bribe":
+			if GameState.wanted_level > 0:
+				_apply_bribe_pickup_effect()
 				consumed = true
-			elif kind == "health" and pl.hp < pl.max_hp:
+		elif kind == "health":
+			if pl.hp < pl.max_hp - 0.2:
 				pl.hp = pl.max_hp
-				GameState.push_feed("♥ 急救红心", "生命值已完全恢复！", Color(1.0, 0.36, 0.72))
-				AudioManager.play_sfx("cash", -4.5, 1.12)
+				GameState.push_feed("♥ 医疗补给", "生命值已完全恢复！", Color(1.0, 0.36, 0.72))
+				AudioManager.play_sfx("pickup", -4.0, 1.12)
 				consumed = true
-			elif kind == "armor" and pl.armor < pl.max_armor:
+		elif kind == "armor":
+			if pl.armor < pl.max_armor - 0.2:
 				pl.armor = pl.max_armor
-				GameState.push_feed("🛡 防弹背心", "防弹护甲已补满至 100！", Color(0.18, 0.96, 0.98))
-				AudioManager.play_sfx("reload", -4.5, 1.15)
+				GameState.push_feed("🛡 防弹护甲", "防弹护甲已补满！", Color(0.18, 0.96, 0.98))
+				AudioManager.play_sfx("reload", -4.2, 1.15)
 				consumed = true
-			elif kind == "adrenaline":
-				GameState.trigger_adrenaline(16.0)
-				AudioManager.play_sfx("cash", -3.5, 1.35)
+		elif kind == "adrenaline":
+			GameState.trigger_adrenaline(PickupCatalog.ADRENALINE_DURATION_SEC)
+			AudioManager.play_sfx("pickup", -3.5, 1.32)
+			consumed = true
+		elif kind == "info":
+			var msg_i: String = String(wp.get("hint", ""))
+			if msg_i != "":
+				GameState.show_help_message(msg_i, 5.2)
+			AudioManager.play_sfx("ui_select", -4.2, 1.18)
+			consumed = true
+		elif kind == "outfit":
+			var o_idx: int = int(wp.get("outfit_idx", 0))
+			pl.set_outfit_by_index(o_idx)
+			if GameState.wanted_level > 0 and GameState.wanted_level <= 2:
+				GameState.clear_wanted(false)
+			var o_lbl: String = String(wp.get("label", CharacterVisuals.get_outfit_name("tommy", o_idx)))
+			GameState.push_feed("👔 更换服装", "已换上：%s" % o_lbl, Color(1.0, 0.72, 0.34))
+			AudioManager.play_sfx("pickup", -3.4, 1.08)
+			consumed = true
+		elif kind == "save_icon":
+			if GameState.active_mission_id == "" and not GameState.pause_menu_open:
+				pl.hp = pl.max_hp
+				GameState.time_of_day = GameState.time_of_day + 6.0
+				AudioManager.play_sfx("ui_select", -4.2, 1.0)
+				var fe: Node = get_node_or_null("/root/FrontendMenu")
+				if fe != null and fe.has_method("open_pause_menu") and not GameState.is_direct_gameplay_cli():
+					fe.call("open_pause_menu", "save")
+				else:
+					GameState.save_game_to_slot(1, false)
+					GameState.show_help_message("进度已保存，时间推进 6 小时，生命值已恢复。", 4.2)
 				consumed = true
-			elif kind == "weapon":
-				var wid_p: String = String(wp.get("weapon_id", "pistol"))
-				if pl.has_method("give_weapon"):
-					pl.call("give_weapon", wid_p, true)
-				AudioManager.play_sfx("weapon_pickup", -3.5, 1.0)
-				consumed = true
-			if consumed:
-				holder.visible = false
-				wp["respawn"] = 45.0
+		elif kind == "weapon":
+			var wid_p: String = String(wp.get("weapon_id", "pistol"))
+			var w_ammo: int = maxi(1, int(wp.get("ammo", PickupCatalog.STREET_DEFAULT_AMMO.get(wid_p, 1))))
+			var w_price: int = int(wp.get("price", 0))
+			if w_price > 0:
+				var w_cfg: Dictionary = WeaponCatalog.get_by_id(wid_p)
+				var w_name: String = String(w_cfg.get("short", wid_p))
+				GameState.show_help_message("按 [Tab] 或 [B] 购买 %s（$%d · %d 发）" % [w_name, w_price, w_ammo], 0.35)
+				if Input.is_action_just_pressed("shop_buy"):
+					if GameState.spend_cash(w_price):
+						pl.try_collect_dropped_weapon(wid_p, w_ammo, true)
+						AudioManager.play_sfx("cash", -3.8, 1.05)
+						AudioManager.play_sfx("weapon_pickup", -3.5, 1.0)
+						consumed = true
+				elif fd2 < best_swap_d2:
+					best_swap_d2 = fd2
+					pl.pending_weapon_swap = {"node": holder, "weapon_id": wid_p, "price": w_price, "ammo": w_ammo}
+			else:
+				var res_w: Dictionary = pl.try_collect_dropped_weapon(wid_p, w_ammo, false)
+				if bool(res_w.get("collected", false)) or int(res_w.get("extracted_ammo", 0)) > 0:
+					AudioManager.play_sfx("weapon_pickup", -3.5, 1.0)
+					consumed = true
+				elif fd2 < best_swap_d2:
+					best_swap_d2 = fd2
+					pl.pending_weapon_swap = {"node": holder, "weapon_id": wid_p, "price": 0, "ammo": w_ammo}
+
+		if consumed:
+			_consume_world_pickup_entry(wp)
+
+
+func _apply_bribe_pickup_effect() -> void:
+	var new_w: int = maxi(0, GameState.wanted_level - 1)
+	if new_w == 0:
+		GameState.clear_wanted(false)
+	else:
+		GameState.wanted_level = new_w
+		GameState.wanted_heat = maxf(0.0, GameState.wanted_heat - 95.0)
+		GameState.wanted_changed.emit(GameState.wanted_level, GameState.wanted_heat)
+	GameState.push_feed("★ 消星警徽", "拾取警徽成功，通缉星级下降 1 星！", Color(0.28, 0.78, 1.0))
+	AudioManager.play_sfx("pickup", -3.4, 1.22)
 
 
 static func _get_pickup_corona_tex() -> Texture2D:
@@ -1995,11 +2156,8 @@ func spawn_loot_drop(pos: Vector3, cash_amount: int, _include_med_or_ammo: bool 
 	})
 
 
-func _notify_money_pickup_hud(world_pos: Vector3, amount: int) -> void:
-	if _hud_cache == null or not is_instance_valid(_hud_cache):
-		_hud_cache = get_tree().root.find_child("HudController", true, false) as HudController
-	if _hud_cache != null and is_instance_valid(_hud_cache):
-		_hud_cache.push_money_pickup_popup(world_pos + Vector3(0.0, 0.925, 0.0), amount)
+func _notify_money_pickup_hud(_world_pos: Vector3, _amount: int) -> void:
+	pass
 
 
 func consume_weapon_swap_pickup(target_node: Variant) -> bool:
@@ -2028,6 +2186,33 @@ func consume_weapon_swap_pickup(target_node: Variant) -> bool:
 			pl_ref.pending_weapon_swap.clear()
 			n.queue_free()
 			_pickups.remove_at(i)
+			return true
+		return false
+	for wp: Dictionary in _world_pickups:
+		if wp.get("node") != target_node or String(wp.get("kind", "")) != "weapon":
+			continue
+		if bool(wp.get("waiting_respawn", false)) or bool(wp.get("consumed_once", false)):
+			return false
+		var wn: Node3D = target_node as Node3D
+		if wn == null or not is_instance_valid(wn):
+			return false
+		var p_center_w: Vector3 = pl_ref.global_position + Vector3(0.0, 0.85, 0.0)
+		var wdx: float = p_center_w.x - wn.global_position.x
+		var wdz: float = p_center_w.z - wn.global_position.z
+		if absf(p_center_w.y - wn.global_position.y) >= 2.0 or (wdx * wdx + wdz * wdz) >= 2.10:
+			return false
+		var w_price: int = int(wp.get("price", 0))
+		if w_price > 0 and not GameState.spend_cash(w_price):
+			return false
+		var wid_w: String = String(wp.get("weapon_id", "pistol"))
+		var ammo_w: int = maxi(1, int(wp.get("ammo", PickupCatalog.STREET_DEFAULT_AMMO.get(wid_w, 1))))
+		var res_w: Dictionary = pl_ref.try_collect_dropped_weapon(wid_w, ammo_w, true)
+		if bool(res_w.get("collected", false)):
+			if w_price > 0:
+				AudioManager.play_sfx("cash", -3.8, 1.05)
+			AudioManager.play_sfx("weapon_pickup", -3.6, 1.0)
+			pl_ref.pending_weapon_swap.clear()
+			_consume_world_pickup_entry(wp)
 			return true
 		return false
 	return false

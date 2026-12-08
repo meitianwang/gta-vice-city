@@ -1175,7 +1175,7 @@ static func _build_heli_visuals(
 	head_mat: StandardMaterial3D,
 	blinker_mat: StandardMaterial3D
 ) -> Dictionary:
-	var is_buzzard: bool = (vehicle_type == "buzzard_heli")
+	var is_attack_heli: bool = (vehicle_type in ["hunter", "attack_heli"])
 	var is_vcpd_heli: bool = (vehicle_type == "vcpd_heli")
 	var hw: float = sz.x * 0.5
 	var hl: float = sz.z * 0.5
@@ -1188,9 +1188,9 @@ static func _build_heli_visuals(
 		visual_root.add_child(heli_glb)
 		var pm_h: Array[StandardMaterial3D] = []
 		var pm_all_h: Array[Dictionary] = []
-		var h_tint: float = 0.72 if is_buzzard else 0.0
-		var h_col: Color = Color(0.24, 0.27, 0.30) if is_buzzard else paint_color
-		_enhance_glb_materials(heli_glb, body_paint_mat, glass_mat as StandardMaterial3D, h_col, h_tint, false, pm_h, 0.32 if is_buzzard else 0.22, 0.42, pm_all_h)
+		var h_tint: float = 0.72 if is_attack_heli else 0.0
+		var h_col: Color = Color(0.24, 0.27, 0.30) if is_attack_heli else paint_color
+		_enhance_glb_materials(heli_glb, body_paint_mat, glass_mat as StandardMaterial3D, h_col, h_tint, false, pm_h, 0.32 if is_attack_heli else 0.22, 0.42, pm_all_h)
 		var cockpit_h: Dictionary = _build_cockpit_interior(visual_root, vehicle_type, sz, dark_carbon, chrome_mat)
 		if cockpit_h["cockpit_root"] != null:
 			(cockpit_h["cockpit_root"] as Node3D).visible = false
@@ -1213,7 +1213,7 @@ static func _build_heli_visuals(
 			siren_omni_h.visible = false
 			visual_root.add_child(siren_omni_h)
 
-		if is_buzzard:
+		if is_attack_heli:
 			for ws: float in [-1.0, 1.0]:
 				_capsule_z(visual_root, Vector3(ws * (hw + 0.24), 0.68, -0.45), 0.06, 0.85, chrome_mat)
 				_capsule_z(visual_root, Vector3(ws * (hw + 0.50), 0.66, -0.32), 0.12, 0.70, dark_carbon)
@@ -1223,7 +1223,7 @@ static func _build_heli_visuals(
 		main_rotor_h.name = "MainRotorPivot"
 		main_rotor_h.position = Vector3(0.0, hub_y_h, -0.25)
 		visual_root.add_child(main_rotor_h)
-		var rotor_r_h: float = 3.55 if is_buzzard else 4.15
+		var rotor_r_h: float = 3.55 if is_attack_heli else 4.15
 		var blur_mat_h := StandardMaterial3D.new()
 		blur_mat_h.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		blur_mat_h.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -1292,7 +1292,7 @@ static func _build_heli_visuals(
 		}
 
 	_ensure_archetype_meshes(vehicle_type, sz)
-	if is_buzzard:
+	if is_attack_heli:
 		body_paint_mat.roughness = 0.26
 		body_paint_mat.metallic = 0.62
 
@@ -1306,7 +1306,7 @@ static func _build_heli_visuals(
 
 	var cockpit_info: Dictionary = _build_cockpit_interior(visual_root, vehicle_type, sz, dark_carbon, chrome_mat)
 
-	var accent_col: Color = Color(0.12, 0.42, 0.96) if is_vcpd_heli else (Color(1.0, 0.68, 0.14) if is_buzzard else Color(0.08, 0.94, 0.90))
+	var accent_col: Color = Color(0.12, 0.42, 0.96) if is_vcpd_heli else (Color(1.0, 0.68, 0.14) if is_attack_heli else Color(0.08, 0.94, 0.90))
 	var stripe_mat := _mat(accent_col, 0.18, 0.3, accent_col, 2.1 if is_vcpd_heli else 1.8)
 	var nav_red := _mat(Color(1.0, 0.14, 0.20), 0.10, 0.0, Color(1.0, 0.12, 0.18), 4.0)
 	var nav_green := _mat(Color(0.14, 1.0, 0.42), 0.10, 0.0, Color(0.12, 0.98, 0.38), 4.0)
@@ -1359,15 +1359,15 @@ static func _build_heli_visuals(
 	_sphere(visual_root, Vector3(0.0, 2.28, fin_z + 0.14), Vector3(0.07, 0.07, 0.09), tail_light_mat)
 	_sphere(visual_root, Vector3(0.0, 1.38, fin_z - 0.32), Vector3(0.68, 0.038, 0.18), dark_carbon)
 
-	# 4. Buzzard 专属双侧短翼 + 六管加特林机炮荚舱 + 火箭巢
-	if is_buzzard:
+	# 4. 武装直升机双侧短翼 + 机鼻机炮 + 翼下火箭巢
+	if is_attack_heli:
 		for ws: float in [-1.0, 1.0]:
 			_sphere(visual_root, Vector3(ws * (hw + 0.32), 0.78, -0.30), Vector3(0.46, 0.045, 0.22), dark_carbon)
 			_capsule_z(visual_root, Vector3(ws * (hw + 0.28), 0.68, -0.45), 0.065, 0.88, chrome_mat)
 			_capsule_z(visual_root, Vector3(ws * (hw + 0.56), 0.66, -0.32), 0.13, 0.74, dark_carbon)
 
 	# 5. 顶置涡轴发动机整流罩 + 四叶主旋翼总成 + 高速半透明桨盘光环 + 尾桨
-	var hub_y: float = 2.08 if is_buzzard else 2.26
+	var hub_y: float = 2.08 if is_attack_heli else 2.26
 	var hub_z: float = -0.32
 	_sphere(visual_root, Vector3(0.0, hub_y - 0.22, hub_z + 0.12), Vector3(0.38, 0.18, 0.74), dark_carbon)
 	_capsule_y(visual_root, Vector3(0.0, hub_y, hub_z), 0.08, 0.38, chrome_mat)
@@ -1377,7 +1377,7 @@ static func _build_heli_visuals(
 	main_rotor.position = Vector3(0.0, hub_y + 0.14, hub_z)
 	visual_root.add_child(main_rotor)
 
-	var rotor_r: float = 3.55 if is_buzzard else 4.25
+	var rotor_r: float = 3.55 if is_attack_heli else 4.25
 	for rb: int in range(4):
 		var b_holder := Node3D.new()
 		b_holder.rotation_degrees.y = float(rb) * 90.0
@@ -1758,7 +1758,7 @@ static func _ensure_archetype_meshes(vehicle_type: String, sz: Vector3) -> void:
 				[-0.04, 1.88, 1.92, 1.96, 0.68, 0.70, 0.62],
 			]
 
-		"buzzard_heli":
+		"hunter", "attack_heli":
 			# AH-6 小鸟紧凑卵形战术直升机（前部低矮座舱盆 + 全景气泡风挡 + 纤细尾梁）
 			body_stations = [
 				[-1.00, 0.54, 0.72, 0.84, 0.18, 0.32, 0.24],
@@ -2122,7 +2122,7 @@ static func _build_cockpit_interior(
 			a_top_x = hw * 0.62
 			a_top_y = 1.82
 			a_top_z = -1.18
-		"buzzard_heli":
+		"hunter", "attack_heli":
 			eye_pos = Vector3(0.0, 1.30, -0.86)
 			wheel_pos = Vector3(0.0, 1.04, -1.26)
 			dash_y = 0.91
@@ -2262,7 +2262,7 @@ static func _build_cockpit_interior(
 	sw_pivot.rotation_degrees.x = -22.0
 	cockpit_root.add_child(sw_pivot)
 
-	var is_heli_stick: bool = vehicle_type in ["maverick_heli", "buzzard_heli", "vcpd_heli"]
+	var is_heli_stick: bool = vehicle_type in ["maverick_heli", "hunter", "attack_heli", "vcpd_heli"]
 	var rim_r: float = 0.132 if not is_heli_stick else 0.120
 	if is_heli_stick:
 		# 航空双握把蝴蝶式操纵盘 (Flight Yoke)

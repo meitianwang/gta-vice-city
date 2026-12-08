@@ -210,6 +210,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "马里布俱乐部 · 贵宾策划室 [M]",
 		"reward": 50000,
 		"requires": ["cop_land"],
+		"requires_property": "malibu_club",
 		"start_pos": Vector3(463.90, 4.50, 58.50),
 		"color": Color(0.96, 0.24, 0.68),
 		"desc": "集结劫案团队攻入小哈瓦那腐败大银行金库，击溃特警突击队夺走巨额现钞，甩开追捕安全撤回藏身安全屋。"
@@ -221,6 +222,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "欧内斯特·凯利 · 小海地印钞厂 [PR]",
 		"reward": 2000,
 		"requires": ["cop_land"],
+		"requires_property": "print_works",
 		"start_pos": Vector3(-1062.60, 5.00, 278.80),
 		"color": Color(0.42, 0.96, 0.48),
 		"desc": "先去马里布找肯特·保罗打听假钞雕版下落，再强攻罪恶港停泊远洋货轮审讯船长，将情报带回小海地印钞厂。"
@@ -232,6 +234,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "小海地印钞厂 · 印刷车间 [PR]",
 		"reward": 5000,
 		"requires": ["spilling_the_beans"],
+		"requires_property": "print_works",
 		"start_pos": Vector3(-1062.60, 5.00, 278.80),
 		"color": Color(0.42, 0.96, 0.48),
 		"desc": "假钞印版信使即将乘直升机降落罪恶港停机坪。火速设伏击毙护卫队，夺取印版手提箱送回小海地印钞厂。"
@@ -243,6 +246,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "小海地印钞厂 · 紧急求援 [PR]",
 		"reward": 30000,
 		"requires": ["hit_the_courier"],
+		"requires_property": "print_works",
 		"start_pos": Vector3(-1062.60, 5.00, 278.80),
 		"color": Color(0.42, 0.96, 0.48),
 		"desc": "弗雷利家族派出武装收账摩托队沿造船厂、阳光车行与马里布强征抽成！逐一猎杀三处收账小队捍卫家族产业！"
@@ -257,42 +261,292 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"start_pos": Vector3(-378.30, 18.50, 579.80),
 		"color": Color(1.0, 0.20, 0.34),
 		"desc": "桑尼·弗雷利亲率家族枪手杀入维尔切蒂庄园，兰斯更在关头背叛倒戈！死守庄园办公室与大厅楼梯，彻底清算兰斯与桑尼！"
+	},
+	{
+		"id": "four_iron",
+		"letter": "A",
+		"title": "四号铁杆 (Four Iron)",
+		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
+		"reward": 500,
+		"requires": ["riot"],
+		"start_pos": Vector3(244.50, 4.80, -214.60),
+		"color": Color(0.96, 0.76, 0.22),
+		"desc": "换上绿叶高尔夫装潜入乡村俱乐部球场，用高尔夫球杆解决拒不出售地皮的地产商及其保镖。"
+	},
+	{
+		"id": "demolition_man",
+		"letter": "A",
+		"title": "爆破专家 (Demolition Man)",
+		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
+		"reward": 1000,
+		"requires": ["four_iron"],
+		"start_pos": Vector3(244.50, 4.80, -214.60),
+		"color": Color(0.96, 0.76, 0.22),
+		"desc": "登上工地 Top Fun 厢式工程车，限时突入对手在建高楼逐层安放 4 枚定时炸药炸毁承重柱。"
+	},
+	{
+		"id": "two_bit_hit",
+		"letter": "A",
+		"title": "挑拨离间 (Two Bit Hit)",
+		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
+		"reward": 2500,
+		"requires": ["demolition_man", "shakedown"],
+		"start_pos": Vector3(244.50, 4.80, -214.60),
+		"color": Color(0.96, 0.76, 0.22),
+		"desc": "换上小哈瓦那古巴衫闯入小海地海地帮头目葬礼车队，击毙海地帮首领以彻底挑起两派地盘火并。"
+	},
+	{
+		"id": "stunt_boat_challenge",
+		"letter": "U",
+		"title": "快艇试炼 (Stunt Boat Challenge)",
+		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
+		"reward": 1000,
+		"requires": ["two_bit_hit"],
+		"start_pos": Vector3(-1168.50, 4.90, 616.20),
+		"color": Color(0.98, 0.48, 0.18),
+		"desc": "前往高尔夫岛北码头驾驶古巴帮高速快艇，限时穿越内海湾航道检查点证明你的胆识。"
+	},
+	{
+		"id": "cannon_fodder",
+		"letter": "U",
+		"title": "炮灰突击 (Cannon Fodder)",
+		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
+		"reward": 2000,
+		"requires": ["stunt_boat_challenge"],
+		"start_pos": Vector3(-1168.50, 4.90, 616.20),
+		"color": Color(0.98, 0.48, 0.18),
+		"desc": "率古巴帮弟兄强攻小海地制毒工厂大院，肃清狙击手与海地帮守卫，夺走装满白粉的厢式货车送回咖啡屋。"
+	},
+	{
+		"id": "trojan_voodoo",
+		"letter": "U",
+		"title": "木马巫毒车 (Trojan Voodoo)",
+		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
+		"reward": 10000,
+		"requires": ["cannon_fodder"],
+		"start_pos": Vector3(-1168.50, 4.90, 616.20),
+		"color": Color(0.98, 0.48, 0.18),
+		"desc": "抢夺一辆海地帮巫毒座驾混入小海地制药主厂区，安放烈性炸弹将海地帮制毒工厂彻底夷为平地！"
+	},
+	{
+		"id": "juju_scramble",
+		"letter": "P",
+		"title": "巫毒争夺战 (Juju Scramble)",
+		"contact": "普莱特阿姨 · 小海地木屋 [P]",
+		"reward": 1000,
+		"requires": ["stunt_boat_challenge"],
+		"start_pos": Vector3(-962.80, 5.10, -104.20),
+		"color": Color(0.58, 0.36, 0.96),
+		"desc": "警方即将搜查小海地藏货点！限时顶着特警围捕依次取回 3 处巫毒药粉手提箱并撤回木屋。"
+	},
+	{
+		"id": "dirty_lickin_s",
+		"letter": "P",
+		"title": "暗箭难防 (Dirty Lickin's)",
+		"contact": "普莱特阿姨 · 小海地木屋 [P]",
+		"reward": 5000,
+		"requires": ["juju_scramble"],
+		"start_pos": Vector3(-962.80, 5.10, -104.20),
+		"color": Color(0.58, 0.36, 0.96),
+		"desc": "登上小海地街对面天台狙击点，使用狙击步枪暗中射杀巷战中的古巴帮援军，助海地帮赢得街头斗殴。"
+	},
+	{
+		"id": "love_juice",
+		"letter": "LF",
+		"title": "迷情特饮 (Love Juice)",
+		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
+		"reward": 2000,
+		"requires": ["rub_out"],
+		"start_pos": Vector3(-866.50, 5.00, -1161.20),
+		"color": Color(1.0, 0.32, 0.68),
+		"desc": "替摇滚乐队前往市中心接头交易配方原料，追击卷款私逃的毒贩夺回手提箱，并接梅赛德斯赶赴录音棚。"
+	},
+	{
+		"id": "alloy_wheels_of_steel",
+		"letter": "B",
+		"title": "钢铁轮毂 (Alloy Wheels of Steel)",
+		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
+		"reward": 1000,
+		"requires": ["love_juice"],
+		"start_pos": Vector3(-597.20, 5.00, -646.50),
+		"color": Color(0.88, 0.44, 0.24),
+		"desc": "跨上重型巡航机车沿市中心环线飞驰冲过全部赛段检查点，向飞车党老大米奇·贝克证明车技。"
+	},
+	{
+		"id": "hog_tied",
+		"letter": "B",
+		"title": "夺回爱车 (Hog Tied)",
+		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
+		"reward": 4000,
+		"requires": ["alloy_wheels_of_steel"],
+		"start_pos": Vector3(-597.20, 5.00, -646.50),
+		"color": Color(0.88, 0.44, 0.24),
+		"desc": "飞车冲上阿莫科大楼天台杀入街头鲨鱼帮老巢，夺回米奇·贝克被盗的专属机车送回酒吧，赢得演出安保承诺。"
+	},
+	{
+		"id": "publicity_tour",
+		"letter": "LF",
+		"title": "巡回造势 (Publicity Tour)",
+		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
+		"reward": 8000,
+		"requires": ["hog_tied"],
+		"start_pos": Vector3(-866.50, 5.00, -1161.20),
+		"color": Color(1.0, 0.32, 0.68),
+		"desc": "疯狂粉丝在乐队豪华加长礼车上安装了减速炸弹！保持高速狂飙直至乐手拆弹完毕，随后安全护送至演唱会场！"
+	},
+	{
+		"id": "gun_runner",
+		"letter": "PH",
+		"title": "军火劫道 (Gun Runner)",
+		"contact": "菲尔·卡西迪 · 小海地军火大院 [PH]",
+		"reward": 2000,
+		"requires": ["the_job"],
+		"start_pos": Vector3(-1104.50, 5.20, -334.00),
+		"color": Color(0.56, 0.84, 0.32),
+		"desc": "在小海地与小哈瓦那干道追击墨西哥走私军火商车队，撞毁货车夺取散落重武器箱并歼灭残党。"
+	},
+	{
+		"id": "boomshine_saigon",
+		"letter": "PH",
+		"title": "烈酒惊魂 (Boomshine Saigon)",
+		"contact": "菲尔·卡西迪 · 小海地军火大院 [PH]",
+		"reward": 4000,
+		"requires": ["gun_runner"],
+		"start_pos": Vector3(-1104.50, 5.20, -334.00),
+		"color": Color(0.56, 0.84, 0.32),
+		"desc": "菲尔试爆自制烈酒炸弹时炸伤右臂！顶着眩晕视线火速驾车将失血不止的菲尔送往退休军医诊所抢救！"
+	},
+	{
+		"id": "road_kill",
+		"letter": "TEL",
+		"title": "街头截杀 (Road Kill)",
+		"contact": "神秘雇主 · 华盛顿公用电话 [TEL]",
+		"reward": 500,
+		"requires": ["back_alley_brawl"],
+		"start_pos": Vector3(-37.80, 4.40, 934.20),
+		"color": Color(0.32, 0.92, 1.0),
+		"desc": "接听街边公用电话暗杀委托：在披萨外卖员送完单前将其拦截铲除。"
+	},
+	{
+		"id": "autocide",
+		"letter": "TEL",
+		"title": "连环追猎 (Autocide)",
+		"contact": "神秘雇主 · 华盛顿海滩公用电话 [TEL]",
+		"reward": 4000,
+		"requires": ["road_kill", "mall_shootout"],
+		"start_pos": Vector3(28.40, 4.50, 1026.50),
+		"color": Color(0.32, 0.92, 1.0),
+		"desc": "限时 9 分钟按雇主留下的武器补给，逐一猎杀潜伏在华盛顿与罪恶角的欧洲抢劫团伙成员。"
+	},
+	{
+		"id": "loose_ends",
+		"letter": "TEL",
+		"title": "斩断后患 (Loose Ends)",
+		"contact": "神秘雇主 · 小哈瓦那公用电话 [TEL]",
+		"reward": 16000,
+		"requires": ["autocide", "rub_out"],
+		"start_pos": Vector3(-1042.50, 5.10, 294.00),
+		"color": Color(0.32, 0.92, 1.0),
+		"desc": "杀穿雪糕厂后院与天台重兵防线，夺取交易手提箱并驾驶天台直升机送往机场停机坪完成终极委托。"
+	},
+	{
+		"id": "v_i_p",
+		"letter": "KC",
+		"title": "贵宾专车 (V.I.P.)",
+		"contact": "多丽丝 · 考夫曼出租车行 [KC]",
+		"reward": 1000,
+		"requires": ["shakedown"],
+		"requires_property": "kaufman_cabs",
+		"start_pos": Vector3(-1008.20, 5.20, -198.50),
+		"color": Color(1.0, 0.84, 0.18),
+		"desc": "赶往海星岛豪宅抢回被死对头出租车公司截胡的贵宾乘客，撞毁对手出租车并将贵宾准时送达机场。"
+	},
+	{
+		"id": "cabmaggedon",
+		"letter": "KC",
+		"title": "出租车决战 (Cabmaggedon)",
+		"contact": "多丽丝 · 考夫曼出租车行 [KC]",
+		"reward": 5000,
+		"requires": ["v_i_p"],
+		"requires_property": "kaufman_cabs",
+		"start_pos": Vector3(-1008.20, 5.20, -198.50),
+		"color": Color(1.0, 0.84, 0.18),
+		"desc": "在罪恶港空地迎战对手公司的疯狂出租车围攻并击毁斑马王牌首领车，彻底掌控考夫曼车行每日分红！"
+	},
+	{
+		"id": "checkpoint_charlie",
+		"letter": "BY",
+		"title": "乘风破浪 (Checkpoint Charlie)",
+		"contact": "罪恶港造船厂 · 快艇泊位 [BY]",
+		"reward": 5000,
+		"requires": ["shakedown"],
+		"requires_property": "boatyard",
+		"start_pos": Vector3(-646.50, 1.20, 1502.40),
+		"color": Color(0.24, 0.86, 1.0),
+		"desc": "驾驶船坞走私快艇限时冲过海湾全部水上包裹检查点，解锁罪恶港造船厂每日 $2,000 走私分红！"
+	},
+	{
+		"id": "recruitment_drive",
+		"letter": "FS",
+		"title": "星探招募 (Recruitment Drive)",
+		"contact": "史蒂夫·斯科特 · 虾岛电影制片厂 [FS]",
+		"reward": 1000,
+		"requires": ["shakedown"],
+		"requires_property": "interglobal_films",
+		"start_pos": Vector3(-8.40, 4.90, -958.50),
+		"color": Color(0.96, 0.42, 0.92),
+		"desc": "前往市中心击毙恶霸经纪人解救女主演坎蒂·苏克斯，再赴披萨店邀约梅赛德斯一同返回虾岛摄影棚。"
+	},
+	{
+		"id": "g_spotlight",
+		"letter": "FS",
+		"title": "摩天探照灯 (G-Spotlight)",
+		"contact": "史蒂夫·斯科特 · 虾岛电影制片厂 [FS]",
+		"reward": 8000,
+		"requires": ["recruitment_drive"],
+		"requires_property": "interglobal_films",
+		"start_pos": Vector3(-8.40, 4.90, -958.50),
+		"color": Color(0.96, 0.42, 0.92),
+		"desc": "骑越野摩托飞跃市中心摩天楼天台，将顶楼巨型探照灯改装为新片宣传光束，解锁制片厂每日 $7,000 分红！"
+	},
+	{
+		"id": "sunshine_street_race",
+		"letter": "SA",
+		"title": "罪恶城耐力街头赛 (Vice Street Endurance)",
+		"contact": "阳光名车展厅 · 地下赛事榜 [SA]",
+		"reward": 10000,
+		"requires": ["shakedown"],
+		"requires_property": "sunshine_autos",
+		"start_pos": Vector3(-1003.50, 2.50, 836.00),
+		"color": Color(1.0, 0.56, 0.20),
+		"desc": "驾驶顶级跑车从阳光车行发车，限时飞驰横跨双岛高速环线检查点夺取地下街头总冠军！"
+	},
+	{
+		"id": "chopper_checkpoint_ocean",
+		"letter": "HC",
+		"title": "海滨直升机巡航赛 (Ocean Beach Chopper)",
+		"contact": "海洋海滩楼顶停机坪 [HC]",
+		"reward": 2500,
+		"requires": ["rub_out"],
+		"start_pos": Vector3(92.00, 14.80, 1118.00),
+		"color": Color(0.38, 0.96, 0.78),
+		"desc": "驾驶麻雀轻型直升机限时穿越海滨高空航线光环检查点。"
+	},
+	{
+		"id": "top_fun_rc_challenge",
+		"letter": "RC",
+		"title": "沙滩遥控竞速赛 (Top Fun RC Challenge)",
+		"contact": "北角沙滩 Top Fun 竞技车 [RC]",
+		"reward": 1000,
+		"requires": ["the_party"],
+		"start_pos": Vector3(558.00, 4.20, -165.00),
+		"color": Color(0.96, 0.88, 0.26),
+		"desc": "在北角海滩沙丘赛道限时冲过全部越野检查点赢取遥控竞速奖金。"
 	}
 ]
 
-const RAMPAGE_SPOTS: Array[Dictionary] = [
-	{"id": 1, "pos": Vector3(282.0, 4.6, 1295.0),   "weapon": "chainsaw",     "faction": "sharks",  "quota": 5, "reward": 1000, "title": "海滩电锯狂欢 (Ocean Beach · Chainsaw)"},
-	{"id": 2, "pos": Vector3(245.0, 4.6, 680.0),    "weapon": "molotov",      "faction": "forelli", "quota": 5, "reward": 1500, "title": "华盛顿火海 (Washington Beach · Molotov)"},
-	{"id": 3, "pos": Vector3(425.0, 4.8, -420.0),   "weapon": "shotgun",      "faction": "sharks",  "quota": 6, "reward": 2000, "title": "罪恶角霰弹风暴 (Vice Point · SPAS-12)"},
-	{"id": 4, "pos": Vector3(-985.0, 5.2, 680.0),   "weapon": "flamethrower", "faction": "haitian", "quota": 6, "reward": 2500, "title": "小哈瓦那烈焰清场 (Little Havana · Flamethrower)"},
-	{"id": 5, "pos": Vector3(-1025.0, 5.2, 110.0),  "weapon": "katana",       "faction": "haitian", "quota": 5, "reward": 2500, "title": "小海地武士刀风暴 (Little Haiti · Katana)"},
-	{"id": 6, "pos": Vector3(-760.0, 5.2, -1080.0), "weapon": "minigun",      "faction": "bikers",  "quota": 7, "reward": 3000, "title": "市中心加特林扫射 (Downtown · Minigun)"},
-	{"id": 7, "pos": Vector3(-720.0, 5.0, 1265.0),  "weapon": "rpg",          "faction": "cuban",   "quota": 5, "reward": 3500, "title": "罪恶港火箭筒轰炸 (Viceport · RPG)"},
-	{"id": 8, "pos": Vector3(-1520.0, 5.5, 420.0),  "weapon": "m60",          "faction": "forelli", "quota": 8, "reward": 4000, "title": "空军基地 M60 终极暴走 (Fort Baxter · M60)"},
-]
-
-const HIDDEN_PACKAGE_SPOTS: Array[Dictionary] = [
-	{"id": 1,  "pos": Vector3(206.5, 5.2, 1252.0),   "hint": "Ocean Beach · 海景酒店北侧棕榈小径"},
-	{"id": 2,  "pos": Vector3(475.0, 4.6, 1740.0),   "hint": "Ocean Beach · 海洋海滩白红灯塔基座"},
-	{"id": 3,  "pos": Vector3(95.0, 4.6, 1466.0),    "hint": "Ocean Beach · 极点俱乐部后巷"},
-	{"id": 4,  "pos": Vector3(-15.0, 4.6, 1340.0),   "hint": "Ocean Beach · 二号码头栈桥"},
-	{"id": 5,  "pos": Vector3(119.2, 4.0, 822.0),    "hint": "Washington Beach · 罗森伯格律所门口"},
-	{"id": 6,  "pos": Vector3(310.0, 4.6, 720.0),    "hint": "Washington Beach · 建筑工地塔吊脚下"},
-	{"id": 7,  "pos": Vector3(395.4, 3.3, 465.0),    "hint": "Washington Beach · VCPD 警局门口"},
-	{"id": 8,  "pos": Vector3(492.0, 4.8, 82.0),     "hint": "Vice Point · 马里布夜总会侧廊"},
-	{"id": 9,  "pos": Vector3(445.0, 4.8, -1085.0),  "hint": "Vice Point · 北角大型购物中心入口"},
-	{"id": 10, "pos": Vector3(545.0, 4.6, -260.0),   "hint": "Vice Point · 黄金海滩救生塔旁"},
-	{"id": 11, "pos": Vector3(-378.0, 6.2, 575.0),   "hint": "Starfish Island · 维尔切蒂庄园后院泳池"},
-	{"id": 12, "pos": Vector3(16.7, 4.8, -199.0),    "hint": "Leaf Links · 高尔夫球场果岭沙坑"},
-	{"id": 13, "pos": Vector3(-48.9, 4.8, -950.7),   "hint": "Prawn Island · 星际环球制片厂水塔下"},
-	{"id": 14, "pos": Vector3(-1210.0, 5.2, -1350.0),"hint": "Downtown · 海曼纪念体育场广场"},
-	{"id": 15, "pos": Vector3(-680.0, 5.2, -1180.0), "hint": "Downtown · VCN 新闻大厦入口"},
-	{"id": 16, "pos": Vector3(-1089.9, 5.2, 229.7),  "hint": "Little Haiti · 小海地印钞厂院墙"},
-	{"id": 17, "pos": Vector3(-1012.0, 5.2, 862.0),  "hint": "Little Havana · 阳光车行展厅前"},
-	{"id": 18, "pos": Vector3(-865.0, 5.2, 585.0),   "hint": "Little Havana · 樱桃冰淇淋工厂门口"},
-	{"id": 19, "pos": Vector3(-638.0, 4.8, 1482.0),  "hint": "Viceport · 罪恶港造船厂码头"},
-	{"id": 20, "pos": Vector3(-1520.0, 5.5, 440.0),  "hint": "Fort Baxter Air Base · 空军基地停机坪"}
-]
+const RAMPAGE_SPOTS: Array[Dictionary] = PickupCatalog.RAMPAGES
+const HIDDEN_PACKAGE_SPOTS: Array[Dictionary] = PickupCatalog.HIDDEN_PACKAGES
 
 const OPENING_ACT1_SUBS: Array = [
 	[1.05, "汤米·维尔切蒂……哈！妈的。"],
@@ -387,6 +641,7 @@ var _rampage_nodes: Array[Dictionary] = []
 var _active_rampage: Dictionary = {}
 var _rampage_enemies: Array = []
 var _rampage_timer: float = 0.0
+var _rampage_saved_weapons: Dictionary = {}
 var _mission_entities: Array = []
 var _target_vehicle: VehicleActor = null
 var _secondary_vehicles: Array[VehicleActor] = []
@@ -432,6 +687,9 @@ static func is_mission_unlocked(mid: String) -> bool:
 		return false
 	for m: Dictionary in MISSION_CATALOG:
 		if String(m.get("id", "")) == mid:
+			var req_prop: String = String(m.get("requires_property", ""))
+			if req_prop != "" and not GameState.is_property_owned(req_prop):
+				return false
 			var reqs: Array = m.get("requires", []) as Array
 			for r_raw: Variant in reqs:
 				var req_id: String = String(r_raw)
@@ -441,8 +699,14 @@ static func is_mission_unlocked(mid: String) -> bool:
 	return false
 
 
+var _mission_checkpoints: Array[Vector3] = []
+var _icecream_deal_accum: float = 0.0
+
+
 func _ready() -> void:
 	GameState.mission_manager = self
+	if not GameState.property_state_changed.is_connected(_on_global_property_changed):
+		GameState.property_state_changed.connect(_on_global_property_changed)
 	_build_mission_coronas()
 	_build_property_markers()
 	_build_hidden_packages()
@@ -487,20 +751,21 @@ func _process(delta: float) -> void:
 		return
 
 	_animate_coronas(delta)
+	_check_hidden_packages()
+	_check_property_revenue_pickups()
+	_prop_refresh_timer += delta
+	if _prop_refresh_timer >= 0.45:
+		_prop_refresh_timer = 0.0
+		_refresh_property_marker_labels()
 	if GameState.intro_stage < 4:
 		_update_intro_playable_stages()
 		return
 
 	_tick_pending_story_calls(delta)
-	_check_hidden_packages()
 	if not _active_rampage.is_empty():
 		_update_rampage(delta)
 	else:
 		_check_rampages()
-	_prop_refresh_timer += delta
-	if _prop_refresh_timer >= 0.45:
-		_prop_refresh_timer = 0.0
-		_refresh_property_marker_labels()
 	if active_id == "":
 		if _side_job_type != "":
 			_update_vehicle_side_job(delta)
@@ -1217,139 +1482,260 @@ func refresh_corona_visibility() -> void:
 
 func _build_property_markers() -> void:
 	for p: Dictionary in GameState.properties:
-		if String(p["id"]) == "ocean_view_hotel":
-			continue
-		var holder := Node3D.new()
+		var pid: String = String(p["id"])
 		var ppos: Vector3 = p["pos"]
-		holder.position = Vector3(ppos.x, ppos.y if GameState.use_real_vc_world else 0.0, ppos.z)
-		add_child(holder)
+		var rpos: Vector3 = p.get("revenue_pos", ppos) as Vector3
+		var has_sale_icon: bool = (pid != "ocean_view_hotel" and pid != "vercetti_estate")
 
-		var icon := Node3D.new()
-		icon.position = Vector3(0.0, 0.95, 0.0)
-		holder.add_child(icon)
+		var sale_holder := Node3D.new()
+		sale_holder.position = Vector3(ppos.x, ppos.y if GameState.use_real_vc_world else 0.95, ppos.z)
+		add_child(sale_holder)
 
-		var vis_fsale: Node3D = WorldSpawner.build_pickup_prop_visual("property_fsale.glb", Color(0.55, 1.0, 0.62), 1.25, -0.90, 0.50)
-		var vis_owned: Node3D = WorldSpawner.build_pickup_prop_visual("property_locked.glb", Color(0.24, 0.96, 1.0), 1.25, -0.90, 0.50)
-		var vis_dollar: Node3D = WorldSpawner.build_pickup_prop_visual("bigdollar.glb", Color(1.0, 0.88, 0.36), 1.25, -0.90, 0.55)
-		icon.add_child(vis_fsale)
-		icon.add_child(vis_owned)
-		icon.add_child(vis_dollar)
+		var sale_icon := Node3D.new()
+		sale_holder.add_child(sale_icon)
+
+		var vis_fsale: Node3D = WorldSpawner.build_pickup_prop_visual("property_fsale.glb", Color(0.55, 1.0, 0.62), 1.25, -0.85, 0.50)
+		var vis_locked: Node3D = WorldSpawner.build_pickup_prop_visual("property_locked.glb", Color(0.24, 0.96, 1.0), 1.25, -0.85, 0.50)
+		sale_icon.add_child(vis_fsale)
+		sale_icon.add_child(vis_locked)
+		sale_holder.visible = has_sale_icon
+
+		var rev_holder := Node3D.new()
+		rev_holder.position = Vector3(rpos.x, rpos.y if GameState.use_real_vc_world else 0.95, rpos.z)
+		add_child(rev_holder)
+
+		var rev_icon := Node3D.new()
+		rev_holder.add_child(rev_icon)
+		var vis_dollar: Node3D = WorldSpawner.build_pickup_prop_visual("bigdollar.glb", Color(1.0, 0.88, 0.36), 1.25, -0.85, 0.55)
+		rev_icon.add_child(vis_dollar)
+		rev_holder.visible = false
 
 		var lbl := Label3D.new()
 		lbl.visible = false
-		holder.add_child(lbl)
+		sale_holder.add_child(lbl)
 
-		AssetLibrary.apply_visibility_range(holder, 145.0)
+		AssetLibrary.apply_visibility_range(sale_holder, 145.0)
+		AssetLibrary.apply_visibility_range(rev_holder, 145.0)
 		_property_nodes.append({
-			"id": String(p["id"]),
-			"node": holder,
-			"icon": icon,
+			"id": pid,
+			"has_sale_icon": has_sale_icon,
+			"node": sale_holder,
+			"icon": sale_icon,
+			"rev_node": rev_holder,
+			"rev_icon": rev_icon,
 			"vis_fsale": vis_fsale,
-			"vis_owned": vis_owned,
+			"vis_owned": vis_locked,
 			"vis_dollar": vis_dollar,
 			"label": lbl,
+			"pos": sale_holder.position,
+			"rev_pos": rev_holder.position,
 		})
 	_refresh_property_marker_labels()
 
 
 func _refresh_property_marker_labels() -> void:
+	var shakedown_done: bool = GameState.completed_missions.has("shakedown")
 	for entry: Dictionary in _property_nodes:
 		var prop: Dictionary = GameState.get_property_by_id(String(entry["id"]))
 		if prop.is_empty():
 			continue
 		var owned: bool = bool(prop["owned"])
+		var has_sale: bool = bool(entry.get("has_sale_icon", true))
+		var sale_holder: Node3D = entry["node"] as Node3D
+		var rev_holder: Node3D = entry["rev_node"] as Node3D
 		var vis_fsale: Node3D = entry["vis_fsale"] as Node3D
-		var vis_owned: Node3D = entry["vis_owned"] as Node3D
+		var vis_locked: Node3D = entry["vis_owned"] as Node3D
 		var vis_dollar: Node3D = entry["vis_dollar"] as Node3D
 		var lbl: Label3D = entry["label"]
 		if owned:
-			var pending: int = int(prop["pending_income"])
-			vis_fsale.visible = false
-			vis_dollar.visible = pending > 0
-			vis_owned.visible = pending <= 0
-			if pending > 0:
-				lbl.text = "$ %s\n待领分红 $%d · 靠近按 [B] 收租" % [String(prop["name"]).split(" (")[0], pending]
-				lbl.modulate = Color(1.0, 0.72, 0.90)
-			else:
-				lbl.text = "★ 维尔切蒂产业 · %s\n每日分红 $%d" % [String(prop["name"]).split(" (")[0], int(prop["daily_income"])]
-				lbl.modulate = Color(0.66, 0.96, 1.0)
+			sale_holder.visible = false
+			var pending: int = int(prop.get("pending_income", 0))
+			var rev_active: bool = GameState.is_property_revenue_active(String(entry["id"]))
+			var show_rev: bool = (rev_active and int(prop.get("daily_income", 0)) > 0 and pending >= PickupCatalog.REVENUE_MIN_COLLECT_CASH)
+			rev_holder.visible = show_rev
+			vis_dollar.visible = show_rev
+			lbl.text = "$ %s · 待领 $%d" % [String(prop["name"]).split(" (")[0], pending]
 		else:
-			vis_fsale.visible = true
-			vis_owned.visible = false
+			rev_holder.visible = false
 			vis_dollar.visible = false
-			lbl.text = "⌂ 待售产业：%s\n收购价 $%d · 靠近按 [B] 收购" % [String(prop["name"]).split(" (")[0], int(prop["price"])]
-			lbl.modulate = Color(0.60, 1.0, 0.72)
+			sale_holder.visible = has_sale
+			var is_locked: bool = (bool(prop.get("requires_shakedown", false)) and not shakedown_done)
+			vis_locked.visible = is_locked
+			vis_fsale.visible = not is_locked
+			lbl.text = "⌂ %s ($%d)" % [String(prop["name"]).split(" (")[0], int(prop["price"])]
+
+
+func _check_property_revenue_pickups() -> void:
+	if GameState.player == null or not is_instance_valid(GameState.player) or GameState.cutscene_active:
+		return
+	var pl: PlayerController = GameState.player as PlayerController
+	if pl.current_vehicle != null or pl.is_wasted or pl.is_busted:
+		return
+	var foot_center: Vector3 = pl.global_position + Vector3(0.0, 0.85, 0.0)
+	for entry: Dictionary in _property_nodes:
+		var rev_holder: Node3D = entry.get("rev_node", null) as Node3D
+		if rev_holder == null or not rev_holder.visible:
+			continue
+		var rpos: Vector3 = entry.get("rev_pos", rev_holder.position) as Vector3
+		if absf(foot_center.y - rpos.y) >= PickupCatalog.COLLECT_FOOT_DY:
+			continue
+		var rdx: float = foot_center.x - rpos.x
+		var rdz: float = foot_center.z - rpos.z
+		if (rdx * rdx + rdz * rdz) < PickupCatalog.COLLECT_FOOT_D2:
+			var pid: String = String(entry.get("id", ""))
+			var got_cash: int = GameState.collect_property_income(pid)
+			if got_cash > 0:
+				rev_holder.visible = false
+				var prop_d: Dictionary = GameState.get_property_by_id(pid)
+				var pname: String = String(prop_d.get("name", pid)).split(" (")[0]
+				GameState.push_feed("$ 营业分红入账", "%s 已收取现金收益 +$%d！" % [pname, got_cash], Color(0.32, 1.0, 0.68))
+
+
+func force_materialize_collectibles_near(center: Vector3, radius: float = 140.0) -> void:
+	var r2: float = radius * radius
+	for entry: Dictionary in _package_nodes:
+		if bool(entry.get("collected", false)):
+			continue
+		var sp: Vector3 = entry["pos"]
+		var dx: float = sp.x - center.x
+		var dz: float = sp.z - center.z
+		if dx * dx + dz * dz <= r2:
+			var n: Node3D = _ensure_hidden_package_visual(entry)
+			n.visible = true
+	for r_entry: Dictionary in _rampage_nodes:
+		var rid: int = int(r_entry["id"])
+		if GameState.rampages_completed.has(rid):
+			continue
+		var rp: Vector3 = r_entry["pos"]
+		var rdx: float = rp.x - center.x
+		var rdz: float = rp.z - center.z
+		if rdx * rdx + rdz * rdz <= r2:
+			var rn: Node3D = _ensure_rampage_visual(r_entry)
+			rn.visible = true
 
 
 func _build_hidden_packages() -> void:
 	for spot: Dictionary in HIDDEN_PACKAGE_SPOTS:
 		var pkg_id: int = int(spot["id"])
-		var base_pos: Vector3 = spot["pos"] + Vector3(0.0, 0.52, 0.0)
-		var holder := Node3D.new()
-		holder.position = base_pos
-		add_child(holder)
+		var base_pos: Vector3 = spot["pos"] if GameState.use_real_vc_world else (spot["pos"] + Vector3(0.0, 0.52, 0.0))
+		_package_nodes.append({"id": pkg_id, "node": null, "pos": base_pos, "collected": GameState.hidden_packages_collected.has(pkg_id)})
 
-		var totem: Node3D = WorldSpawner.build_pickup_prop_visual("package1.glb", Color(0.76, 1.0, 0.80), 1.20, -0.48, 0.46)
-		holder.add_child(totem)
 
-		AssetLibrary.apply_visibility_range(holder, 88.0)
-		_package_nodes.append({"id": pkg_id, "node": holder, "pos": base_pos, "collected": false})
+func _ensure_hidden_package_visual(entry: Dictionary) -> Node3D:
+	var existing: Node3D = entry.get("node", null) as Node3D
+	if existing != null and is_instance_valid(existing):
+		return existing
+	var base_pos: Vector3 = entry["pos"]
+	var holder := Node3D.new()
+	holder.position = base_pos
+	add_child(holder)
+	var totem: Node3D = WorldSpawner.build_pickup_prop_visual("package1.glb", Color(0.76, 1.0, 0.80), 1.20, -0.68, 0.46)
+	holder.add_child(totem)
+	AssetLibrary.apply_visibility_range(holder, 95.0)
+	entry["node"] = holder
+	return holder
 
 
 func _check_hidden_packages() -> void:
-	if GameState.player == null or not is_instance_valid(GameState.player):
+	if GameState.player == null or not is_instance_valid(GameState.player) or GameState.cutscene_active:
 		return
-	var p_pos: Vector3 = GameState.player.global_position
+	var pl: PlayerController = GameState.player as PlayerController
+	var actor_pos: Vector3 = pl.current_vehicle.global_position if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.global_position
+	var can_collect_foot: bool = (pl.current_vehicle == null and not pl.is_wasted and not pl.is_busted)
+	var foot_center: Vector3 = pl.global_position + Vector3(0.0, 0.85, 0.0)
+
 	for entry: Dictionary in _package_nodes:
 		if bool(entry["collected"]):
 			continue
 		var pkg_id: int = int(entry["id"])
 		if GameState.hidden_packages_collected.has(pkg_id):
 			entry["collected"] = true
-			(entry["node"] as Node3D).visible = false
+			var old_n: Node3D = entry.get("node", null) as Node3D
+			if old_n != null and is_instance_valid(old_n):
+				old_n.visible = false
 			continue
 		var spos: Vector3 = entry["pos"]
-		if Vector2(p_pos.x - spos.x, p_pos.z - spos.z).length() < 2.8 and absf(p_pos.y - spos.y) < 3.5:
+		var dx_h: float = actor_pos.x - spos.x
+		var dz_h: float = actor_pos.z - spos.z
+		var d2_h: float = dx_h * dx_h + dz_h * dz_h
+		if d2_h > 18225.0:
+			continue
+		var pk_node: Node3D = entry.get("node", null) as Node3D
+		if pk_node == null or not is_instance_valid(pk_node):
+			pk_node = _ensure_hidden_package_visual(entry)
+		if not pk_node.visible:
+			pk_node.visible = true
+		if not can_collect_foot:
+			continue
+		if absf(foot_center.y - spos.y) >= PickupCatalog.COLLECT_FOOT_DY:
+			continue
+		var fdx: float = foot_center.x - spos.x
+		var fdz: float = foot_center.z - spos.z
+		if (fdx * fdx + fdz * fdz) < PickupCatalog.COLLECT_FOOT_D2:
 			entry["collected"] = true
-			(entry["node"] as Node3D).visible = false
+			pk_node.visible = false
 			GameState.collect_hidden_package(pkg_id)
 			var collected_n: int = GameState.hidden_packages_collected.size()
-			for u_entry: Dictionary in WeaponCatalog.HIDDEN_PACKAGE_UNLOCKS:
-				if int(u_entry.get("count", -1)) == collected_n:
-					var unlock_wid: String = String(u_entry.get("reward_id", ""))
-					if WeaponCatalog.index_of(unlock_wid) > 0 and GameState.player != null and GameState.player.has_method("give_weapon"):
-						GameState.player.call("give_weapon", unlock_wid, false)
-					elif unlock_wid == "armor" and GameState.player != null:
-						GameState.player.set("armor", 100.0)
-					elif collected_n >= 20:
-						GameState.add_cash(100000, "集齐 20 个隐藏包裹终极悬赏")
-					GameState.show_banner("HIDDEN PACKAGE MILESTONE!", "收集 %d 个隐藏包裹 · 已解锁：%s！" % [collected_n, String(u_entry.get("label", unlock_wid))], Color(0.24, 1.0, 0.72))
-					break
+			var spawner_ref: WorldSpawner = GameState.spawner as WorldSpawner
+			if spawner_ref != null:
+				if collected_n == 80 and GameState.is_property_owned("vercetti_estate"):
+					spawner_ref.spawn_vehicle("maverick", Vector3(-378.0, 22.4, 575.0), 0.0, "PARKED", Color(0.92, 0.96, 1.0))
+				elif collected_n == 90:
+					spawner_ref.spawn_vehicle("rhino", Vector3(-1695.0, 5.6, -238.0), 0.0, "PARKED", Color(0.38, 0.44, 0.34))
+				elif collected_n == 100:
+					spawner_ref.spawn_vehicle("hunter", Vector3(-1642.0, 6.2, -296.0), 0.0, "PARKED", Color(0.28, 0.34, 0.26))
 
 
 func _build_rampage_pickups() -> void:
 	for spot: Dictionary in RAMPAGE_SPOTS:
 		var base_pos: Vector3 = spot["pos"]
-		var holder := Node3D.new()
-		holder.position = base_pos
-		add_child(holder)
+		_rampage_nodes.append({"id": int(spot["id"]), "data": spot, "node": null, "pos": base_pos})
 
-		var frenzy_vis: Node3D = WorldSpawner.build_pickup_prop_visual("killfrenzy.glb", Color(1.0, 0.54, 0.96), 1.25, -0.78, 0.52)
-		holder.add_child(frenzy_vis)
 
-		AssetLibrary.apply_visibility_range(holder, 110.0)
-		_rampage_nodes.append({"id": int(spot["id"]), "data": spot, "node": holder, "pos": base_pos})
+func _ensure_rampage_visual(entry: Dictionary) -> Node3D:
+	var existing: Node3D = entry.get("node", null) as Node3D
+	if existing != null and is_instance_valid(existing):
+		return existing
+	var base_pos: Vector3 = entry["pos"]
+	var holder := Node3D.new()
+	holder.position = base_pos
+	add_child(holder)
+	var frenzy_vis: Node3D = WorldSpawner.build_pickup_prop_visual("killfrenzy.glb", Color(1.0, 0.54, 0.96), 1.25, -0.78, 0.52)
+	holder.add_child(frenzy_vis)
+	AssetLibrary.apply_visibility_range(holder, 110.0)
+	entry["node"] = holder
+	return holder
 
 
 func _check_rampages() -> void:
-	if active_id != "" or _side_job_type != "" or GameState.player == null or not is_instance_valid(GameState.player):
+	if active_id != "" or _side_job_type != "" or GameState.player == null or not is_instance_valid(GameState.player) or GameState.cutscene_active:
 		return
-	var ppos: Vector3 = GameState.player.global_position
+	var pl: PlayerController = GameState.player as PlayerController
+	var actor_pos: Vector3 = pl.current_vehicle.global_position if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.global_position
+	var can_trigger_foot: bool = (pl.current_vehicle == null and not pl.is_wasted and not pl.is_busted)
+	var foot_center: Vector3 = pl.global_position + Vector3(0.0, 0.85, 0.0)
 	for entry: Dictionary in _rampage_nodes:
 		var rid: int = int(entry["id"])
 		if GameState.rampages_completed.has(rid):
+			var done_n: Node3D = entry.get("node", null) as Node3D
+			if done_n != null and is_instance_valid(done_n):
+				done_n.visible = false
 			continue
-		if ppos.distance_to(entry["pos"]) < 2.2:
+		var spos: Vector3 = entry["pos"]
+		var dx_h: float = actor_pos.x - spos.x
+		var dz_h: float = actor_pos.z - spos.z
+		if (dx_h * dx_h + dz_h * dz_h) > 18225.0:
+			continue
+		var r_node: Node3D = entry.get("node", null) as Node3D
+		if r_node == null or not is_instance_valid(r_node):
+			r_node = _ensure_rampage_visual(entry)
+		if not can_trigger_foot:
+			continue
+		if absf(foot_center.y - spos.y) >= PickupCatalog.COLLECT_FOOT_DY:
+			continue
+		var fdx: float = foot_center.x - spos.x
+		var fdz: float = foot_center.z - spos.z
+		if (fdx * fdx + fdz * fdz) < PickupCatalog.COLLECT_FOOT_D2:
 			_start_rampage(entry["data"])
 			return
 
@@ -1360,49 +1746,89 @@ func _start_rampage(spot: Dictionary) -> void:
 	if spawner == null or pl == null:
 		return
 	_active_rampage = spot.duplicate(true)
-	_rampage_timer = 65.0
+	_rampage_timer = PickupCatalog.RAMPAGE_DURATION_SEC
 	_rampage_enemies.clear()
-	var wid: String = String(spot["weapon"])
-	if pl.has_method("give_weapon"):
-		pl.call("give_weapon", wid, true)
+	_rampage_saved_weapons = {
+		"owned": pl.owned_weapons.duplicate(),
+		"clip": pl.clip_ammo.duplicate(),
+		"reserve": pl.reserve_ammo.duplicate(),
+		"weapon_index": pl.weapon_index,
+	}
+	var wid: String = String(spot.get("weapon", "uzi"))
+	var is_runover: bool = bool(spot.get("vehicle_runover", false))
+	var is_driveby: bool = bool(spot.get("drive_by", false))
+	if not is_runover and wid != "vehicle_runover":
+		var w_idx: int = WeaponCatalog.find_index(wid)
+		if w_idx > 0:
+			pl.owned_weapons[w_idx] = true
+			var cmax: int = int(WeaponCatalog.WEAPONS[w_idx].get("clip_size", 0))
+			if cmax > 0:
+				pl.clip_ammo[w_idx] = cmax
+				pl.reserve_ammo[w_idx] = 9999
+			pl._equip_weapon(w_idx)
 	var quota: int = int(spot["quota"])
 	var fac: String = String(spot["faction"])
 	var base_p: Vector3 = spot["pos"]
-	for i: int in range(quota):
-		var ang: float = float(i) * (TAU / maxf(1.0, float(quota)))
-		var off := Vector3(cos(ang) * randf_range(9.0, 16.0), 0.0, sin(ang) * randf_range(9.0, 16.0))
+	var spawn_cnt: int = clampi(quota, 8, 18)
+	_active_rampage["kills_done"] = 0
+	for i: int in range(spawn_cnt):
+		var ang: float = float(i) * (TAU / maxf(1.0, float(spawn_cnt)))
+		var off := Vector3(cos(ang) * randf_range(10.0, 22.0), 0.0, sin(ang) * randf_range(10.0, 22.0))
 		var en_pos: Vector3 = _ground_pos(base_p + off, 0.12)
 		var en: NpcActor = _spawn_gang_enemy(spawner, en_pos, fac, "rampage_target")
 		_rampage_enemies.append(en)
+	var mode_desc: String = "驾车撞击" if is_runover else ("车载侧窗扫射" if is_driveby else "指定武器")
 	GameState.active_mission_title = "RAMPAGE · %s" % String(spot["title"])
-	GameState.active_mission_objective = "限时 65 秒消灭目标帮派成员 (0/%d)" % quota
+	GameState.active_mission_objective = "限时 120 秒以%s消灭帮派目标 (0/%d)" % [mode_desc, quota]
 	GameState.active_mission_timer = _rampage_timer
-	GameState.show_banner("RAMPAGE! 街头暴走开始", "%s · 65秒内清除 %d 名目标！" % [String(spot["title"]), quota], Color(1.0, 0.18, 0.64))
+	GameState.show_banner("RAMPAGE! 街头暴走开始", "%s · 120 秒内消灭 %d 名帮派目标！" % [String(spot["title"]), quota], Color(1.0, 0.18, 0.64))
 	AudioManager.play_sfx("mission_start", -3.0, 1.15)
 
 
 func _update_rampage(delta: float) -> void:
 	_rampage_timer -= delta
 	GameState.active_mission_timer = _rampage_timer
+	var pl: PlayerController = GameState.player as PlayerController
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	var quota: int = int(_active_rampage.get("quota", 20))
+	var kills_done: int = int(_active_rampage.get("kills_done", 0))
 	var alive: int = 0
-	for raw_e: Variant in _rampage_enemies:
-		if raw_e != null and is_instance_valid(raw_e):
-			var en: NpcActor = raw_e as NpcActor
-			if en != null and not en.is_dead:
-				alive += 1
-	var quota: int = int(_active_rampage.get("quota", 5))
-	GameState.active_mission_objective = "暴走挑战进度：已消灭 %d / %d" % [quota - alive, quota]
-	if alive == 0:
+	for idx_e: int in range(_rampage_enemies.size() - 1, -1, -1):
+		var raw_e: Variant = _rampage_enemies[idx_e]
+		if raw_e == null or not is_instance_valid(raw_e):
+			_rampage_enemies.remove_at(idx_e)
+			continue
+		var en: NpcActor = raw_e as NpcActor
+		if en == null or en.is_dead:
+			kills_done += 1
+			_rampage_enemies.remove_at(idx_e)
+		else:
+			alive += 1
+	_active_rampage["kills_done"] = kills_done
+	var remaining_needed: int = maxi(0, quota - kills_done)
+	if remaining_needed > alive and spawner != null and pl != null and alive < 12:
+		var fac_r: String = String(_active_rampage.get("faction", "sharks"))
+		var ang_r: float = randf() * TAU
+		var off_r := Vector3(cos(ang_r) * randf_range(14.0, 26.0), 0.0, sin(ang_r) * randf_range(14.0, 26.0))
+		var en_pos_r: Vector3 = _ground_pos(pl.global_position + off_r, 0.12)
+		var en_new: NpcActor = _spawn_gang_enemy(spawner, en_pos_r, fac_r, "rampage_target")
+		if en_new != null:
+			_rampage_enemies.append(en_new)
+	GameState.active_mission_objective = "暴走挑战进度：已消灭 %d / %d" % [mini(kills_done, quota), quota]
+	if kills_done >= quota:
 		var rid: int = int(_active_rampage["id"])
-		var reward: int = int(_active_rampage["reward"])
 		if not GameState.rampages_completed.has(rid):
 			GameState.rampages_completed.append(rid)
+		var done_cnt: int = GameState.rampages_completed.size()
+		var reward: int = int(_active_rampage.get("reward", done_cnt * 50))
+		if done_cnt >= GameState.RAMPAGES_TOTAL:
+			reward += 1000
 		GameState.add_cash(reward, "暴走挑战通关奖金")
 		AudioManager.play_sfx("mission_pass", -2.5, 1.1)
-		GameState.show_banner("RAMPAGE PASSED!", "暴走挑战达成！奖金 +$%d（进度 %d/8）" % [reward, GameState.rampages_completed.size()], Color(1.0, 0.34, 0.84))
+		GameState.show_banner("RAMPAGE PASSED!", "暴走挑战达成！奖金 +$%d（进度 %d/%d）" % [reward, done_cnt, GameState.RAMPAGES_TOTAL], Color(1.0, 0.34, 0.84))
 		_clear_rampage()
-	elif _rampage_timer <= 0.0 or (GameState.player != null and bool(GameState.player.get("is_wasted"))):
-		GameState.show_banner("RAMPAGE FAILED", "暴走挑战超时，街头骷髅图标已重新刷新。", Color(1.0, 0.32, 0.32))
+	elif _rampage_timer <= 0.0 or (pl != null and (pl.is_wasted or pl.is_busted)):
+		GameState.show_banner("RAMPAGE FAILED", "暴走挑战失败，骷髅图标已在原位重新刷新。", Color(1.0, 0.32, 0.32))
 		_clear_rampage()
 
 
@@ -1411,6 +1837,18 @@ func _clear_rampage() -> void:
 		if raw_e != null and is_instance_valid(raw_e):
 			(raw_e as Node).queue_free()
 	_rampage_enemies.clear()
+	var pl: PlayerController = GameState.player as PlayerController
+	if pl != null and is_instance_valid(pl) and not _rampage_saved_weapons.is_empty() and not pl.is_wasted and not pl.is_busted:
+		var sv_owned: Array = _rampage_saved_weapons.get("owned", []) as Array
+		var sv_clip: Array = _rampage_saved_weapons.get("clip", []) as Array
+		var sv_res: Array = _rampage_saved_weapons.get("reserve", []) as Array
+		if sv_owned.size() == pl.owned_weapons.size():
+			for wi: int in range(pl.owned_weapons.size()):
+				pl.owned_weapons[wi] = bool(sv_owned[wi])
+				pl.clip_ammo[wi] = int(sv_clip[wi])
+				pl.reserve_ammo[wi] = int(sv_res[wi])
+			pl._equip_weapon(clampi(int(_rampage_saved_weapons.get("weapon_index", 0)), 0, pl.owned_weapons.size() - 1))
+	_rampage_saved_weapons.clear()
 	_active_rampage.clear()
 	_rampage_timer = 0.0
 	if active_id == "":
@@ -1484,24 +1922,48 @@ func _animate_coronas(delta: float) -> void:
 		holder.visible = true
 		holder.rotation.y += delta * 1.1
 	for p_entry: Dictionary in _property_nodes:
-		var icon: Node3D = p_entry["icon"]
-		icon.rotation.y += delta * PI
-		icon.position.y = 0.95 + sin(t_bob + float(p_entry["id"].hash() % 17)) * 0.08
+		var sale_n: Node3D = p_entry["node"] as Node3D
+		if sale_n != null and sale_n.visible:
+			var sp_p: Vector3 = p_entry["pos"]
+			var pdx: float = p_ref.x - sp_p.x
+			var pdz: float = p_ref.z - sp_p.z
+			if (pdx * pdx + pdz * pdz) <= 12100.0:
+				var icon: Node3D = p_entry["icon"]
+				icon.rotation.y += delta * PI
+				icon.position.y = sin(t_bob + float(p_entry["id"].hash() % 17)) * 0.075
+		var rev_n: Node3D = p_entry.get("rev_node", null) as Node3D
+		if rev_n != null and rev_n.visible:
+			var rp_p: Vector3 = p_entry["rev_pos"]
+			var rdx_a: float = p_ref.x - rp_p.x
+			var rdz_a: float = p_ref.z - rp_p.z
+			if (rdx_a * rdx_a + rdz_a * rdz_a) <= 12100.0:
+				var r_icon: Node3D = p_entry["rev_icon"]
+				r_icon.rotation.y += delta * PI
+				r_icon.position.y = sin(t_bob * 1.1 + float(p_entry["id"].hash() % 13)) * 0.075
 	for pkg_entry: Dictionary in _package_nodes:
 		if not bool(pkg_entry["collected"]):
-			var pk_n: Node3D = pkg_entry["node"] as Node3D
-			pk_n.rotation.y += delta * PI
-			var base_pk: Vector3 = pkg_entry["pos"]
-			pk_n.position.y = base_pk.y + sin(t_bob * 1.15 + float(int(pkg_entry["id"])) * 0.7) * 0.07
+			var pk_n: Node3D = pkg_entry.get("node", null) as Node3D
+			if pk_n != null and is_instance_valid(pk_n) and pk_n.visible:
+				var base_pk: Vector3 = pkg_entry["pos"]
+				var kdx: float = p_ref.x - base_pk.x
+				var kdz: float = p_ref.z - base_pk.z
+				if (kdx * kdx + kdz * kdz) <= 9025.0:
+					pk_n.rotation.y += delta * PI
+					pk_n.position.y = base_pk.y + sin(t_bob * 1.15 + float(int(pkg_entry["id"])) * 0.7) * 0.07
 	for r_entry: Dictionary in _rampage_nodes:
-		var rn: Node3D = r_entry["node"] as Node3D
+		var rn: Node3D = r_entry.get("node", null) as Node3D
+		if rn == null or not is_instance_valid(rn):
+			continue
 		var r_id: int = int(r_entry["id"])
 		var done_r: bool = GameState.rampages_completed.has(r_id)
 		rn.visible = (not done_r) and active_id == "" and _active_rampage.is_empty() and not GameState.cutscene_active
 		if rn.visible:
-			rn.rotation.y += delta * PI
 			var r_base: Vector3 = r_entry["pos"]
-			rn.position.y = r_base.y + sin(t_bob * 1.3 + float(r_id)) * 0.08
+			var rdx_m: float = p_ref.x - r_base.x
+			var rdz_m: float = p_ref.z - r_base.z
+			if (rdx_m * rdx_m + rdz_m * rdz_m) <= 9025.0:
+				rn.rotation.y += delta * PI
+				rn.position.y = r_base.y + sin(t_bob * 1.3 + float(r_id)) * 0.08
 	if _objective_beacon != null and _objective_beacon.visible:
 		_objective_beacon.rotation.y += delta * 2.0
 	if _briefcase_node != null and is_instance_valid(_briefcase_node):
@@ -1837,6 +2299,9 @@ func start_mission(mission_id: String) -> void:
 			_set_objective("死守维尔切蒂庄园大厅，彻底消灭叛徒兰斯与桑尼·弗雷利 (0/8)", estate_pos, col, false)
 			GameState.show_subtitle("桑尼：汤米，你欠我的钱该连本带利拿命来抵了！", 6.5)
 
+		_:
+			_start_extended_mission(active_id, chosen, spawner, col)
+
 	GameState.mission_state_changed.emit()
 
 
@@ -2157,6 +2622,8 @@ func _update_active_mission(delta: float) -> void:
 			GameState.active_mission_objective = "横扫北角购物中心顽固打手重树家族威信 (%d/5)" % (5 - alive_sh)
 			if alive_sh == 0:
 				_complete_mission(2000)
+				_refresh_property_marker_labels()
+				GameState.property_state_changed.emit()
 
 		"bar_brawl":
 			if stage == 1:
@@ -2289,6 +2756,9 @@ func _update_active_mission(delta: float) -> void:
 				_complete_mission(30000)
 				GameState.show_banner("MISSION PASSED · 罪恶都市之王", "桑尼·弗雷利已覆灭！汤米·维尔切蒂正式掌控整座罪恶都市！", Color(1.0, 0.42, 0.84))
 
+		_:
+			_update_extended_mission(delta, pl, spawner)
+
 
 func _count_alive_targets() -> int:
 	var alive: int = 0
@@ -2373,13 +2843,24 @@ func _enqueue_post_mission_unlocks(finished_id: String) -> void:
 				"马里布俱乐部紧急营救任务 [K] 已在雷达上解锁。"
 			)
 		"cop_land":
-			GameState.show_help_message("维尔切蒂家族威望大振！马里布银行劫案 [M] 与小海地印钞厂主线 [PR] 已解锁。", 7.5)
+			GameState.show_help_message("维尔切蒂家族威望大振！购置商业资产即可开启各产业专属主线并解锁每日现金分红。", 7.5)
+		"shakedown":
+			GameState.complete_property_asset("vercetti_estate")
+		"the_job":
+			GameState.complete_property_asset("malibu_club")
 		"hit_the_courier":
+			GameState.complete_property_asset("print_works")
 			_queue_story_phone_call(
 				"phone_print_1",
 				"欧内斯特：汤米！桑尼·弗雷利派来的黑手党收账人正在洗劫我们的产业！快回印钞厂！",
 				"小海地印钞厂反击任务 [PR] 已在雷达上解锁。"
 			)
+		"cabmaggedon":
+			GameState.complete_property_asset("kaufman_cabs")
+		"checkpoint_charlie":
+			GameState.complete_property_asset("boatyard")
+		"g_spotlight":
+			GameState.complete_property_asset("interglobal_films")
 		"cap_the_collector":
 			_queue_story_phone_call(
 				"phone_estate_finale",
@@ -2452,6 +2933,19 @@ func _cleanup_mission_entities() -> void:
 	_target_enemies.clear()
 	_target_vehicle = null
 	_briefcase_node = null
+	_mission_checkpoints.clear()
+	if GameState.active_interior_id == "int_stadint":
+		var pl_ex: PlayerController = GameState.player as PlayerController
+		if pl_ex != null and pl_ex.current_vehicle != null and is_instance_valid(pl_ex.current_vehicle):
+			var st_veh: VehicleActor = pl_ex.current_vehicle
+			if pl_ex.has_method("_exit_vehicle"):
+				pl_ex.call("_exit_vehicle")
+			st_veh.queue_free()
+		var vcw_ex: ViceCityWorld = _get_vc_world()
+		if vcw_ex != null and vcw_ex.has_method("set_active_interior"):
+			vcw_ex.call("set_active_interior", "")
+		if pl_ex != null:
+			pl_ex.teleport_to_world_pos(Vector3(-1102.5, 11.9, -1323.5), 0.0)
 
 
 const TAXI_DESTINATIONS: Array[Dictionary] = [
@@ -2520,6 +3014,17 @@ func try_toggle_vehicle_side_job(veh: VehicleActor) -> void:
 		AudioManager.play_sfx("phone", -4.0, 1.28)
 		GameState.show_banner("PIZZA BOY · 热披萨速递", "将热腾腾的披萨准时送达顾客手中！", Color(1.0, 0.74, 0.22))
 		_start_next_pizza_delivery()
+	elif veh.vehicle_type == "mr_whoopee":
+		_side_job_type = "icecream"
+		_side_job_level = 0
+		_icecream_deal_accum = 0.0
+		_side_job_vehicle = veh
+		_side_job_timer = 9999.0
+		GameState.active_mission_id = "side_icecream"
+		GameState.active_mission_title = "雪糕车街头配送 (Distribution)"
+		GameState.active_mission_objective = "在街区慢速停靠吸引路人交易 (0 / 50 单)"
+		AudioManager.play_sfx("phone", -4.0, 1.32)
+		GameState.show_banner("DISTRIBUTION · 雪糕车配送", "停稳吸引街边顾客交易 · 连续完成 50 单解锁雪糕厂每日 $3,000 分红！", Color(1.0, 0.62, 0.86))
 
 
 func stop_vehicle_side_job(notify: bool = true) -> void:
@@ -2743,6 +3248,26 @@ func _update_vehicle_side_job(delta: float) -> void:
 				GameState.side_jobs_completed.append("pizza")
 			_side_job_level += 1
 			_start_next_pizza_delivery()
+	elif _side_job_type == "icecream":
+		_side_job_timer = 9999.0
+		GameState.active_mission_timer = -1.0
+		if absf(_side_job_vehicle.current_speed) < 2.2:
+			_icecream_deal_accum += delta
+			if _icecream_deal_accum >= 2.2:
+				_icecream_deal_accum = 0.0
+				_side_job_level += 1
+				GameState.add_cash(20, "雪糕车配送第 %d 单" % _side_job_level)
+				AudioManager.play_sfx("cash", -5.0, 1.16)
+				GameState.active_mission_objective = "雪糕车街头交易进度：%d / 50 单" % _side_job_level
+				if (_side_job_level % 5) == 0:
+					GameState.ensure_min_wanted_stars(mini(3, 1 + _side_job_level / 18), 45.0, "可疑雪糕车街头交易", pl.global_position, false)
+				if _side_job_level == 50:
+					if not GameState.side_jobs_completed.has("icecream"):
+						GameState.side_jobs_completed.append("icecream")
+					if GameState.is_property_owned("cherry_popper"):
+						GameState.complete_property_asset("cherry_popper")
+		else:
+			_side_job_brake_hint = "在人行道旁慢速停稳即可吸引顾客上前购买。"
 
 
 func _start_next_paramedic_call() -> void:
@@ -2798,3 +3323,356 @@ func _start_next_pizza_delivery() -> void:
 	_side_job_timer = clampf(48.0 + pl_pos.distance_to(_side_job_target_pos) * 0.14, 55.0, 150.0)
 	GameState.active_mission_timer = _side_job_timer
 	_set_objective("披萨第 %d 单：将热披萨送往【%s】顾客手中！" % [_side_job_level, _side_job_target_name], _side_job_target_pos, Color(1.0, 0.74, 0.22), true)
+
+
+func _on_global_property_changed() -> void:
+	_refresh_property_marker_labels()
+	refresh_corona_visibility()
+
+
+const EXTENDED_MISSION_CONFIGS: Dictionary = {
+	"four_iron": {
+		"mode": "combat", "faction": "forelli", "hp": 150.0, "timer": 0.0, "weapon": "golf_club",
+		"pos": Vector3(95.0, 5.2, -262.0), "count": 4,
+		"line": "埃弗里：去绿叶乡村俱乐部换上球场行头，用高尔夫球杆教那个顽固的地产商做人！",
+		"obj": "前往绿叶高尔夫球场铲除地产商及其贴身保镖"
+	},
+	"demolition_man": {
+		"mode": "checkpoints", "veh": "top_fun", "timer": 240.0,
+		"veh_pos": Vector3(236.5, 4.8, -206.0),
+		"pts": [Vector3(176.0, 5.2, -218.0), Vector3(178.0, 11.4, -226.0), Vector3(172.0, 17.6, -214.0), Vector3(180.0, 23.8, -222.0)],
+		"line": "埃弗里：利用遥控爆破装置把隔壁工地那栋违建大楼给我逐层炸塌！",
+		"obj": "依次在对手在建高楼 4 处承重柱安放定时炸药"
+	},
+	"two_bit_hit": {
+		"mode": "combat", "faction": "haitian", "hp": 170.0, "timer": 0.0,
+		"pos": Vector3(-962.0, 5.2, -168.0), "count": 5,
+		"line": "埃弗里：混进小海地的帮派葬礼把海地帮老大干掉，让古巴帮和海地帮狗咬狗！",
+		"obj": "突袭小海地葬礼车队，击毙海地帮首领与护卫"
+	},
+	"stunt_boat_challenge": {
+		"mode": "checkpoints", "veh": "speeder", "timer": 180.0,
+		"veh_pos": Vector3(168.0, -0.22, -296.0),
+		"pts": [Vector3(65.0, 0.2, -420.0), Vector3(-110.0, 0.2, -520.0), Vector3(-245.0, 0.2, -210.0), Vector3(-165.0, 0.2, 185.0), Vector3(45.0, 0.2, 340.0)],
+		"line": "乌贝托：想替古巴人办事？先开快艇冲过内海湾全部浪头让我看看你的种！",
+		"obj": "驾驶古巴帮高速快艇限时冲过内海航道检查点"
+	},
+	"cannon_fodder": {
+		"mode": "combat_return", "faction": "haitian", "hp": 165.0, "timer": 0.0,
+		"pos": Vector3(-1118.0, 5.1, 72.0), "count": 6, "ret": Vector3(-1166.0, 4.9, 614.0),
+		"line": "乌贝托：跟古巴弟兄们杀进小海地大院，把海地帮那车白粉给我抢回来！",
+		"obj": "强攻小海地仓库肃清海地帮枪手"
+	},
+	"trojan_voodoo": {
+		"mode": "combat_return", "faction": "haitian", "hp": 185.0, "timer": 210.0,
+		"pos": Vector3(-1135.0, 5.2, 65.0), "count": 7, "ret": Vector3(-1065.0, 5.1, 145.0),
+		"line": "乌贝托：今天就是决战！杀进海地帮制毒总厂安放炸药，把整座厂房炸上天！",
+		"obj": "攻入海地帮制毒总厂肃清守卫并引爆炸药"
+	},
+	"juju_scramble": {
+		"mode": "checkpoints", "veh": "", "timer": 165.0, "wanted": 2,
+		"pts": [Vector3(-925.0, 5.2, -62.0), Vector3(-864.0, 5.2, -148.0), Vector3(-988.0, 5.2, -195.0), Vector3(-962.8, 5.1, -104.2)],
+		"line": "普莱特阿姨：条子收到风声来搜街了，快替老太太把三包草药粉收回来！",
+		"obj": "顶着警方搜捕依次取回小海地巫毒药粉箱并撤回木屋"
+	},
+	"dirty_lickin_s": {
+		"mode": "combat", "faction": "cuban", "hp": 145.0, "timer": 0.0, "weapon": "sniper",
+		"pos": Vector3(-932.0, 5.1, -48.0), "count": 6,
+		"line": "普莱特阿姨：拿好这把狙击步枪，别让街对面那群古巴小伙赢了这场架。",
+		"obj": "使用狙击步枪远程肃清巷战中的古巴帮援军"
+	},
+	"love_juice": {
+		"mode": "combat_return", "faction": "sharks", "hp": 150.0, "timer": 180.0,
+		"pos": Vector3(-745.0, 5.0, -1020.0), "count": 3, "ret": Vector3(-866.5, 5.0, -1161.2),
+		"line": "杰兹：汤米老兄！快帮乐队弄到今晚演出的特调原料，再顺路把梅赛德斯接过来！",
+		"obj": "追截黑吃黑的毒贩夺回原料箱并返回摇滚录音棚"
+	},
+	"alloy_wheels_of_steel": {
+		"mode": "checkpoints", "veh": "angel", "timer": 150.0,
+		"veh_pos": Vector3(-590.0, 5.0, -642.0),
+		"pts": [Vector3(-585.0, 5.0, -890.0), Vector3(-760.0, 5.0, -1140.0), Vector3(-895.0, 5.0, -910.0), Vector3(-740.0, 5.0, -650.0), Vector3(-595.0, 5.0, -645.0)],
+		"line": "米奇·贝克：想让飞车党替演唱会看场子？先跨上重机跑赢我们兄弟再说！",
+		"obj": "驾驶重型机车限时冲过市中心环线全部赛段检查点"
+	},
+	"hog_tied": {
+		"mode": "combat_return", "faction": "sharks", "hp": 175.0, "timer": 0.0,
+		"pos": Vector3(-518.0, 5.2, -812.0), "count": 6, "ret": Vector3(-597.2, 5.0, -646.5),
+		"line": "米奇·贝克：街头鲨鱼帮那帮杂碎偷走了我的爱车！帮我夺回来，演出安保包在我身上！",
+		"obj": "杀入鲨鱼帮据点夺回米奇的专属机车并送回酒吧"
+	},
+	"publicity_tour": {
+		"mode": "checkpoints", "veh": "love_fist", "timer": 170.0,
+		"veh_pos": Vector3(-860.0, 5.0, -1155.0),
+		"pts": [Vector3(-862.0, 5.2, -620.0), Vector3(-875.0, 5.2, 120.0), Vector3(-888.0, 5.2, 680.0), Vector3(-865.0, 5.0, -1120.0)],
+		"line": "杰兹：车上有炸弹！一减速就会爆炸！踩死油门往南大道狂飙直到我们剪断引线！",
+		"obj": "驾驶摇滚乐队豪华礼车高速狂飙完成拆弹并护送抵达会场"
+	},
+	"gun_runner": {
+		"mode": "combat", "faction": "sharks", "hp": 180.0, "timer": 0.0,
+		"pos": Vector3(-1035.0, 5.2, -52.0), "count": 6,
+		"line": "菲尔·卡西迪：墨西哥军火贩子的车队正经过西岛干道，把他们的货车和重火器全截下来！",
+		"obj": "拦截走私军火商车队并歼灭全部武装押运员"
+	},
+	"boomshine_saigon": {
+		"mode": "checkpoints", "veh": "patriot", "timer": 135.0,
+		"veh_pos": Vector3(-1096.0, 5.2, -328.0),
+		"pts": [Vector3(-871.0, 4.6, -1155.5), Vector3(-956.0, 5.1, -412.0)],
+		"line": "菲尔·卡西迪：呃啊……我的胳膊！别去大医院，送我去小海地老军医的私人诊所！",
+		"obj": "限时驾车将重伤失血的菲尔护送至医院与老军医诊所"
+	},
+	"road_kill": {
+		"mode": "combat", "faction": "forelli", "hp": 135.0, "timer": 150.0,
+		"pos": Vector3(112.0, 4.5, 985.0), "count": 1,
+		"line": "神秘雇主：目标是一名叫卡尔的披萨外送员，在他送完这一趟货前让他永远闭嘴。",
+		"obj": "在华盛顿街区截杀目标外卖员卡尔"
+	},
+	"autocide": {
+		"mode": "combat", "faction": "forelli", "hp": 175.0, "timer": 300.0, "weapon": "sniper",
+		"pos": Vector3(186.0, 4.6, 512.0), "count": 5,
+		"line": "神秘雇主：一支欧洲职业劫匪团伙刚潜入华盛顿海滩，限时五分钟把名单上的人逐一抹除。",
+		"obj": "限时 5 分钟猎杀潜伏在东岛的欧洲劫匪团伙全员"
+	},
+	"loose_ends": {
+		"mode": "combat_return", "faction": "forelli", "hp": 210.0, "timer": 0.0, "weapon": "carbine",
+		"pos": Vector3(-892.0, 5.2, 565.0), "count": 7, "ret": Vector3(-1412.0, 8.5, 835.0),
+		"line": "神秘雇主：雪糕厂天台正在进行一笔危险交易，杀进去夺走货箱并送往机场停机坪。",
+		"obj": "攻克雪糕厂重兵防线夺取手提箱并撤往机场停机坪"
+	},
+	"v_i_p": {
+		"mode": "combat_return", "faction": "sharks", "hp": 140.0, "timer": 180.0, "veh": "kaufman_cab",
+		"veh_pos": Vector3(-1002.0, 5.1, -192.0),
+		"pos": Vector3(-542.0, 8.5, 534.0), "count": 2, "ret": Vector3(-1512.0, 6.2, 782.0),
+		"line": "多丽丝：去海星岛接一位贵宾去机场！要是死对头公司的车敢抢客，直接撞烂它！",
+		"obj": "前往海星岛击败抢客对手并将贵宾安全送达国际机场"
+	},
+	"cabmaggedon": {
+		"mode": "combat", "faction": "sharks", "hp": 220.0, "timer": 0.0, "veh": "kaufman_cab",
+		"veh_pos": Vector3(-1002.0, 5.1, -192.0),
+		"pos": Vector3(-738.0, 5.2, 1285.0), "count": 6,
+		"line": "多丽丝：大单子在罪恶港仓库区……小心！那是对手出租车公司设下的鸿门宴！",
+		"obj": "在罪恶港迎战并全歼对手出租车公司的围攻车队"
+	},
+	"checkpoint_charlie": {
+		"mode": "checkpoints", "veh": "squalo", "timer": 165.0,
+		"veh_pos": Vector3(-632.0, -0.22, 1506.0),
+		"pts": [Vector3(-420.0, 0.2, 1420.0), Vector3(-215.0, 0.2, 1180.0), Vector3(-125.0, 0.2, 760.0), Vector3(-285.0, 0.2, 320.0), Vector3(-560.0, 0.2, 1120.0), Vector3(-632.0, 0.2, 1506.0)],
+		"line": "船工杰斯罗：想在这片码头立威，就开这艘双引擎走私艇限时捞完海湾里所有空投货包！",
+		"obj": "驾驶走私快艇限时冲过海湾全部水上货包检查点"
+	},
+	"recruitment_drive": {
+		"mode": "combat_return", "faction": "forelli", "hp": 160.0, "timer": 0.0,
+		"pos": Vector3(-695.0, 5.0, -965.0), "count": 4, "ret": Vector3(-8.4, 4.9, -958.5),
+		"line": "史蒂夫·斯科特：我的新大片急需女主角！去市中心帮坎蒂摆平那个凶神恶煞的经纪人！",
+		"obj": "前往市中心铲除恶霸经纪人护卫并接女主演返回电影厂"
+	},
+	"g_spotlight": {
+		"mode": "checkpoints", "veh": "pcj_600", "timer": 195.0,
+		"veh_pos": Vector3(-16.0, 4.9, -952.0),
+		"pts": [Vector3(-492.0, 5.2, -918.0), Vector3(-565.0, 5.2, -1085.0), Vector3(-685.0, 5.2, -1195.0), Vector3(-795.0, 5.2, -1245.0)],
+		"line": "史蒂夫·斯科特：骑上这辆高转速街车冲向市中心高楼区，把顶楼巨型探照灯打满整片夜空！",
+		"obj": "驾驶街车限时冲过市中心大楼街区点亮巨型电影探照灯"
+	},
+	"sunshine_street_race": {
+		"mode": "checkpoints", "veh": "cheetah", "timer": 210.0,
+		"veh_pos": Vector3(-996.0, 5.2, 832.0),
+		"pts": [Vector3(-885.0, 5.2, 220.0), Vector3(-865.0, 5.2, -620.0), Vector3(-310.0, 5.2, -960.0), Vector3(385.0, 5.2, -620.0), Vector3(245.0, 4.8, 720.0), Vector3(-385.0, 8.2, 545.0), Vector3(-996.0, 5.2, 832.0)],
+		"line": "地下赛事主办人：全城最疯的环岛街头耐力赛发车！冲过全部检查点拿走头名奖金！",
+		"obj": "驾驶超级跑车限时跑完双岛高速环线全部赛段检查点"
+	},
+	"chopper_checkpoint_ocean": {
+		"mode": "checkpoints", "veh": "sparrow", "timer": 195.0,
+		"veh_pos": Vector3(92.0, 15.2, 1112.0),
+		"pts": [Vector3(215.0, 34.0, 1280.0), Vector3(310.0, 38.0, 860.0), Vector3(380.0, 42.0, 320.0), Vector3(185.0, 36.0, 520.0), Vector3(92.0, 22.0, 1112.0)],
+		"line": "飞行教官：拉起总距杆！沿海洋海滩高空光环航线完成低空特技巡航！",
+		"obj": "驾驶麻雀直升机限时穿过海滨高空光环检查点"
+	},
+	"top_fun_rc_challenge": {
+		"mode": "checkpoints", "veh": "sandking", "timer": 150.0,
+		"veh_pos": Vector3(564.0, 4.2, -158.0),
+		"pts": [Vector3(585.0, 4.0, -320.0), Vector3(602.0, 4.0, -540.0), Vector3(545.0, 4.2, -460.0), Vector3(564.0, 4.2, -158.0)],
+		"line": "沙滩赛场广播：沙滩越野竞速挑战正式发车，全速冲过全部海岸沙丘检查点！",
+		"obj": "驾驶沙滩越野赛车限时冲过北角海滩赛道检查点"
+	},
+}
+
+
+func start_stadium_arena_event() -> void:
+	if active_id != "" or GameState.intro_stage < 4:
+		return
+	if _side_job_type != "":
+		stop_vehicle_side_job(false)
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	var pl: PlayerController = GameState.player as PlayerController
+	var vcw: ViceCityWorld = _get_vc_world()
+	if spawner == null or pl == null or vcw == null:
+		return
+	var event_idx: int = posmod(GameState.clock_days_passed, 3)
+	var titles: Array[String] = [
+		"热圈竞速赛 (Hotring)",
+		"血环破坏王 (Bloodring)",
+		"泥地越野赛 (Dirtring)",
+	]
+	var ids: Array[String] = ["stadium_hotring", "stadium_bloodring", "stadium_dirtring"]
+	var veh_types: Array[String] = ["hotring_racer", "sentinel", "sanchez"]
+	if not VehicleCatalog.VEHICLES.has(veh_types[event_idx]):
+		veh_types[event_idx] = "cheetah"
+
+	_cleanup_mission_entities()
+	active_id = ids[event_idx]
+	stage = 1
+	GameState.active_mission_id = active_id
+	GameState.active_mission_title = titles[event_idx]
+
+	if vcw.has_method("set_active_interior"):
+		vcw.call("set_active_interior", "int_stadint")
+
+	var spawn_p := Vector3(-1398.0, 256.4, -1312.0)
+	var pts: Array[Vector3] = []
+	if event_idx == 0:
+		spawn_p = Vector3(-1395.0, 256.4, -1314.0)
+		pts = [
+			Vector3(-1302.0, 256.2, -1250.0),
+			Vector3(-1398.0, 256.2, -1188.0),
+			Vector3(-1496.0, 256.2, -1250.0),
+			Vector3(-1395.0, 256.2, -1314.0),
+			Vector3(-1302.0, 256.2, -1250.0),
+			Vector3(-1398.0, 256.2, -1188.0),
+			Vector3(-1496.0, 256.2, -1250.0),
+			Vector3(-1395.0, 256.2, -1314.0),
+		]
+		mission_timer = 180.0
+	elif event_idx == 1:
+		spawn_p = Vector3(-1395.0, 256.4, -1062.0)
+		pts = [
+			Vector3(-1310.0, 256.2, -1000.0),
+			Vector3(-1400.0, 256.2, -942.0),
+			Vector3(-1492.0, 256.2, -1000.0),
+			Vector3(-1395.0, 256.2, -1062.0),
+			Vector3(-1355.0, 256.2, -975.0),
+			Vector3(-1445.0, 256.2, -1025.0),
+		]
+		mission_timer = 150.0
+	else:
+		spawn_p = Vector3(-1409.5, 294.8, -1489.4)
+		pts = [
+			Vector3(-1352.0, 293.8, -1476.0),
+			Vector3(-1312.0, 294.2, -1495.0),
+			Vector3(-1388.0, 294.5, -1463.0),
+			Vector3(-1456.0, 294.8, -1481.0),
+			Vector3(-1504.0, 293.8, -1502.0),
+			Vector3(-1409.5, 294.6, -1489.4),
+		]
+		mission_timer = 210.0
+
+	_mission_checkpoints = pts
+	pl.teleport_to_world_pos(spawn_p, 0.0)
+	var st_car: VehicleActor = spawner.spawn_vehicle(veh_types[event_idx], spawn_p, 0.0, "PARKED", Color(0.98, 0.26, 0.34), "stadium_racer")
+	if st_car != null:
+		_target_vehicle = st_car
+		_mission_entities.append(st_car)
+	GameState.active_mission_timer = mission_timer
+	GameState.push_mission_title(titles[event_idx])
+	_set_objective("%s：限时冲过竞技场检查点 (0/%d)" % [titles[event_idx].split(" (")[0], _mission_checkpoints.size()], _mission_checkpoints[0], Color(1.0, 0.42, 0.82), true)
+	refresh_corona_visibility()
+	GameState.mission_state_changed.emit()
+
+
+func _start_extended_mission(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: Color) -> void:
+	if not EXTENDED_MISSION_CONFIGS.has(mid):
+		_complete_mission(int(chosen.get("reward", 1000)))
+		return
+	var cfg: Dictionary = EXTENDED_MISSION_CONFIGS[mid] as Dictionary
+	var t_lim: float = float(cfg.get("timer", 0.0))
+	mission_timer = t_lim if t_lim > 0.0 else -1.0
+	var w_give: String = String(cfg.get("weapon", ""))
+	if w_give != "" and GameState.player != null and GameState.player.has_method("give_weapon"):
+		GameState.player.call("give_weapon", w_give, true)
+	var min_w: int = int(cfg.get("wanted", 0))
+	if min_w > 0 and GameState.player != null:
+		GameState.ensure_min_wanted_stars(min_w, 85.0, "警方布控拦截", GameState.player.global_position, true)
+	var veh_t: String = String(cfg.get("veh", ""))
+	if veh_t != "" and spawner != null:
+		if not VehicleCatalog.VEHICLES.has(veh_t):
+			veh_t = "sentinel"
+		var vp: Vector3 = cfg.get("veh_pos", chosen.get("start_pos", Vector3.ZERO)) as Vector3
+		var v_spawn_p: Vector3 = vp if vp.y < 0.2 or vp.y > 12.0 else _ground_pos(vp, 0.18)
+		_target_vehicle = spawner.spawn_vehicle(veh_t, v_spawn_p, 0.0, "PARKED", col, "ext_veh_" + mid)
+		if _target_vehicle != null:
+			_mission_entities.append(_target_vehicle)
+
+	var mode: String = String(cfg.get("mode", "combat"))
+	if mode == "checkpoints":
+		_mission_checkpoints.clear()
+		for raw_pt: Variant in (cfg.get("pts", []) as Array):
+			_mission_checkpoints.append(raw_pt as Vector3)
+		var first_pt: Vector3 = _mission_checkpoints[0] if not _mission_checkpoints.is_empty() else (chosen["start_pos"] as Vector3)
+		_set_objective("%s (0/%d)" % [String(cfg.get("obj", "")), _mission_checkpoints.size()], first_pt, col, true)
+	else:
+		var cpos: Vector3 = cfg.get("pos", Vector3.ZERO) as Vector3
+		var cnt: int = maxi(1, int(cfg.get("count", 4)))
+		var offs: Array[Vector3] = []
+		for i_e: int in range(cnt):
+			var ang: float = TAU * float(i_e) / float(cnt)
+			offs.append(Vector3(cos(ang) * 5.8, 0.0, sin(ang) * 5.8))
+		if spawner != null:
+			_spawn_enemies_ring(spawner, cpos, offs, String(cfg.get("faction", "forelli")), "ext_foe_" + mid, float(cfg.get("hp", 160.0)))
+		_set_objective("%s (0/%d)" % [String(cfg.get("obj", "")), cnt], cpos, col, false)
+	GameState.show_subtitle(String(cfg.get("line", "")), 6.0)
+
+
+func _update_extended_mission(_delta: float, pl: PlayerController, _spawner: WorldSpawner) -> void:
+	if active_id.begins_with("stadium_"):
+		if _mission_checkpoints.is_empty():
+			_complete_mission(5000)
+			return
+		var cur_st_pt: Vector3 = _mission_checkpoints[0]
+		if pl.global_position.distance_to(cur_st_pt) < 13.5:
+			AudioManager.play_sfx("pickup", -3.0, 1.18)
+			_mission_checkpoints.remove_at(0)
+			if _mission_checkpoints.is_empty():
+				_complete_mission(5000)
+			else:
+				_set_objective("竞技场挑战：冲向下个检查点（剩余 %d 处）" % _mission_checkpoints.size(), _mission_checkpoints[0], Color(1.0, 0.42, 0.82), true)
+		return
+
+	if not EXTENDED_MISSION_CONFIGS.has(active_id):
+		return
+	var cfg: Dictionary = EXTENDED_MISSION_CONFIGS[active_id] as Dictionary
+	var reward: int = 2000
+	for m_row: Dictionary in MISSION_CATALOG:
+		if String(m_row.get("id", "")) == active_id:
+			reward = int(m_row.get("reward", 2000))
+			break
+	var mode: String = String(cfg.get("mode", "combat"))
+	if mode == "checkpoints":
+		if _mission_checkpoints.is_empty():
+			_complete_mission(reward)
+			return
+		var nxt_p: Vector3 = _mission_checkpoints[0]
+		var rad_chk: float = 16.5 if nxt_p.y > 16.0 or nxt_p.y < 0.8 else 11.5
+		if pl.global_position.distance_to(nxt_p) < rad_chk:
+			AudioManager.play_sfx("pickup", -3.2, 1.15)
+			_mission_checkpoints.remove_at(0)
+			if _mission_checkpoints.is_empty():
+				_complete_mission(reward)
+			else:
+				_set_objective("%s（剩余 %d 处检查点）" % [String(cfg.get("obj", "")), _mission_checkpoints.size()], _mission_checkpoints[0], Color(0.98, 0.76, 0.24), true)
+	elif mode == "combat":
+		var total_c: int = maxi(1, int(cfg.get("count", 4)))
+		var alive_c: int = _count_alive_targets()
+		GameState.active_mission_objective = "%s (%d/%d)" % [String(cfg.get("obj", "")), total_c - alive_c, total_c]
+		if alive_c == 0:
+			_complete_mission(reward)
+	elif mode == "combat_return":
+		if stage == 1:
+			var total_cr: int = maxi(1, int(cfg.get("count", 4)))
+			var alive_cr: int = _count_alive_targets()
+			GameState.active_mission_objective = "%s (%d/%d)" % [String(cfg.get("obj", "")), total_cr - alive_cr, total_cr]
+			if alive_cr == 0:
+				stage = 2
+				var ret_p: Vector3 = cfg.get("ret", Vector3.ZERO) as Vector3
+				_set_objective("目标已肃清！立即撤往交付地点完成任务", ret_p, Color(0.38, 0.96, 0.56), true)
+		elif stage == 2:
+			var ret_p2: Vector3 = cfg.get("ret", Vector3.ZERO) as Vector3
+			if Vector2(pl.global_position.x - ret_p2.x, pl.global_position.z - ret_p2.z).length() < 11.0:
+				_complete_mission(reward)

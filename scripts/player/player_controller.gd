@@ -25,6 +25,8 @@ var nearest_shop: Dictionary = {}
 var nearest_interior_prompt: Dictionary = {}
 var pending_weapon_swap: Dictionary = {}
 var _last_weapon_swap_msec: int = -5000
+var _store_item_cursor: int = 0
+var _last_store_id: String = ""
 
 ## 主角控制器：10 槽位 33 款武器库、产业收购、步入式室内交互与全栖驾驶
 var weapon_index: int = 0
@@ -97,7 +99,7 @@ var night_fill_light: OmniLight3D = null
 
 var cam_yaw: float = 0.0
 var cam_pitch: float = -0.14
-var cam_mode: int = 0 # 0 = 标准追尾, 1 = 车内第一人称驾驶舱 (步行近景), 2 = 近景动作, 3 = 广角全景
+var cam_mode: int = 0 # 0 = 标准追尾, 1 = 近景追尾, 2 = 远景追尾, 3 = 高空俯视全景
 var _last_fp_vehicle: VehicleActor = null
 var _mouse_look_idle: float = 2.0
 var _shake_strength: float = 0.0
@@ -116,31 +118,12 @@ var _greet_cooldown: float = 0.0
 var _surrender_timer: float = 0.0
 var nearest_property: Dictionary = {}
 var is_swimming: bool = false
-var is_parachuting: bool = false
-var _parachute_rig: Node3D = null
+var is_drowning: bool = false
+var _drown_voice_cd: float = 0.0
 var _swim_splash_timer: float = 0.0
-
-## 车内第一人称单手探窗射击组件与状态
-var _fp_driveby_rig: Node3D = null
-var _fp_arm_holder: Node3D = null
-var _fp_pistol_node: Node3D = null
-var _fp_pistol_slide: Node3D = null
-var _fp_smg_node: Node3D = null
-var _fp_smg_bolt: Node3D = null
-var _fp_muzzle_marker: Marker3D = null
-var _fp_muzzle_flash: Node3D = null
-var _fp_muzzle_light: OmniLight3D = null
-var _fp_lean_blend: float = 0.0
-var _fp_lean_side: int = -1
-var _fp_eye_offset_cur: Vector3 = Vector3.ZERO
-var _fp_recoil: float = 0.0
-var _fp_slide_kick: float = 0.0
-var _fp_flash_timer: float = 0.0
-var _fp_sway_phase: float = 0.0
 
 ## 高架特技飞跃慢动作电影镜头状态
 var _stunt_cam_was_active: bool = false
-var _stunt_force_fp: bool = false
 var _stunt_orbit_prog: float = 0.0
 var _stunt_cam_pos_smooth: Vector3 = Vector3.ZERO
 var _prev_focus_pos: Vector3 = Vector3.ZERO
@@ -163,7 +146,7 @@ func _ready() -> void:
 	_equip_weapon(weapon_index)
 	GameState.apply_pending_save_if_any()
 
-	if DisplayServer.get_name() != "headless" and not (GameState.frontend_active or GameState.pause_menu_open or GameState.phone_open or GameState.world_map_open):
+	if DisplayServer.get_name() != "headless" and not (GameState.frontend_active or GameState.pause_menu_open or GameState.world_map_open):
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
 
 
@@ -460,7 +443,7 @@ func _equip_slot(slot_idx: int) -> void:
 		if idx < owned_weapons.size() and owned_weapons[idx]:
 			if current_vehicle != null and idx > 0 and not bool(WeaponSystem.WEAPONS[idx]["drive_by"]):
 				continue
-			if is_swimming and idx > 0 and not bool(WeaponSystem.WEAPONS[idx]["swim_fire"]):
+			if is_drowning and idx > 0:
 				continue
 			owned_in_slot.append(idx)
 	if owned_in_slot.is_empty():
@@ -491,10 +474,6 @@ func _build_player_nodes() -> void:
 	add_child(visuals)
 	refresh_protagonist_appearance()
 
-	_parachute_rig = _build_parachute_canopy()
-	_parachute_rig.visible = false
-	visuals.add_child(_parachute_rig)
-
 	# 独立顶层跟随的第三人称弹簧臂摄像机架，避免角色转身拉扯视角
 	cam_yaw_pivot = Node3D.new()
 	cam_yaw_pivot.name = "CamYawPivot"
@@ -521,10 +500,6 @@ func _build_player_nodes() -> void:
 	camera.far = 950.0
 	spring_arm.add_child(camera)
 
-	_fp_driveby_rig = _build_fp_driveby_rig()
-	_fp_driveby_rig.visible = false
-	camera.add_child(_fp_driveby_rig)
-
 	# 夜间主角与近景柔和轮廓补光（无阴影大范围月色漫补光，确保在任何背光小巷或沙滩都清晰看清主角与脚下路面）
 	night_fill_light = OmniLight3D.new()
 	night_fill_light.name = "PlayerNightFill"
@@ -544,8 +519,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if is_wasted:
 		return
 	if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
-		if GameState.weapon_wheel_open:
-			GameState.weapon_wheel_open = false
 		return
 
 	if GameState.is_ui_blocking_input():
@@ -743,107 +716,61 @@ func _physics_process(delta: float) -> void:
 
 
 func is_in_first_person_vehicle() -> bool:
-	return current_vehicle != null and is_instance_valid(current_vehicle) and cam_mode == 1
+	return false
 
 
 func _handle_hotkeys() -> void:
 	if Input.is_action_just_pressed("camera_toggle"):
-		if current_vehicle != null and is_instance_valid(current_vehicle) and current_vehicle.is_stunt_jumping:
-			_stunt_force_fp = not _stunt_force_fp
-			var s_label: String = "车内第一人称慢动作视角" if _stunt_force_fp else "高架特技飞跃电影慢动作镜头"
-			GameState.push_feed("特技摄像机", "已切换至：%s" % s_label, Color(0.18, 0.96, 0.90))
-			return
 		cam_mode = (cam_mode + 1) % 4
-		if current_vehicle != null and is_instance_valid(current_vehicle):
-			if cam_mode == 1:
-				cam_yaw = current_vehicle.rotation.y
-				cam_pitch = -0.055
-			var veh_names: Array[String] = ["标准追尾视角", "车内第一人称驾驶舱视角", "近景动作视角", "广角全景视角"]
-			GameState.push_feed("摄像机", "已切换至：%s" % veh_names[cam_mode], Color(0.55, 0.88, 1.0))
-		else:
-			var foot_names: Array[String] = ["标准追尾视角", "近景越肩视角", "紧凑动作视角", "广角全景视角"]
-			GameState.push_feed("摄像机", "已切换至：%s" % foot_names[cam_mode], Color(0.55, 0.88, 1.0))
-
-	if Input.is_action_just_pressed("wanted_boost") and not GameState.is_ui_blocking_input():
-		GameState.trigger_helicopter_wanted_pursuit()
-
-	if Input.is_action_just_pressed("roadblock_trigger") and not GameState.is_ui_blocking_input():
-		GameState.trigger_police_roadblock_pursuit()
-
-	if Input.is_action_just_pressed("stunt_lineup") and not GameState.is_ui_blocking_input():
-		teleport_to_next_stunt_runway()
-
-	if Input.is_action_just_pressed("drop_car") and not GameState.is_ui_blocking_input():
-		if GameState.spawner != null and GameState.spawner.has_method("spawn_player_supercar_drop"):
-			GameState.spawner.call("spawn_player_supercar_drop")
-	if Input.is_action_just_pressed("drop_heli") and not GameState.is_ui_blocking_input():
-		if GameState.spawner != null and GameState.spawner.has_method("spawn_player_heli_drop"):
-			GameState.spawner.call("spawn_player_heli_drop")
-	if Input.is_action_just_pressed("drop_boat") and not GameState.is_ui_blocking_input():
-		if GameState.spawner != null and GameState.spawner.has_method("spawn_player_boat_drop"):
-			GameState.spawner.call("spawn_player_boat_drop")
-
-	if Input.is_action_just_pressed("help_toggle"):
-		GameState.help_overlay_expanded = not GameState.help_overlay_expanded
-
-	if Input.is_action_just_pressed("char_switch") and not GameState.is_ui_blocking_input() and _boarding_vehicle == null:
-		GameState.switch_protagonist()
-		return
-
-	if Input.is_action_just_pressed("focus_toggle") and not GameState.is_ui_blocking_input():
-		GameState.set_focus_mode(not GameState.focus_active)
 
 	if GameState.is_ui_blocking_input():
 		return
 
 	if Input.is_action_just_pressed("weapon_1"):
 		_equip_slot(0)
-		GameState.weapon_wheel_open = false
 	elif Input.is_action_just_pressed("weapon_2"):
 		_equip_slot(1)
-		GameState.weapon_wheel_open = false
 	elif Input.is_action_just_pressed("weapon_3"):
 		_equip_slot(2)
-		GameState.weapon_wheel_open = false
 	elif Input.is_action_just_pressed("weapon_4"):
 		_equip_slot(3)
-		GameState.weapon_wheel_open = false
 	elif Input.is_action_just_pressed("weapon_5"):
-		if current_vehicle != null and current_vehicle.vehicle_type in ["buzzard_heli", "hunter"]:
-			weapon_index = 4 if weapon_index != 4 else 1
-		else:
-			_equip_slot(4)
-		GameState.weapon_wheel_open = false
+		_equip_slot(4)
 	elif Input.is_action_just_pressed("weapon_6"):
 		_equip_slot(5)
-		GameState.weapon_wheel_open = false
 	elif Input.is_action_just_pressed("weapon_7"):
 		_equip_slot(6)
-		GameState.weapon_wheel_open = false
 	elif Input.is_action_just_pressed("weapon_8"):
 		_equip_slot(7)
-		GameState.weapon_wheel_open = false
 	elif Input.is_key_pressed(KEY_9):
 		_equip_slot(8)
-		GameState.weapon_wheel_open = false
 	elif Input.is_key_pressed(KEY_0):
 		_equip_slot(9)
-		GameState.weapon_wheel_open = false
 
-	# C 键步行切换战术蹲伏潜行（缩小受弹与脚步动静）
-	if current_vehicle == null and not is_swimming and not is_parachuting and Input.is_action_just_pressed("crouch_toggle"):
-		is_crouching = not is_crouching
-		if not is_crouching:
+	# 步行 Q / E 在军火店与五金店内切换货架商品，店外快速切换随身武器；C 键切换蹲伏
+	if current_vehicle == null and not is_drowning and GameState.active_showcase_store_id == "":
+		var in_catalog_store: bool = (not nearest_shop.is_empty() and PickupCatalog.STORE_CATALOGS.has(String(nearest_shop.get("id", ""))))
+		if Input.is_action_just_pressed("vehicle_look_left"):
+			if in_catalog_store:
+				_cycle_store_item(-1)
+			else:
+				_cycle_carried_weapon(-1)
+		elif Input.is_action_just_pressed("vehicle_look_right"):
+			if in_catalog_store:
+				_cycle_store_item(1)
+			else:
+				_cycle_carried_weapon(1)
+		if Input.is_action_just_pressed("crouch_toggle"):
+			is_crouching = not is_crouching
 			in_cover = false
 
-	# Q 键：举枪瞄准时左右切肩视角；未瞄准时靠近掩体切换贴墙掩护
-	if current_vehicle == null and Input.is_action_just_pressed("cover_shoulder"):
-		if is_reticle_visible():
-			_shoulder_side = -_shoulder_side
-		else:
-			_toggle_cover_stance()
+	# 驾车时 CapsLock / 小键盘加号切换特种载具职责支线
+	if current_vehicle != null and Input.is_action_just_pressed("sub_mission"):
+		if GameState.mission_manager != null and GameState.mission_manager.has_method("try_toggle_vehicle_side_job"):
+			GameState.show_help_message("", 0.0)
+			GameState.mission_manager.call("try_toggle_vehicle_side_job", current_vehicle)
 
-	# X 键：驾车时切换下一电台
+	# 驾车时切换车载电台
 	if Input.is_action_just_pressed("radio_next"):
 		if current_vehicle != null:
 			GameState.cycle_radio_station(1, true)
@@ -921,7 +848,7 @@ func _process_on_foot_state(delta: float) -> void:
 	elif w_group == "heavy":
 		group_run_spd = 5.55
 
-	var gun_aiming: bool = is_reticle_visible() and not is_parachuting
+	var gun_aiming: bool = is_reticle_visible() and not is_drowning
 	var can_aim_move: bool = bool(wcfg_foot.get("aim_move", false))
 	var tap_sprint_cfg: bool = bool(GameState.user_settings.get("tap_to_sprint", false))
 	if tap_sprint_cfg and not GameState.is_ui_blocking_input() and Input.is_action_just_pressed("sprint"):
@@ -937,7 +864,7 @@ func _process_on_foot_state(delta: float) -> void:
 		in_cover = false
 
 	# 耐力消耗与透支喘息恢复
-	if sprinting and is_on_floor() and not is_swimming and not infinite_sprint:
+	if sprinting and is_on_floor() and not is_drowning and not infinite_sprint:
 		stamina = maxf(-30.0, stamina - 10.0 * delta)
 		if stamina <= -29.5:
 			_sprint_exhausted = true
@@ -951,7 +878,7 @@ func _process_on_foot_state(delta: float) -> void:
 
 	# 四档步态包络推进：静止 (0.0) -> 慢走 (0.85) -> 加速走过渡 (1.0..2.0) -> 常规跑 (2.0) + 冲刺混合 (0..1)
 	var prev_ratio: float = _loco_move_ratio
-	if is_swimming or is_parachuting or fp_aim_now:
+	if is_drowning or fp_aim_now:
 		_loco_move_ratio = 0.0
 		_loco_sprint_blend = 0.0
 	elif gun_aiming:
@@ -981,31 +908,31 @@ func _process_on_foot_state(delta: float) -> void:
 		if _loco_transient_timer <= 0.0:
 			_loco_transient_clip = ""
 
-	# 检测深水游泳状态：水深超过胸口 (y < -1.12) 进入水平蛙泳/踩水；游向浅滩 (水底 > -1.02) 自然站起涉水上岸
-	var was_swimming: bool = is_swimming
+	# 检测深水落水溺水状态：水深没过胸口 (y < -1.04) 进入水面挣扎扑腾并持续扣血直至溺亡
+	var was_drowning: bool = is_drowning
 	var space_w: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var w_floor_q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 1.4, 0.0), global_position + Vector3(0.0, -4.5, 0.0), 1)
 	var w_floor_hit: Dictionary = space_w.intersect_ray(w_floor_q)
 	var floor_y_below: float = float(w_floor_hit["position"].y) if not w_floor_hit.is_empty() else -8.5
 
 	var over_water_cell: bool = GameState.has_water_cell_xz(global_position.x, global_position.z)
-	if not is_parachuting:
-		if not over_water_cell:
-			is_swimming = false
-		elif not is_swimming and global_position.y < -1.10 and floor_y_below < -1.08:
-			is_swimming = true
-		elif is_swimming and floor_y_below > -1.00:
-			is_swimming = false
-			global_position.y = maxf(global_position.y, floor_y_below + 0.06)
-	else:
-		is_swimming = false
+	if not over_water_cell:
+		is_drowning = false
+	elif not is_drowning and global_position.y < -1.04 and floor_y_below < -1.06:
+		is_drowning = true
+	elif is_drowning and floor_y_below > -0.96:
+		is_drowning = false
+		global_position.y = maxf(global_position.y, floor_y_below + 0.06)
+	is_swimming = is_drowning
 
-	if was_swimming != is_swimming:
+	if was_drowning != is_drowning:
 		_reset_locomotion_state()
-		if is_swimming:
+		if is_drowning:
 			is_crouching = false
 			in_cover = false
-			if weapon_index > 0 and not bool(WeaponSystem.WEAPONS[weapon_index]["swim_fire"]):
+			_drown_voice_cd = 0.08
+			AudioManager.play_sfx_3d("water_splash", global_position, -2.5, randf_range(0.92, 1.06), 45.0)
+			if weapon_index > 0:
 				weapon_index = 0
 		_refresh_carried_visuals()
 
@@ -1013,7 +940,7 @@ func _process_on_foot_state(delta: float) -> void:
 	var cur_spd: float = cur_horiz.length()
 
 	# 起步迈步与快跑急停缓冲触发
-	if is_on_floor() and not is_swimming and _jump_stage == "":
+	if is_on_floor() and not is_drowning and _jump_stage == "":
 		if prev_ratio < 0.06 and has_move_input and not gun_aiming and not is_crouching:
 			_loco_transient_clip = "walk_start_armed" if w_group == "two_armed_gun" else ("walk_start_heavy" if w_group == "heavy" else ("walk_start_saw" if w_group == "chainsaw" else "walk_start"))
 			_loco_transient_dur = 0.27
@@ -1025,14 +952,12 @@ func _process_on_foot_state(delta: float) -> void:
 		elif (has_move_input or gun_aiming) and _loco_transient_clip.begins_with("run_stop"):
 			_loco_transient_clip = ""
 			_loco_transient_timer = 0.0
-	_loco_was_fast_ground = is_on_floor() and not is_swimming and _jump_stage == "" and (prev_ratio > 1.65 and cur_spd > 4.2)
+	_loco_was_fast_ground = is_on_floor() and not is_drowning and _jump_stage == "" and (prev_ratio > 1.65 and cur_spd > 4.2)
 
 	var tap_spd_mult: float = 1.0 + (_sprint_tap_boost * 0.10 if tap_sprint_cfg else 0.0)
 	var target_spd: float = 0.0
-	if is_swimming:
-		target_spd = (2.8 if gun_aiming else (5.8 if sprint_key_active else 4.0))
-	elif is_parachuting:
-		target_spd = 15.5
+	if is_drowning:
+		target_spd = 0.45
 	elif fp_aim_now:
 		target_spd = 0.0
 	elif gun_aiming:
@@ -1053,13 +978,13 @@ func _process_on_foot_state(delta: float) -> void:
 
 	if _pivot_brake_timer > 0.0:
 		_pivot_brake_timer = maxf(0.0, _pivot_brake_timer - delta)
-	elif is_on_floor() and not is_swimming and _jump_stage == "" and cur_spd > 3.6 and has_move_input and not gun_aiming:
+	elif is_on_floor() and not is_drowning and _jump_stage == "" and cur_spd > 3.6 and has_move_input and not gun_aiming:
 		if cur_horiz.normalized().dot(move_dir) < -0.48:
 			_pivot_brake_timer = 0.13
 
 	# 三段式跳跃起跳蓄力与地面着地计时推进
 	var launched_this_frame: bool = false
-	if is_on_floor() and not is_swimming and not is_parachuting:
+	if is_on_floor() and not is_drowning:
 		if not GameState.is_ui_blocking_input() and can_jump_group and _jump_stage != "launch" and _jump_stage != "fall_collapse" and Input.is_action_just_pressed("jump_handbrake"):
 			is_crouching = false
 			in_cover = false
@@ -1102,14 +1027,9 @@ func _process_on_foot_state(delta: float) -> void:
 				_jump_stage = ""
 				_jump_timer = 0.0
 
-	if is_parachuting:
-		var glide_fwd: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
-		var desired_glide: Vector3 = (move_dir if has_move_input else glide_fwd * 0.55) * target_spd
-		velocity.x = move_toward(velocity.x, desired_glide.x, 11.0 * delta)
-		velocity.z = move_toward(velocity.z, desired_glide.z, 11.0 * delta)
-	elif is_swimming:
-		velocity.x = move_toward(velocity.x, move_dir.x * target_spd, 10.5 * delta)
-		velocity.z = move_toward(velocity.z, move_dir.z * target_spd, 10.5 * delta)
+	if is_drowning:
+		velocity.x = move_toward(velocity.x, move_dir.x * target_spd, 8.5 * delta)
+		velocity.z = move_toward(velocity.z, move_dir.z * target_spd, 8.5 * delta)
 	elif launched_this_frame:
 		pass
 	elif not is_on_floor():
@@ -1153,64 +1073,42 @@ func _process_on_foot_state(delta: float) -> void:
 		velocity.x = move_toward(velocity.x, 0.0, 18.5 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 18.5 * delta)
 
-	if is_swimming:
-		is_parachuting = false
-		var target_swim_y: float = -1.10 + sin(Time.get_ticks_msec() * 0.0036) * 0.03
-		velocity.y = (target_swim_y - global_position.y) * 9.5
-		if not GameState.is_ui_blocking_input() and Input.is_action_just_pressed("jump_handbrake"):
-			# 检测面前或身旁 2.5m 是否有码头或堤岸可供攀爬上岸
-			var fwd_chk: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
-			for chk_dir: Vector3 in [fwd_chk, move_dir, Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
-				if chk_dir.length() < 0.1:
-					continue
-				var ledge_p: Vector3 = global_position + chk_dir.normalized() * 2.1 + Vector3(0.0, 2.2, 0.0)
-				var lq := PhysicsRayQueryParameters3D.create(ledge_p, ledge_p + Vector3(0.0, -2.5, 0.0), 1)
-				var lhit: Dictionary = space_w.intersect_ray(lq)
-				if not lhit.is_empty() and float(lhit["position"].y) >= -0.22 and float(lhit["position"].y) <= 0.65:
-					global_position = Vector3(ledge_p.x, float(lhit["position"].y) + 0.25, ledge_p.z)
-					velocity.y = 2.0
-					is_swimming = false
-					break
+	if is_drowning:
+		var target_drown_y: float = -1.16 + sin(Time.get_ticks_msec() * 0.0085) * 0.075
+		velocity.y = (target_drown_y - global_position.y) * 9.0
+		_swim_splash_timer -= delta
+		if _swim_splash_timer <= 0.0:
+			_swim_splash_timer = 0.16
+			_spawn_swim_foam_drop()
+		_drown_voice_cd -= delta
+		if _drown_voice_cd <= 0.0:
+			_drown_voice_cd = 0.72
+			AudioManager.play_sfx_3d("water_splash", global_position, -6.5, randf_range(0.95, 1.12), 36.0)
+			AudioManager.play_tommy_voice("pain", false, 0.88)
+		if not is_wasted:
+			hp = maxf(0.0, hp - 38.0 * delta)
+			GameState.protagonist_profiles["tommy"]["hp"] = hp
+			if hp <= 0.0:
+				_trigger_wasted()
+				return
 	elif is_on_floor():
-		if is_parachuting:
-			is_parachuting = false
-			_reset_locomotion_state()
-			GameState.push_feed("高空跳伞", "滑翔翼伞已安全收拢着陆！", Color(0.14, 0.96, 0.88))
 		if not launched_this_frame:
 			velocity.y = -0.5
 	else:
 		_jump_air_elapsed += delta
-		# 摩天大楼纵身跃下或高空跳机时，按空格展开霓虹翼伞！
-		if not is_parachuting and global_position.y > 11.0 and velocity.y < -2.5 and not GameState.is_ui_blocking_input() and Input.is_action_just_pressed("jump_handbrake"):
-			is_parachuting = true
-			_jump_stage = ""
-			AudioManager.play_sfx("car_door", -4.0, 1.35)
-			GameState.push_feed("高空跳伞", "已展开罪恶霓虹滑翔翼伞！WASD 操控滑翔方向", Color(1.0, 0.34, 0.78))
-		if is_parachuting:
-			var sink_rate: float = -3.4 if Input.is_action_pressed("move_back") else (-7.2 if Input.is_action_pressed("sprint") else -4.8)
-			velocity.y = move_toward(velocity.y, sink_rate, 26.0 * delta)
-		else:
-			velocity.y -= GRAVITY * delta
-			var drop_clearance: float = global_position.y - floor_y_below
-			if _jump_stage == "" and (_jump_air_elapsed > 0.14 or velocity.y < -3.6):
-				_jump_stage = "fall" if (velocity.y < -5.2 and drop_clearance > 2.4) else "glide"
-			elif _jump_stage == "glide" and _jump_air_elapsed > 0.60 and velocity.y < -5.2 and drop_clearance > 2.4:
-				_jump_stage = "fall"
-
-	if _parachute_rig != null:
-		_parachute_rig.visible = is_parachuting
-	if is_swimming and cur_spd > 0.4:
-		_swim_splash_timer -= delta
-		if _swim_splash_timer <= 0.0:
-			_swim_splash_timer = 0.14
-			_spawn_swim_foam_drop()
+		velocity.y -= GRAVITY * delta
+		var drop_clearance: float = global_position.y - floor_y_below
+		if _jump_stage == "" and (_jump_air_elapsed > 0.14 or velocity.y < -3.6):
+			_jump_stage = "fall" if (velocity.y < -5.2 and drop_clearance > 2.4) else "glide"
+		elif _jump_stage == "glide" and _jump_air_elapsed > 0.60 and velocity.y < -5.2 and drop_clearance > 2.4:
+			_jump_stage = "fall"
 
 	var pre_slide_vy: float = velocity.y
 	move_and_slide()
-	if not is_swimming and not is_parachuting and not over_water_cell and global_position.y < -2.2:
+	if not is_drowning and not over_water_cell and global_position.y < -2.2:
 		_recover_from_under_map()
 	var on_floor_now: bool = is_on_floor()
-	if not _was_on_floor and on_floor_now and not is_swimming:
+	if not _was_on_floor and on_floor_now and not is_drowning:
 		var impact_v: float = maxf(absf(pre_slide_vy), absf(_prev_vert_vel))
 		_jump_air_elapsed = 0.0
 		if impact_v >= 15.2:
@@ -1236,14 +1134,14 @@ func _process_on_foot_state(delta: float) -> void:
 			if impact_v > 7.5:
 				add_camera_shake(clampf((impact_v - 7.0) * 0.025, 0.04, 0.22))
 				AudioManager.play_tommy_voice("hit_ground", false, 0.75)
-	elif on_floor_now and not is_swimming:
+	elif on_floor_now and not is_drowning:
 		var step_h_spd: float = Vector2(velocity.x, velocity.z).length()
 		if step_h_spd > 1.25:
 			var surf_kind: String = "sand" if (GameState.use_real_vc_world and global_position.x > 292.0 and global_position.z > 850.0) else "concrete"
 			AudioManager.play_footstep(surf_kind, _loco_sprint_blend > 0.35 and step_h_spd > 6.5)
 	_was_on_floor = on_floor_now
 	_prev_vert_vel = velocity.y
-	visuals.set_airborne_state(not on_floor_now and not is_swimming, velocity.y, is_parachuting)
+	visuals.set_airborne_state(not on_floor_now and not is_drowning, velocity.y)
 
 	# 角色朝向与身体跑动倾侧 (Banking)
 	var prev_vis_yaw: float = visuals.rotation.y
@@ -1256,18 +1154,8 @@ func _process_on_foot_state(delta: float) -> void:
 		var turn_spd: float = 11.5 if _loco_sprint_blend > 0.4 else 15.2
 		visuals.rotation.y = lerp_angle(visuals.rotation.y, move_yaw, clampf(delta * turn_spd, 0.0, 1.0))
 
-	if in_cover and (move_dir.length() > 0.78 or sprinting or is_swimming):
-		in_cover = false
-
-	if in_cover:
-		if gun_aiming:
-			visuals.set_cover_state("peek_side" if _cover_is_high else "peek_over", _shoulder_side)
-		else:
-			if _cover_normal.length() > 0.1:
-				visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-_cover_normal.x, -_cover_normal.z), clampf(delta * 14.0, 0.0, 1.0))
-			visuals.set_cover_state("hug_high" if _cover_is_high else "hug_low", _shoulder_side)
-	else:
-		visuals.set_cover_state("", _shoulder_side)
+	in_cover = false
+	visuals.set_cover_state("", 1.0)
 
 	var yaw_delta: float = wrapf(visuals.rotation.y - prev_vis_yaw, -PI, PI) / maxf(delta, 0.001)
 	var horiz_spd: float = Vector2(velocity.x, velocity.z).length()
@@ -1316,7 +1204,7 @@ func _process_on_foot_state(delta: float) -> void:
 	# 近墙武器防穿墙检测：朝人物正前与持握侧做近距射线，贴近墙面或立柱时平滑触发贴身收拢
 	var wall_obs: float = 0.0
 	var active_wid_w: String = String(WeaponSystem.WEAPONS[weapon_index]["id"])
-	if not is_swimming and not is_parachuting and not in_cover and active_wid_w not in ["fists", "brass_knuckle", ""]:
+	if not is_drowning and active_wid_w not in ["fists", "brass_knuckle", ""]:
 		var barrel_reach: float = 1.08
 		if active_wid_w in ["pistol", "python", "smg", "tec9", "uzi", "ingram", "knife", "screwdriver", "hammer", "cleaver", "grenade", "molotov", "teargas"]:
 			barrel_reach = 0.74
@@ -1337,35 +1225,34 @@ func _process_on_foot_state(delta: float) -> void:
 				if obs_i > wall_obs:
 					wall_obs = obs_i
 	visuals.set_wall_obstruct(wall_obs)
-	visuals.animate(delta, horiz_spd, gun_aiming, cam_pitch, _turn_bank, fwd_lean, is_swimming, "", is_crouching, in_cover, is_reloading, r_prog)
+	visuals.animate(delta, horiz_spd, gun_aiming, cam_pitch, _turn_bank, fwd_lean, is_drowning, "", is_crouching, false, is_reloading, r_prog)
 
 	# 步行武器开火输入：
 	# - 狙击镜、火箭筒、照相机必须先按住右键进入第一人称瞄具后才允许左键开火/快门
 	# - 投掷武器支持按住左键蓄力、松开投出，无屏幕准星
-	if not GameState.is_ui_blocking_input() and not is_parachuting:
+	if not GameState.is_ui_blocking_input() and not is_drowning:
 		var wcfg: Dictionary = WeaponSystem.WEAPONS[weapon_index]
 		var wid_f: String = String(wcfg["id"])
 		var aim_mode_f: String = String(wcfg.get("aim_mode", "none"))
-		if not is_swimming or bool(wcfg["swim_fire"]):
-			if wid_f in ["grenade", "molotov", "teargas"]:
-				if Input.is_action_pressed("fire") and fire_cooldown <= 0.0 and not is_reloading and _weapon_index_has_usable_ammo(weapon_index):
-					_throw_charging = true
-					_throw_charge_time = minf(_throw_charge_time + delta, 0.70)
-					visuals.rotation.y = lerp_angle(visuals.rotation.y, cam_yaw, clampf(delta * 18.0, 0.0, 1.0))
-				elif _throw_charging and not Input.is_action_pressed("fire"):
-					var pwr_t: float = lerpf(0.55, 1.30, clampf(_throw_charge_time / 0.62, 0.0, 1.0))
-					_throw_charging = false
-					_throw_charge_time = 0.0
-					fire_active_weapon(false, pwr_t)
-			elif aim_mode_f in ["first_person_sniper", "first_person_rocket", "first_person_camera"]:
-				if _is_aim_held() and not is_swimming:
-					var want_scoped_fire: bool = Input.is_action_pressed("fire") if bool(wcfg["auto"]) else Input.is_action_just_pressed("fire")
-					if want_scoped_fire:
-						fire_active_weapon(false)
-			else:
-				var want_fire: bool = Input.is_action_pressed("fire") if bool(wcfg["auto"]) else Input.is_action_just_pressed("fire")
-				if want_fire:
+		if wid_f in ["grenade", "molotov", "teargas"]:
+			if Input.is_action_pressed("fire") and fire_cooldown <= 0.0 and not is_reloading and _weapon_index_has_usable_ammo(weapon_index):
+				_throw_charging = true
+				_throw_charge_time = minf(_throw_charge_time + delta, 0.70)
+				visuals.rotation.y = lerp_angle(visuals.rotation.y, cam_yaw, clampf(delta * 18.0, 0.0, 1.0))
+			elif _throw_charging and not Input.is_action_pressed("fire"):
+				var pwr_t: float = lerpf(0.55, 1.30, clampf(_throw_charge_time / 0.62, 0.0, 1.0))
+				_throw_charging = false
+				_throw_charge_time = 0.0
+				fire_active_weapon(false, pwr_t)
+		elif aim_mode_f in ["first_person_sniper", "first_person_rocket", "first_person_camera"]:
+			if _is_aim_held():
+				var want_scoped_fire: bool = Input.is_action_pressed("fire") if bool(wcfg["auto"]) else Input.is_action_just_pressed("fire")
+				if want_scoped_fire:
 					fire_active_weapon(false)
+		else:
+			var want_fire: bool = Input.is_action_pressed("fire") if bool(wcfg["auto"]) else Input.is_action_just_pressed("fire")
+			if want_fire:
+				fire_active_weapon(false)
 	else:
 		_throw_charging = false
 		_throw_charge_time = 0.0
@@ -1373,12 +1260,10 @@ func _process_on_foot_state(delta: float) -> void:
 
 
 func _process_driving_state(delta: float) -> void:
-	is_parachuting = false
+	is_drowning = false
 	is_swimming = false
 	_throw_charging = false
 	_throw_charge_time = 0.0
-	if _parachute_rig != null:
-		_parachute_rig.visible = false
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	global_position = current_vehicle.global_position + Vector3(0.0, 0.5, 0.0)
@@ -1435,7 +1320,7 @@ func _process_driving_state(delta: float) -> void:
 	var spd_ratio: float = absf(current_vehicle.current_speed) / maxf(1.0, current_vehicle.max_speed)
 	var throttle_load: float = Input.get_action_strength("move_forward") if (not GameState.is_ui_blocking_input() and not GameState.pay_n_spray_busy) else 0.0
 	AudioManager.update_vehicle_engine(true, current_vehicle.engine_rpm, throttle_load, spd_ratio, current_vehicle.domain, current_vehicle.vehicle_type)
-	AudioManager.update_radio_playback(true, String(GameState.get_current_radio()["id"]))
+	AudioManager.update_radio_playback(true, String(GameState.get_current_radio()["id"]), current_vehicle.vehicle_type)
 
 	if not GameState.is_ui_blocking_input() and not GameState.pay_n_spray_busy:
 		if current_vehicle.vehicle_type == "rhino_tank":
@@ -1452,7 +1337,7 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 	in_cover = false
 	_reset_locomotion_state()
 	# Boats and helicopters board immediately; land vehicles play the door/mount transition.
-	if veh.domain != "land" or is_swimming:
+	if veh.domain != "land" or is_drowning:
 		enter_vehicle(veh)
 		return
 	_boarding_vehicle = veh
@@ -1556,7 +1441,7 @@ func enter_vehicle(veh: VehicleActor) -> void:
 	collision_layer = 0
 	velocity = Vector3.ZERO
 	current_vehicle = veh
-	is_parachuting = false
+	is_drowning = false
 	is_swimming = false
 	if not bool(WeaponSystem.WEAPONS[weapon_index].get("drive_by", false)) or not _weapon_index_has_usable_ammo(weapon_index):
 		_equip_weapon(_find_first_owned_driveby_weapon())
@@ -1587,8 +1472,6 @@ func enter_vehicle(veh: VehicleActor) -> void:
 
 func exit_current_vehicle() -> void:
 	GameState.set_stunt_slowmo(false)
-	if _fp_driveby_rig != null:
-		_fp_driveby_rig.visible = false
 	if current_vehicle == null or not is_instance_valid(current_vehicle):
 		current_vehicle = null
 		return
@@ -1681,18 +1564,21 @@ func force_eject_from_explosion() -> void:
 func force_eject_into_water(surface_pos: Vector3) -> void:
 	current_vehicle = null
 	_exit_vehicle_grace = 1.0
-	global_position = Vector3(surface_pos.x, -1.10, surface_pos.z)
-	velocity = Vector3(0.0, 0.2, 0.0)
+	global_position = Vector3(surface_pos.x, -1.12, surface_pos.z)
+	velocity = Vector3(0.0, 0.1, 0.0)
 	collision_layer = 2
 	visuals.visible = true
 	visuals.position = Vector3.ZERO
 	visuals.rotation = Vector3(0.0, cam_yaw, 0.0)
 	visuals.set_seated_scale(1.0)
+	is_drowning = true
 	is_swimming = true
+	_drown_voice_cd = 0.08
+	weapon_index = 0
 	visuals.set_visible_weapon("fists")
+	AudioManager.play_sfx_3d("water_splash", global_position, -2.0, 0.96, 45.0)
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0, 0.0)
 	AudioManager.update_radio_playback(false, "")
-	GameState.push_feed("载具进水熄火", "车辆落海沉没！已自动弃车浮出水面（WASD 游向沙滩或码头，或按 K 呼叫快艇）", Color(0.22, 0.88, 1.0))
 
 
 func _get_carried_sidearm_index() -> int:
@@ -1716,7 +1602,7 @@ func _cycle_carried_weapon(step: int) -> void:
 		if i < owned_weapons.size() and owned_weapons[i]:
 			if current_vehicle != null and i > 0 and (not bool(WeaponSystem.WEAPONS[i]["drive_by"]) or not _weapon_index_has_usable_ammo(i)):
 				continue
-			if is_swimming and i > 0 and not bool(WeaponSystem.WEAPONS[i]["swim_fire"]):
+			if is_drowning and i > 0:
 				continue
 			slots.append(i)
 	if slots.is_empty():
@@ -1742,7 +1628,7 @@ func _refresh_carried_visuals() -> void:
 		return
 	var prof: Dictionary = GameState.get_active_profile()
 	var active_wid: String = String(WeaponSystem.WEAPONS[weapon_index]["id"])
-	if is_swimming and not bool(WeaponSystem.WEAPONS[weapon_index]["swim_fire"]):
+	if is_drowning:
 		active_wid = "fists"
 	visuals.set_loadout_visuals(active_wid, String(prof["long_gun_id"]), String(prof["sidearm_id"]))
 
@@ -1785,21 +1671,6 @@ func apply_protagonist_switch(swapped_on_foot: bool) -> void:
 
 func sync_loadout_from_profile(equip_long_gun: bool) -> void:
 	_equip_weapon(_get_carried_long_gun_index() if equip_long_gun else _get_carried_sidearm_index())
-
-
-func use_trauma_kit() -> void:
-	var prof: Dictionary = GameState.get_active_profile()
-	var kits: int = int(prof["trauma_kits"])
-	if kits <= 0:
-		GameState.push_feed("随身急救包耗尽", "可在 Well Stacked 披萨店或军火店补充状态", Color(1.0, 0.45, 0.36))
-		return
-	if hp >= max_hp - 1.0:
-		GameState.push_feed("生命值已满", "当前无需使用急救包（剩余 %d 个）" % kits, Color(0.45, 0.94, 1.0))
-		return
-	prof["trauma_kits"] = kits - 1
-	hp = minf(max_hp, hp + 65.0)
-	AudioManager.play_sfx("cash", -4.5, 1.25)
-	GameState.push_feed("注射战术急救针", "恢复 +65 生命值（剩余急救包 %d 个）" % int(prof["trauma_kits"]), Color(0.32, 1.0, 0.68))
 
 
 func _equip_weapon(idx: int) -> void:
@@ -1880,6 +1751,20 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 		AudioManager.play_sfx("ui_click", -3.0, 1.35)
 		GameState.push_feed("胶片照相机", "咔嚓！已定格街头瞬间（胶片剩余 %d 张）" % maxi(0, clip_ammo[weapon_index] - 1), Color(0.95, 0.92, 0.72))
 		clip_ammo[weapon_index] = maxi(0, clip_ammo[weapon_index] - 1)
+		return true
+	if fire_type == "DETONATOR":
+		fire_cooldown = float(wcfg["fire_rate"])
+		AudioManager.play_sfx("ui_click", -2.5, 1.18)
+		var wr_det: Node3D = get_parent() as Node3D
+		var det_count: int = WeaponSystem.detonate_all_remote_charges(wr_det, self)
+		if det_count > 0:
+			add_camera_shake(0.32)
+		var rem_idx: int = WeaponCatalog.find_index("remote_grenade")
+		var has_more_rem: bool = (rem_idx >= 0 and owned_weapons[rem_idx] and (clip_ammo[rem_idx] + reserve_ammo[rem_idx]) > 0)
+		if not has_more_rem:
+			owned_weapons[weapon_index] = false
+			weapon_index = rem_idx if (rem_idx >= 0 and owned_weapons[rem_idx]) else 0
+			visuals.set_active_weapon(String(WeaponSystem.WEAPONS[weapon_index]["id"]))
 		return true
 	if not is_melee_w:
 		if clip_ammo[weapon_index] <= 0:
@@ -1974,18 +1859,22 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 		_melee_hit_scan(punch_origin, punch_fwd, reach_m, combo_dmg, combo_knockdown, use_ground_move)
 		return true
 
-	if fire_type == "PROJECTILE" and wid in ["grenade", "molotov", "teargas"]:
+	if fire_type == "PROJECTILE" and wid in ["grenade", "molotov", "teargas", "remote_grenade"]:
 		visuals.rotation.y = cam_yaw
 		visuals.trigger_melee_swing(1, "throw")
 		var flat_throw := Vector3(-sin(cam_yaw), 0.14, -cos(cam_yaw)).normalized()
 		var throw_origin: Vector3 = global_position + Vector3(0.0, 1.48, 0.0) + flat_throw * 0.65
 		WeaponSystem.spawn_thrown_projectile(world_root, throw_origin, flat_throw, wid, self, throw_power_scale)
-		GameState.evaluate_crime("explosion", global_position)
+		if wid == "remote_grenade":
+			var out_of_rem: bool = (clip_ammo[weapon_index] <= 0 and reserve_ammo[weapon_index] <= 0)
+			give_weapon("detonator", out_of_rem)
+		else:
+			GameState.evaluate_crime("explosion", global_position)
 		return true
 
 	if fire_type == "AREA_EFFECT" and wid == "flamethrower":
 		visuals.rotation.y = cam_yaw
-		visuals.snap_combat_aim(cam_pitch, is_crouching, is_swimming)
+		visuals.snap_combat_aim(cam_pitch, is_crouching, is_drowning)
 		var flame_origin: Vector3 = visuals.get_muzzle_global_pos()
 		WeaponSystem.spawn_flame_stream(world_root, flame_origin, cam_fwd, self)
 		GameState.evaluate_crime("gunshot_public", global_position, {"is_loud": true})
@@ -2005,23 +1894,13 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 	if not from_vehicle:
 		visuals.rotation.y = cam_yaw
 		visuals.trigger_fire_recoil(wid)
-		visuals.snap_combat_aim(cam_pitch, is_crouching, is_swimming)
+		visuals.snap_combat_aim(cam_pitch, is_crouching, is_drowning)
 
 	var muzzle_pos: Vector3 = visuals.get_muzzle_global_pos()
-	var used_fp_muzzle: bool = false
 	if from_vehicle and current_vehicle != null:
-		if is_in_first_person_vehicle() and _fp_driveby_rig != null and _fp_muzzle_marker != null and not (current_vehicle.is_stunt_jumping and not _stunt_force_fp):
-			_update_camera(0.0)
-			_update_fp_driveby_viewmodel(0.0, true)
-			muzzle_pos = _fp_muzzle_marker.global_position
-			used_fp_muzzle = true
-		else:
-			var car_right_m := Vector3(cos(current_vehicle.rotation.y), 0.0, -sin(current_vehicle.rotation.y))
-			var side_m: float = -0.92 if wrapf(cam_yaw - current_vehicle.rotation.y, -PI, PI) >= -0.18 else 0.92
-			muzzle_pos = current_vehicle.global_position + car_right_m * side_m + Vector3(0.0, 1.18, 0.0)
-
-	if used_fp_muzzle:
-		_trigger_fp_gun_shot_fx()
+		var car_right_m := Vector3(cos(current_vehicle.rotation.y), 0.0, -sin(current_vehicle.rotation.y))
+		var side_m: float = -0.92 if wrapf(cam_yaw - current_vehicle.rotation.y, -PI, PI) >= -0.18 else 0.92
+		muzzle_pos = current_vehicle.global_position + car_right_m * side_m + Vector3(0.0, 1.18, 0.0)
 
 	# 先沿屏幕中心准星求瞄准落点（开启 hit_from_inside / hit_back_faces 彻底防穿薄墙）
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
@@ -2054,9 +1933,8 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 	var aim_dir_m: Vector3 = (target_point - muzzle_pos).normalized() if target_point.distance_to(muzzle_pos) > 0.35 else cam_fwd
 
 	# 3D 枪口星芒火焰 + 瞬间照亮周围的火光 + 枪口硝烟 + 右侧旋转抛壳
-	if not used_fp_muzzle:
-		WeaponSystem.spawn_muzzle_flash(world_root, muzzle_pos, aim_dir_m, wid)
-		WeaponSystem.spawn_shell_casing(world_root, visuals.get_breech_global_pos(), visuals.get_weapon_right_dir(), wid)
+	WeaponSystem.spawn_muzzle_flash(world_root, muzzle_pos, aim_dir_m, wid)
+	WeaponSystem.spawn_shell_casing(world_root, visuals.get_breech_global_pos(), visuals.get_weapon_right_dir(), wid)
 
 	if wid == "rpg":
 		if muzzle_blocked:
@@ -2085,7 +1963,7 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 		sq.hit_from_inside = true
 		sq.hit_back_faces = true
 		var hit: Dictionary = space.intersect_ray(sq)
-		var tracer_start: Vector3 = muzzle_pos + shot_dir * (0.28 if used_fp_muzzle else 0.04)
+		var tracer_start: Vector3 = muzzle_pos + shot_dir * 0.04
 		if not hit.is_empty():
 			var hit_p: Vector3 = hit["position"]
 			var hit_n: Vector3 = hit.get("normal", -shot_dir)
@@ -2313,44 +2191,65 @@ func _scan_nearby_interactables() -> void:
 		if String(s["id"]) == "sky_elevator" and current_vehicle != null:
 			continue
 		var spos: Vector3 = s["pos"]
-		if absf(check_pos.y - spos.y) <= 4.5 and Vector2(check_pos.x - spos.x, check_pos.z - spos.z).length() <= float(s["radius"]):
+		if absf(check_pos.y - spos.y) <= 4.5 and Vector2(check_pos.x - spos.x, check_pos.z - spos.z).length() <= float(s.get("radius", 4.5)):
 			nearest_shop = s
 			break
+	nearest_property = {}
 	if current_vehicle == null:
 		for prop: Dictionary in GameState.properties:
-			if String(prop["id"]) == "ocean_view_hotel" or int(prop["price"]) <= 0:
+			var pid_chk: String = String(prop["id"])
+			if pid_chk == "ocean_view_hotel" or pid_chk == "vercetti_estate" or int(prop["price"]) <= 0 or bool(prop["owned"]):
 				continue
 			var ppos: Vector3 = prop["pos"]
-			if Vector2(check_pos.x - ppos.x, check_pos.z - ppos.z).length() <= 3.6:
-				var is_owned: bool = bool(prop["owned"])
-				var pend: int = int(prop["pending_income"])
-				if (not is_owned) or pend > 0:
-					nearest_property = prop
-					break
+			if absf(check_pos.y - ppos.y) <= 2.4 and Vector2(check_pos.x - ppos.x, check_pos.z - ppos.z).length() <= 2.2:
+				nearest_property = prop
+				break
+
+
+func _cycle_store_item(step: int) -> void:
+	var sid_c: String = String(nearest_shop.get("id", ""))
+	if not PickupCatalog.STORE_CATALOGS.has(sid_c):
+		return
+	var cat: Array = PickupCatalog.STORE_CATALOGS[sid_c] as Array
+	if cat.is_empty():
+		return
+	if _last_store_id != sid_c:
+		_last_store_id = sid_c
+		_store_item_cursor = 0
+	_store_item_cursor = posmod(_store_item_cursor + step, cat.size())
+	AudioManager.play_sfx("ui_move", -6.0, 1.04)
 
 
 func get_primary_b_interaction() -> Dictionary:
 	# Shared priority resolver for contextual B-key actions and top-left pickup help text.
+	if GameState.active_showcase_store_id != "":
+		return {}
 	if not nearest_interior_prompt.is_empty():
 		return {"kind": "interior", "data": nearest_interior_prompt, "text": String(nearest_interior_prompt.get("text", ""))}
 	if has_pending_weapon_swap():
 		var sw_id: String = String(pending_weapon_swap.get("weapon_id", ""))
 		var sw_cfg: Dictionary = WeaponCatalog.get_by_id(sw_id)
 		var sw_label: String = String(sw_cfg.get("short", sw_id))
+		var sw_price: int = int(pending_weapon_swap.get("price", 0))
+		var sw_ammo: int = int(pending_weapon_swap.get("ammo", 0))
+		if sw_price > 0:
+			if GameState.cash < sw_price:
+				return {"kind": "info", "text": "您没有足够的现金购买 %s（需 $%d）" % [sw_label, sw_price]}
+			return {"kind": "weapon_swap", "data": pending_weapon_swap, "text": "按 [color=#dbffdb][Tab][/color] 或 [color=#dbffdb][B][/color] 以 $%d 购买 %s（%d 发）" % [sw_price, sw_label, maxi(1, sw_ammo)]}
 		return {"kind": "weapon_swap", "data": pending_weapon_swap, "text": "按 [color=#dbffdb][Tab][/color] 或 [color=#dbffdb][B][/color] 替换当前槽位武器（%s）" % sw_label}
 	if not nearest_property.is_empty():
 		var pname: String = String(nearest_property["name"]).split(" (")[0]
 		var price: int = int(nearest_property["price"])
-		if not bool(nearest_property["owned"]):
-			if GameState.active_mission_id != "":
-				return {"kind": "info", "text": "您在执行任务时无法购买资产"}
-			if GameState.cash < price:
-				return {"kind": "info", "text": "您没有足够的现金购买此处资产"}
-			return {"kind": "property", "data": nearest_property, "text": "按 [color=#dbffdb][B][/color] 以 $%d 购买%s" % [price, pname]}
-		return {"kind": "property", "data": nearest_property, "text": "按 [color=#dbffdb][B][/color] 收取%s资产收益 ($%d)" % [pname, int(nearest_property["pending_income"])]}
+		if bool(nearest_property.get("requires_shakedown", false)) and not GameState.completed_missions.has("shakedown"):
+			return {"kind": "info", "text": "此处商业资产当前尚未对外挂牌出售"}
+		if GameState.active_mission_id != "":
+			return {"kind": "info", "text": "您在执行任务时无法购买资产"}
+		if GameState.cash < price:
+			return {"kind": "info", "text": "您没有足够的现金购买此处资产"}
+		return {"kind": "property", "data": nearest_property, "text": "按 [color=#dbffdb][Tab][/color] 或 [color=#dbffdb][B][/color] 以 $%d 购买%s" % [price, pname]}
 	if not nearest_shop.is_empty():
 		var sid_p: String = String(nearest_shop["id"])
-		var cost_i: int = int(nearest_shop["cost"])
+		var cost_i: int = int(nearest_shop.get("cost", 0))
 		var cost_str: String = "免费" if cost_i <= 0 else ("$%d" % cost_i)
 		if sid_p.begins_with("pay_n_spray") or sid_p == "vice_customs":
 			if GameState.pay_n_spray_busy:
@@ -2360,6 +2259,27 @@ func get_primary_b_interaction() -> Dictionary:
 					return {"kind": "info", "text": "哇哦！这烫手山芋我可不碰！"}
 				return {"kind": "shop", "data": nearest_shop, "text": "按 [color=#dbffdb][B][/color] 重新喷漆并修复载具 (%s)" % cost_str}
 			return {}
+		if PickupCatalog.STORE_CATALOGS.has(sid_p):
+			if current_vehicle != null:
+				return {}
+			var cat_p: Array = PickupCatalog.STORE_CATALOGS[sid_p] as Array
+			if cat_p.is_empty():
+				return {}
+			if _last_store_id != sid_p:
+				_last_store_id = sid_p
+				_store_item_cursor = 0
+			var cur_idx: int = posmod(_store_item_cursor, cat_p.size())
+			var entry_p: Dictionary = cat_p[cur_idx] as Dictionary
+			var item_id: String = String(entry_p.get("id", "pistol"))
+			var item_price: int = int(entry_p.get("price", 100))
+			var item_ammo: int = int(entry_p.get("ammo", 1))
+			var item_title: String = "防弹背心 (Body Armor)" if item_id == "armor" else String(WeaponCatalog.get_by_id(item_id).get("short", item_id))
+			var ammo_tag: String = "" if (item_id == "armor" or item_ammo <= 1) else (" · %d发" % item_ammo)
+			return {
+				"kind": "shop",
+				"data": nearest_shop,
+				"text": "[%d/%d] %s%s ($%d) · 按 [color=#dbffdb][Q]/[E][/color] 选货，按 [color=#dbffdb][B][/color] 或 [color=#dbffdb][Tab][/color] 购买" % [cur_idx + 1, cat_p.size(), item_title, ammo_tag, item_price]
+			}
 		if sid_p == "safehouse":
 			if current_vehicle != null:
 				return {}
@@ -2412,7 +2332,7 @@ func execute_primary_b_interaction() -> void:
 
 func _trigger_shop_service(shop: Dictionary) -> void:
 	var sid: String = String(shop["id"])
-	var cost: int = int(shop["cost"])
+	var cost: int = int(shop.get("cost", 0))
 	if sid == "property_asset":
 		var pid: String = String(shop.get("prop_id", ""))
 		var prop: Dictionary = GameState.get_property_by_id(pid)
@@ -2431,6 +2351,43 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 		teleport_to_world_pos(tpos)
 		AudioManager.play_sfx("elevator_ding", -3.5, 1.0)
 		GameState.push_feed("摩天观景高速电梯", "叮！已直达：%s" % String(shop["name"]), Color(0.14, 0.96, 0.90))
+		return
+	if PickupCatalog.STORE_CATALOGS.has(sid):
+		var cat_s: Array = PickupCatalog.STORE_CATALOGS[sid] as Array
+		if cat_s.is_empty():
+			return
+		if _last_store_id != sid:
+			_last_store_id = sid
+			_store_item_cursor = 0
+		var s_entry: Dictionary = cat_s[posmod(_store_item_cursor, cat_s.size())] as Dictionary
+		var s_wid: String = String(s_entry.get("id", "pistol"))
+		var s_price: int = int(s_entry.get("price", 100))
+		var s_ammo: int = int(s_entry.get("ammo", 1))
+		if s_wid == "armor":
+			if armor >= max_armor - 0.2:
+				AudioManager.play_sfx("buzzer_deny", -6.0, 1.08)
+				GameState.show_help_message("当前防弹护甲已满，无需重复购买。", 3.0)
+				return
+			if not GameState.spend_cash(s_price):
+				return
+			armor = max_armor
+			AudioManager.play_sfx("pickup_armor", -3.8, 1.0)
+			AudioManager.play_sfx("cash", -4.5, 1.04)
+			return
+		var w_idx_s: int = WeaponCatalog.find_index(s_wid)
+		if w_idx_s <= 0:
+			return
+		var w_cfg_s: Dictionary = WeaponCatalog.WEAPONS[w_idx_s]
+		var is_melee_s: bool = (int(w_cfg_s.get("clip_size", 0)) <= 0 and String(w_cfg_s.get("category", "melee")) == "melee")
+		if is_melee_s and owned_weapons[w_idx_s]:
+			AudioManager.play_sfx("buzzer_deny", -6.0, 1.08)
+			GameState.show_help_message("您已拥有此款冷兵器。", 2.8)
+			return
+		if not GameState.spend_cash(s_price):
+			return
+		try_collect_dropped_weapon(s_wid, maxi(1, s_ammo), true)
+		AudioManager.play_sfx("weapon_pickup", -3.6, 1.02)
+		AudioManager.play_sfx("cash", -4.5, 1.04)
 		return
 	if sid.begins_with("ammu_nation"):
 		var need_refill: bool = (armor < max_armor - 0.5) or (hp < max_hp - 0.5)
@@ -2527,7 +2484,7 @@ func get_first_person_aim_blend() -> float:
 
 
 func get_active_sight_mode() -> String:
-	if is_wasted or is_busted or GameState.is_ui_blocking_input() or GameState.pay_n_spray_busy or is_parachuting:
+	if is_wasted or is_busted or GameState.is_ui_blocking_input() or GameState.pay_n_spray_busy or is_drowning:
 		return ""
 	if current_vehicle != null or _boarding_vehicle != null:
 		return ""
@@ -2538,18 +2495,16 @@ func get_active_sight_mode() -> String:
 	var sight_kind: String = String(wcfg.get("sight_kind", "none"))
 	if aim_mode == "none" or sight_kind == "none" or String(wcfg.get("category", "")) == "melee":
 		return ""
-	if is_swimming and not bool(wcfg.get("swim_fire", false)):
-		return ""
 	var rmb: bool = _is_aim_held()
 	match aim_mode:
 		"first_person_sniper":
-			return sight_kind if (rmb and not is_swimming) else ""
+			return sight_kind if rmb else ""
 		"first_person_rocket":
-			return "rocket" if (rmb and not is_swimming) else ""
+			return "rocket" if rmb else ""
 		"first_person_camera":
-			return "camera" if (rmb and not is_swimming) else ""
+			return "camera" if rmb else ""
 		"first_person_rifle":
-			if rmb and not is_swimming:
+			if rmb:
 				return "ring_fp"
 			return "ring_lg_3p" if _aim_hold_timer > 0.0 else ""
 		"third_person":
@@ -2624,14 +2579,6 @@ func _fire_vehicle_driveby(side_mode: int) -> bool:
 		muzzle_pos = current_vehicle.global_position + car_right * (half_w + 0.16) + car_fwd * 0.22 + Vector3(0.0, 1.10, 0.0)
 		eject_dir = car_fwd
 
-	var used_fp_muzzle: bool = false
-	if is_in_first_person_vehicle() and _fp_driveby_rig != null and _fp_muzzle_marker != null and not (current_vehicle.is_stunt_jumping and not _stunt_force_fp):
-		_update_camera(0.0)
-		_update_fp_driveby_viewmodel(0.0, true)
-		muzzle_pos = _fp_muzzle_marker.global_position
-		used_fp_muzzle = true
-		_trigger_fp_gun_shot_fx()
-
 	var max_range: float = float(wcfg["range"])
 	var aim_dir: Vector3 = base_dir
 	var best_score: float = 999.0
@@ -2668,9 +2615,8 @@ func _fire_vehicle_driveby(side_mode: int) -> bool:
 	if muzzle_blocked:
 		muzzle_pos = (m_wall_hit["position"] as Vector3) - aim_dir * 0.06
 
-	if not used_fp_muzzle:
-		WeaponSystem.spawn_muzzle_flash(world_root, muzzle_pos, aim_dir, wid)
-		WeaponSystem.spawn_shell_casing(world_root, muzzle_pos - aim_dir * 0.12, eject_dir, wid)
+	WeaponSystem.spawn_muzzle_flash(world_root, muzzle_pos, aim_dir, wid)
+	WeaponSystem.spawn_shell_casing(world_root, muzzle_pos - aim_dir * 0.12, eject_dir, wid)
 
 	var spread: float = float(wcfg["spread"])
 	var dmg: float = float(wcfg["damage"])
@@ -2683,7 +2629,7 @@ func _fire_vehicle_driveby(side_mode: int) -> bool:
 	sq.hit_from_inside = true
 	sq.hit_back_faces = true
 	var hit: Dictionary = space.intersect_ray(sq)
-	var tracer_start: Vector3 = muzzle_pos + shot_dir * (0.24 if used_fp_muzzle else 0.05)
+	var tracer_start: Vector3 = muzzle_pos + shot_dir * 0.05
 	if not hit.is_empty():
 		var hit_p: Vector3 = hit["position"]
 		var hit_n: Vector3 = hit.get("normal", -shot_dir)
@@ -2767,53 +2713,48 @@ func _update_camera(delta: float) -> void:
 		and current_vehicle.is_stunt_jumping
 	)
 	if stunt_active_now and not _stunt_cam_was_active:
-		_stunt_force_fp = false
 		_stunt_orbit_prog = 0.0
 		var init_right := Vector3(cos(current_vehicle.rotation.y), 0.0, -sin(current_vehicle.rotation.y))
 		var init_fwd := Vector3(-sin(current_vehicle.rotation.y), 0.0, -cos(current_vehicle.rotation.y))
 		_stunt_cam_pos_smooth = current_vehicle.global_position + init_right * (current_vehicle.stunt_cam_side * 6.4) + init_fwd * 3.0 + Vector3(0.0, 0.4, 0.0)
 	_stunt_cam_was_active = stunt_active_now
 
-	# 1. 高架特技飞跃慢动作电影英雄镜头（侧面低机位广角仰拍跑车腾空抛物线与棕榈霓虹天际线）
-	if stunt_active_now and not _stunt_force_fp:
-		if _last_fp_vehicle != null and is_instance_valid(_last_fp_vehicle):
-			_last_fp_vehicle.set_first_person_interior_mode(false)
-			_last_fp_vehicle = null
-		if _fp_driveby_rig != null:
-			_fp_driveby_rig.visible = false
-
+	# 1. 独特特技飞跃慢动作固定机位镜头（36 处飞跃台采用专属固定仰拍机位，其余高坡飞跃采用侧向跟随仰拍）
+	if stunt_active_now:
 		_stunt_orbit_prog = clampf(_stunt_orbit_prog + real_dt * 0.42, 0.0, 1.0)
 		var c_pos: Vector3 = current_vehicle.global_position
 		var c_fwd := Vector3(-sin(current_vehicle.rotation.y), 0.0, -cos(current_vehicle.rotation.y))
 		var c_right := Vector3(cos(current_vehicle.rotation.y), 0.0, -sin(current_vehicle.rotation.y))
 		var s_side: float = current_vehicle.stunt_cam_side
-		var desired_stunt_pos: Vector3 = (
-			c_pos
-			+ c_right * (s_side * 7.6)
-			+ c_fwd * lerpf(3.6, -2.6, _stunt_orbit_prog)
-			+ Vector3(0.0, -0.85, 0.0)
-		)
+		if current_vehicle.usj_fixed_cam_active:
+			_stunt_cam_pos_smooth = current_vehicle.usj_cam_pos
+			s_side = 0.0
+		else:
+			var desired_stunt_pos: Vector3 = (
+				c_pos
+				+ c_right * (s_side * 7.6)
+				+ c_fwd * lerpf(3.6, -2.6, _stunt_orbit_prog)
+				+ Vector3(0.0, -0.85, 0.0)
+			)
+			var space_st: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+			var g_ray := PhysicsRayQueryParameters3D.create(
+				Vector3(desired_stunt_pos.x, c_pos.y + 5.0, desired_stunt_pos.z),
+				Vector3(desired_stunt_pos.x, -12.0, desired_stunt_pos.z),
+				1
+			)
+			var g_hit: Dictionary = space_st.intersect_ray(g_ray)
+			if not g_hit.is_empty():
+				desired_stunt_pos.y = maxf(desired_stunt_pos.y, float(g_hit["position"].y) + 1.08)
+			var los_from: Vector3 = c_pos + Vector3(0.0, 0.75, 0.0)
+			var los_ray := PhysicsRayQueryParameters3D.create(los_from, desired_stunt_pos, 1)
+			var los_hit: Dictionary = space_st.intersect_ray(los_ray)
+			if not los_hit.is_empty():
+				desired_stunt_pos = (los_hit["position"] as Vector3) + (los_hit["normal"] as Vector3) * 0.45
+			_stunt_cam_pos_smooth = _stunt_cam_pos_smooth.lerp(desired_stunt_pos, clampf(real_dt * 9.5, 0.0, 1.0))
 
-		var space_st: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-		var g_ray := PhysicsRayQueryParameters3D.create(
-			Vector3(desired_stunt_pos.x, c_pos.y + 5.0, desired_stunt_pos.z),
-			Vector3(desired_stunt_pos.x, -12.0, desired_stunt_pos.z),
-			1
-		)
-		var g_hit: Dictionary = space_st.intersect_ray(g_ray)
-		if not g_hit.is_empty():
-			desired_stunt_pos.y = maxf(desired_stunt_pos.y, float(g_hit["position"].y) + 1.08)
-
-		var los_from: Vector3 = c_pos + Vector3(0.0, 0.75, 0.0)
-		var los_ray := PhysicsRayQueryParameters3D.create(los_from, desired_stunt_pos, 1)
-		var los_hit: Dictionary = space_st.intersect_ray(los_ray)
-		if not los_hit.is_empty():
-			desired_stunt_pos = (los_hit["position"] as Vector3) + (los_hit["normal"] as Vector3) * 0.45
-
-		_stunt_cam_pos_smooth = _stunt_cam_pos_smooth.lerp(desired_stunt_pos, clampf(real_dt * 9.5, 0.0, 1.0))
 		var look_focus: Vector3 = c_pos + c_fwd * 0.35 + Vector3(0.0, 0.46, 0.0)
 		if _stunt_cam_pos_smooth.distance_to(look_focus) < 0.5:
-			_stunt_cam_pos_smooth = look_focus + c_right * (s_side * 5.0)
+			_stunt_cam_pos_smooth = look_focus + c_right * 5.0
 		var stunt_xf := Transform3D.IDENTITY.looking_at(look_focus - _stunt_cam_pos_smooth, Vector3.UP)
 		stunt_xf.origin = _stunt_cam_pos_smooth
 		camera.near = 0.08
@@ -2826,96 +2767,9 @@ func _update_camera(delta: float) -> void:
 		camera.v_offset = 0.0
 		return
 
-	var fp_veh: bool = is_in_first_person_vehicle()
-	if _last_fp_vehicle != null and is_instance_valid(_last_fp_vehicle) and (_last_fp_vehicle != current_vehicle or not fp_veh):
+	if _last_fp_vehicle != null and is_instance_valid(_last_fp_vehicle):
 		_last_fp_vehicle.set_first_person_interior_mode(false)
 		_last_fp_vehicle = null
-
-	# 2. 车内第一人称驾驶舱视角 + 单手握方向盘探窗射击姿态
-	if fp_veh:
-		current_vehicle.set_first_person_interior_mode(true)
-		_last_fp_vehicle = current_vehicle
-
-		var eye_xf: Transform3D = current_vehicle.get_cockpit_eye_world_transform()
-		var head_rel_yaw: float = wrapf(cam_yaw - current_vehicle.rotation.y, -PI, PI)
-		var has_db_gun_fp: bool = bool(WeaponSystem.WEAPONS[weapon_index].get("drive_by", false)) and _weapon_index_has_usable_ammo(weapon_index)
-		var drive_by_aiming: bool = (_vehicle_look_side == -1 or _vehicle_look_side == 1) and has_db_gun_fp and current_vehicle.domain != "air"
-
-		if _vehicle_look_side == -1:
-			_fp_lean_side = -1
-			head_rel_yaw = PI * 0.48
-			cam_yaw = current_vehicle.rotation.y + head_rel_yaw
-			cam_pitch = -0.04
-			_was_vehicle_side_looking = true
-		elif _vehicle_look_side == 1:
-			_fp_lean_side = 1
-			head_rel_yaw = -PI * 0.48
-			cam_yaw = current_vehicle.rotation.y + head_rel_yaw
-			cam_pitch = -0.04
-			_was_vehicle_side_looking = true
-		elif _vehicle_look_side == 2:
-			head_rel_yaw = PI
-			cam_yaw = current_vehicle.rotation.y + PI
-			cam_pitch = -0.05
-			_was_vehicle_side_looking = true
-		elif _was_vehicle_side_looking:
-			head_rel_yaw = 0.0
-			cam_yaw = current_vehicle.rotation.y
-			cam_pitch = -0.055
-			_was_vehicle_side_looking = false
-
-		_fp_lean_blend = move_toward(_fp_lean_blend, 1.0 if drive_by_aiming else 0.0, real_dt * 7.8)
-		current_vehicle.fp_drive_by_side = _fp_lean_side if _fp_lean_blend > 0.22 else 0
-
-		if _vehicle_look_side == 0:
-			if _mouse_look_idle > 0.55:
-				var apex_look: float = current_vehicle.steer_input * 0.11
-				head_rel_yaw = lerpf(head_rel_yaw, apex_look, clampf(real_dt * 6.5, 0.0, 1.0))
-				cam_yaw = current_vehicle.rotation.y + head_rel_yaw
-				cam_pitch = lerpf(cam_pitch, -0.055, clampf(real_dt * 5.5, 0.0, 1.0))
-			else:
-				head_rel_yaw = clampf(head_rel_yaw, -1.35, 1.35)
-				cam_pitch = clampf(cam_pitch, -0.58, 0.44)
-				cam_yaw = current_vehicle.rotation.y + head_rel_yaw
-
-		# 单手探窗射击时：前向/微偏左瞄准保留右侧单手扶方向盘同框入镜；大幅向左侧/后方瞄准时平滑将头与枪臂探出左车窗外！
-		var target_lean_local := Vector3.ZERO
-		if _fp_lean_blend > 0.001 and current_vehicle.domain != "air":
-			if _fp_lean_side == -1:
-				var full_window_out: float = clampf((head_rel_yaw - 0.34) / 0.48, 0.0, 1.0)
-				var lean_x: float = lerpf(-0.15, -0.52, full_window_out)
-				var lean_y: float = lerpf(0.025, 0.068, full_window_out)
-				var lean_z: float = lerpf(0.065, 0.030, full_window_out)
-				target_lean_local = Vector3(lean_x, lean_y, lean_z) * _fp_lean_blend
-			else:
-				target_lean_local = Vector3(0.18, 0.048, 0.045) * _fp_lean_blend
-		_fp_eye_offset_cur = _fp_eye_offset_cur.lerp(target_lean_local, clampf(real_dt * 12.0, 0.0, 1.0))
-		eye_xf.origin += eye_xf.basis * _fp_eye_offset_cur
-
-		var spd_norm_fp: float = clampf(absf(current_vehicle.current_speed) / maxf(current_vehicle.max_speed, 1.0), 0.0, 1.0)
-		camera.near = 0.042
-		cam_yaw_pivot.global_transform = Transform3D(eye_xf.basis * Basis(Vector3.UP, head_rel_yaw), eye_xf.origin)
-		cam_pitch_pivot.position = Vector3.ZERO
-		var lean_roll: float = (0.046 if _fp_lean_side == -1 else -0.034) * _fp_lean_blend
-		cam_pitch_pivot.rotation = Vector3(cam_pitch, 0.0, lean_roll)
-		spring_arm.spring_length = 0.0
-		var target_fp_fov: float = 70.0 if (drive_by_aiming and Input.is_action_pressed("aim")) else (76.0 + spd_norm_fp * 7.5)
-		camera.fov = lerpf(camera.fov, target_fp_fov, clampf(real_dt * 10.0, 0.0, 1.0))
-		_update_fp_driveby_viewmodel(real_dt, _fp_lean_blend > 0.06)
-
-		if _shake_strength > 0.002 and bool(GameState.user_settings.get("screen_shake", true)):
-			_shake_strength = move_toward(_shake_strength, 0.0, real_dt * 2.4)
-			camera.h_offset = randf_range(-_shake_strength, _shake_strength) * 0.05
-			camera.v_offset = randf_range(-_shake_strength, _shake_strength) * 0.05
-		else:
-			camera.h_offset = 0.0
-			camera.v_offset = 0.0
-		return
-
-	_fp_lean_blend = 0.0
-	_fp_eye_offset_cur = Vector3.ZERO
-	if _fp_driveby_rig != null:
-		_fp_driveby_rig.visible = false
 
 	camera.near = 0.08
 	# 日常视角抬高至头顶上方 1.84m 并微偏右侧，视野通透不怼后脑勺；瞄准时切到右肩外侧 0.78m 彻底避开人物头部
@@ -2974,12 +2828,14 @@ func _update_camera(delta: float) -> void:
 			var veh_high: bool = (int(GameState.user_settings.get("veh_cam_height", 1)) == 1)
 			var base_car_y: float = 1.56 if veh_high else 1.28
 			anchor = vis_pos + (car_fwd * 0.20 if side_glance_active else car_fwd * 1.35) + Vector3(0.0, base_car_y, 0.0)
-			var lengths_car: Array[float] = [6.8, 5.2, 5.2, 9.8]
+			var lengths_car: Array[float] = [6.8, 5.1, 9.6, 15.6]
 			var g_pullback: float = clampf(current_vehicle.longitudinal_g * 0.42, -0.35, 0.68)
 			desired_len = 5.6 if (_vehicle_look_side == -1 or _vehicle_look_side == 1) else (lengths_car[cam_mode] + g_pullback)
 			shoulder_x = 0.0
 			var spd_norm: float = clampf(absf(current_vehicle.current_speed) / current_vehicle.max_speed, 0.0, 1.0)
 			desired_fov = 65.0 if side_glance_active else (65.0 + spd_norm * 13.5)
+			if not side_glance_active and cam_mode == 3:
+				cam_pitch = lerpf(cam_pitch, -0.78, clampf(delta * 4.5, 0.0, 1.0))
 			if not side_glance_active and _mouse_look_idle > 0.95 and absf(current_vehicle.current_speed) > 1.5:
 				var vel_horiz := Vector2(current_vehicle.velocity.x, current_vehicle.velocity.z)
 				var target_yaw: float = vis_vy + (PI if current_vehicle.current_speed < -1.5 else 0.0)
@@ -2988,9 +2844,9 @@ func _update_camera(delta: float) -> void:
 					target_yaw = lerp_angle(vis_vy, vel_yaw, 0.62)
 				var align_rate: float = lerpf(2.8, 4.6, spd_norm)
 				cam_yaw = lerp_angle(cam_yaw, target_yaw, clampf(delta * align_rate, 0.0, 1.0))
-				cam_pitch = lerpf(cam_pitch, -0.12, clampf(delta * 3.2, 0.0, 1.0))
+				cam_pitch = lerpf(cam_pitch, -0.78 if cam_mode == 3 else -0.12, clampf(delta * 3.2, 0.0, 1.0))
 	else:
-		var lengths_foot: Array[float] = [4.6, 3.4, 2.9, 6.6]
+		var lengths_foot: Array[float] = [4.6, 3.2, 6.4, 11.5]
 		desired_len = lengths_foot[cam_mode]
 		var sight_now_c: String = get_active_sight_mode()
 		var fp_aim_c: bool = sight_now_c in ["ring_fp", "rocket", "sniper", "laserscope", "camera"]
@@ -3013,9 +2869,9 @@ func _update_camera(delta: float) -> void:
 				desired_len = 7.4
 				cam_pitch = lerpf(cam_pitch, -0.92, clampf(real_dt * 1.85, 0.0, 1.0))
 				cam_yaw += real_dt * 0.22
-		elif is_swimming:
-			anchor = Vector3(vis_pos.x, GameState.WATER_SURFACE_Y + 0.42, vis_pos.z)
-			desired_len = 4.2
+		elif is_drowning:
+			anchor = Vector3(vis_pos.x, GameState.WATER_SURFACE_Y + 0.55, vis_pos.z)
+			desired_len = 4.6
 		elif fp_aim_c:
 			anchor = vis_pos + Vector3(0.0, 1.56 if not is_crouching else 1.18, 0.0)
 			shoulder_x = 0.0
@@ -3043,7 +2899,7 @@ func _update_camera(delta: float) -> void:
 			desired_fov = 73.0
 
 	var snap_cam_now: bool = is_first_person_aiming() or (current_vehicle != null and _vehicle_look_side != 0)
-	if current_vehicle == null and not is_swimming and not snap_cam_now and get_world_3d() != null:
+	if current_vehicle == null and not is_drowning and not snap_cam_now and get_world_3d() != null:
 		var cam_space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 		var safe_core: Vector3 = vis_pos + Vector3(0.0, 1.06 if is_crouching else 1.42, 0.0)
 		var up_vec: Vector3 = anchor - safe_core
@@ -3181,7 +3037,6 @@ func _trigger_wasted() -> void:
 	_wasted_timer = _wasted_duration
 	_wasted_prior_wanted = GameState.wanted_level
 	_player_knockdown_timer = 0.0
-	GameState.set_focus_mode(false)
 	GameState.set_stunt_slowmo(false)
 	if current_vehicle != null:
 		exit_current_vehicle()
@@ -3297,9 +3152,12 @@ func _respawn_at_clinic() -> void:
 
 func teleport_to_world_pos(target_pos: Vector3, target_yaw: float = NAN) -> void:
 	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
-		(GameState.city_root as ViceCityWorld).force_load_around(target_pos, 180.0)
+		var vc_w := GameState.city_root as ViceCityWorld
+		if GameState.active_interior_id != "":
+			vc_w.set_active_interior("")
+		vc_w.force_load_around(target_pos, 180.0)
+	is_drowning = false
 	is_swimming = false
-	is_parachuting = false
 	is_crouching = false
 	in_cover = false
 	velocity = Vector3.ZERO
@@ -3342,6 +3200,7 @@ func teleport_to_world_pos(target_pos: Vector3, target_yaw: float = NAN) -> void
 
 
 func _recover_from_under_map() -> void:
+	is_drowning = false
 	is_swimming = false
 	velocity = Vector3.ZERO
 	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
@@ -3380,7 +3239,6 @@ func trigger_busted() -> void:
 	in_cover = false
 	_wasted_duration = 3.2
 	_wasted_timer = _wasted_duration
-	GameState.set_focus_mode(false)
 	GameState.set_stunt_slowmo(false)
 	if current_vehicle != null:
 		exit_current_vehicle()
@@ -3388,42 +3246,6 @@ func trigger_busted() -> void:
 	AudioManager.play_sfx("phone", -4.0, 0.65)
 	GameState.clear_wanted(false)
 	velocity = Vector3.ZERO
-
-
-func _toggle_cover_stance() -> void:
-	if in_cover:
-		in_cover = false
-		return
-	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var origin: Vector3 = global_position + Vector3(0.0, 0.95, 0.0)
-	var best_n := Vector3.ZERO
-	var best_d: float = 1.65
-	for ang_i: int in range(8):
-		var a: float = float(ang_i) * TAU / 8.0
-		var dir := Vector3(cos(a), 0.0, sin(a))
-		var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * 1.65, 1 | 4)
-		q.exclude = [get_rid()]
-		var h: Dictionary = space.intersect_ray(q)
-		if not h.is_empty():
-			var d: float = origin.distance_to(h["position"])
-			var n: Vector3 = h["normal"]
-			if absf(n.y) < 0.35 and d < best_d:
-				best_d = d
-				best_n = n
-	if best_n != Vector3.ZERO:
-		in_cover = true
-		_cover_normal = best_n.normalized()
-		# 检测上方 1.52m 处是否仍有墙体以区分高掩体（墙角侧探）与低掩体（车盖/矮墙抬头探射）
-		var hi_origin: Vector3 = global_position + Vector3(0.0, 1.52, 0.0)
-		var hi_q := PhysicsRayQueryParameters3D.create(hi_origin, hi_origin - _cover_normal * 1.75, 1 | 4)
-		hi_q.exclude = [get_rid()]
-		_cover_is_high = not space.intersect_ray(hi_q).is_empty()
-		is_crouching = not _cover_is_high
-		visuals.rotation.y = atan2(-_cover_normal.x, -_cover_normal.z)
-		visuals.set_cover_state("hug_high" if _cover_is_high else "hug_low", _shoulder_side)
-		GameState.push_feed("战术掩体", "已贴靠%s（按住右键探身射击 · Q 脱离掩体）" % ("墙角高掩体" if _cover_is_high else "车体/矮墙低掩体"), Color(0.45, 0.94, 1.0))
-	else:
-		is_crouching = not is_crouching
 
 
 func _finish_surrender_citation() -> void:
@@ -3491,470 +3313,3 @@ func _spawn_swim_foam_drop() -> void:
 	tw.tween_property(foam, "scale", Vector3(2.4, 1.0, 2.4), 0.55)
 	tw.tween_property(m, "albedo_color", Color(0.90, 0.98, 1.0, 0.0), 0.55)
 	tw.chain().tween_callback(foam.queue_free)
-
-
-func _build_parachute_canopy() -> Node3D:
-	var rig := Node3D.new()
-	rig.name = "NeonParachuteRig"
-	var pink_m := StandardMaterial3D.new()
-	pink_m.albedo_color = Color(1.0, 0.24, 0.72)
-	pink_m.emission_enabled = true
-	pink_m.emission = Color(1.0, 0.20, 0.68)
-	pink_m.emission_energy_multiplier = 1.4
-	var cyan_m := StandardMaterial3D.new()
-	cyan_m.albedo_color = Color(0.08, 0.94, 0.90)
-	cyan_m.emission_enabled = true
-	cyan_m.emission = Color(0.06, 0.92, 0.88)
-	cyan_m.emission_energy_multiplier = 1.4
-	var cord_m := StandardMaterial3D.new()
-	cord_m.albedo_color = Color(0.88, 0.90, 0.95)
-
-	for i: int in range(-2, 3):
-		var cell := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.55
-		sm.height = 0.26
-		cell.mesh = sm
-		cell.scale = Vector3(1.0, 1.0, 1.9)
-		var ang: float = float(i) * 0.16
-		cell.position = Vector3(float(i) * 0.66, 3.25 - absf(float(i)) * 0.14, 0.0)
-		cell.rotation.z = -ang
-		cell.material_override = pink_m if absi(i) % 2 == 0 else cyan_m
-		rig.add_child(cell)
-
-	for side_x: float in [-1.25, 1.25]:
-		for z_off: float in [-0.45, 0.45]:
-			var line := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.012
-			cm.bottom_radius = 0.012
-			cm.height = 2.25
-			line.mesh = cm
-			line.material_override = cord_m
-			line.position = Vector3(side_x * 0.55, 2.15, z_off * 0.5)
-			line.rotation.z = -side_x * 0.34
-			rig.add_child(line)
-	return rig
-
-
-func teleport_to_next_stunt_runway() -> void:
-	if GameState.stunt_ramps.is_empty():
-		return
-	GameState.set_stunt_slowmo(false)
-	var idx: int = GameState.stunt_lineup_index % GameState.stunt_ramps.size()
-	GameState.stunt_lineup_index = (idx + 1) % GameState.stunt_ramps.size()
-	var sr: Dictionary = GameState.stunt_ramps[idx]
-	var r_pos: Vector3 = sr["runway_pos"]
-	var r_yaw: float = float(sr["yaw"])
-	var fwd_v := Vector3(-sin(r_yaw), 0.0, -cos(r_yaw))
-
-	if current_vehicle != null and is_instance_valid(current_vehicle) and current_vehicle.domain != "land":
-		exit_current_vehicle()
-
-	if current_vehicle == null or not is_instance_valid(current_vehicle):
-		if GameState.spawner != null and GameState.spawner.has_method("spawn_vehicle"):
-			var spawned: VehicleActor = GameState.spawner.call("spawn_vehicle", "vipera_gt", r_pos, r_yaw, "PARKED", Color(1.0, 0.18, 0.62)) as VehicleActor
-			if spawned != null:
-				enter_vehicle(spawned)
-
-	if current_vehicle != null and is_instance_valid(current_vehicle):
-		current_vehicle.is_stunt_jumping = false
-		current_vehicle.hp = current_vehicle.max_hp
-		current_vehicle.global_position = r_pos
-		current_vehicle.rotation = Vector3(0.0, r_yaw, 0.0)
-		current_vehicle.steer_input = 0.0
-		current_vehicle.current_speed = 18.0
-		current_vehicle.velocity = fwd_v * 18.0
-	else:
-		teleport_to_world_pos(r_pos, r_yaw)
-
-	cam_yaw = r_yaw
-	cam_pitch = -0.06 if cam_mode == 1 else -0.11
-	AudioManager.play_sfx("phone", -4.5, 1.22)
-	GameState.push_feed(
-		"高架特技飞跃",
-		"已对准【%s】引道！按住 W 全油门冲坡即可触发 0.28x 电影慢动作飞跃镜头（再按 Y 切换下一处跳台）" % String(sr["name"]),
-		Color(0.14, 0.98, 0.90)
-	)
-
-
-func _build_fp_driveby_rig() -> Node3D:
-	var root := Node3D.new()
-	root.name = "FpDriveByRig"
-
-	var glove_mat := StandardMaterial3D.new()
-	glove_mat.albedo_color = Color(0.10, 0.11, 0.15)
-	glove_mat.roughness = 0.58
-	glove_mat.metallic = 0.12
-
-	var skin_mat := StandardMaterial3D.new()
-	skin_mat.albedo_color = Color(0.84, 0.63, 0.50)
-	skin_mat.roughness = 0.54
-
-	var sleeve_mat := StandardMaterial3D.new()
-	sleeve_mat.albedo_color = Color(0.11, 0.13, 0.20)
-	sleeve_mat.roughness = 0.62
-	sleeve_mat.metallic = 0.08
-
-	var neon_pipe_mat := StandardMaterial3D.new()
-	neon_pipe_mat.albedo_color = Color(1.0, 0.24, 0.72)
-	neon_pipe_mat.emission_enabled = true
-	neon_pipe_mat.emission = Color(1.0, 0.22, 0.68)
-	neon_pipe_mat.emission_energy_multiplier = 2.1
-
-	var dark_poly_mat := StandardMaterial3D.new()
-	dark_poly_mat.albedo_color = Color(0.11, 0.12, 0.15)
-	dark_poly_mat.roughness = 0.44
-	dark_poly_mat.metallic = 0.35
-
-	var chrome_slide_mat := StandardMaterial3D.new()
-	chrome_slide_mat.albedo_color = Color(0.84, 0.88, 0.94)
-	chrome_slide_mat.roughness = 0.16
-	chrome_slide_mat.metallic = 0.92
-
-	var gunmetal_mat := StandardMaterial3D.new()
-	gunmetal_mat.albedo_color = Color(0.17, 0.19, 0.24)
-	gunmetal_mat.roughness = 0.28
-	gunmetal_mat.metallic = 0.82
-
-	var tritium_mat := StandardMaterial3D.new()
-	tritium_mat.albedo_color = Color(0.18, 1.0, 0.46)
-	tritium_mat.emission_enabled = true
-	tritium_mat.emission = Color(0.15, 1.0, 0.42)
-	tritium_mat.emission_energy_multiplier = 3.4
-
-	var holo_cyan_mat := StandardMaterial3D.new()
-	holo_cyan_mat.albedo_color = Color(0.12, 0.96, 0.98)
-	holo_cyan_mat.emission_enabled = true
-	holo_cyan_mat.emission = Color(0.10, 0.94, 0.98)
-	holo_cyan_mat.emission_energy_multiplier = 3.2
-
-	# 1. 半指赛车手套手掌 + 裸露指节 + 小臂夹克袖口
-	_fp_arm_holder = Node3D.new()
-	_fp_arm_holder.name = "ArmHolder"
-	root.add_child(_fp_arm_holder)
-
-	var palm := MeshInstance3D.new()
-	var palm_sm := SphereMesh.new()
-	palm_sm.radius = 0.030
-	palm_sm.height = 0.062
-	palm.mesh = palm_sm
-	palm.scale = Vector3(0.92, 1.08, 1.15)
-	palm.position = Vector3(0.0, -0.028, 0.025)
-	palm.material_override = glove_mat
-	_fp_arm_holder.add_child(palm)
-
-	var fingers := MeshInstance3D.new()
-	var fg_sm := SphereMesh.new()
-	fg_sm.radius = 0.024
-	fg_sm.height = 0.048
-	fingers.mesh = fg_sm
-	fingers.position = Vector3(0.0, -0.022, -0.008)
-	fingers.material_override = skin_mat
-	_fp_arm_holder.add_child(fingers)
-
-	var forearm := MeshInstance3D.new()
-	forearm.name = "SleeveForearm"
-	var fa_cyl := CylinderMesh.new()
-	fa_cyl.top_radius = 0.032
-	fa_cyl.bottom_radius = 0.044
-	fa_cyl.height = 0.34
-	fa_cyl.radial_segments = 14
-	forearm.mesh = fa_cyl
-	forearm.position = Vector3(-0.055, -0.095, 0.175)
-	forearm.rotation_degrees = Vector3(68.0, -16.0, 14.0)
-	forearm.material_override = sleeve_mat
-	_fp_arm_holder.add_child(forearm)
-
-	var cuff_ring := MeshInstance3D.new()
-	cuff_ring.name = "SleeveCuffRing"
-	var cr_cyl := CylinderMesh.new()
-	cr_cyl.top_radius = 0.035
-	cr_cyl.bottom_radius = 0.036
-	cr_cyl.height = 0.024
-	cr_cyl.radial_segments = 14
-	cuff_ring.mesh = cr_cyl
-	cuff_ring.position = Vector3(0.0, 0.145, 0.0)
-	cuff_ring.material_override = neon_pipe_mat
-	forearm.add_child(cuff_ring)
-
-	# 2. 9mm 战术手枪高精度第一人称模型（双色拉丝镀铬往复套筒 + 氚光三点式夜视机械瞄具）
-	_fp_pistol_node = Node3D.new()
-	_fp_pistol_node.name = "FpPistol9mm"
-	root.add_child(_fp_pistol_node)
-
-	var p_grip := MeshInstance3D.new()
-	var pg_box := BoxMesh.new()
-	pg_box.size = Vector3(0.028, 0.095, 0.044)
-	p_grip.mesh = pg_box
-	p_grip.position = Vector3(0.0, -0.042, 0.022)
-	p_grip.rotation_degrees.x = 16.0
-	p_grip.material_override = dark_poly_mat
-	_fp_pistol_node.add_child(p_grip)
-
-	var p_frame := MeshInstance3D.new()
-	var pf_box := BoxMesh.new()
-	pf_box.size = Vector3(0.030, 0.024, 0.185)
-	p_frame.mesh = pf_box
-	p_frame.position = Vector3(0.0, 0.006, -0.048)
-	p_frame.material_override = dark_poly_mat
-	_fp_pistol_node.add_child(p_frame)
-
-	var p_barrel := MeshInstance3D.new()
-	var pb_cyl := CylinderMesh.new()
-	pb_cyl.top_radius = 0.0085
-	pb_cyl.bottom_radius = 0.0085
-	pb_cyl.height = 0.19
-	p_barrel.mesh = pb_cyl
-	p_barrel.rotation_degrees.x = 90.0
-	p_barrel.position = Vector3(0.0, 0.024, -0.058)
-	p_barrel.material_override = gunmetal_mat
-	_fp_pistol_node.add_child(p_barrel)
-
-	_fp_pistol_slide = Node3D.new()
-	_fp_pistol_slide.name = "PistolSlide"
-	_fp_pistol_node.add_child(_fp_pistol_slide)
-
-	var slide_body := MeshInstance3D.new()
-	var sb_box := BoxMesh.new()
-	sb_box.size = Vector3(0.031, 0.028, 0.192)
-	slide_body.mesh = sb_box
-	slide_body.position = Vector3(0.0, 0.026, -0.048)
-	slide_body.material_override = chrome_slide_mat
-	_fp_pistol_slide.add_child(slide_body)
-
-	# 氚光三点夜视准星（后照门双绿点 + 前准星单绿点）
-	for sx: float in [-0.008, 0.008]:
-		var rs_dot := MeshInstance3D.new()
-		var rs_sm := SphereMesh.new()
-		rs_sm.radius = 0.0028
-		rs_sm.height = 0.0056
-		rs_dot.mesh = rs_sm
-		rs_dot.position = Vector3(sx, 0.043, 0.038)
-		rs_dot.material_override = tritium_mat
-		_fp_pistol_slide.add_child(rs_dot)
-	var fs_dot := MeshInstance3D.new()
-	var fs_sm := SphereMesh.new()
-	fs_sm.radius = 0.0030
-	fs_sm.height = 0.0060
-	fs_dot.mesh = fs_sm
-	fs_dot.position = Vector3(0.0, 0.043, -0.134)
-	fs_dot.material_override = tritium_mat
-	_fp_pistol_slide.add_child(fs_dot)
-
-	# 3. Vice 微型冲锋枪高精度第一人称模型（加长弹匣 + 散热孔护筒 + 霓虹全息瞄具 + 往复枪机拉柄）
-	_fp_smg_node = Node3D.new()
-	_fp_smg_node.name = "FpMicroSmg"
-	_fp_smg_node.visible = false
-	root.add_child(_fp_smg_node)
-
-	var s_recv := MeshInstance3D.new()
-	var sr_box := BoxMesh.new()
-	sr_box.size = Vector3(0.038, 0.052, 0.235)
-	s_recv.mesh = sr_box
-	s_recv.position = Vector3(0.0, 0.020, -0.055)
-	s_recv.material_override = gunmetal_mat
-	_fp_smg_node.add_child(s_recv)
-
-	var s_grip := MeshInstance3D.new()
-	s_grip.mesh = pg_box
-	s_grip.position = Vector3(0.0, -0.042, 0.015)
-	s_grip.rotation_degrees.x = 14.0
-	s_grip.material_override = dark_poly_mat
-	_fp_smg_node.add_child(s_grip)
-
-	var s_mag := MeshInstance3D.new()
-	var sm_box := BoxMesh.new()
-	sm_box.size = Vector3(0.024, 0.145, 0.034)
-	s_mag.mesh = sm_box
-	s_mag.position = Vector3(0.0, -0.068, -0.088)
-	s_mag.rotation_degrees.x = -8.0
-	s_mag.material_override = dark_poly_mat
-	_fp_smg_node.add_child(s_mag)
-
-	var s_shroud := MeshInstance3D.new()
-	var sh_cyl := CylinderMesh.new()
-	sh_cyl.top_radius = 0.016
-	sh_cyl.bottom_radius = 0.018
-	sh_cyl.height = 0.12
-	s_shroud.mesh = sh_cyl
-	s_shroud.rotation_degrees.x = 90.0
-	s_shroud.position = Vector3(0.0, 0.022, -0.215)
-	s_shroud.material_override = dark_poly_mat
-	_fp_smg_node.add_child(s_shroud)
-
-	var holo_ring := MeshInstance3D.new()
-	var hr_tor := TorusMesh.new()
-	hr_tor.inner_radius = 0.014
-	hr_tor.outer_radius = 0.0175
-	holo_ring.mesh = hr_tor
-	holo_ring.rotation_degrees.x = 90.0
-	holo_ring.position = Vector3(0.0, 0.062, -0.035)
-	holo_ring.material_override = holo_cyan_mat
-	_fp_smg_node.add_child(holo_ring)
-
-	_fp_smg_bolt = Node3D.new()
-	_fp_smg_bolt.name = "SmgBolt"
-	_fp_smg_node.add_child(_fp_smg_bolt)
-	var bolt_knob := MeshInstance3D.new()
-	var bk_cyl := CylinderMesh.new()
-	bk_cyl.top_radius = 0.006
-	bk_cyl.bottom_radius = 0.006
-	bk_cyl.height = 0.028
-	bolt_knob.mesh = bk_cyl
-	bolt_knob.rotation_degrees.z = 90.0
-	bolt_knob.position = Vector3(0.024, 0.032, -0.085)
-	bolt_knob.material_override = chrome_slide_mat
-	_fp_smg_bolt.add_child(bolt_knob)
-
-	# 4. 枪口标记点 + 3D 十字星芒枪口焰 + 瞬态暖橙枪口火光
-	_fp_muzzle_marker = Marker3D.new()
-	_fp_muzzle_marker.name = "FpMuzzleMarker"
-	_fp_muzzle_marker.position = Vector3(0.0, 0.026, -0.165)
-	root.add_child(_fp_muzzle_marker)
-
-	_fp_muzzle_flash = Node3D.new()
-	_fp_muzzle_flash.name = "FpMuzzleFlash"
-	_fp_muzzle_flash.visible = false
-	_fp_muzzle_marker.add_child(_fp_muzzle_flash)
-
-	var flash_mat := StandardMaterial3D.new()
-	flash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	flash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	flash_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	flash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	flash_mat.albedo_color = Color(1.0, 0.78, 0.28, 0.92)
-
-	for fin_i: int in range(3):
-		var fin := MeshInstance3D.new()
-		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var f_bm := BoxMesh.new()
-		f_bm.size = Vector3(0.13, 0.024, 0.09)
-		fin.mesh = f_bm
-		fin.rotation_degrees.z = float(fin_i) * 60.0
-		fin.position = Vector3(0.0, 0.0, -0.035)
-		fin.material_override = flash_mat
-		_fp_muzzle_flash.add_child(fin)
-
-	_fp_muzzle_light = OmniLight3D.new()
-	_fp_muzzle_light.light_color = Color(1.0, 0.74, 0.32)
-	_fp_muzzle_light.light_energy = 2.8
-	_fp_muzzle_light.omni_range = 6.5
-	_fp_muzzle_light.shadow_enabled = false
-	_fp_muzzle_light.visible = false
-	_fp_muzzle_marker.add_child(_fp_muzzle_light)
-
-	return root
-
-
-func _update_fp_driveby_viewmodel(real_dt: float, show_rig: bool) -> void:
-	if _fp_driveby_rig == null:
-		return
-	_fp_driveby_rig.visible = show_rig
-	if not show_rig:
-		if _fp_muzzle_flash != null:
-			_fp_muzzle_flash.visible = false
-		if _fp_muzzle_light != null:
-			_fp_muzzle_light.visible = false
-		return
-
-	var wid: String = String(WeaponSystem.WEAPONS[weapon_index]["id"])
-	var is_smg: bool = (wid == "smg")
-	if _fp_pistol_node != null:
-		_fp_pistol_node.visible = not is_smg
-	if _fp_smg_node != null:
-		_fp_smg_node.visible = is_smg
-	if _fp_muzzle_marker != null:
-		_fp_muzzle_marker.position = Vector3(0.0, 0.024, -0.285 if is_smg else -0.165)
-
-	_fp_recoil = move_toward(_fp_recoil, 0.0, real_dt * 11.5)
-	_fp_slide_kick = move_toward(_fp_slide_kick, 0.0, real_dt * 16.0)
-	if _fp_pistol_slide != null:
-		_fp_pistol_slide.position.z = _fp_slide_kick * 0.040
-	if _fp_smg_bolt != null:
-		_fp_smg_bolt.position.z = _fp_slide_kick * 0.044
-
-	if _fp_flash_timer > 0.0:
-		_fp_flash_timer = maxf(0.0, _fp_flash_timer - real_dt)
-		var f_on: bool = _fp_flash_timer > 0.0
-		if _fp_muzzle_flash != null:
-			_fp_muzzle_flash.visible = f_on
-		if _fp_muzzle_light != null:
-			_fp_muzzle_light.visible = f_on
-
-	var veh_spd: float = absf(current_vehicle.current_speed) if current_vehicle != null else 0.0
-	_fp_sway_phase += real_dt * (4.0 + veh_spd * 0.22)
-	var sway_x: float = sin(_fp_sway_phase) * 0.0035
-	var sway_y: float = cos(_fp_sway_phase * 2.0) * 0.0028
-	var lower_holster: float = (1.0 - _fp_lean_blend) * 0.18
-
-	var side_f: float = float(_fp_lean_side)
-	if _fp_arm_holder != null:
-		var fa: MeshInstance3D = _fp_arm_holder.get_node_or_null("SleeveForearm") as MeshInstance3D
-		if fa != null:
-			fa.position = Vector3(0.055 * side_f, -0.095, 0.175)
-			fa.rotation_degrees = Vector3(68.0, 16.0 * side_f, -14.0 * side_f)
-	var base_x: float = -0.185 if _fp_lean_side == -1 else 0.195
-	var ads_tight: float = 0.032 if Input.is_action_pressed("aim") else 0.0
-	_fp_driveby_rig.position = Vector3(
-		base_x - signf(base_x) * ads_tight + sway_x,
-		-0.140 - lower_holster + sway_y + _fp_recoil * 0.016,
-		-0.385 + _fp_recoil * 0.048
-	)
-	var conv_yaw: float = -0.046 if _fp_lean_side == -1 else 0.048
-	var cant_roll: float = 0.12 if _fp_lean_side == -1 else -0.10
-	_fp_driveby_rig.rotation = Vector3(
-		0.024 + _fp_recoil * 0.17 - lower_holster * 0.9,
-		conv_yaw,
-		cant_roll
-	)
-
-
-func _trigger_fp_gun_shot_fx() -> void:
-	_fp_recoil = 1.0
-	_fp_slide_kick = 1.0
-	_fp_flash_timer = 0.052
-	if _fp_muzzle_flash != null:
-		_fp_muzzle_flash.visible = true
-		_fp_muzzle_flash.rotation.z = randf() * TAU
-		_fp_muzzle_flash.scale = Vector3.ONE * randf_range(0.88, 1.24)
-	if _fp_muzzle_light != null:
-		_fp_muzzle_light.visible = true
-
-	var world_n: Node3D = get_parent() as Node3D
-	if world_n == null or _fp_driveby_rig == null:
-		return
-	var shell := MeshInstance3D.new()
-	shell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sc := CylinderMesh.new()
-	sc.top_radius = 0.0055
-	sc.bottom_radius = 0.0055
-	sc.height = 0.022
-	sc.radial_segments = 8
-	shell.mesh = sc
-	var brass_m := StandardMaterial3D.new()
-	brass_m.albedo_color = Color(0.95, 0.78, 0.30)
-	brass_m.metallic = 0.92
-	brass_m.roughness = 0.18
-	brass_m.emission_enabled = true
-	brass_m.emission = Color(0.95, 0.72, 0.22)
-	brass_m.emission_energy_multiplier = 0.65
-	shell.material_override = brass_m
-	world_n.add_child(shell)
-
-	var eject_origin: Vector3 = _fp_driveby_rig.global_position + camera.global_transform.basis * Vector3(0.02, 0.035, -0.05)
-	shell.global_position = eject_origin
-	var side_eject: float = 1.0 if _fp_lean_side == -1 else -1.0
-	var eject_vel: Vector3 = (
-		camera.global_transform.basis.x * (side_eject * randf_range(1.6, 2.4))
-		+ camera.global_transform.basis.y * randf_range(1.3, 1.9)
-		+ (current_vehicle.velocity if current_vehicle != null else Vector3.ZERO)
-	)
-	var peak_pos: Vector3 = eject_origin + eject_vel * 0.16 + Vector3(0.0, -0.12, 0.0)
-	var end_pos: Vector3 = eject_origin + eject_vel * 0.34 + Vector3(0.0, -0.68, 0.0)
-	var tw: Tween = world_n.create_tween()
-	tw.tween_property(shell, "global_position", peak_pos, 0.14)
-	tw.parallel().tween_property(shell, "rotation_degrees", Vector3(260.0, 180.0, 310.0), 0.14)
-	tw.tween_property(shell, "global_position", end_pos, 0.18)
-	tw.parallel().tween_property(shell, "rotation_degrees", Vector3(620.0, 410.0, 680.0), 0.18)
-	tw.tween_callback(shell.queue_free)
