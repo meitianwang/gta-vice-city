@@ -114,6 +114,7 @@ const LEGACY_ALIASES: Dictionary = {
 	"maverick_heli": "maverick",
 	"buzzard_heli": "hunter",
 	"vcpd_heli": "police_maverick",
+	"hearse": "romero",
 }
 
 const VEHICLES: Dictionary = {
@@ -377,6 +378,15 @@ const VEHICLES: Dictionary = {
 		"traction_bias": 0.51, "susp_force": 1.20, "susp_damp": 0.09, "damage_mult": 0.47,
 		"max_hp": 1000.0, "value": 40000, "size": Vector3(2.00, 1.60, 7.30),
 		"has_siren": false, "is_bike": false, "underglow": true, "color_pairs": [[13, 13]],
+	},
+	"romero": {
+		"name": "Romero's Hearse 罗密欧灵车", "domain": "land", "visual_class": "limo", "mesh_base": "vice_sedan",
+		"mass": 1850.0, "max_speed_kmh": 145.0, "max_speed": 36.98, "accel": 5.78, "brake": 14.80,
+		"gears": 4, "drive_type": "R", "engine_type": "P", "steer_lock": 30.0,
+		"wheelbase": 3.22, "max_lat_g": 8.85, "grip": 7.15, "drift_grip": 1.48, "roll_factor": 0.132,
+		"traction_bias": 0.49, "susp_force": 1.25, "susp_damp": 0.15, "damage_mult": 0.48,
+		"max_hp": 1000.0, "value": 24000, "size": Vector3(2.00, 1.56, 5.42),
+		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[0, 0], [0, 8]],
 	},
 	"taxi": {
 		"name": "Vice City Taxi 黄色出租车", "domain": "land", "visual_class": "taxi", "mesh_base": "vice_taxi",

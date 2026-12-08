@@ -58,7 +58,7 @@ func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 		for c_i: int in range(3):
 			var off := Vector3(randf_range(-1.4, 1.4), 0.45, randf_range(-1.4, 1.4))
 			GameState.spawner.call("spawn_loot_drop", base_pos + off, randi_range(15, 35), false)
-		AudioManager.play_sfx("cash", -6.0, randf_range(1.1, 1.3))
+		AudioManager.play_sfx_3d("cash", base_pos, -6.0, randf_range(1.1, 1.3), 38.0, 7.0)
 
 	var horiz := Vector3(impact_vel.x, 0.0, impact_vel.z)
 	var impact_spd: float = horiz.length()
@@ -81,7 +81,7 @@ func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 	_rot_speed = 7.8 * mass_scale
 	_life = 4.2
 
-	AudioManager.play_sfx("melee", -4.0, randf_range(0.75, 0.98))
+	AudioManager.play_sfx_3d("melee", base_pos, -4.0, randf_range(0.75, 0.98), 44.0, 8.0)
 	if world_p != null:
 		var spark_col: Color = Color(0.55, 0.88, 1.0) if effect_type in ["sparks", "hydrant_geyser"] else Color(1.0, 0.82, 0.32)
 		WeaponSystem.spawn_impact_sparks(world_p, hit_pos + Vector3(0.0, 0.6, 0.0), spark_col)
@@ -91,6 +91,7 @@ func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 
 func _spawn_hydrant_geyser(world_p: Node, pos: Vector3) -> void:
 	var geyser := Node3D.new()
+	geyser.add_to_group("transient_world_hazards")
 	geyser.position = Vector3(pos.x, maxf(0.05, pos.y), pos.z)
 	world_p.add_child(geyser)
 

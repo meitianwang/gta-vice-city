@@ -166,6 +166,150 @@ const DISTRICT_PED_POOLS: Dictionary = {
 }
 
 
+const PED_STATS: Dictionary = {
+	"timid_female": {
+		"fear": 84, "temper": 10, "attack_mult": 0.65, "flee_mult": 1.06,
+		"gun_panic": true, "can_kick": false, "punch_only": true,
+	},
+	"tourist": {
+		"fear": 76, "temper": 16, "attack_mult": 0.75, "flee_mult": 1.05,
+		"gun_panic": true, "can_kick": false, "punch_only": true,
+	},
+	"sensible_civ": {
+		"fear": 64, "temper": 26, "attack_mult": 0.85, "flee_mult": 1.02,
+		"gun_panic": true, "can_kick": false, "punch_only": true,
+	},
+	"street_guy": {
+		"fear": 46, "temper": 48, "attack_mult": 0.96, "flee_mult": 1.00,
+		"gun_panic": true, "can_kick": false, "punch_only": true,
+	},
+	"tough_guy": {
+		"fear": 26, "temper": 74, "attack_mult": 1.12, "flee_mult": 0.98,
+		"gun_panic": true, "can_kick": true, "punch_only": false,
+	},
+	"taxi_driver": {
+		"fear": 28, "temper": 78, "attack_mult": 1.08, "flee_mult": 0.98,
+		"gun_panic": true, "can_kick": false, "punch_only": true,
+	},
+	"golfer": {
+		"fear": 42, "temper": 56, "attack_mult": 1.05, "flee_mult": 0.96,
+		"gun_panic": true, "can_kick": false, "punch_only": false,
+	},
+	"dockworker": {
+		"fear": 24, "temper": 72, "attack_mult": 1.18, "flee_mult": 0.95,
+		"gun_panic": true, "can_kick": true, "punch_only": false,
+	},
+	"criminal": {
+		"fear": 20, "temper": 82, "attack_mult": 1.16, "flee_mult": 1.04,
+		"gun_panic": false, "can_kick": true, "punch_only": false,
+	},
+	"gang": {
+		"fear": 16, "temper": 78, "attack_mult": 1.15, "flee_mult": 1.04,
+		"gun_panic": false, "can_kick": true, "punch_only": false,
+	},
+	"cop": {
+		"fear": 8, "temper": 45, "attack_mult": 1.10, "flee_mult": 1.08,
+		"gun_panic": false, "can_kick": false, "punch_only": false,
+	},
+	"swat": {
+		"fear": 4, "temper": 55, "attack_mult": 1.32, "flee_mult": 1.08,
+		"gun_panic": false, "can_kick": true, "punch_only": false,
+	},
+	"medic": {
+		"fear": 68, "temper": 18, "attack_mult": 0.72, "flee_mult": 1.08,
+		"gun_panic": true, "can_kick": false, "punch_only": true,
+	},
+	"fireman": {
+		"fear": 14, "temper": 42, "attack_mult": 1.15, "flee_mult": 1.02,
+		"gun_panic": true, "can_kick": false, "punch_only": true,
+	},
+}
+
+
+static func is_gang_faction(faction_id: String) -> bool:
+	return faction_id in ["cubans", "haitians", "sharks", "bikers", "diaz_cartel", "vercetti_gang", "forelli"]
+
+
+static func faction_to_visual_preset(role: String, faction_id: String) -> String:
+	if role == "clerk":
+		return "clerk"
+	match faction_id:
+		"cubans":
+			return "cuban"
+		"haitians":
+			return "haitian"
+		"sharks":
+			return "sharks"
+		"bikers":
+			return "bikers"
+		"diaz_cartel":
+			return "diaz"
+		"vercetti_gang":
+			return "vercetti"
+		"forelli":
+			return "forelli"
+		"golfer":
+			return "golfer"
+		"dockworker":
+			return "male_civ"
+		"medic":
+			return "medic"
+		"fireman":
+			return "fireman"
+		"police":
+			return "police"
+		"vice_squad":
+			return "vice_squad"
+		"swat":
+			return "swat"
+		"fbi":
+			return "fbi"
+		"army":
+			return "army"
+		_:
+			return role
+
+
+static func resolve_ped_stat(role: String, faction_id: String, is_female: bool, vehicle_type: String = "", seed_val: int = 0) -> Dictionary:
+	var stat_id: String = "sensible_civ"
+	var vt: String = vehicle_type.to_lower()
+	if role == "swat" or faction_id in ["swat", "fbi", "army"]:
+		stat_id = "swat"
+	elif role == "police" or faction_id in ["police", "vice_squad"]:
+		stat_id = "cop"
+	elif role == "gang" or is_gang_faction(faction_id):
+		stat_id = "gang"
+	elif faction_id == "golfer":
+		stat_id = "golfer"
+	elif faction_id == "dockworker":
+		stat_id = "dockworker"
+	elif faction_id == "medic":
+		stat_id = "medic"
+	elif faction_id == "fireman":
+		stat_id = "fireman"
+	elif vt.find("taxi") >= 0 or vt.find("cabbie") >= 0 or vt.find("kaufman") >= 0 or vt.find("zebra") >= 0:
+		stat_id = "timid_female" if is_female else "taxi_driver"
+	elif not is_female and (vt.find("truck") >= 0 or vt.find("van") >= 0 or vt.find("pickup") >= 0 or vt.find("sabre") >= 0 or vt.find("muscle") >= 0 or vt.find("stallion") >= 0 or vt.find("trash") >= 0 or vt.find("flatbed") >= 0 or vt.find("mule") >= 0 or vt.find("yankee") >= 0 or vt.find("benson") >= 0):
+		stat_id = "tough_guy"
+	elif is_female:
+		stat_id = "timid_female"
+	elif faction_id == "beach_tourist":
+		stat_id = "tourist" if (absi(seed_val) % 4 != 0) else "street_guy"
+	else:
+		var roll: int = absi(seed_val) % 10
+		if roll <= 3:
+			stat_id = "sensible_civ"
+		elif roll <= 7:
+			stat_id = "street_guy"
+		elif roll == 8:
+			stat_id = "tough_guy"
+		else:
+			stat_id = "criminal"
+	var out: Dictionary = (PED_STATS.get(stat_id, PED_STATS["sensible_civ"]) as Dictionary).duplicate()
+	out["id"] = stat_id
+	return out
+
+
 static func get_faction(faction_id: String) -> Dictionary:
 	return FACTIONS.get(faction_id, FACTIONS["civ"])
 

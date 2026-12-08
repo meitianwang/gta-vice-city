@@ -1,6 +1,6 @@
 extends RefCounted
 class_name WeaponSystem
-## 《侠盗猎车手：罪恶都市 (1986)》全套 10 槽位 33 款经典武器库与专业级弹道/枪口焰/投掷物/火焰喷射/水炮特效系统
+## 10 槽位 33 款武器库与弹道、枪口焰、投掷物、火焰喷射及水炮特效系统
 
 const WEAPONS: Array[Dictionary] = WeaponCatalog.WEAPONS
 
@@ -463,6 +463,7 @@ static func spawn_rocket(world_root: Node3D, start_pos: Vector3, dir: Vector3, s
 	var rocket := Node3D.new()
 	rocket.name = "RpgRocket"
 	world_root.add_child(rocket)
+	rocket.add_to_group("transient_world_hazards")
 	rocket.global_position = start_pos
 	var norm_dir: Vector3 = dir.normalized()
 	if absf(norm_dir.dot(Vector3.UP)) < 0.98:
@@ -515,10 +516,11 @@ static func spawn_rocket(world_root: Node3D, start_pos: Vector3, dir: Vector3, s
 static func spawn_explosion(world_root: Node3D, center: Vector3, radius: float = 9.5, max_damage: float = 280.0, attacker: Node = null) -> void:
 	if world_root == null:
 		return
-	AudioManager.play_sfx("explosion", -2.0, randf_range(0.88, 1.08))
+	AudioManager.play_sfx_3d("explosion", center, -2.0, randf_range(0.88, 1.08), 145.0, 18.0)
 	GameState.broadcast_street_panic(center, maxf(48.0, radius * 4.5))
 
 	var fx := Node3D.new()
+	fx.add_to_group("transient_world_hazards")
 	world_root.add_child(fx)
 	fx.global_position = center
 
@@ -734,10 +736,11 @@ class RocketMover extends Node:
 
 
 
-static func spawn_thrown_projectile(world_root: Node3D, start_pos: Vector3, throw_dir: Vector3, kind: String, shooter: Node = null) -> void:
+static func spawn_thrown_projectile(world_root: Node3D, start_pos: Vector3, throw_dir: Vector3, kind: String, shooter: Node = null, power_scale: float = 1.0) -> void:
 	if world_root == null:
 		return
 	var holder := Node3D.new()
+	holder.add_to_group("transient_world_hazards")
 	world_root.add_child(holder)
 	holder.global_position = start_pos
 
@@ -779,7 +782,8 @@ static func spawn_thrown_projectile(world_root: Node3D, start_pos: Vector3, thro
 	mover.shooter = shooter
 	mover.world_root = world_root
 	var dir_n: Vector3 = throw_dir.normalized() if throw_dir.length() > 0.01 else Vector3.FORWARD
-	mover.velocity = dir_n * 19.5 + Vector3(0.0, 5.8, 0.0)
+	var p_scale: float = clampf(power_scale, 0.45, 1.45)
+	mover.velocity = dir_n * (19.5 * p_scale) + Vector3(0.0, 5.8 * lerpf(0.68, 1.15, clampf((p_scale - 0.5) / 0.85, 0.0, 1.0)), 0.0)
 	mover.fuse = 2.15 if kind == "grenade" else (1.35 if kind == "teargas" else 4.0)
 	holder.add_child(mover)
 
@@ -789,6 +793,7 @@ static func spawn_fire_patch(world_root: Node3D, center: Vector3, duration: floa
 		return
 	var fire_node := FirePatchNode.new()
 	fire_node.add_to_group("active_fires")
+	fire_node.add_to_group("transient_world_hazards")
 	fire_node.world_root = world_root
 	fire_node.shooter = shooter
 	fire_node.radius = radius
@@ -801,6 +806,7 @@ static func spawn_teargas_cloud(world_root: Node3D, center: Vector3, duration: f
 	if world_root == null:
 		return
 	var gas_node := TearGasNode.new()
+	gas_node.add_to_group("transient_world_hazards")
 	gas_node.world_root = world_root
 	gas_node.shooter = shooter
 	gas_node.radius = radius
@@ -945,13 +951,13 @@ class ThrownMover extends Node:
 	func _detonate(pos: Vector3) -> void:
 		match kind:
 			"molotov":
-				AudioManager.play_sfx("explosion", -5.5, 1.35)
+				AudioManager.play_sfx_3d("explosion", pos, -5.5, 1.35, 95.0, 14.0)
 				WeaponSystem.spawn_explosion(world_root, pos + Vector3(0.0, 0.25, 0.0), 5.5, 85.0, shooter)
 				for i: int in range(3):
 					var off := Vector3(cos(float(i) * TAU / 3.0) * 1.6, 0.0, sin(float(i) * TAU / 3.0) * 1.6)
 					WeaponSystem.spawn_fire_patch(world_root, pos + off, 7.5, 2.8, shooter)
 			"teargas":
-				AudioManager.play_sfx("explosion", -9.0, 1.65)
+				AudioManager.play_sfx_3d("explosion", pos, -9.0, 1.65, 85.0, 12.0)
 				WeaponSystem.spawn_teargas_cloud(world_root, pos, 8.0, 5.5, shooter)
 			_:
 				WeaponSystem.spawn_explosion(world_root, pos + Vector3(0.0, 0.35, 0.0), 9.2, 220.0, shooter)

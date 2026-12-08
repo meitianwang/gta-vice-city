@@ -12,10 +12,40 @@ var _pickups: Array[Dictionary] = []
 var _world_pickups: Array[Dictionary] = []
 var _active_cargens: Dictionary = {} # gen_idx -> VehicleActor
 var _seed_counter: int = 100
+var _hud_cache: HudController = null
+var _boot_pop_complete: bool = true
+var _boot_pickup_spots: Array[Dictionary] = []
+var _boot_vessel_specs: Array[Dictionary] = []
+var _boot_wildlife_done: bool = false
+var _boot_cargen_cursor: int = 0
+var _boot_traffic_rem: int = 0
+var _boot_police_car_rem: int = 0
+var _boot_ped_rem: int = 0
+var _boot_police_ped_rem: int = 0
+
+static var _s_pickup_corona_tex: Texture2D = null
+static var _s_pickup_rim_shader: Shader = null
+static var _s_pickup_bubble_shader: Shader = null
+static var _s_pickup_rim_only_mats: Dictionary = {}
+static var _s_pickup_rimmed_mats: Dictionary = {}
+static var _s_pickup_bubble_mats: Dictionary = {}
+
+
+static func clear_cache() -> void:
+	_s_pickup_corona_tex = null
+	_s_pickup_rim_shader = null
+	_s_pickup_bubble_shader = null
+	_s_pickup_rim_only_mats.clear()
+	_s_pickup_rimmed_mats.clear()
+	_s_pickup_bubble_mats.clear()
 
 
 func _ready() -> void:
 	GameState.spawner = self
+	if GameState.streaming_boot_in_progress:
+		_prepare_streaming_boot_queues()
+		return
+	_boot_pop_complete = true
 	_spawn_signature_parked_cars()
 	_spawn_marina_vessels_and_helicopters()
 	_spawn_vice_city_world_pickups()
@@ -23,7 +53,121 @@ func _ready() -> void:
 	_populate_initial_traffic_and_peds()
 
 
+func is_streaming_boot_complete() -> bool:
+	return _boot_pop_complete
+
+
+func _prepare_streaming_boot_queues() -> void:
+	_boot_pop_complete = false
+	_boot_pickup_spots = _get_world_pickup_spots()
+	_boot_vessel_specs.clear()
+	if GameState.use_real_vc_world:
+		_boot_vessel_specs = [
+			{"type": "squalo", "pos": Vector3(-25.0, -0.22, 1345.0), "yaw": 0.0, "col": Color(0.96, 0.96, 0.98), "mode": "PARKED", "tag": "marina"},
+			{"type": "jetmax", "pos": Vector3(-42.0, -0.22, 1360.0), "yaw": PI * 0.5, "col": Color(1.0, 0.24, 0.68), "mode": "PARKED", "tag": "marina"},
+			{"type": "speeder", "pos": Vector3(685.0, -0.22, 1260.0), "yaw": 0.0, "col": Color(0.08, 0.92, 0.88), "mode": "PARKED", "tag": "marina"},
+			{"type": "marquis", "pos": Vector3(715.0, -0.22, 1220.0), "yaw": PI, "col": Color(0.96, 0.95, 0.92), "mode": "PARKED", "tag": "marina"},
+			{"type": "maverick", "pos": Vector3(-378.0, 22.0, 575.0), "yaw": 0.0, "col": Color(0.96, 0.96, 0.98), "mode": "PARKED", "tag": "helipad"},
+			{"type": "hunter", "pos": Vector3(-1355.0, 6.2, 1294.0), "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18), "mode": "PARKED", "tag": "helipad"},
+			{"type": "police_maverick", "pos": Vector3(500.6, 18.0, -513.4), "yaw": PI * 0.5, "col": Color(0.14, 0.22, 0.38), "mode": "PARKED", "tag": "helipad"},
+		]
+	_boot_wildlife_done = false
+	_boot_cargen_cursor = 0
+	_boot_traffic_rem = 13
+	_boot_police_car_rem = 1
+	_boot_ped_rem = 16
+	_boot_police_ped_rem = 2
+
+
+func step_streaming_boot() -> bool:
+	if _boot_pop_complete:
+		return true
+
+	if not _boot_pickup_spots.is_empty():
+		var pk_n: int = 0
+		while pk_n < 5 and not _boot_pickup_spots.is_empty():
+			var sp: Dictionary = _boot_pickup_spots.pop_front()
+			_spawn_single_world_pickup(sp)
+			pk_n += 1
+		return false
+
+	if not _boot_wildlife_done:
+		_boot_wildlife_done = true
+		_spawn_vice_bay_wildlife()
+		return false
+
+	if not _boot_vessel_specs.is_empty():
+		var vs: Dictionary = _boot_vessel_specs.pop_front()
+		spawn_vehicle(String(vs["type"]), vs["pos"], float(vs["yaw"]), String(vs["mode"]), vs["col"], String(vs["tag"]))
+		return false
+
+	var vc_world: ViceCityWorld = _get_vc_world()
+	if GameState.use_real_vc_world and vc_world != null:
+		var gens: Array = vc_world.get_car_generators()
+		var center: Vector3 = GameState.NEW_GAME_SPAWN_POS
+		if GameState.player != null and is_instance_valid(GameState.player):
+			center = GameState.player.global_position
+		var spawned_parked: int = 0
+		while _boot_cargen_cursor < gens.size() and spawned_parked < 2:
+			var idx_g: int = _boot_cargen_cursor
+			_boot_cargen_cursor += 1
+			if _active_cargens.has(idx_g):
+				continue
+			var g: Dictionary = gens[idx_g] as Dictionary
+			var pa: Array = g["p"] as Array
+			var gpos := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+			if gpos.distance_to(center) > 195.0:
+				continue
+			if not _is_vehicle_space_free(gpos, 6.5):
+				continue
+			var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
+			if gy < -50.0:
+				continue
+			var v_id: String = String(g.get("v", "random"))
+			if v_id == "random" or v_id == "":
+				v_id = _pick_district_vehicle_type(gpos)
+			var col_ovr := Color(0, 0, 0, 0)
+			var c1: int = int(g.get("c1", -1))
+			if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
+				col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
+			gpos.y = gy + 0.03
+			var pv: VehicleActor = spawn_vehicle(v_id, gpos, float(g.get("yaw", 0.0)), "PARKED", col_ovr, "vc_cargen")
+			_active_cargens[idx_g] = pv
+			spawned_parked += 1
+		if _boot_cargen_cursor < gens.size():
+			return false
+
+	if _boot_traffic_rem > 0 or _boot_police_car_rem > 0:
+		var tc_n: int = 0
+		while tc_n < 2 and (_boot_traffic_rem > 0 or _boot_police_car_rem > 0):
+			if _boot_traffic_rem > 0:
+				_boot_traffic_rem -= 1
+				_spawn_random_traffic_car(true)
+			elif _boot_police_car_rem > 0:
+				_boot_police_car_rem -= 1
+				_spawn_random_traffic_car(true, "vcpd_cruiser")
+			tc_n += 1
+		return false
+
+	if _boot_ped_rem > 0 or _boot_police_ped_rem > 0:
+		var pd_n: int = 0
+		while pd_n < 3 and (_boot_ped_rem > 0 or _boot_police_ped_rem > 0):
+			if _boot_ped_rem > 0:
+				_boot_ped_rem -= 1
+				_spawn_random_pedestrian(true)
+			elif _boot_police_ped_rem > 0:
+				_boot_police_ped_rem -= 1
+				_spawn_random_pedestrian(true, "police")
+			pd_n += 1
+		return false
+
+	_boot_pop_complete = true
+	return true
+
+
 func _process(delta: float) -> void:
+	if not _boot_pop_complete:
+		return
 	_spawn_tick += delta
 	_police_tick += delta
 	if _roadblock_cooldown > 0.0:
@@ -32,7 +176,7 @@ func _process(delta: float) -> void:
 	_update_world_pickups(delta)
 	_cleanup_police_roadblocks()
 
-	AudioManager.update_police_siren(GameState.wanted_level > 0)
+	_update_police_siren_audio()
 	_update_overhead_police_chopper_audio()
 
 	if _spawn_tick >= 0.9:
@@ -42,6 +186,112 @@ func _process(delta: float) -> void:
 	if _police_tick >= 2.4:
 		_police_tick = 0.0
 		_maintain_police_response()
+
+
+func _update_police_siren_audio() -> void:
+	if GameState.wanted_level <= 0 or GameState.player == null or not is_instance_valid(GameState.player):
+		AudioManager.update_police_siren(false, 999.0)
+		return
+	var p_pos: Vector3 = GameState.player.global_position
+	var nearest_d: float = 999.0
+	var found: bool = false
+	for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
+		var vh: VehicleActor = v_node as VehicleActor
+		if vh == null or not is_instance_valid(vh) or vh.is_destroyed or not vh.is_police:
+			continue
+		if vh.ai_mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK"] or vh.driver_player != null:
+			found = true
+			nearest_d = minf(nearest_d, vh.global_position.distance_to(p_pos))
+	AudioManager.update_police_siren(found, nearest_d)
+
+
+func reset_world_for_respawn(spawn_pos: Vector3) -> void:
+	for rb_node: Node in get_tree().get_nodes_in_group("police_roadblocks"):
+		var rb: PoliceRoadblock = rb_node as PoliceRoadblock
+		if rb != null and is_instance_valid(rb):
+			rb.dissolve_roadblock(true)
+
+	for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
+		var v: VehicleActor = v_node as VehicleActor
+		if v == null or not is_instance_valid(v) or v.driver_player != null:
+			continue
+		if v.mission_tag in ["marina", "helipad", "signature_parked"]:
+			if v.is_on_fire:
+				v.extinguish_fire(99.0)
+			v._blocked_horn_timer = 0.0
+			continue
+		if v.mission_tag != "" and v.mission_tag != "vc_cargen":
+			continue
+		v.remove_from_group("vehicles")
+		v.remove_from_group("damageable")
+		v.collision_layer = 0
+		v.collision_mask = 0
+		v.set_physics_process(false)
+		v.set_process(false)
+		v.visible = false
+		v.queue_free()
+	_active_cargens.clear()
+
+	for n_node: Node in get_tree().get_nodes_in_group("npcs"):
+		var npc: NpcActor = n_node as NpcActor
+		if npc == null or not is_instance_valid(npc) or npc.mission_tag != "":
+			continue
+		npc.remove_from_group("npcs")
+		npc.remove_from_group("damageable")
+		npc.collision_layer = 0
+		npc.collision_mask = 0
+		npc.set_physics_process(false)
+		npc.set_process(false)
+		npc.visible = false
+		npc.queue_free()
+
+	for hz_node: Node in get_tree().get_nodes_in_group("transient_world_hazards"):
+		if hz_node != null and is_instance_valid(hz_node):
+			hz_node.remove_from_group("transient_world_hazards")
+			hz_node.remove_from_group("active_fires")
+			hz_node.set_physics_process(false)
+			hz_node.set_process(false)
+			if hz_node is Node3D:
+				(hz_node as Node3D).visible = false
+			hz_node.queue_free()
+	for af_node: Node in get_tree().get_nodes_in_group("active_fires"):
+		if af_node != null and is_instance_valid(af_node):
+			af_node.remove_from_group("active_fires")
+			af_node.set_process(false)
+			af_node.queue_free()
+
+	for pk_item: Dictionary in _pickups:
+		var pk_n: Node = pk_item.get("node") as Node
+		if pk_n != null and is_instance_valid(pk_n):
+			pk_n.queue_free()
+	_pickups.clear()
+	if GameState.player is PlayerController and is_instance_valid(GameState.player):
+		(GameState.player as PlayerController).pending_weapon_swap.clear()
+
+	_spawn_tick = 0.0
+	_police_tick = 0.0
+	_roadblock_cooldown = 0.0
+	AudioManager.update_police_siren(false, 999.0)
+	AudioManager.update_police_chopper_overhead(false, 999.0)
+
+	if GameState.use_real_vc_world:
+		_maintain_vc_car_generators(spawn_pos, true)
+	if GameState.intro_stage <= 1 and spawn_pos.distance_to(GameState.NEW_GAME_SPAWN_POS) < 220.0:
+		if GameState.mission_manager != null and is_instance_valid(GameState.mission_manager) and GameState.mission_manager.has_method("_ensure_intro_alley_vehicles"):
+			GameState.mission_manager.call("_ensure_intro_alley_vehicles")
+
+	var raw_td: Variant = GameState.user_settings.get("traffic_density", 1)
+	var td_idx: int = clampi(int(raw_td) if (raw_td is int or raw_td is float) else 1, 0, 2)
+	var td_mult: float = 0.55 if td_idx == 0 else (1.40 if td_idx == 2 else 1.0)
+	var seed_cars: int = maxi(4, int(roundf(10.0 * td_mult)))
+	var seed_peds: int = maxi(6, int(roundf(13.0 * td_mult)))
+	for _ci: int in range(seed_cars):
+		_spawn_random_traffic_car(true)
+	_spawn_random_traffic_car(true, "vcpd_cruiser")
+	for _pi: int in range(seed_peds):
+		_spawn_random_pedestrian(true)
+	for _cpi: int in range(2):
+		_spawn_random_pedestrian(true, "police")
 
 
 func _update_overhead_police_chopper_audio() -> void:
@@ -71,10 +321,10 @@ func _get_vc_world() -> ViceCityWorld:
 
 func _spawn_signature_parked_cars() -> void:
 	if GameState.use_real_vc_world:
-		# 原版 1986 罪恶都市真实泊位流式生成器（148 个原版路侧车位/豪宅车道/停车场车位），绝不在机动车道正中间摆放死车！
-		_maintain_vc_car_generators(Vector3(240.0, 4.3, 1272.0), true)
+		var seed_center: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else GameState.NEW_GAME_SPAWN_POS
+		_maintain_vc_car_generators(seed_center, true)
 		return
-	# 1986 罪恶都市地标专属停放载具（包含消防车/救护车/披萨车/出租车/特种车与各帮派经典座驾）
+	# 1986 罪恶都市地标专属停放载具（包含消防车/救护车/披萨车/出租车/特种车与各帮派代表座驾）
 	var showcase: Array[Dictionary] = [
 		{"type": "oceanic",      "pos": Vector3(266.8, 0.22, 202.0),  "yaw": 0.0,      "col": Color(0.95, 0.95, 0.96)},
 		{"type": "pcj_600",      "pos": Vector3(264.6, 0.22, 224.2),  "yaw": 0.25,     "col": Color(0.96, 0.16, 0.28)},
@@ -121,7 +371,7 @@ func _spawn_marina_vessels_and_helicopters() -> void:
 		for vh: Dictionary in vc_helis:
 			spawn_vehicle(String(vh["type"]), vh["pos"], float(vh["yaw"]), "PARKED", vh["col"], "helipad")
 		return
-	# 1. 五大原版罪恶都市游艇码头泊位：科尔特斯上校豪华游艇 (Ocean Bay Marina)、海星岛庄园码头快艇、罪恶港造船厂竞速艇！
+	# 1. 五大游艇码头泊位：科尔特斯上校豪华游艇 (Ocean Bay Marina)、海星岛庄园码头快艇、罪恶港造船厂竞速艇
 	var moored_boats: Array[Dictionary] = [
 		{"type": "luxury_yacht",  "pos": Vector3(114.0, -0.22, 315.0), "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
 		{"type": "jet_speedboat", "pos": Vector3(132.0, -0.28, 308.0), "yaw": PI * 0.5,  "col": Color(1.0, 0.24, 0.68)},
@@ -146,7 +396,7 @@ func _spawn_marina_vessels_and_helicopters() -> void:
 	for cb: Dictionary in cruising_boats:
 		spawn_vehicle(String(cb["type"]), cb["pos"], float(cb["yaw"]), "MARINE_CRUISE", cb["col"], "marine_ai")
 
-	# 3. 七大原版罪恶都市停机坪直升机：维尔切蒂庄园屋顶 Maverick、巴克斯特空军基地阿帕奇 Hunter、VCPD警局楼顶警直、VCN新闻大楼与埃斯科巴机场！
+	# 3. 七大停机坪直升机：维尔切蒂庄园屋顶 Maverick、巴克斯特空军基地阿帕奇 Hunter、VCPD警局楼顶警直、VCN新闻大楼与埃斯科巴机场
 	var helis: Array[Dictionary] = [
 		{"type": "maverick_heli", "pos": Vector3(10.0, 18.28, -62.0),    "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
 		{"type": "buzzard_heli",  "pos": Vector3(-495.0, 0.30, 625.0),   "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)},
@@ -184,7 +434,7 @@ func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -
 		return
 	var cam: Camera3D = get_viewport().get_camera_3d()
 
-	# 清理超出 235m 且无玩家驾驶的原版生成车位实例，释放池位
+	# 清理超出 235m 且无玩家驾驶的生成车位实例，释放池位
 	var stale_keys: Array[int] = []
 	for k_raw: Variant in _active_cargens.keys():
 		var gi: int = int(k_raw)
@@ -197,7 +447,7 @@ func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -
 			stale_keys.append(gi)
 			continue
 		if v_ex.driver_player != null:
-			# 玩家开走后解绑车位，待玩家离开远后再按原版规则刷新下一辆
+			# 玩家开走后解绑车位，待玩家离开远后再刷新下一辆
 			v_ex.mission_tag = ""
 			stale_keys.append(gi)
 			continue
@@ -266,7 +516,8 @@ func _maintain_world_population() -> void:
 			if v.is_police:
 				patrol_cruiser_count += 1
 
-	var td_idx: int = clampi(int(GameState.user_settings.get("traffic_density", 1)), 0, 2)
+	var raw_td: Variant = GameState.user_settings.get("traffic_density", 1)
+	var td_idx: int = clampi(int(raw_td) if (raw_td is int or raw_td is float) else 1, 0, 2)
 	var td_mult: float = 0.55 if td_idx == 0 else (1.40 if td_idx == 2 else 1.0)
 	var max_cars: int = maxi(4, int(roundf(float(MAX_TRAFFIC_CARS) * td_mult)))
 	var max_peds: int = maxi(6, int(roundf(float(MAX_PEDESTRIANS) * td_mult)))
@@ -292,7 +543,7 @@ func _maintain_world_population() -> void:
 		var n_in_view: bool = (cam != null and cam.is_position_in_frustum(npc.global_position + Vector3(0.0, 1.0, 0.0)))
 		if d_n > 145.0 or (d_n > 98.0 and not n_in_view):
 			npc.queue_free()
-		elif npc.role == "civ":
+		elif npc.role in ["civ", "gang"]:
 			ped_count += 1
 		elif npc.role == "police":
 			patrol_cop_count += 1
@@ -439,6 +690,19 @@ func _maintain_police_response() -> void:
 				cop_paint_vc = Color(0.16, 0.18, 0.24)
 			var cop_car_vc: VehicleActor = spawn_vehicle(cop_arch_vc, c_pos, c_yaw, "POLICE_PURSUIT", cop_paint_vc)
 			cop_car_vc.has_ai_driver = true
+			if samp_c.has("cur_id") and samp_c.has("next_id"):
+				cop_car_vc.bind_vc_road_link(
+					int(samp_c["cur_id"]),
+					int(samp_c["next_id"]),
+					int(samp_c.get("lanes", 1)),
+					float(samp_c.get("median", 0.0)),
+					int(samp_c.get("cross", 0)),
+					int(samp_c.get("lane_idx", 0)),
+					int(samp_c.get("opp_lanes", 1))
+				)
+			var cop_fwd := Vector3(-sin(c_yaw), 0.0, -cos(c_yaw))
+			cop_car_vc.current_speed = 15.5
+			cop_car_vc.velocity = cop_fwd * 15.5
 			return
 		return
 
@@ -458,7 +722,7 @@ func _maintain_police_response() -> void:
 		if not _is_vehicle_space_free(cand, 15.0):
 			continue
 		var cop_yaw: float = PI if p_pos.z > cz else 0.0
-		# 经典罪恶都市 1~6 星阶梯式警力部署：
+		# 1~6 星阶梯式警力部署：
 		# 1~2★ VCPD 巡逻警车 | 3★ VCPD 缉毒便衣猎豹跑车 | 4★ SWAT 特警装甲车 Enforcer | 5★ FBI 联邦重装越野 | 6★ 美军 Rhino 坦克与军用运兵车！
 		var cop_arch: String = "police"
 		var cop_paint: Color = Color(0, 0, 0, 0)
@@ -597,7 +861,9 @@ func _pick_district_vehicle_type(pos: Vector3) -> String:
 
 
 func _spawn_random_traffic_car(is_initial: bool = false, forced_type: String = "") -> void:
-	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(240.0, 4.3, 1272.0)
+	if GameState.cutscene_active:
+		return
+	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else GameState.NEW_GAME_SPAWN_POS
 
 	var vc_world: ViceCityWorld = _get_vc_world()
 	if GameState.use_real_vc_world and vc_world != null:
@@ -612,7 +878,7 @@ func _spawn_random_traffic_car(is_initial: bool = false, forced_type: String = "
 			var gy_t: float = _sample_node_ground(sp_pos, 2.8, 4.0, false)
 			if gy_t < -50.0:
 				continue
-			sp_pos.y = gy_t + 0.16
+			sp_pos.y = gy_t + 0.04
 			if _is_vehicle_space_free(sp_pos, 15.0):
 				var chosen_vc: String = forced_type if forced_type != "" else _pick_district_vehicle_type(sp_pos)
 				var car_vc: VehicleActor = spawn_vehicle(chosen_vc, sp_pos, sp_yaw, "TRAFFIC")
@@ -623,7 +889,8 @@ func _spawn_random_traffic_car(is_initial: bool = false, forced_type: String = "
 						int(samp.get("lanes", 1)),
 						float(samp.get("median", 0.0)),
 						int(samp.get("cross", 0)),
-						int(samp.get("lane_idx", 0))
+						int(samp.get("lane_idx", 0)),
+						int(samp.get("opp_lanes", 1))
 					)
 				var fwd_vc := Vector3(-sin(sp_yaw), 0.0, -cos(sp_yaw))
 				var spd_vc: float = randf_range(10.5, 14.8)
@@ -702,16 +969,20 @@ func _is_vehicle_space_free(pos: Vector3, min_dist: float) -> bool:
 
 
 func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = "civ") -> void:
-	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(240.0, 4.4, 1272.0)
+	if GameState.cutscene_active:
+		return
+	var ref_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else GameState.NEW_GAME_SPAWN_POS
 	var vc_world: ViceCityWorld = _get_vc_world()
 	if GameState.use_real_vc_world and vc_world != null:
 		for _vc_p: int in range(20):
-			var p_samp: Dictionary = vc_world.sample_ped_spawn_near(ref_pos, 20.0 if is_initial else 42.0, 118.0)
+			var p_samp: Dictionary = vc_world.sample_ped_spawn_near(ref_pos, 32.0 if is_initial else 42.0, 118.0)
 			if p_samp.is_empty():
 				break
 			var p_cand: Vector3 = p_samp["pos"] as Vector3
 			if p_cand == Vector3.ZERO:
 				break
+			if p_cand.distance_to(GameState.NEW_GAME_SPAWN_POS) < 24.0:
+				continue
 			if not is_initial and not _is_hidden_from_player_camera(p_cand, 38.0, 96.0):
 				continue
 			var gy_p: float = _sample_node_ground(p_cand, 2.2, 3.0, true)
@@ -719,12 +990,6 @@ func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = 
 				continue
 			p_cand.y = gy_p + 0.14
 			var chosen_role: String = role_override
-			if chosen_role == "civ":
-				var fac_pick: String = PedFactionData.pick_district_faction(GameState.current_district, GameState.vercetti_estate_owned)
-				if fac_pick in ["cubans", "haitians", "sharks", "bikers", "diaz_cartel", "vercetti_gang", "forelli"]:
-					chosen_role = "gang"
-				elif fac_pick == "army":
-					chosen_role = "swat"
 			var spawned_p: NpcActor = spawn_npc(chosen_role, p_cand)
 			var cid_p: int = int(p_samp.get("cur_id", -1))
 			var nid_p: int = int(p_samp.get("next_id", -1))
@@ -774,7 +1039,7 @@ func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = 
 			if not _is_hidden_from_player_camera(cand, 34.0, 84.0):
 				continue
 		var lead_npc: NpcActor = spawn_npc(role_override, cand)
-		# 原版罪恶都市街头烟火气：30% 概率两两结伴并肩逛街！
+		# 30% 概率两两结伴并肩逛街
 		if role_override == "civ" and randf() < 0.30:
 			var buddy_pos := cand + Vector3(0.95 if absf(px - 280.0) > 12.0 else 0.0, 0.0, 1.05)
 			var by: float = _sample_dry_ground(buddy_pos.x, buddy_pos.z)
@@ -1010,8 +1275,10 @@ func _spawn_vice_bay_wildlife() -> void:
 		seed_w += 1
 
 
-func spawn_ejected_driver(pos: Vector3, is_police: bool, seed_override: int = -1) -> NpcActor:
+func spawn_ejected_driver(pos: Vector3, is_police: bool, seed_override: int = -1, vehicle_type: String = "") -> NpcActor:
 	var npc: NpcActor = spawn_npc("police" if is_police else "civ", pos, "", seed_override)
+	if not is_police and npc != null and npc.has_method("configure_driver_profile"):
+		npc.configure_driver_profile(vehicle_type)
 	npc.ai_state = "combat" if is_police else "flee"
 	return npc
 
@@ -1117,91 +1384,111 @@ func spawn_player_boat_drop(boat_type: String = "jet_speedboat") -> VehicleActor
 	return boat
 
 
+func _get_world_pickup_spots() -> Array[Dictionary]:
+	var spots: Array[Dictionary] = []
+	if GameState.use_real_vc_world:
+		spots = [
+			{"kind": "save_icon", "pos": Vector3(230.8, 5.62, 1277.2)},
+			{"kind": "health", "pos": Vector3(241.8, 4.95, 1268.4)},
+			{"kind": "health", "pos": Vector3(-70.5, 4.95, 1474.0)},
+			{"kind": "health", "pos": Vector3(416.0, 5.15, -91.5)},
+			{"kind": "health", "pos": Vector3(-834.0, 5.65, -690.0)},
+			{"kind": "armor", "pos": Vector3(222.5, 5.05, 1292.0)},
+			{"kind": "armor", "pos": Vector3(392.0, 4.25, 470.0)},
+			{"kind": "armor", "pos": Vector3(-372.0, 6.95, 566.0)},
+			{"kind": "armor", "pos": Vector3(-672.0, 5.85, -1192.0)},
+			{"kind": "bribe", "pos": Vector3(168.0, 4.95, 1345.0)},
+			{"kind": "bribe", "pos": Vector3(318.0, 4.95, 695.0)},
+			{"kind": "bribe", "pos": Vector3(468.0, 5.15, 75.0)},
+			{"kind": "bribe", "pos": Vector3(332.0, 5.05, -430.0)},
+			{"kind": "bribe", "pos": Vector3(-866.0, 5.85, 114.0)},
+			{"kind": "bribe", "pos": Vector3(-1005.0, 5.85, 855.0)},
+			{"kind": "bribe", "pos": Vector3(-896.0, 5.85, 1260.0)},
+			{"kind": "bribe", "pos": Vector3(-765.0, 5.85, -1080.0)},
+			{"kind": "adrenaline", "pos": Vector3(248.5, 4.95, 1242.0)},
+			{"kind": "adrenaline", "pos": Vector3(440.0, 5.35, -1078.0)},
+			{"kind": "adrenaline", "pos": Vector3(-1038.2, 5.45, -78.0)},
+			{"kind": "weapon", "weapon_id": "chainsaw", "pos": Vector3(89.5, 4.45, 1458.5)},
+			{"kind": "weapon", "weapon_id": "python", "pos": Vector3(488.0, 5.35, 86.0)},
+			{"kind": "weapon", "weapon_id": "flamethrower", "pos": Vector3(-632.0, 5.45, 1476.0)},
+			{"kind": "weapon", "weapon_id": "laserscope", "pos": Vector3(-384.0, 6.95, 580.0)},
+			{"kind": "weapon", "weapon_id": "minigun", "pos": Vector3(-1512.0, 6.15, 446.0)},
+			{"kind": "weapon", "weapon_id": "m60", "pos": Vector3(-1084.0, 5.85, 224.0)},
+		]
+	else:
+		spots = [
+			{"kind": "bribe", "pos": Vector3(248.0, 1.05, 165.0)},
+			{"kind": "bribe", "pos": Vector3(212.0, 1.05, -28.0)},
+			{"kind": "bribe", "pos": Vector3(178.0, 1.05, -225.0)},
+			{"kind": "bribe", "pos": Vector3(38.0, 1.05, 68.0)},
+			{"kind": "bribe", "pos": Vector3(10.0, 1.05, -285.0)},
+			{"kind": "bribe", "pos": Vector3(-245.0, 1.05, -210.0)},
+			{"kind": "bribe", "pos": Vector3(-318.0, 1.05, 198.0)},
+			{"kind": "bribe", "pos": Vector3(-248.0, 1.05, 760.0)},
+			{"kind": "health", "pos": Vector3(260.0, 1.05, 224.0)},
+			{"kind": "health", "pos": Vector3(268.0, 1.05, -242.0)},
+			{"kind": "health", "pos": Vector3(-265.0, 1.05, -242.0)},
+			{"kind": "health", "pos": Vector3(10.0, 1.05, -22.0)},
+			{"kind": "armor", "pos": Vector3(254.0, 1.05, -52.0)},
+			{"kind": "armor", "pos": Vector3(245.0, 1.05, 128.0)},
+			{"kind": "armor", "pos": Vector3(-310.0, 1.05, 148.0)},
+			{"kind": "armor", "pos": Vector3(-458.0, 1.05, 616.0)},
+			{"kind": "adrenaline", "pos": Vector3(242.0, 1.05, 212.0)},
+			{"kind": "adrenaline", "pos": Vector3(196.0, 1.05, -168.0)},
+			{"kind": "adrenaline", "pos": Vector3(-295.0, 1.05, -52.0)},
+			{"kind": "weapon", "weapon_id": "chainsaw", "pos": Vector3(242.0, 1.05, 185.0)},
+			{"kind": "weapon", "weapon_id": "python", "pos": Vector3(26.0, 1.05, -45.0)},
+			{"kind": "weapon", "weapon_id": "flamethrower", "pos": Vector3(-295.0, 1.05, 240.0)},
+			{"kind": "weapon", "weapon_id": "laserscope", "pos": Vector3(-242.0, 1.05, -268.0)},
+			{"kind": "weapon", "weapon_id": "minigun", "pos": Vector3(-448.0, 1.05, 628.0)},
+			{"kind": "weapon", "weapon_id": "m60", "pos": Vector3(-335.0, 1.05, 322.0)},
+		]
+	return spots
+
+
 func _spawn_vice_city_world_pickups() -> void:
-	# 原版《罪恶都市 (1986)》全城 16 处旋转悬浮经典道具：8 枚消星警徽 (Police Bribe)、4 颗粉红加血心 (Health)、4 件浅蓝防弹衣 (Armor)
-	var spots: Array[Dictionary] = [
-		{"kind": "bribe", "pos": Vector3(248.0, 1.05, 165.0)},
-		{"kind": "bribe", "pos": Vector3(212.0, 1.05, -28.0)},
-		{"kind": "bribe", "pos": Vector3(178.0, 1.05, -225.0)},
-		{"kind": "bribe", "pos": Vector3(38.0, 1.05, 68.0)},
-		{"kind": "bribe", "pos": Vector3(10.0, 1.05, -285.0)},
-		{"kind": "bribe", "pos": Vector3(-245.0, 1.05, -210.0)},
-		{"kind": "bribe", "pos": Vector3(-318.0, 1.05, 198.0)},
-		{"kind": "bribe", "pos": Vector3(-248.0, 1.05, 760.0)},
-		{"kind": "health", "pos": Vector3(260.0, 1.05, 224.0)},
-		{"kind": "health", "pos": Vector3(268.0, 1.05, -242.0)},
-		{"kind": "health", "pos": Vector3(-265.0, 1.05, -242.0)},
-		{"kind": "health", "pos": Vector3(10.0, 1.05, -22.0)},
-		{"kind": "armor", "pos": Vector3(254.0, 1.05, -52.0)},
-		{"kind": "armor", "pos": Vector3(245.0, 1.05, 128.0)},
-		{"kind": "armor", "pos": Vector3(-310.0, 1.05, 148.0)},
-		{"kind": "armor", "pos": Vector3(-458.0, 1.05, 616.0)},
-		# 经典肾上腺素药丸 (Adrenaline Pill) 与全城隐秘武器拾取点
-		{"kind": "adrenaline", "pos": Vector3(242.0, 1.05, 212.0)},
-		{"kind": "adrenaline", "pos": Vector3(196.0, 1.05, -168.0)},
-		{"kind": "adrenaline", "pos": Vector3(-295.0, 1.05, -52.0)},
-		{"kind": "weapon", "weapon_id": "chainsaw", "pos": Vector3(242.0, 1.05, 185.0)},
-		{"kind": "weapon", "weapon_id": "python", "pos": Vector3(26.0, 1.05, -45.0)},
-		{"kind": "weapon", "weapon_id": "flamethrower", "pos": Vector3(-295.0, 1.05, 240.0)},
-		{"kind": "weapon", "weapon_id": "laserscope", "pos": Vector3(-242.0, 1.05, -268.0)},
-		{"kind": "weapon", "weapon_id": "minigun", "pos": Vector3(-448.0, 1.05, 628.0)},
-		{"kind": "weapon", "weapon_id": "m60", "pos": Vector3(-335.0, 1.05, 322.0)},
-	]
-	for sp: Dictionary in spots:
-		var kind: String = String(sp["kind"])
-		var holder := Node3D.new()
-		holder.position = sp["pos"]
-		add_child(holder)
+	for sp: Dictionary in _get_world_pickup_spots():
+		_spawn_single_world_pickup(sp)
 
-		var col: Color = Color(0.24, 0.72, 1.0)
-		if kind == "health":
-			col = Color(1.0, 0.28, 0.66)
-		elif kind == "armor":
-			col = Color(0.16, 0.96, 0.98)
-		elif kind == "adrenaline":
-			col = Color(1.0, 0.42, 0.92)
-		elif kind == "weapon":
-			col = Color(1.0, 0.80, 0.18)
-		var mesh_n := MeshInstance3D.new()
-		mesh_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		if kind == "bribe":
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.42
-			cm.bottom_radius = 0.42
-			cm.height = 0.14
-			cm.radial_segments = 6
-			mesh_n.mesh = cm
-			mesh_n.rotation_degrees.x = 90.0
-		elif kind == "health":
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.62, 0.62, 0.22)
-			mesh_n.mesh = bm
-			mesh_n.rotation_degrees.z = 45.0
-		else:
-			var am := BoxMesh.new()
-			am.size = Vector3(0.58, 0.70, 0.26)
-			mesh_n.mesh = am
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = col
-		mat.emission_enabled = true
-		mat.emission = col
-		mat.emission_energy_multiplier = 2.8
-		mesh_n.material_override = mat
-		holder.add_child(mesh_n)
 
-		# 原版《罪恶都市》标志性脚下霓虹光环，让路边道具在奔跑或飙车时一眼辨认
-		var ring_p := MeshInstance3D.new()
-		var rtm := TorusMesh.new()
-		rtm.inner_radius = 0.46
-		rtm.outer_radius = 0.56
-		ring_p.mesh = rtm
-		ring_p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring_p.position = Vector3(0.0, -0.88, 0.0)
-		ring_p.material_override = mat
-		holder.add_child(ring_p)
+func _spawn_single_world_pickup(sp: Dictionary) -> void:
+	var kind: String = String(sp["kind"])
+	var spawn_pos: Vector3 = sp["pos"]
+	if GameState.use_real_vc_world:
+		var gy_s: float = _sample_node_ground(spawn_pos, 3.0, 6.0, false)
+		if gy_s > -900.0:
+			spawn_pos.y = gy_s + 0.86
+	var holder := Node3D.new()
+	holder.position = spawn_pos
+	add_child(holder)
 
+	if kind == "weapon":
+		var wid_spot: String = String(sp.get("weapon_id", "pistol"))
+		holder.add_child(_build_weapon_pickup_visual(wid_spot))
 		AssetLibrary.apply_visibility_range(holder, 115.0)
-		_world_pickups.append({"node": holder, "kind": kind, "weapon_id": String(sp.get("weapon_id", "")), "pos": sp["pos"], "respawn": 0.0, "phase": randf() * TAU})
+		_world_pickups.append({"node": holder, "kind": kind, "weapon_id": wid_spot, "pos": spawn_pos, "respawn": 0.0, "phase": randf() * TAU})
+		return
+
+	var glb_name: String = "bribe.glb"
+	var glow_c := Color(1.0, 0.88, 0.42)
+	var sc_m: float = 1.25
+	if kind == "health":
+		glb_name = "health.glb"
+		glow_c = Color(1.0, 0.58, 0.98)
+	elif kind == "armor":
+		glb_name = "bodyarmour.glb"
+		glow_c = Color(0.24, 1.0, 0.98)
+		sc_m = 1.35
+	elif kind == "adrenaline":
+		glb_name = "adrenaline.glb"
+		glow_c = Color(1.0, 0.58, 0.98)
+	elif kind == "save_icon":
+		glb_name = "pickupsave.glb"
+		glow_c = Color(1.0, 0.58, 0.98)
+
+	holder.add_child(build_pickup_prop_visual(glb_name, glow_c, sc_m, -0.82, 0.52))
+	AssetLibrary.apply_visibility_range(holder, 115.0)
+	_world_pickups.append({"node": holder, "kind": kind, "weapon_id": String(sp.get("weapon_id", "")), "pos": spawn_pos, "respawn": 0.0, "phase": randf() * TAU})
 
 
 func _update_world_pickups(delta: float) -> void:
@@ -1221,12 +1508,14 @@ func _update_world_pickups(delta: float) -> void:
 			if resp <= 0.0:
 				holder.visible = true
 			continue
-		holder.rotation.y += delta * 2.4
+		holder.rotation.y += delta * PI
 		var base_p: Vector3 = wp["pos"]
 		var bob_ph: float = float(wp.get("phase", 0.0)) + Time.get_ticks_msec() * 0.0036
-		holder.position.y = base_p.y + sin(bob_ph) * 0.12
+		holder.position.y = base_p.y + sin(bob_ph) * 0.08
+		var kind: String = String(wp["kind"])
+		if kind == "save_icon":
+			continue
 		if holder.global_position.distance_squared_to(p_pos) <= grab_r * grab_r:
-			var kind: String = String(wp["kind"])
 			var consumed: bool = false
 			if kind == "bribe" and GameState.wanted_level > 0:
 				var new_w: int = maxi(0, GameState.wanted_level - 1)
@@ -1257,74 +1546,576 @@ func _update_world_pickups(delta: float) -> void:
 				var wid_p: String = String(wp.get("weapon_id", "pistol"))
 				if pl.has_method("give_weapon"):
 					pl.call("give_weapon", wid_p, true)
-				var winfo: Dictionary = WeaponCatalog.get_by_id(wid_p)
-				GameState.push_feed("🔫 拾取街头武器", "已获得：%s！" % String(winfo["name"]), Color(1.0, 0.82, 0.24))
-				AudioManager.play_sfx("reload", -3.5, 1.12)
+				AudioManager.play_sfx("weapon_pickup", -3.5, 1.0)
 				consumed = true
 			if consumed:
 				holder.visible = false
 				wp["respawn"] = 45.0
 
 
-func spawn_loot_drop(pos: Vector3, cash_amount: int, include_med_or_ammo: bool) -> void:
-	var node := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.38, 0.14, 0.22)
-	node.mesh = bm
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var col: Color = Color(0.22, 1.0, 0.48) if not include_med_or_ammo else Color(0.18, 0.92, 1.0)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = col
-	mat.emission_enabled = true
-	mat.emission = col
-	mat.emission_energy_multiplier = 2.6
-	node.material_override = mat
+static func _get_pickup_corona_tex() -> Texture2D:
+	if _s_pickup_corona_tex != null:
+		return _s_pickup_corona_tex
+	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
+	for py: int in range(64):
+		var dy: float = (float(py) - 31.5) / 31.5
+		for px: int in range(64):
+			var dx: float = (float(px) - 31.5) / 31.5
+			var r: float = sqrt(dx * dx + dy * dy)
+			var core: float = clampf(exp(-r * r * 3.8), 0.0, 1.0)
+			var edge: float = clampf(1.0 - r, 0.0, 1.0)
+			var a: float = core * edge * 0.92
+			img.set_pixel(px, py, Color(1.0, 1.0, 1.0, a))
+	_s_pickup_corona_tex = ImageTexture.create_from_image(img)
+	return _s_pickup_corona_tex
+
+
+static func _get_pickup_rim_material(glow_col: Color, rim_strength: float = 0.76) -> ShaderMaterial:
+	var key: String = "%d_%d_%d_%d" % [
+		int(round(glow_col.r * 255.0)),
+		int(round(glow_col.g * 255.0)),
+		int(round(glow_col.b * 255.0)),
+		int(round(rim_strength * 100.0)),
+	]
+	if _s_pickup_rim_only_mats.has(key):
+		return _s_pickup_rim_only_mats[key] as ShaderMaterial
+	if _s_pickup_rim_shader == null:
+		_s_pickup_rim_shader = Shader.new()
+		_s_pickup_rim_shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never;
+uniform vec4 glow_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform float rim_power = 2.35;
+uniform float outer_strength = 0.78;
+uniform float inner_strength = 0.09;
+void fragment() {
+	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float rim = pow(1.0 - ndv, rim_power);
+	float g = clamp(inner_strength + rim * outer_strength, 0.0, 1.0);
+	ALBEDO = glow_color.rgb * g;
+	ALPHA = g * glow_color.a;
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = _s_pickup_rim_shader
+	sm.set_shader_parameter("glow_color", Color(glow_col.r, glow_col.g, glow_col.b, 1.0))
+	sm.set_shader_parameter("outer_strength", rim_strength)
+	sm.set_shader_parameter("inner_strength", rim_strength * 0.12)
+	_s_pickup_rim_only_mats[key] = sm
+	return sm
+
+
+static func _apply_pickup_rim_outline(node_n: Node3D, glow_col: Color, rim_strength: float = 0.76) -> void:
+	if node_n == null or rim_strength <= 0.01:
+		return
+	var rim_pass: ShaderMaterial = _get_pickup_rim_material(glow_col, rim_strength)
+	var rim_key: String = "%d_%d_%d_%d" % [
+		int(round(glow_col.r * 255.0)),
+		int(round(glow_col.g * 255.0)),
+		int(round(glow_col.b * 255.0)),
+		int(round(rim_strength * 100.0)),
+	]
+	_apply_pickup_rim_recursive(node_n, rim_pass, rim_key)
+
+
+static func _get_pickup_bubble_material(base_m: Material) -> Material:
+	var key: int = base_m.get_instance_id()
+	if _s_pickup_bubble_mats.has(key):
+		return _s_pickup_bubble_mats[key] as Material
+	if _s_pickup_bubble_shader == null:
+		_s_pickup_bubble_shader = Shader.new()
+		_s_pickup_bubble_shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_back, depth_draw_never;
+uniform sampler2D bubble_tex : source_color, filter_linear_mipmap;
+void fragment() {
+	vec3 col = texture(bubble_tex, UV).rgb;
+	float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+	float rim = pow(1.0 - ndv, 1.55);
+	float strength = mix(0.16, 0.78, rim);
+	ALBEDO = col * strength;
+	ALPHA = strength;
+}
+"""
+	var sm := ShaderMaterial.new()
+	sm.shader = _s_pickup_bubble_shader
+	sm.render_priority = 1
+	if base_m is BaseMaterial3D:
+		var bm3: BaseMaterial3D = base_m as BaseMaterial3D
+		if bm3.albedo_texture != null:
+			sm.set_shader_parameter("bubble_tex", bm3.albedo_texture)
+	_s_pickup_bubble_mats[key] = sm
+	return sm
+
+
+static func _apply_pickup_rim_recursive(cur_n: Node, rim_pass: ShaderMaterial, rim_key: String) -> void:
+	if cur_n is MeshInstance3D:
+		var mi: MeshInstance3D = cur_n as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.mesh != null:
+			var scnt: int = mi.mesh.get_surface_count()
+			for s: int in range(scnt):
+				var base_m: Material = mi.get_surface_override_material(s)
+				if base_m == null:
+					base_m = mi.mesh.surface_get_material(s)
+				if base_m != null:
+					var mat_name: String = base_m.resource_name.to_lower()
+					if mat_name.contains("bluepink"):
+						mi.set_surface_override_material(s, _get_pickup_bubble_material(base_m))
+						continue
+					var mkey: String = "%d_%s" % [base_m.get_instance_id(), rim_key]
+					var wrapped: Material = _s_pickup_rimmed_mats.get(mkey) as Material
+					if wrapped == null:
+						wrapped = base_m.duplicate() as Material
+						wrapped.next_pass = rim_pass
+						_s_pickup_rimmed_mats[mkey] = wrapped
+					mi.set_surface_override_material(s, wrapped)
+	for ch: Node in cur_n.get_children():
+		_apply_pickup_rim_recursive(ch, rim_pass, rim_key)
+
+
+static func _collect_pickup_mesh_bounds(root_n: Node3D, cur_xf: Transform3D, out_state: Dictionary) -> void:
+	for ch: Node in root_n.get_children():
+		if ch is Node3D:
+			var c3: Node3D = ch as Node3D
+			var xf: Transform3D = cur_xf * c3.transform
+			if c3 is MeshInstance3D:
+				var mi: MeshInstance3D = c3 as MeshInstance3D
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if mi.mesh != null:
+					var box: AABB = xf * mi.mesh.get_aabb()
+					if not bool(out_state.get("has", false)):
+						out_state["aabb"] = box
+						out_state["has"] = true
+					else:
+						out_state["aabb"] = (out_state["aabb"] as AABB).merge(box)
+			_collect_pickup_mesh_bounds(c3, xf, out_state)
+
+
+static func _add_pickup_ground_pool(root: Node3D, glow_col: Color, offset_y: float, pool_size: float = 1.18, alpha_v: float = 0.42) -> void:
+	var ground_glow := MeshInstance3D.new()
+	var d_quad := QuadMesh.new()
+	d_quad.size = Vector2(pool_size, pool_size)
+	ground_glow.mesh = d_quad
+	ground_glow.rotation_degrees.x = -90.0
+	ground_glow.position = Vector3(0.0, offset_y, 0.0)
+	ground_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var d_mat := StandardMaterial3D.new()
+	d_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	d_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	d_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	d_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	d_mat.albedo_texture = _get_pickup_corona_tex()
+	d_mat.albedo_color = Color(glow_col.r, glow_col.g, glow_col.b, alpha_v)
+	ground_glow.material_override = d_mat
+	root.add_child(ground_glow)
+
+
+static func build_pickup_prop_visual(pickup_glb: String, glow_col: Color, scale_mult: float = 1.25, ground_offset_y: float = -0.80, rim_strength: float = 0.55) -> Node3D:
+	var root := Node3D.new()
+	var inst: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/pickups/" + pickup_glb, true)
+	if inst != null:
+		var b_state: Dictionary = {"has": false}
+		_collect_pickup_mesh_bounds(inst, Transform3D.IDENTITY, b_state)
+		inst.scale = Vector3.ONE * scale_mult
+		if bool(b_state.get("has", false)):
+			var box: AABB = b_state["aabb"] as AABB
+			inst.position = -box.get_center() * scale_mult
+		_apply_pickup_rim_outline(inst, glow_col, rim_strength)
+		root.add_child(inst)
+	else:
+		var fb := MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = 0.28
+		sm.height = 0.56
+		fb.mesh = sm
+		fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = glow_col
+		fm.emission_enabled = true
+		fm.emission = glow_col
+		fb.material_override = fm
+		root.add_child(fb)
+	if ground_offset_y < -0.05:
+		_add_pickup_ground_pool(root, glow_col, ground_offset_y, 1.24, 0.38)
+	return root
+
+
+func _build_money_pickup_visual() -> Node3D:
+	var root := Node3D.new()
+	var tilt := Node3D.new()
+	tilt.rotation_degrees = Vector3(16.0, 0.0, 6.0)
+	root.add_child(tilt)
+
+	var money_glow := Color(0.702, 1.0, 0.663)
+	var inst: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/pickups/money.glb", true)
+	if inst != null:
+		var b_state: Dictionary = {"has": false}
+		_collect_pickup_mesh_bounds(inst, Transform3D.IDENTITY, b_state)
+		var sc: float = 1.44
+		inst.scale = Vector3.ONE * sc
+		if bool(b_state.get("has", false)):
+			var box: AABB = b_state["aabb"] as AABB
+			inst.position = -box.get_center() * sc
+		_apply_pickup_rim_outline(inst, money_glow, 0.82)
+		tilt.add_child(inst)
+	else:
+		var fb := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.28, 0.10, 0.13)
+		fb.mesh = bm
+		fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.28, 0.68, 0.34)
+		fb.material_override = m
+		tilt.add_child(fb)
+	_add_pickup_ground_pool(root, money_glow, -0.47, 0.78, 0.34)
+	AssetLibrary.apply_visibility_range(root, 88.0)
+	return root
+
+
+func _build_weapon_pickup_visual(weapon_id: String) -> Node3D:
+	var root := Node3D.new()
+	var wcfg: Dictionary = WeaponCatalog.get_by_id(weapon_id)
+	var canonical_id: String = String(wcfg.get("id", weapon_id))
+	var glow_col: Color = WeaponCatalog.get_pickup_glow_color(canonical_id)
+
+	var tilt := Node3D.new()
+	root.add_child(tilt)
+
+	var file_key: String = canonical_id
+	if not CharacterVisuals.VC_WEAPON_FILE_MAP.has(file_key):
+		file_key = weapon_id
+	var inst: Node3D = null
+	if CharacterVisuals.VC_WEAPON_FILE_MAP.has(file_key):
+		var glb_file: String = String(CharacterVisuals.VC_WEAPON_FILE_MAP[file_key])
+		inst = VCAssetLoader.load_gltf_node("res://assets/vc/weapons/" + glb_file, true)
+
+	var is_vertical_shaft: bool = false
+	if inst != null:
+		var b_state: Dictionary = {"has": false}
+		_collect_pickup_mesh_bounds(inst, Transform3D.IDENTITY, b_state)
+		var sc: float = 1.25
+		var center_v: Vector3 = Vector3.ZERO
+		if bool(b_state.get("has", false)):
+			var box: AABB = b_state["aabb"] as AABB
+			center_v = box.get_center()
+			is_vertical_shaft = (box.size.y > box.size.x * 1.35) and (canonical_id not in ["grenade", "molotov", "teargas"])
+			var max_ext: float = maxf(box.size.x, maxf(box.size.y, box.size.z))
+			if canonical_id == "minigun":
+				sc = 1.20
+			elif canonical_id == "rpg":
+				sc = 1.12
+			else:
+				sc = clampf(0.64 / maxf(max_ext, 0.16), 1.20, 2.15)
+		inst.scale = Vector3.ONE * sc
+		inst.position = -center_v * sc
+		_apply_pickup_rim_outline(inst, glow_col, 0.92)
+		tilt.add_child(inst)
+	else:
+		var fb := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.42, 0.16, 0.08)
+		fb.mesh = bm
+		fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var fm := StandardMaterial3D.new()
+		fm.albedo_color = Color(0.22, 0.24, 0.28)
+		fb.material_override = fm
+		tilt.add_child(fb)
+
+	if is_vertical_shaft:
+		tilt.rotation_degrees = Vector3(0.0, 0.0, -45.0)
+	elif canonical_id == "minigun":
+		tilt.rotation_degrees = Vector3(0.0, 0.0, 14.0)
+	else:
+		tilt.rotation_degrees = Vector3(0.0, 0.0, 8.0)
+
+	var corona := MeshInstance3D.new()
+	var c_quad := QuadMesh.new()
+	c_quad.size = Vector2(0.92, 0.92)
+	corona.mesh = c_quad
+	corona.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var c_mat := StandardMaterial3D.new()
+	c_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	c_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	c_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	c_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	c_mat.billboard_keep_scale = true
+	c_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	c_mat.albedo_texture = _get_pickup_corona_tex()
+	c_mat.albedo_color = Color(glow_col.r, glow_col.g, glow_col.b, 0.30)
+	corona.material_override = c_mat
+	root.add_child(corona)
+
+	_add_pickup_ground_pool(root, glow_col, -0.77, 1.16, 0.44)
+
+	AssetLibrary.apply_visibility_range(root, 95.0)
+	return root
+
+
+func _find_dead_ped_pickup_pos(ped_pos: Vector3, min_spacing: float, height_offset: float, angle_seed: float = -1.0) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var origin_los: Vector3 = ped_pos + Vector3(0.0, 0.36, 0.0)
+	var base_ang: float = angle_seed if angle_seed >= 0.0 else (randf() * TAU)
+	var min_sq: float = min_spacing * min_spacing
+
+	for attempt: int in range(14):
+		var a1: float = base_ang + float(attempt) * 0.58 + randf_range(-0.18, 0.18)
+		var a2: float = (a1 if attempt < 8 else randf() * TAU)
+		var rad: float = 1.50 if attempt < 10 else 0.92
+		var off_xz := Vector3(sin(a1) * rad, 0.0, cos(a2) * rad)
+		var cand_xz: Vector3 = ped_pos + off_xz
+		var dir_xz: Vector3 = off_xz.normalized() if off_xz.length_squared() > 0.001 else Vector3.FORWARD
+		var los_end: Vector3 = cand_xz + Vector3(0.0, 0.36, 0.0) + dir_xz * 0.38
+		var lq := PhysicsRayQueryParameters3D.create(origin_los, los_end, 1)
+		if not space.intersect_ray(lq).is_empty():
+			continue
+		var gy: float = _sample_node_ground(cand_xz, 1.8, 3.6, false)
+		if gy < -900.0:
+			continue
+		var cand_p := Vector3(cand_xz.x, gy + height_offset, cand_xz.z)
+		var too_close: bool = false
+		for ex: Dictionary in _pickups:
+			var ex_n: Node3D = ex.get("node") as Node3D
+			if ex_n != null and is_instance_valid(ex_n):
+				var dx: float = ex_n.global_position.x - cand_p.x
+				var dz: float = ex_n.global_position.z - cand_p.z
+				if (dx * dx + dz * dz) < min_sq:
+					too_close = true
+					break
+		if not too_close:
+			return cand_p
+
+	var gy_fb: float = _sample_node_ground(ped_pos, 1.8, 3.2, false)
+	if gy_fb < -900.0:
+		return Vector3(99999.0, -9999.0, 99999.0)
+	return Vector3(ped_pos.x, gy_fb + height_offset, ped_pos.z)
+
+
+func spawn_dead_ped_money(ped_pos: Vector3, total_cash: int) -> void:
+	if total_cash < 10:
+		return
+	var num_wads: int = mini(7, int(total_cash / 20) + 1)
+	var base_val: int = maxi(1, int(total_cash / num_wads))
+	var start_ang: float = randf() * TAU
+	for i: int in range(num_wads):
+		var seed_a: float = start_ang + float(i) * (TAU / float(maxi(1, num_wads)))
+		var spawn_p: Vector3 = _find_dead_ped_pickup_pos(ped_pos, 0.46, 0.50, seed_a)
+		if spawn_p.y < -900.0:
+			continue
+		var wad_val: int = base_val + (randi() & 7)
+		var node: Node3D = _build_money_pickup_visual()
+		node.rotation.y = randf() * TAU
+		add_child(node)
+		node.global_position = spawn_p
+		_pickups.append({
+			"node": node,
+			"kind": "money",
+			"cash": wad_val,
+			"weapon_id": "",
+			"ammo": 0,
+			"base_y": spawn_p.y,
+			"phase": randf() * TAU,
+			"ttl": 30.0
+		})
+
+
+func spawn_dead_ped_weapons(ped_pos: Vector3, weapon_ammo_map: Dictionary) -> void:
+	if weapon_ammo_map.is_empty():
+		return
+	var idx_i: int = 0
+	var start_ang: float = randf() * TAU
+	for raw_k: Variant in weapon_ammo_map.keys():
+		var raw_wid: String = String(raw_k)
+		if raw_wid == "" or raw_wid in ["fists", "unarmed", "none", "detonator"]:
+			continue
+		var wcfg: Dictionary = WeaponCatalog.get_by_id(raw_wid)
+		var wid: String = String(wcfg.get("id", "fists"))
+		if wid == "fists":
+			continue
+		var is_melee: bool = int(wcfg.get("clip_size", 0)) <= 0 and String(wcfg.get("category", "melee")) == "melee"
+		var rem_ammo: int = int(weapon_ammo_map[raw_k])
+		if not is_melee and rem_ammo <= 0:
+			continue
+		var drop_ammo: int = 1 if is_melee else mini(rem_ammo, WeaponCatalog.get_drop_ammo_cap(wid))
+
+		var merged: bool = false
+		for ex: Dictionary in _pickups:
+			if String(ex.get("kind", "")) != "weapon" or String(ex.get("weapon_id", "")) != wid:
+				continue
+			var ex_n: Node3D = ex.get("node") as Node3D
+			if ex_n == null or not is_instance_valid(ex_n):
+				continue
+			if ex_n.global_position.distance_squared_to(ped_pos) <= 56.25:
+				if not is_melee:
+					ex["ammo"] = mini(9999, int(ex.get("ammo", 0)) + drop_ammo)
+				ex["ttl"] = maxf(float(ex.get("ttl", 0.0)), 20.0)
+				ex_n.visible = true
+				merged = true
+				break
+		if merged:
+			continue
+
+		var spawn_p: Vector3 = _find_dead_ped_pickup_pos(ped_pos, 1.20, 0.80, start_ang + float(idx_i) * 1.65)
+		idx_i += 1
+		if spawn_p.y < -900.0:
+			continue
+		var node: Node3D = _build_weapon_pickup_visual(wid)
+		node.rotation.y = randf() * TAU
+		add_child(node)
+		node.global_position = spawn_p
+		_pickups.append({
+			"node": node,
+			"kind": "weapon",
+			"cash": 0,
+			"weapon_id": wid,
+			"ammo": drop_ammo,
+			"base_y": spawn_p.y,
+			"phase": randf() * TAU,
+			"ttl": 20.0
+		})
+
+
+func spawn_loot_drop(pos: Vector3, cash_amount: int, _include_med_or_ammo: bool = false) -> void:
+	if cash_amount <= 0:
+		return
+	var gy: float = _sample_node_ground(pos, 1.6, 3.0, false)
+	var final_p: Vector3 = Vector3(pos.x, (gy + 0.50) if gy > -900.0 else pos.y, pos.z)
+	var node: Node3D = _build_money_pickup_visual()
+	node.rotation.y = randf() * TAU
 	add_child(node)
-	node.global_position = pos
+	node.global_position = final_p
 	_pickups.append({
 		"node": node,
+		"kind": "money",
 		"cash": cash_amount,
-		"bonus": include_med_or_ammo,
-		"ttl": 34.0
+		"weapon_id": "",
+		"ammo": 0,
+		"base_y": final_p.y,
+		"phase": randf() * TAU,
+		"ttl": 30.0
 	})
 
 
+func _notify_money_pickup_hud(world_pos: Vector3, amount: int) -> void:
+	if _hud_cache == null or not is_instance_valid(_hud_cache):
+		_hud_cache = get_tree().root.find_child("HudController", true, false) as HudController
+	if _hud_cache != null and is_instance_valid(_hud_cache):
+		_hud_cache.push_money_pickup_popup(world_pos + Vector3(0.0, 0.925, 0.0), amount)
+
+
+func consume_weapon_swap_pickup(target_node: Variant) -> bool:
+	if target_node == null or not is_instance_valid(target_node):
+		return false
+	var pl_ref: PlayerController = GameState.player as PlayerController if (GameState.player != null and is_instance_valid(GameState.player)) else null
+	if pl_ref == null or pl_ref.current_vehicle != null or pl_ref.is_wasted or pl_ref.is_busted:
+		return false
+	for i: int in range(_pickups.size() - 1, -1, -1):
+		var item: Dictionary = _pickups[i]
+		if item.get("node") != target_node or String(item.get("kind", "")) != "weapon":
+			continue
+		var n: Node3D = target_node as Node3D
+		if n == null or not is_instance_valid(n):
+			return false
+		var p_center: Vector3 = pl_ref.global_position + Vector3(0.0, 0.85, 0.0)
+		var dx: float = p_center.x - n.global_position.x
+		var dz: float = p_center.z - n.global_position.z
+		if absf(p_center.y - n.global_position.y) >= 2.0 or (dx * dx + dz * dz) >= 2.10:
+			return false
+		var wid: String = String(item.get("weapon_id", ""))
+		var ammo: int = int(item.get("ammo", 0))
+		var res: Dictionary = pl_ref.try_collect_dropped_weapon(wid, ammo, true)
+		if bool(res.get("collected", false)):
+			AudioManager.play_sfx("weapon_pickup", -3.6, 1.0)
+			pl_ref.pending_weapon_swap.clear()
+			n.queue_free()
+			_pickups.remove_at(i)
+			return true
+		return false
+	return false
+
+
 func _update_pickups(delta: float) -> void:
+	var pl_ref: PlayerController = GameState.player as PlayerController if (GameState.player != null and is_instance_valid(GameState.player)) else null
+	if pl_ref != null:
+		pl_ref.pending_weapon_swap.clear()
 	if _pickups.is_empty():
 		return
-	var pl_ref: PlayerController = GameState.player as PlayerController if (GameState.player != null and is_instance_valid(GameState.player)) else null
-	var p_pos: Vector3 = (pl_ref.current_vehicle.global_position if (pl_ref.current_vehicle != null and is_instance_valid(pl_ref.current_vehicle)) else pl_ref.global_position) if pl_ref != null else Vector3(9999, 9999, 9999)
-	var pick_r: float = 3.8 if (pl_ref != null and pl_ref.current_vehicle != null) else 2.6
+
+	var can_collect_on_foot: bool = (
+		pl_ref != null
+		and pl_ref.current_vehicle == null
+		and not pl_ref.is_wasted
+		and not pl_ref.is_busted
+	)
+	var p_center: Vector3 = (pl_ref.global_position + Vector3(0.0, 0.85, 0.0)) if can_collect_on_foot else Vector3(99999.0, 99999.0, 99999.0)
+	var best_swap_d2: float = 999.0
+	var now_sec: float = float(Time.get_ticks_msec()) * 0.001
+
 	for i: int in range(_pickups.size() - 1, -1, -1):
 		var item: Dictionary = _pickups[i]
 		var raw_n: Variant = item.get("node")
 		if raw_n == null or not is_instance_valid(raw_n):
 			_pickups.remove_at(i)
 			continue
-		var n: MeshInstance3D = raw_n as MeshInstance3D
+		var n: Node3D = raw_n as Node3D
 		if n == null:
 			_pickups.remove_at(i)
 			continue
-		var ttl: float = float(item["ttl"]) - delta
+
+		var ttl: float = float(item.get("ttl", 0.0)) - delta
 		item["ttl"] = ttl
-		n.rotation.y += delta * 3.2
 		if ttl <= 0.0:
 			n.queue_free()
 			_pickups.remove_at(i)
 			continue
-		if n.global_position.distance_to(p_pos) < pick_r:
-			var amt: int = int(item["cash"])
-			GameState.add_cash(amt, "拾取街头战利品")
-			if bool(item["bonus"]) and GameState.player != null:
-				var pl: PlayerController = GameState.player as PlayerController
-				if pl != null:
-					pl.hp = minf(pl.max_hp, pl.hp + 22.0)
-					var ammo_slot: int = pl.weapon_index
-					if ammo_slot <= 0 or ammo_slot >= WeaponSystem.WEAPONS.size() or String(WeaponSystem.WEAPONS[ammo_slot]["category"]) == "melee":
-						ammo_slot = 2
-					var r_max: int = int(WeaponSystem.WEAPONS[ammo_slot]["reserve_max"])
-					var add_n: int = maxi(12, int(WeaponSystem.WEAPONS[ammo_slot]["clip_size"]))
-					pl.reserve_ammo[ammo_slot] = mini(r_max, pl.reserve_ammo[ammo_slot] + add_n)
-			AudioManager.play_sfx("cash", -5.0, randf_range(0.96, 1.08))
+
+		if ttl < 1.2:
+			n.visible = (int(ttl * 24.0) % 2) == 0
+		elif ttl < 3.6:
+			n.visible = (int(ttl * 13.0) % 2) == 0
+		else:
+			n.visible = true
+
+		n.rotation.y += delta * PI
+		var base_y: float = float(item.get("base_y", n.position.y))
+		var ph: float = float(item.get("phase", 0.0))
+		n.position.y = base_y + sin(ph + now_sec * 3.6) * 0.045
+
+		if not can_collect_on_foot:
+			continue
+
+		var dy: float = absf(p_center.y - n.global_position.y)
+		if dy >= 2.0:
+			continue
+		var dx: float = p_center.x - n.global_position.x
+		var dz: float = p_center.z - n.global_position.z
+		var d2: float = dx * dx + dz * dz
+		if d2 >= 1.80:
+			continue
+
+		var kind: String = String(item.get("kind", "money"))
+		if kind == "money":
+			var amt: int = maxi(1, int(item.get("cash", 10)))
+			var pickup_pos: Vector3 = n.global_position
+			GameState.add_cash(amt, "")
+			AudioManager.play_sfx("cash", -4.2, randf_range(0.98, 1.04))
+			_notify_money_pickup_hud(pickup_pos, amt)
 			n.queue_free()
 			_pickups.remove_at(i)
+		elif kind == "weapon":
+			var wid: String = String(item.get("weapon_id", ""))
+			var ammo: int = int(item.get("ammo", 0))
+			var res: Dictionary = pl_ref.try_collect_dropped_weapon(wid, ammo, false)
+			if bool(res.get("collected", false)):
+				AudioManager.play_sfx("weapon_pickup", -3.8, 1.0)
+				n.queue_free()
+				_pickups.remove_at(i)
+			else:
+				if int(res.get("extracted_ammo", 0)) > 0:
+					item["ammo"] = 0
+					AudioManager.play_sfx("weapon_pickup", -4.2, 1.04)
+				if d2 < best_swap_d2:
+					best_swap_d2 = d2
+					pl_ref.pending_weapon_swap = {
+						"node": n,
+						"weapon_id": wid
+					}

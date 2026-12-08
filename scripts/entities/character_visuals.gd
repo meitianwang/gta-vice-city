@@ -1,7 +1,7 @@
 extends Node3D
 class_name CharacterVisuals
-## 《侠盗猎车手：罪恶都市 (1986)》写实 3D 骨骼蒙皮人物系统
-## 汤米·维尔切蒂（经典青蓝夏威夷棕榈花衬衫+水洗牛仔裤+5套经典服装）、兰斯·万斯（标志性白色休闲西装）与 VCPD/古巴帮/海地帮/弗雷利家族
+## 写实 3D 骨骼蒙皮人物系统
+## 汤米·维尔切蒂（夏威夷棕榈花衬衫、水洗牛仔裤及多套替换服装）、兰斯·万斯（白色休闲西装）、肯·罗森伯格与各街区帮派警力角色
 
 const TOMMY_OUTFITS: Array[Dictionary] = [
 	{"name": "街头夏威夷花衬衫 (Street)", "shirt": Color(0.08, 0.72, 0.86), "jacket": Color(0.08, 0.72, 0.86), "pants": Color(0.18, 0.30, 0.50), "shoe": Color(0.95, 0.95, 0.96), "accent": Color(1.0, 0.34, 0.74), "has_jacket": false, "hawaiian": true},
@@ -18,7 +18,7 @@ const TOMMY_OUTFITS: Array[Dictionary] = [
 ]
 
 const LANCE_OUTFITS: Array[Dictionary] = [
-	{"name": "兰斯·万斯经典白西装", "shirt": Color(0.82, 0.68, 0.92), "jacket": Color(0.94, 0.94, 0.96), "pants": Color(0.92, 0.92, 0.95), "shoe": Color(0.18, 0.16, 0.16), "accent": Color(0.86, 0.62, 0.96), "has_jacket": true, "hawaiian": false}
+	{"name": "兰斯·万斯白色西装", "shirt": Color(0.82, 0.68, 0.92), "jacket": Color(0.94, 0.94, 0.96), "pants": Color(0.92, 0.92, 0.95), "shoe": Color(0.18, 0.16, 0.16), "accent": Color(0.86, 0.62, 0.96), "has_jacket": true, "hawaiian": false}
 ]
 
 static var _hawaiian_shirt_tex: Texture2D = null
@@ -29,6 +29,11 @@ static var _lance_head_tex: Texture2D = null
 static var _lance_body_tex: Texture2D = null
 static var _char_shadow_mat: StandardMaterial3D = null
 
+const MOTION_BANK_PATH: String = "res://assets/vc/characters/humanoid_motion.bin"
+static var _motion_bank_loaded: bool = false
+static var _motion_bone_names: PackedStringArray = PackedStringArray()
+static var _motion_clips: Dictionary = {}
+
 
 static func clear_cache() -> void:
 	_hawaiian_shirt_tex = null
@@ -38,6 +43,9 @@ static func clear_cache() -> void:
 	_lance_head_tex = null
 	_lance_body_tex = null
 	_char_shadow_mat = null
+	_motion_bank_loaded = false
+	_motion_bone_names = PackedStringArray()
+	_motion_clips.clear()
 
 var _character_identity: String = ""
 var _contact_shadow_mi: MeshInstance3D = null
@@ -103,8 +111,9 @@ const VC_BONE_ALIASES: Dictionary = {
 const VC_WEAPON_FILE_MAP: Dictionary = {
 	"pistol": "pistol.glb",
 	"python": "python.glb",
-	"shotgun": "chrome_shotgun.glb",
+	"chromegun": "chrome_shotgun.glb",
 	"chrome_shotgun": "chrome_shotgun.glb",
+	"shotgun": "spas12.glb",
 	"spas12": "spas12.glb",
 	"stubby": "stubby_shotgun.glb",
 	"stubby_shotgun": "stubby_shotgun.glb",
@@ -115,6 +124,7 @@ const VC_WEAPON_FILE_MAP: Dictionary = {
 	"mp5": "mp5.glb",
 	"carbine": "carbine.glb",
 	"m4": "carbine.glb",
+	"ruger": "kruger.glb",
 	"kruger": "kruger.glb",
 	"sniper": "sniper.glb",
 	"laserscope": "laserscope.glb",
@@ -129,9 +139,11 @@ const VC_WEAPON_FILE_MAP: Dictionary = {
 	"golf_club": "golf_club.glb",
 	"nightstick": "nightstick.glb",
 	"knife": "knife.glb",
+	"cleaver": "meat_cleaver.glb",
 	"meat_cleaver": "meat_cleaver.glb",
 	"hammer": "hammer.glb",
 	"screwdriver": "screwdriver.glb",
+	"brass_knuckle": "brass_knuckles.glb",
 	"brass_knuckles": "brass_knuckles.glb",
 	"grenade": "grenade.glb",
 	"molotov": "molotov.glb",
@@ -158,7 +170,44 @@ var breech_marker: Marker3D = null
 var _right_hand_att: BoneAttachment3D = null
 
 var _model_holder: Node3D = null
+var _vc_model_node: Node3D = null
 var _skel: Skeleton3D = null
+var _motion_bone_map: PackedInt32Array = PackedInt32Array()
+var _motion_rest_q: Array[Quaternion] = []
+var _motion_rest_t: PackedVector3Array = PackedVector3Array()
+var _motion_pose_q: Array[Quaternion] = []
+var _motion_pose_t: PackedVector3Array = PackedVector3Array()
+var _motion_pose_t_mask: int = 0
+var _motion_tmp_q: Array[Quaternion] = []
+var _motion_tmp_t: PackedVector3Array = PackedVector3Array()
+var _motion_tmp_t_mask: int = 0
+var _motion_smooth_q: Array[Quaternion] = []
+var _motion_smooth_t: PackedVector3Array = PackedVector3Array()
+var _motion_pose_active: bool = false
+var _motion_smooth_ready: bool = false
+var _loco_cycle_phase: float = 0.0
+var _crouch_pose_blend: float = 0.0
+var _ctrl_loco_active: bool = false
+var _ctrl_move_ratio: float = 0.0
+var _ctrl_sprint_weight: float = 0.0
+var _ctrl_exhausted: bool = false
+var _ctrl_strafe_local: Vector2 = Vector2.ZERO
+var _ctrl_weapon_group: String = "unarmed"
+var _ctrl_jump_stage: String = ""
+var _ctrl_jump_progress: float = 0.0
+var _ctrl_transient_clip: String = ""
+var _ctrl_transient_progress: float = 0.0
+var _auto_move_ratio: float = 0.0
+var _auto_sprint_w: float = 0.0
+var _auto_transient_clip: String = ""
+var _auto_transient_timer: float = 0.0
+var _auto_transient_dur: float = 0.30
+var _auto_was_fast: bool = false
+var _action_clip_id: String = ""
+var _action_clip_phase: float = 0.0
+var _ragdoll_clip_id: String = ""
+var _knockdown_fall_clip: String = ""
+var _knockdown_getup_clip: String = ""
 var _anim_player: AnimationPlayer = null
 var _use_native_anim: bool = false
 var _cur_native_anim: String = ""
@@ -188,6 +237,9 @@ var _anim_phase: float = 0.0
 var _gesture_clock: float = 0.0
 var _melee_swing: float = 0.0
 var _melee_combo_idx: int = 0
+var _melee_style: String = "jab"
+var _floor_hit_timer: float = 0.0
+var resolved_glb_file: String = ""
 var _active_weapon_id: String = "fists"
 var _slung_long_id: String = ""
 var _holstered_side_id: String = ""
@@ -374,6 +426,26 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	_hit_flinch_local = Vector3.ZERO
 	_using_gun_ik = false
 	_right_hand_att = null
+	_vc_model_node = null
+	_motion_pose_active = false
+	_motion_smooth_ready = false
+	_loco_cycle_phase = fposmod(_anim_phase / TAU, 1.0)
+	_crouch_pose_blend = 0.0
+	_ctrl_loco_active = false
+	_ctrl_move_ratio = 0.0
+	_ctrl_sprint_weight = 0.0
+	_ctrl_exhausted = false
+	_ctrl_strafe_local = Vector2.ZERO
+	_ctrl_weapon_group = "unarmed"
+	_ctrl_jump_stage = ""
+	_ctrl_jump_progress = 0.0
+	_ctrl_transient_clip = ""
+	_ctrl_transient_progress = 0.0
+	_auto_move_ratio = 0.0
+	_auto_sprint_w = 0.0
+	_auto_transient_clip = ""
+	_auto_transient_timer = 0.0
+	_auto_was_fast = false
 	var csh_pm := PlaneMesh.new()
 	csh_pm.size = Vector2(0.96, 0.96)
 	_contact_shadow_mi = MeshInstance3D.new()
@@ -431,6 +503,11 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 			shoe_tint = ol["shoe"]
 			cap_tint = ol["accent"]
 			build_scale = Vector3(0.99, 1.0, 0.99)
+		"ken":
+			glb_path = CHAR_GLB_MALE
+			target_h = 1.81
+			apply_tint = false
+			build_scale = Vector3(0.99, 1.0, 0.99)
 		"police", "swat", "vice_squad", "fbi", "army":
 			glb_path = CHAR_GLB_MALE
 			target_h = 1.85 if (actual_preset == "swat" or actual_preset == "army") else 1.82
@@ -456,7 +533,7 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 				bot_tint = Color(0.24, 0.30, 0.18)
 				cap_tint = Color(0.22, 0.28, 0.16)
 			else:
-				# 原版 1986 VCPD 标志性卡其制服 + 深棕警裤
+				# 1986 VCPD 卡其制服与深棕警裤
 				top_tint = Color(0.74, 0.66, 0.50)
 				bot_tint = Color(0.24, 0.22, 0.18)
 				cap_tint = Color(0.22, 0.20, 0.16)
@@ -573,9 +650,11 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	torso_pivot.add_child(head_node)
 
 	var vc_char_file: String = _resolve_vc_character_file(actual_preset, outfit_idx, seed_val)
+	resolved_glb_file = vc_char_file
 	var vc_node: Node3D = VCAssetLoader.load_gltf_node(VC_CHAR_DIR + vc_char_file, true) if vc_char_file != "" else null
 	if vc_node != null:
 		_is_vc_rig = true
+		_vc_model_node = vc_node
 		_skel_forward_basis = Basis(Vector3.UP, PI * 0.5)
 		_is_female_rig = vc_char_file.begins_with("civ_f")
 		_model_holder = Node3D.new()
@@ -661,6 +740,8 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 			return VC_TOMMY_OUTFIT_FILES[posmod(outfit_idx, VC_TOMMY_OUTFIT_FILES.size())]
 		"lance":
 			return "lance.glb"
+		"ken":
+			return "ken.glb"
 		"police":
 			return "cop.glb"
 		"swat":
@@ -696,6 +777,30 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 		"gang":
 			var gangs: Array[String] = ["cuban.glb", "haitian.glb", "sharks.glb", "bikers.glb", "forelli.glb", "diaz.glb"]
 			return gangs[s % gangs.size()]
+		"male_civ":
+			var mcivs: Array[String] = ["civ_m1.glb", "civ_m2.glb", "civ_m3.glb", "civ_m4.glb"]
+			return mcivs[s % mcivs.size()]
+		"female_civ":
+			var fcivs: Array[String] = ["civ_f1.glb", "civ_f2.glb", "civ_f3.glb", "civ_f4.glb"]
+			return fcivs[s % fcivs.size()]
+		"ken":
+			return "clerk.glb"
+		"hilary":
+			return "civ_m2.glb"
+		"jezz":
+			return "bikers.glb"
+		"dick":
+			return "sharks.glb"
+		"phil":
+			return "army.glb"
+		"sonny":
+			return "forelli.glb"
+		"mercedes":
+			return "civ_f1.glb"
+		"candy":
+			return "civ_f2.glb"
+		"ricardo_diaz":
+			return "diaz.glb"
 		_:
 			var civs: Array[String] = ["civ_m1.glb", "civ_f1.glb", "civ_m2.glb", "civ_f2.glb", "civ_m3.glb", "civ_f3.glb", "civ_m4.glb", "civ_f4.glb"]
 			return civs[s % civs.size()]
@@ -797,6 +902,9 @@ func _index_skeleton_bones(sk: Skeleton3D) -> void:
 		var local_h: float = (node_xf * h_gp).y
 		if local_h > 0.5 and local_h < 1.3:
 			_hips_rest_y = local_h
+
+	if _is_vc_rig:
+		_init_motion_rig_mapping(sk)
 
 	# Precompute exact 2-bone analytical IK geometry + true anatomical elbow hinge axis for both arms (works for any T-pose / A-pose rig)
 	for side_key: String in ["Left", "Right"]:
@@ -933,7 +1041,7 @@ func _enhance_node_mats(n: Node, apply_tint: bool, top_tint: Color, bot_tint: Co
 					dup.metallic = 0.06
 				elif mat_low.find("outfit_top") != -1 or mat_low.find("longsleeve") != -1 or mat_low.find("top") != -1 or mat_low.find("shirt") != -1 or mat_low.find("jacket") != -1:
 					if use_hawaiian and jersey_diff != null and (mat_low.find("outfit_top") != -1 or mat_low.find("longsleeve") != -1 or mat_low.find("shirt") != -1):
-						# 1:1 精确 UV 映射：短袖青蓝热带夏威夷棕榈花衬衫 + 露肤小臂 + 金表
+						# 精确 UV 映射：短袖青蓝热带夏威夷棕榈花衬衫 + 露肤小臂 + 金表
 						dup.albedo_texture = jersey_diff
 						dup.albedo_color = Color.WHITE
 						dup.uv1_scale = Vector3.ONE
@@ -961,7 +1069,7 @@ func _enhance_node_mats(n: Node, apply_tint: bool, top_tint: Color, bot_tint: Co
 							dup.uv1_scale = Vector3(6.0, 6.0, 6.0)
 				elif mat_low.find("bottom") != -1 or mat_low.find("pant") != -1 or mat_low.find("jean") != -1:
 					if identity == "tommy" and use_hawaiian and _get_tommy_jeans_texture() != null:
-						# 1:1 精确 UV 映射：1986 汤米经典水洗蓝牛仔裤 + 棕色真皮黄铜扣腰带
+						# 精确 UV 映射：1986 汤米水洗蓝牛仔裤 + 棕色真皮黄铜扣腰带
 						dup.albedo_texture = _get_tommy_jeans_texture()
 						dup.albedo_color = Color.WHITE
 						dup.uv1_scale = Vector3.ONE
@@ -1159,6 +1267,11 @@ func _set_bone_model_euler(cname: String, deg: Vector3, blend: float = 1.0) -> v
 		d_basis = (_skel_forward_basis * d_basis * _skel_forward_basis.transposed()).orthonormalized()
 	var pose_basis: Basis = (rest_l * (rest_g_inv * d_basis * rest_g)).orthonormalized()
 	_skel.set_bone_pose_rotation(idx, pose_basis.get_rotation_quaternion())
+	if cname == "Head":
+		var h_sc: Vector3 = Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE
+		_skel.set_bone_pose_scale(idx, h_sc)
+		if head_node != null:
+			head_node.scale = h_sc
 
 
 func _set_elbow_bend(side_key: String, target_bend_deg: float, blend: float = 1.0, pronation_deg: float = 0.0) -> void:
@@ -1222,10 +1335,11 @@ func _build_weapon_models() -> void:
 	optic_lens.emission_energy_multiplier = 1.4
 
 	for wid: String in [
-		"pistol", "python", "smg", "mp5", "carbine", "shotgun", "stubby", "rpg",
-		"katana", "minigun", "baseball_bat", "golf_club", "nightstick", "knife",
-		"machete", "chainsaw", "grenade", "molotov", "teargas", "sniper",
-		"flamethrower", "m60", "camera"
+		"pistol", "python", "chromegun", "shotgun", "stubby", "tec9", "uzi", "smg", "mp5",
+		"ruger", "carbine", "rpg", "flamethrower", "m60", "minigun", "sniper", "laserscope",
+		"brass_knuckle", "screwdriver", "golf_club", "nightstick", "knife", "baseball_bat",
+		"hammer", "cleaver", "machete", "katana", "chainsaw",
+		"grenade", "molotov", "teargas", "camera"
 	]:
 		var hand_gun: Node3D = _create_detailed_gun(wid, gun_dark, gun_polymer, gun_chrome, wood_grip, olive_tube, copper_mat, optic_lens)
 		weapon_mount.add_child(hand_gun)
@@ -1438,6 +1552,22 @@ func set_phone_visible(show_phone: bool) -> void:
 				(_weapon_meshes[k] as Node3D).visible = false
 
 
+static func _is_firearm_weapon(wid: String) -> bool:
+	return wid in [
+		"pistol", "python", "chromegun", "shotgun", "spas12", "stubby",
+		"tec9", "uzi", "smg", "ingram", "mp5", "ruger", "kruger", "carbine", "m4",
+		"rpg", "flamethrower", "m60", "minigun", "sniper", "laserscope", "camera"
+	]
+
+
+static func _is_melee_or_thrown_prop(wid: String) -> bool:
+	return wid in [
+		"brass_knuckle", "screwdriver", "golf_club", "nightstick", "knife",
+		"baseball_bat", "hammer", "cleaver", "machete", "katana", "chainsaw",
+		"grenade", "molotov", "teargas"
+	]
+
+
 func set_visible_weapon(weapon_id: String) -> void:
 	_active_weapon_id = weapon_id
 	var model_key: String = weapon_id
@@ -1450,15 +1580,15 @@ func set_visible_weapon(weapon_id: String) -> void:
 		match model_key:
 			"pistol", "python":
 				muzzle_marker.position = Vector3(0.0, 0.052, -0.26)
-			"smg", "mp5":
+			"smg", "mp5", "tec9", "uzi":
 				muzzle_marker.position = Vector3(0.0, 0.052, -0.44)
-			"carbine", "m60":
+			"carbine", "ruger", "m60":
 				muzzle_marker.position = Vector3(0.0, 0.054, -0.75)
-			"shotgun":
+			"shotgun", "chromegun":
 				muzzle_marker.position = Vector3(0.0, 0.058, -0.73)
 			"stubby":
 				muzzle_marker.position = Vector3(0.0, 0.054, -0.42)
-			"sniper":
+			"sniper", "laserscope":
 				muzzle_marker.position = Vector3(0.0, 0.054, -0.88)
 			"flamethrower":
 				muzzle_marker.position = Vector3(0.0, 0.055, -0.78)
@@ -1632,7 +1762,7 @@ func _reset_grip_fingers() -> void:
 
 
 func _refresh_holster_and_sling_visibility() -> void:
-	# 经典 1986《罪恶都市》干净剪影：未掏出的长枪不再死粘在夏威夷衬衫后背上，仅手部展示当前持有武器
+	# 保持干净角色剪影：未掏出的长枪不挂在后背上，仅手部展示当前持有武器
 	for k: String in _sling_meshes.keys():
 		(_sling_meshes[k] as Node3D).visible = false
 	for k2: String in _holster_meshes.keys():
@@ -1675,7 +1805,10 @@ func trigger_fire_recoil(weapon_id: String = "") -> void:
 
 
 func trigger_hit_flinch(hit_from_world: Vector3, strength: float = 1.0, hit_zone: String = "torso") -> void:
-	if _ragdoll_active or _knockdown_active:
+	if _ragdoll_active:
+		return
+	if _knockdown_active:
+		_floor_hit_timer = 0.24
 		return
 	var away_w: Vector3 = global_position - hit_from_world
 	away_w.y = 0.0
@@ -1687,7 +1820,7 @@ func trigger_hit_flinch(hit_from_world: Vector3, strength: float = 1.0, hit_zone
 	_hit_flinch_strength = clampf(strength, 0.45, 1.85)
 	_hit_flinch_local = local_dir.normalized() * _hit_flinch_strength
 	_hit_flinch_zone = hit_zone if hit_zone != "" else "torso"
-	_hit_flinch_dur = 0.46 if _hit_flinch_zone in ["head", "legs", "melee"] else 0.38
+	_hit_flinch_dur = 0.44 if _hit_flinch_zone in ["head", "legs", "melee", "gut"] else 0.36
 	_hit_flinch_timer = _hit_flinch_dur
 
 
@@ -1735,6 +1868,355 @@ func set_wall_obstruct(factor: float) -> void:
 	_wall_obstruct_target = clampf(factor, 0.0, 1.0)
 
 
+func set_locomotion_state(
+	move_ratio: float,
+	sprint_weight: float,
+	exhausted: bool = false,
+	strafe_local: Vector2 = Vector2.ZERO,
+	weapon_group: String = "",
+	jump_stage: String = "",
+	jump_progress: float = 0.0,
+	transient_clip: String = "",
+	transient_progress: float = 0.0
+) -> void:
+	_ctrl_loco_active = true
+	_ctrl_move_ratio = maxf(0.0, move_ratio)
+	_ctrl_sprint_weight = clampf(sprint_weight, 0.0, 1.0)
+	_ctrl_exhausted = exhausted
+	_ctrl_strafe_local = strafe_local
+	_ctrl_weapon_group = weapon_group if weapon_group != "" else resolve_weapon_motion_group(_active_weapon_id)
+	_ctrl_jump_stage = jump_stage
+	_ctrl_jump_progress = clampf(jump_progress, 0.0, 1.0)
+	_ctrl_transient_clip = transient_clip
+	_ctrl_transient_progress = clampf(transient_progress, 0.0, 1.0)
+
+
+func set_action_clip_state(clip_id: String, phase_01: float = 0.0) -> void:
+	_action_clip_id = clip_id
+	_action_clip_phase = clampf(phase_01, 0.0, 1.0)
+
+
+static func get_motion_clip_duration(clip_id: String, fallback: float = 1.0) -> float:
+	_ensure_motion_bank_loaded()
+	if _motion_clips.has(clip_id):
+		return maxf(0.05, float(_motion_clips[clip_id]["dur"]))
+	return fallback
+
+
+static func sample_motion_fwd_speed(clip_id: String, elapsed: float, dt: float) -> float:
+	_ensure_motion_bank_loaded()
+	if not _motion_clips.has(clip_id):
+		return 0.0
+	var clip: Dictionary = _motion_clips[clip_id]
+	var dur: float = maxf(0.05, float(clip["dur"]))
+	if elapsed >= dur:
+		return 0.0
+	var fcnt: int = int(clip["frames"])
+	var curve: PackedFloat32Array = clip["fwd_curve"]
+	if fcnt < 2 or curve.size() < fcnt:
+		return float(clip["disp_fwd"]) / dur
+	var step_dt: float = maxf(0.004, dt)
+	var t0: float = clampf(elapsed, 0.0, dur)
+	var t1: float = clampf(elapsed + step_dt, 0.0, dur)
+	if t1 <= t0 + 0.0001:
+		return 0.0
+	var u0: float = (t0 / dur) * float(fcnt - 1)
+	var i0: int = clampi(int(floor(u0)), 0, fcnt - 1)
+	var j0: int = mini(i0 + 1, fcnt - 1)
+	var f0: float = lerpf(curve[i0], curve[j0], u0 - float(i0))
+	var u1: float = (t1 / dur) * float(fcnt - 1)
+	var i1: int = clampi(int(floor(u1)), 0, fcnt - 1)
+	var j1: int = mini(i1 + 1, fcnt - 1)
+	var f1: float = lerpf(curve[i1], curve[j1], u1 - float(i1))
+	return (f1 - f0) / (t1 - t0)
+
+
+static func resolve_weapon_motion_group(wid: String) -> String:
+	match wid:
+		"", "fists", "brass_knuckle", "brass_knuckles":
+			return "unarmed"
+		"chainsaw":
+			return "chainsaw"
+		"rpg", "minigun", "flamethrower", "m60":
+			return "heavy"
+		"shotgun", "chromegun", "chrome_shotgun", "spas12", "stubby", "stubby_shotgun", "carbine", "m4", "ruger", "kruger", "sniper", "laserscope":
+			return "two_armed_gun"
+		"baseball_bat", "golf_club", "katana", "machete":
+			return "two_handed_melee"
+		_:
+			return "one_armed"
+
+
+static func _ensure_motion_bank_loaded() -> void:
+	if _motion_bank_loaded:
+		return
+	_motion_bank_loaded = true
+	if not FileAccess.file_exists(MOTION_BANK_PATH):
+		return
+	var raw: PackedByteArray = FileAccess.get_file_as_bytes(MOTION_BANK_PATH)
+	if raw.size() < 20:
+		return
+	var sp := StreamPeerBuffer.new()
+	sp.big_endian = false
+	sp.data_array = raw
+	var magic: String = sp.get_partial_data(4)[1].get_string_from_ascii()
+	if magic != "HMOT":
+		return
+	var ver: int = sp.get_u32()
+	if ver != 1:
+		return
+	var bone_cnt: int = int(sp.get_u32())
+	var clip_cnt: int = int(sp.get_u32())
+	if bone_cnt <= 0 or bone_cnt > 64 or clip_cnt <= 0:
+		return
+	_motion_bone_names.resize(bone_cnt)
+	for bi: int in range(bone_cnt):
+		var nlen: int = int(sp.get_u16())
+		_motion_bone_names[bi] = (sp.get_partial_data(nlen)[1] as PackedByteArray).get_string_from_utf8()
+	const INV_Q: float = 1.0 / 32767.0
+	for _ci: int in range(clip_cnt):
+		var clen: int = int(sp.get_u16())
+		var cname: String = (sp.get_partial_data(clen)[1] as PackedByteArray).get_string_from_utf8()
+		var dur: float = sp.get_float()
+		var disp_fwd: float = sp.get_float()
+		var disp_right: float = sp.get_float()
+		var flags: int = int(sp.get_u32())
+		var rot_mask: int = int(sp.get_u32())
+		var trans_mask: int = int(sp.get_u32())
+		var frame_cnt: int = int(sp.get_u32())
+		var quats: Array[Quaternion] = []
+		quats.resize(frame_cnt * bone_cnt)
+		var trans := PackedVector3Array()
+		trans.resize(frame_cnt * bone_cnt)
+		var fwd_curve := PackedFloat32Array()
+		fwd_curve.resize(frame_cnt)
+		for fi: int in range(frame_cnt):
+			var base_off: int = fi * bone_cnt
+			for bi: int in range(bone_cnt):
+				if (rot_mask & (1 << bi)) != 0:
+					var qx: float = float(sp.get_16()) * INV_Q
+					var qy: float = float(sp.get_16()) * INV_Q
+					var qz: float = float(sp.get_16()) * INV_Q
+					var qw: float = float(sp.get_16()) * INV_Q
+					quats[base_off + bi] = Quaternion(qx, qy, qz, qw).normalized()
+				else:
+					quats[base_off + bi] = Quaternion.IDENTITY
+				if (trans_mask & (1 << bi)) != 0:
+					var tx: float = sp.get_float()
+					var ty: float = sp.get_float()
+					var tz: float = sp.get_float()
+					trans[base_off + bi] = Vector3(tx, ty, tz)
+				else:
+					trans[base_off + bi] = Vector3.ZERO
+			fwd_curve[fi] = sp.get_float()
+		_motion_clips[cname] = {
+			"dur": dur,
+			"disp_fwd": disp_fwd,
+			"disp_right": disp_right,
+			"loop": (flags & 1) != 0,
+			"rot_mask": rot_mask,
+			"trans_mask": trans_mask,
+			"frames": frame_cnt,
+			"quats": quats,
+			"trans": trans,
+			"fwd_curve": fwd_curve,
+		}
+
+
+func _init_motion_rig_mapping(sk: Skeleton3D) -> void:
+	_ensure_motion_bank_loaded()
+	var n: int = _motion_bone_names.size()
+	if n == 0:
+		return
+	_motion_bone_map.resize(n)
+	_motion_rest_q.resize(n)
+	_motion_rest_t.resize(n)
+	_motion_pose_q.resize(n)
+	_motion_pose_t.resize(n)
+	_motion_tmp_q.resize(n)
+	_motion_tmp_t.resize(n)
+	_motion_smooth_q.resize(n)
+	_motion_smooth_t.resize(n)
+	for i: int in range(n):
+		var bidx: int = sk.find_bone(_motion_bone_names[i])
+		_motion_bone_map[i] = bidx
+		if bidx >= 0:
+			var rxf: Transform3D = sk.get_bone_rest(bidx)
+			_motion_rest_q[i] = rxf.basis.orthonormalized().get_rotation_quaternion()
+			_motion_rest_t[i] = rxf.origin
+		else:
+			_motion_rest_q[i] = Quaternion.IDENTITY
+			_motion_rest_t[i] = Vector3.ZERO
+		_motion_pose_q[i] = _motion_rest_q[i]
+		_motion_pose_t[i] = _motion_rest_t[i]
+		_motion_tmp_q[i] = _motion_rest_q[i]
+		_motion_tmp_t[i] = _motion_rest_t[i]
+		_motion_smooth_q[i] = _motion_rest_q[i]
+		_motion_smooth_t[i] = _motion_rest_t[i]
+
+
+func _can_use_motion_bank() -> bool:
+	return _is_vc_rig and _skel != null and not _motion_clips.is_empty() and _motion_bone_map.size() == 24
+
+
+func _clear_motion_pose_if_needed() -> void:
+	if _motion_pose_active:
+		_motion_pose_active = false
+		_motion_smooth_ready = false
+		if _skel != null:
+			_skel.reset_bone_poses()
+
+
+static func _quat_slerp_hemi(qa: Quaternion, qb: Quaternion, w: float) -> Quaternion:
+	if w <= 0.0001:
+		return qa
+	if w >= 0.9999:
+		return qb if qa.dot(qb) >= 0.0 else -qb
+	var qb_aligned: Quaternion = qb if qa.dot(qb) >= 0.0 else -qb
+	return qa.slerp(qb_aligned, w)
+
+
+func _sample_motion_into(clip_id: String, phase_01: float, out_q: Array[Quaternion], out_t: PackedVector3Array) -> int:
+	if not _motion_clips.has(clip_id):
+		for i: int in range(24):
+			out_q[i] = _motion_rest_q[i]
+			out_t[i] = _motion_rest_t[i]
+		return 0
+	var clip: Dictionary = _motion_clips[clip_id]
+	var fcnt: int = int(clip["frames"])
+	var rmask: int = int(clip["rot_mask"])
+	var tmask: int = int(clip["trans_mask"])
+	var quats: Array[Quaternion] = clip["quats"]
+	var trans: PackedVector3Array = clip["trans"]
+	var u: float = fposmod(phase_01, 1.0) if bool(clip["loop"]) else clampf(phase_01, 0.0, 1.0)
+	var fpos: float = u * float(fcnt - 1)
+	var i0: int = clampi(int(floor(fpos)), 0, fcnt - 1)
+	var i1: int = mini(i0 + 1, fcnt - 1)
+	var alpha: float = fpos - float(i0)
+	var off0: int = i0 * 24
+	var off1: int = i1 * 24
+	for b: int in range(24):
+		var bit: int = 1 << b
+		if (rmask & bit) != 0:
+			out_q[b] = _quat_slerp_hemi(quats[off0 + b], quats[off1 + b], alpha)
+		else:
+			out_q[b] = _motion_rest_q[b]
+		if (tmask & bit) != 0:
+			out_t[b] = trans[off0 + b].lerp(trans[off1 + b], alpha)
+		else:
+			out_t[b] = _motion_rest_t[b]
+	return tmask
+
+
+func _blend_tmp_into_pose(w: float, tmp_t_mask: int) -> void:
+	var cw: float = clampf(w, 0.0, 1.0)
+	if cw <= 0.0001:
+		return
+	if cw >= 0.9999:
+		for b: int in range(24):
+			_motion_pose_q[b] = _motion_tmp_q[b]
+			_motion_pose_t[b] = _motion_tmp_t[b]
+		_motion_pose_t_mask = tmp_t_mask
+		return
+	for b: int in range(24):
+		_motion_pose_q[b] = _quat_slerp_hemi(_motion_pose_q[b], _motion_tmp_q[b], cw)
+		var bit: int = 1 << b
+		var p_has: bool = (_motion_pose_t_mask & bit) != 0
+		var t_has: bool = (tmp_t_mask & bit) != 0
+		if p_has or t_has:
+			var pa: Vector3 = _motion_pose_t[b] if p_has else _motion_rest_t[b]
+			var pb: Vector3 = _motion_tmp_t[b] if t_has else _motion_rest_t[b]
+			_motion_pose_t[b] = pa.lerp(pb, cw)
+	_motion_pose_t_mask |= tmp_t_mask
+
+
+func _apply_motion_pose_to_skeleton(delta: float) -> void:
+	if _skel == null:
+		return
+	var smooth_a: float = 1.0 if not _motion_smooth_ready else clampf(delta * 22.0, 0.0, 1.0)
+	for b: int in range(24):
+		var bidx: int = _motion_bone_map[b]
+		if bidx < 0:
+			continue
+		var tq: Quaternion = _motion_pose_q[b]
+		var tt: Vector3 = _motion_pose_t[b] if ((_motion_pose_t_mask & (1 << b)) != 0) else _motion_rest_t[b]
+		if not _motion_smooth_ready:
+			_motion_smooth_q[b] = tq
+			_motion_smooth_t[b] = tt
+		else:
+			_motion_smooth_q[b] = _quat_slerp_hemi(_motion_smooth_q[b], tq, smooth_a)
+			_motion_smooth_t[b] = _motion_smooth_t[b].lerp(tt, smooth_a)
+		_skel.set_bone_pose_rotation(bidx, _motion_smooth_q[b])
+		_skel.set_bone_pose_position(bidx, _motion_smooth_t[b])
+	if _bones.has("Head"):
+		var h_idx: int = int(_bones["Head"]["idx"])
+		var h_sc: Vector3 = Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE
+		_skel.set_bone_pose_scale(h_idx, h_sc)
+		if head_node != null:
+			head_node.scale = h_sc
+	_motion_smooth_ready = true
+	_motion_pose_active = true
+
+
+func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
+	if weapon_mount == null or _skel == null or _vc_model_node == null or pelvis_root == null:
+		return
+	var wid: String = _active_weapon_id
+	if wid == "" or wid == "fists":
+		return
+	var r_idx: int = _motion_bone_map[14] if _motion_bone_map.size() > 14 else -1
+	var l_idx: int = _motion_bone_map[9] if _motion_bone_map.size() > 9 else -1
+	if r_idx < 0:
+		return
+	var skel_to_pelvis: Transform3D = pelvis_root.global_transform.affine_inverse() * _skel.global_transform
+	var r_xf: Transform3D = skel_to_pelvis * _skel.get_bone_global_pose(r_idx)
+	var rb: Basis = r_xf.basis.orthonormalized()
+	var mount_basis: Basis
+	var grip_offset := Vector3(0.0, 0.0, 0.0)
+	if w_group == "two_armed_gun" and l_idx >= 0:
+		var l_xf: Transform3D = skel_to_pelvis * _skel.get_bone_global_pose(l_idx)
+		var dir_fwd: Vector3 = l_xf.origin - r_xf.origin
+		if dir_fwd.length_squared() > 0.004:
+			var z_ax: Vector3 = -dir_fwd.normalized()
+			var up_hint: Vector3 = rb.y.normalized()
+			if absf(z_ax.dot(up_hint)) > 0.94:
+				up_hint = Vector3.UP
+			var x_ax: Vector3 = up_hint.cross(z_ax).normalized()
+			var y_ax: Vector3 = z_ax.cross(x_ax).normalized()
+			mount_basis = Basis(x_ax, y_ax, z_ax)
+		else:
+			mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
+		grip_offset = Vector3(0.0, -0.02, 0.03)
+	elif w_group == "chainsaw" and l_idx >= 0:
+		var l_xf_c: Transform3D = skel_to_pelvis * _skel.get_bone_global_pose(l_idx)
+		var dir_c: Vector3 = (l_xf_c.origin + Vector3(0.0, -0.09, 0.0)) - r_xf.origin
+		if dir_c.length_squared() > 0.004:
+			var z_c: Vector3 = -dir_c.normalized()
+			var x_c: Vector3 = Vector3.UP.cross(z_c).normalized()
+			if x_c.length_squared() < 0.01:
+				x_c = rb.z
+			var y_c: Vector3 = z_c.cross(x_c).normalized()
+			mount_basis = Basis(x_c, y_c, z_c)
+		else:
+			mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
+		var buzz_x: float = sin(_gesture_clock * 52.0) * 0.003
+		var buzz_y: float = cos(_gesture_clock * 61.0) * 0.003
+		grip_offset = Vector3(buzz_x, -0.02 + buzz_y, -0.08)
+	elif w_group == "heavy":
+		mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
+		if wid == "rpg":
+			grip_offset = Vector3(0.0, -0.02, 0.07)
+		elif wid == "minigun":
+			grip_offset = Vector3(0.0, -0.10, 0.04)
+	elif _is_melee_or_thrown_prop(wid) and wid not in ["grenade", "molotov", "teargas", "camera"]:
+		mount_basis = Basis(rb.z, -rb.x, -rb.y).orthonormalized()
+		grip_offset = Vector3(0.0, 0.0, 0.02)
+	else:
+		mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
+		grip_offset = Vector3(0.0, -0.02, 0.01)
+	weapon_mount.transform = Transform3D(mount_basis, r_xf.origin + mount_basis * grip_offset)
+
+
 func set_vehicle_drive_state(speed_norm: float, steer: float, reversing: bool = false, driveby_yaw: float = 0.0, driveby_active: bool = false) -> void:
 	_veh_speed_norm = clampf(speed_norm, 0.0, 1.0)
 	_veh_steer = clampf(steer, -1.0, 1.0)
@@ -1758,11 +2240,26 @@ func stop_ragdoll_and_knockdown() -> void:
 	_is_airborne = false
 	_air_blend = 0.0
 	_landing_timer = 0.0
+	_hit_flinch_timer = 0.0
+	_recoil_kick = 0.0
+	_recoil_pitch = 0.0
+	_recoil_roll = 0.0
+	_aim_blend = 0.0
+	_loco_weight = 0.0
+	_melee_swing = 0.0
+	_melee_guard_timer = 0.0
+	_melee_guard_blend = 0.0
+	_clear_hand_ik_if_needed()
+	_clear_motion_pose_if_needed()
+	_current_pose_angles.clear()
+	if _skel != null:
+		_skel.reset_bone_poses()
 	rotation = Vector3(0.0, rotation.y, 0.0)
 	position = Vector3.ZERO
 	if pelvis_root != null:
 		pelvis_root.position = Vector3.ZERO
 		pelvis_root.rotation = Vector3.ZERO
+	animate(0.016, 0.0, false)
 
 
 func get_muzzle_forward() -> Vector3:
@@ -1817,30 +2314,44 @@ func _apply_firearm_ik(
 	var use_left_hand_in_aim: bool = true
 	var kick_dist_scale: float = 0.055
 
+	var l_sw: float = sin(_anim_phase)
+	var jog_carry_w: float = clampf((move_speed - 2.3) / 1.7, 0.0, 1.0) * _loco_weight
+	var walk_only_w: float = _loco_weight * (1.0 - jog_carry_w)
+	var long_sway_pos := Vector3(l_sw * 0.022, absf(cos(_anim_phase)) * 0.020, -l_sw * 0.024) * _loco_weight
+	var long_sway_yaw: float = l_sw * 5.2 * _loco_weight
+
 	match wid:
-		"pistol":
-			ready_pos = Vector3(0.24, 1.02 + sy_off * 0.85, -0.21)
-			ready_rot_deg = Vector3(-32.0, -10.0, 6.0)
+		"pistol", "python":
+			var hip_carry_p := Vector3(0.275, 0.935 + sy_off * 0.85 + absf(l_sw) * 0.024 * walk_only_w, -0.045 - l_sw * 0.135 * walk_only_w)
+			var run_carry_p := Vector3(0.165, 1.235 + sy_off * 0.90 + absf(cos(_anim_phase)) * 0.028, -0.245 - l_sw * 0.075)
+			ready_pos = hip_carry_p.lerp(run_carry_p, jog_carry_w)
+			var hip_carry_r := Vector3(-62.0 + l_sw * 18.0 * walk_only_w, -6.0, 8.0)
+			var run_carry_r := Vector3(44.0 + l_sw * 8.0, 12.0, 10.0)
+			ready_rot_deg = hip_carry_r.lerp(run_carry_r, jog_carry_w)
 			aim_pivot = Vector3(0.13, 1.41 + sy_off, 0.02)
 			aim_offset = Vector3(-0.03, -0.01, -0.40)
 			r_grip_local = Vector3(0.0, -0.035, -0.010)
 			l_grip_local = Vector3(-0.040, -0.038, 0.015)
 			use_left_hand_in_ready = false
 			use_left_hand_in_aim = not (driveby_mode or swim_aim)
-			kick_dist_scale = 0.052
-		"smg":
-			ready_pos = Vector3(0.22, 1.06 + sy_off * 0.85, -0.24)
-			ready_rot_deg = Vector3(-24.0, -16.0, 8.0)
+			kick_dist_scale = 0.072 if wid == "python" else 0.052
+		"smg", "tec9", "uzi", "mp5":
+			var smg_hip_p := Vector3(0.265, 0.955 + sy_off * 0.85 + absf(l_sw) * 0.024 * walk_only_w, -0.065 - l_sw * 0.125 * walk_only_w)
+			var smg_run_p := Vector3(0.165, 1.225 + sy_off * 0.90 + absf(cos(_anim_phase)) * 0.028, -0.255 - l_sw * 0.070)
+			ready_pos = smg_hip_p.lerp(smg_run_p, jog_carry_w)
+			var smg_hip_r := Vector3(-54.0 + l_sw * 16.0 * walk_only_w, -8.0, 8.0)
+			var smg_run_r := Vector3(38.0 + l_sw * 7.5, 14.0, 10.0)
+			ready_rot_deg = smg_hip_r.lerp(smg_run_r, jog_carry_w)
 			aim_pivot = Vector3(0.14, 1.38 + sy_off, 0.02)
 			aim_offset = Vector3(-0.02, -0.02, -0.32)
 			r_grip_local = Vector3(0.0, -0.035, -0.018)
-			l_grip_local = Vector3(-0.022, -0.035, -0.155)
+			l_grip_local = Vector3(-0.022, -0.035, -0.185 if wid == "mp5" else -0.155)
 			use_left_hand_in_ready = false
 			use_left_hand_in_aim = not (driveby_mode or swim_aim)
 			kick_dist_scale = 0.040
-		"carbine":
-			ready_pos = Vector3(0.16, 1.15 + sy_off * 0.90, -0.25)
-			ready_rot_deg = Vector3(-24.0, 34.0, 14.0)
+		"carbine", "ruger", "m60", "flamethrower", "sniper", "laserscope":
+			ready_pos = Vector3(0.16, 1.15 + sy_off * 0.90, -0.25) + long_sway_pos
+			ready_rot_deg = Vector3(-20.0, 34.0 + long_sway_yaw, 14.0)
 			aim_pivot = Vector3(0.145, 1.385 + sy_off, 0.03)
 			aim_offset = Vector3(-0.025, -0.012, -0.255)
 			r_grip_local = Vector3(0.0, -0.036, -0.032)
@@ -1848,14 +2359,14 @@ func _apply_firearm_ik(
 			use_left_hand_in_ready = true
 			use_left_hand_in_aim = true
 			kick_dist_scale = 0.048
-		"shotgun":
-			ready_pos = Vector3(0.17, 1.14 + sy_off * 0.90, -0.25)
-			ready_rot_deg = Vector3(-22.0, 32.0, 12.0)
+		"shotgun", "chromegun", "stubby":
+			ready_pos = Vector3(0.17, 1.14 + sy_off * 0.90, -0.25) + long_sway_pos
+			ready_rot_deg = Vector3(-18.0, 32.0 + long_sway_yaw, 12.0)
 			aim_pivot = Vector3(0.145, 1.375 + sy_off, 0.03)
 			aim_offset = Vector3(-0.025, -0.012, -0.245)
 			r_grip_local = Vector3(0.0, -0.030, -0.015)
-			var pump_back: float = sin(clampf(_pump_phase, 0.0, 1.0) * PI) * 0.095
-			l_grip_local = Vector3(-0.016, 0.012, -0.28 + pump_back)
+			var pump_back: float = sin(clampf(_pump_phase, 0.0, 1.0) * PI) * (0.0 if wid == "stubby" else 0.095)
+			l_grip_local = Vector3(-0.016, 0.012, (-0.20 if wid == "stubby" else -0.28) + pump_back)
 			use_left_hand_in_ready = true
 			use_left_hand_in_aim = true
 			kick_dist_scale = 0.092
@@ -1929,7 +2440,7 @@ func _apply_firearm_ik(
 		elif wid == "rpg":
 			tucked_pos = Vector3(0.22, 1.32 + sy_off * 0.85, -0.04)
 			tucked_euler = Vector3(deg_to_rad(78.0), deg_to_rad(12.0), 0.0)
-		elif wid in ["pistol", "smg"]:
+		elif wid in ["pistol", "python", "smg", "tec9", "uzi", "ingram"]:
 			tucked_pos = Vector3(0.15, 1.24 + sy_off * 0.85, -0.16)
 			tucked_euler = Vector3(deg_to_rad(64.0), deg_to_rad(-16.0), deg_to_rad(8.0))
 		gun_pos = gun_pos.lerp(tucked_pos, wo)
@@ -1995,7 +2506,7 @@ func _apply_firearm_ik(
 func snap_combat_aim(aim_pitch: float = 0.0, is_crouching: bool = false, is_swimming: bool = false) -> void:
 	if _ragdoll_active or pelvis_root == null:
 		return
-	var has_firearm: bool = (_active_weapon_id != "fists" and _active_weapon_id != "" and _active_weapon_id != "katana")
+	var has_firearm: bool = _is_firearm_weapon(_active_weapon_id)
 	if not has_firearm:
 		return
 	_aim_blend = 1.0
@@ -2023,130 +2534,360 @@ func _apply_boxing_guard_ik(guard_w: float, move_speed: float) -> void:
 	if pelvis_root == null or _skel == null:
 		return
 	var sy: float = _shoulder_rest_y
-	var bob: float = sin(_gesture_clock * 5.2) * 0.014 * (1.0 - clampf(move_speed / 4.5, 0.0, 0.65))
-	var sway_x: float = cos(_gesture_clock * 2.6) * 0.012
-	var l_guard := Vector3(-0.155 + sway_x, sy - 0.065 + bob, -0.34)
-	var r_guard := Vector3(0.155 + sway_x * 0.7, sy - 0.095 - bob * 0.7, -0.24)
+	var stationary_w: float = 1.0 - clampf(move_speed / 3.8, 0.0, 0.72)
+	var bob: float = sin(_gesture_clock * 5.6) * 0.014 * stationary_w
+	var sway_x: float = cos(_gesture_clock * 2.8) * 0.012
+	var l_guard := Vector3(-0.135 + sway_x, sy - 0.085 + bob, -0.25)
+	var r_guard := Vector3(0.135 + sway_x * 0.7, sy - 0.105 - bob * 0.7, -0.17)
+	if weapon_mount != null and _active_weapon_id == "brass_knuckle":
+		weapon_mount.position = r_guard
+		weapon_mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
 	_skel.force_update_all_bone_transforms()
-	_solve_arm_ik("Left", pelvis_root.to_global(l_guard), Vector3(-0.26, -0.48, 0.08), Vector3(0.85, -0.22, 0.35))
-	_solve_arm_ik("Right", pelvis_root.to_global(r_guard), Vector3(0.28, -0.48, 0.10), Vector3(-0.85, -0.22, 0.35))
+	_solve_arm_ik("Left", pelvis_root.to_global(l_guard), Vector3(-0.22, -0.50, 0.10), Vector3(0.85, -0.22, 0.35))
+	_solve_arm_ik("Right", pelvis_root.to_global(r_guard), Vector3(0.24, -0.50, 0.12), Vector3(-0.85, -0.22, 0.35))
 	_apply_grip_fingers(true, true, clampf(0.96 * guard_w, 0.4, 1.0))
 	_using_gun_ik = true
 
 
-func _apply_melee_punch_ik(p: float, combo_idx: int, b: float) -> void:
+func _apply_melee_carry_pose(move_speed: float, l_sin: float, r_sin: float, jog_w: float, sprint_w: float, b: float) -> void:
+	if pelvis_root == null or _skel == null or weapon_mount == null:
+		return
+	var sy: float = _shoulder_rest_y
+	var sy_off: float = sy - 1.46
+	var wid: String = _active_weapon_id
+	_wall_obstruct = move_toward(_wall_obstruct, _wall_obstruct_target, 0.09)
+	var wo_m: float = _wall_obstruct
+	if wid == "chainsaw":
+		var buzz_x: float = sin(_gesture_clock * 52.0) * 0.004
+		var buzz_y: float = cos(_gesture_clock * 61.0) * 0.004
+		var walk_bob: float = absf(sin(_anim_phase)) * 0.014 * _loco_weight
+		var c_pos := Vector3(0.14 + buzz_x, 0.96 + sy_off * 0.8 + buzz_y - walk_bob, -0.20)
+		var c_rot := Vector3(-12.0, 26.0, 6.0)
+		if wo_m > 0.01:
+			c_pos = c_pos.lerp(Vector3(0.16 + buzz_x, 1.12 + sy_off * 0.8 + buzz_y, -0.08), wo_m)
+			c_rot = c_rot.lerp(Vector3(58.0, 18.0, 8.0), wo_m)
+		weapon_mount.position = c_pos
+		weapon_mount.rotation_degrees = c_rot
+		_skel.force_update_all_bone_transforms()
+		_solve_arm_ik("Right", weapon_mount.to_global(Vector3(0.0, 0.02, 0.10)), Vector3(0.32, -0.36, 0.14), Vector3(-1.0, 0.0, 0.0))
+		_solve_arm_ik("Left", weapon_mount.to_global(Vector3(-0.02, 0.11, -0.16)), Vector3(-0.28, -0.34, 0.10), Vector3(0.3, 0.9, 0.0))
+		_apply_grip_fingers(true, true, 0.95)
+		_using_gun_ik = true
+		return
+
+	var arm_sw_amp: float = (lerpf(18.0, 32.0, jog_w) + sprint_w * 12.0) * _loco_weight
+	_set_bone_model_euler("LeftArm", Vector3(-r_sin * arm_sw_amp + 4.0 * (1.0 - _loco_weight), 2.0, -_arm_relax_deg + 3.0 * _loco_weight), b)
+	_set_elbow_bend("Left", lerpf(16.0, 52.0, jog_w) + sprint_w * 20.0, b, 10.0)
+
+	var swing_z: float = l_sin * 0.09 * _loco_weight
+	var swing_y: float = absf(l_sin) * 0.025 * _loco_weight
+	var r_hand_pos := Vector3(0.25, 0.94 + sy_off * 0.85 + swing_y, -0.10 - swing_z)
+	var w_rot := Vector3(-28.0, -8.0, 8.0)
+	if wid in ["baseball_bat", "golf_club", "katana", "machete"]:
+		r_hand_pos = Vector3(0.26, 0.98 + sy_off * 0.85 + swing_y, -0.14 - swing_z * 0.65)
+		w_rot = Vector3(24.0, -14.0, 10.0)
+	elif wid in ["nightstick", "hammer", "cleaver"]:
+		r_hand_pos = Vector3(0.25, 0.96 + sy_off * 0.85 + swing_y, -0.14 - swing_z * 0.75)
+		w_rot = Vector3(14.0, -10.0, 8.0)
+	elif wid in ["knife", "screwdriver"]:
+		r_hand_pos = Vector3(0.24, 0.95 + sy_off * 0.85 + swing_y, -0.16 - swing_z * 0.75)
+		w_rot = Vector3(-10.0, -6.0, 4.0)
+	elif wid in ["grenade", "molotov", "teargas"]:
+		r_hand_pos = Vector3(0.24, 0.98 + sy_off * 0.85 + swing_y, -0.15 - swing_z * 0.70)
+		w_rot = Vector3(0.0, 0.0, 0.0)
+	if wo_m > 0.01:
+		r_hand_pos = r_hand_pos.lerp(Vector3(0.19, 1.08 + sy_off * 0.85, -0.09), wo_m)
+		w_rot = w_rot.lerp(Vector3(64.0, -16.0, 8.0), wo_m)
+	weapon_mount.position = r_hand_pos
+	weapon_mount.rotation_degrees = w_rot
+	_skel.force_update_all_bone_transforms()
+	_solve_arm_ik("Right", weapon_mount.to_global(Vector3(0.0, 0.0, 0.02)), Vector3(0.32, -0.44, 0.16), Vector3(-1.0, -0.1, 0.0))
+	_apply_grip_fingers(false, true, 0.94)
+	_using_gun_ik = true
+
+
+func _apply_melee_attack_pose(p: float, combo_idx: int, style: String, b: float) -> void:
 	if pelvis_root == null or _skel == null:
 		return
 	var sy: float = _shoulder_rest_y
-	var l_guard := Vector3(-0.16, sy - 0.065, -0.33)
-	var r_guard := Vector3(0.15, sy - 0.095, -0.24)
+	var sy_off: float = sy - 1.46
+	var b_snap: float = clampf(b * 1.75, 0.0, 1.0)
+	var eff_style: String = style
+	if eff_style == "":
+		if _active_weapon_id == "katana":
+			eff_style = "katana"
+		elif _active_weapon_id in ["baseball_bat", "golf_club"]:
+			eff_style = "bat"
+		elif _active_weapon_id in ["nightstick", "hammer"]:
+			eff_style = "club"
+		elif _active_weapon_id in ["knife", "screwdriver"]:
+			eff_style = "stab"
+		elif _active_weapon_id in ["cleaver", "machete"]:
+			eff_style = "chop"
+		elif _active_weapon_id == "chainsaw":
+			eff_style = "chainsaw"
+		elif combo_idx == 2:
+			eff_style = "kick"
+		elif combo_idx == 1:
+			eff_style = "hook"
+		else:
+			eff_style = "jab"
+
+	# 1. 回旋踢 / 正蹬重踢 (Roundhouse / Thrust Kick)
+	if eff_style == "kick":
+		var ch: float = clampf(p / 0.24, 0.0, 1.0)
+		var ext_k: float = 0.0
+		var rec_k: float = 0.0
+		if p < 0.24:
+			ext_k = 0.0
+		elif p < 0.54:
+			var tk: float = (p - 0.24) / 0.30
+			ext_k = 1.0 - pow(1.0 - tk, 2.6)
+		elif p < 0.66:
+			ext_k = 1.0
+		else:
+			rec_k = clampf((p - 0.66) / 0.34, 0.0, 1.0)
+			rec_k = rec_k * rec_k * (3.0 - 2.0 * rec_k)
+			ext_k = 1.0 - rec_k
+		var act_w: float = ch if p < 0.24 else (1.0 - rec_k)
+		var r_hip_p: float = lerpf(-8.0, -72.0, ch)
+		var r_kn_p: float = lerpf(18.0, 96.0, ch)
+		if p >= 0.24:
+			r_hip_p = lerpf(-72.0, -90.0, ext_k) * (1.0 - rec_k)
+			r_kn_p = lerpf(96.0, 10.0, ext_k) * (1.0 - rec_k) + 12.0 * rec_k
+		pelvis_root.position.y = lerpf(pelvis_root.position.y, -0.04 * act_w, b_snap)
+		_set_bone_model_euler("LeftUpLeg", Vector3(-10.0 * act_w, -14.0 * act_w, -6.0 * act_w), b_snap)
+		_set_bone_model_euler("LeftLeg", Vector3(18.0 * act_w, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("LeftFoot", Vector3(-6.0 * act_w, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("RightUpLeg", Vector3(r_hip_p, -16.0 * ext_k, 22.0 * act_w), b_snap)
+		_set_bone_model_euler("RightLeg", Vector3(r_kn_p, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("RightFoot", Vector3(24.0 * ext_k, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("Hips", Vector3(-12.0 * ext_k, -38.0 * act_w, -10.0 * ext_k), b_snap)
+		_set_bone_model_euler("Spine", Vector3(-6.0 * ext_k, -12.0 * act_w, 4.0 * ext_k), b_snap)
+		_set_bone_model_euler("Spine1", Vector3(-4.0 * ext_k, -10.0 * act_w, 0.0), b_snap)
+		_set_bone_model_euler("Spine2", Vector3(-2.0 * ext_k, -8.0 * act_w, 0.0), b_snap)
+		_set_bone_model_euler("Head", Vector3(8.0 * ext_k, 44.0 * act_w, 0.0), b_snap)
+		_skel.force_update_all_bone_transforms()
+		_solve_arm_ik("Left", pelvis_root.to_global(Vector3(-0.18, sy - 0.08, -0.24)), Vector3(-0.28, -0.44, 0.10), Vector3(0.85, -0.22, 0.30))
+		_solve_arm_ik("Right", pelvis_root.to_global(Vector3(0.22, sy - 0.12, -0.10)), Vector3(0.32, -0.42, 0.14), Vector3(-0.85, -0.22, 0.30))
+		_apply_grip_fingers(true, true, 0.95)
+		_using_gun_ik = true
+		return
+
+	# 2. 倒地补脚重踢 (Ground Kick / Stomp)
+	if eff_style == "ground_kick":
+		var lift_g: float = clampf(p / 0.28, 0.0, 1.0)
+		var stomp_g: float = 0.0
+		var rec_g: float = 0.0
+		if p >= 0.28 and p < 0.58:
+			var tg: float = (p - 0.28) / 0.30
+			stomp_g = 1.0 - pow(1.0 - tg, 3.0)
+		elif p >= 0.58:
+			rec_g = clampf((p - 0.58) / 0.42, 0.0, 1.0)
+			stomp_g = 1.0 - rec_g
+		var act_g: float = lift_g if p < 0.28 else (1.0 - rec_g)
+		var hip_g: float = lerpf(0.0, -58.0, lift_g) if p < 0.28 else lerpf(-58.0, -34.0, stomp_g) * (1.0 - rec_g)
+		var kn_g: float = lerpf(10.0, 82.0, lift_g) if p < 0.28 else lerpf(82.0, 18.0, stomp_g) * (1.0 - rec_g)
+		pelvis_root.position.y = lerpf(pelvis_root.position.y, -0.045 * act_g, b_snap)
+		_set_bone_model_euler("LeftUpLeg", Vector3(-12.0 * act_g, 0.0, -4.0), b_snap)
+		_set_bone_model_euler("LeftLeg", Vector3(22.0 * act_g, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("RightUpLeg", Vector3(hip_g, -6.0 * stomp_g, 6.0), b_snap)
+		_set_bone_model_euler("RightLeg", Vector3(kn_g, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("RightFoot", Vector3(lerpf(-10.0, 26.0, stomp_g) * act_g, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("Hips", Vector3(8.0 * act_g, -12.0 * stomp_g, 0.0), b_snap)
+		_set_bone_model_euler("Spine", Vector3(12.0 * act_g, -6.0 * stomp_g, 0.0), b_snap)
+		_set_bone_model_euler("Spine1", Vector3(8.0 * act_g, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("Head", Vector3(14.0 * act_g, 6.0 * stomp_g, 0.0), b_snap)
+		_skel.force_update_all_bone_transforms()
+		_solve_arm_ik("Left", pelvis_root.to_global(Vector3(-0.20, sy - 0.16, -0.22)), Vector3(-0.28, -0.44, 0.12), Vector3(0.85, -0.2, 0.2))
+		_solve_arm_ik("Right", pelvis_root.to_global(Vector3(0.22, sy - 0.18, -0.12 + stomp_g * 0.10)), Vector3(0.30, -0.44, 0.16), Vector3(-0.85, -0.2, 0.2))
+		_apply_grip_fingers(true, true, 0.92)
+		_using_gun_ik = true
+		return
+
+	# 3. 贴身箍颈顶膝 (Clinch Knee Strike)
+	if eff_style == "knee":
+		var kn_env: float = sin(clampf(p / 0.72, 0.0, 1.0) * PI) if p < 0.72 else 0.0
+		_set_bone_model_euler("LeftUpLeg", Vector3(-10.0 * kn_env, 0.0, -4.0), b_snap)
+		_set_bone_model_euler("LeftLeg", Vector3(18.0 * kn_env, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("RightUpLeg", Vector3(-96.0 * kn_env, 0.0, 6.0), b_snap)
+		_set_bone_model_euler("RightLeg", Vector3(114.0 * kn_env, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("Spine", Vector3(12.0 * kn_env, 0.0, 0.0), b_snap)
+		_set_bone_model_euler("Head", Vector3(6.0 * kn_env, 0.0, 0.0), b_snap)
+		_skel.force_update_all_bone_transforms()
+		var pull_y: float = lerpf(sy - 0.04, sy - 0.24, kn_env)
+		var pull_z: float = lerpf(-0.42, -0.24, kn_env)
+		_solve_arm_ik("Left", pelvis_root.to_global(Vector3(-0.12, pull_y, pull_z)), Vector3(-0.28, -0.34, 0.08), Vector3(0.8, -0.3, 0.2))
+		_solve_arm_ik("Right", pelvis_root.to_global(Vector3(0.12, pull_y, pull_z)), Vector3(0.28, -0.34, 0.08), Vector3(-0.8, -0.3, 0.2))
+		_apply_grip_fingers(true, true, 1.0)
+		_using_gun_ik = true
+		return
+
+	# 4. 油锯双手前顶切割 (Chainsaw Attack)
+	if eff_style == "chainsaw" and weapon_mount != null:
+		var thrust_c: float = sin(clampf(p, 0.0, 1.0) * PI)
+		var buzz_cx: float = sin(_gesture_clock * 64.0) * 0.010
+		var buzz_cy: float = cos(_gesture_clock * 72.0) * 0.008
+		var saw_sweep: float = sin(p * PI * 2.0) * 0.10
+		weapon_mount.position = Vector3(0.08 + saw_sweep + buzz_cx, 1.08 + sy_off + buzz_cy, -0.24 - thrust_c * 0.22)
+		weapon_mount.rotation_degrees = Vector3(-4.0, 14.0 - saw_sweep * 55.0, 8.0)
+		_set_bone_model_euler("Spine", Vector3(8.0 + thrust_c * 6.0, -14.0 + saw_sweep * 24.0, 0.0), b_snap)
+		_set_bone_model_euler("Spine1", Vector3(6.0, -10.0 + saw_sweep * 18.0, 0.0), b_snap)
+		_skel.force_update_all_bone_transforms()
+		_solve_arm_ik("Right", weapon_mount.to_global(Vector3(0.0, 0.02, 0.10)), Vector3(0.32, -0.30, 0.12), Vector3(-1.0, 0.0, 0.0))
+		_solve_arm_ik("Left", weapon_mount.to_global(Vector3(-0.02, 0.11, -0.16)), Vector3(-0.28, -0.28, 0.08), Vector3(0.3, 0.9, 0.0))
+		_apply_grip_fingers(true, true, 1.0)
+		_using_gun_ik = true
+		return
+
+	# 5. 双手球棒/球杆 与 单手警棍/铁锤/刀剑/投掷物挥击
+	if eff_style in ["bat", "ground_smash", "club", "chop", "katana", "stab", "throw"] and weapon_mount != null:
+		var w_coil: float = clampf(p / 0.22, 0.0, 1.0)
+		var w_slash: float = clampf((p - 0.22) / 0.34, 0.0, 1.0)
+		w_slash = 1.0 - pow(1.0 - w_slash, 2.8)
+		var w_rec: float = clampf((p - 0.64) / 0.36, 0.0, 1.0)
+		w_rec = w_rec * w_rec * (3.0 - 2.0 * w_rec)
+		var two_hand: bool = (eff_style == "bat" or (eff_style == "ground_smash" and _active_weapon_id in ["baseball_bat", "golf_club"]) or (eff_style == "katana" and combo_idx == 2))
+		var w_pos := Vector3(0.24, 1.12 + sy_off, -0.24)
+		var w_rot := Vector3.ZERO
+		var w_yaw: float = 0.0
+		var w_pitch: float = 6.0
+
+		if eff_style == "stab":
+			if combo_idx == 1:
+				var s_wind := Vector3(-0.18, 1.16 + sy_off, -0.24)
+				var s_end := Vector3(0.28, 1.12 + sy_off, -0.50)
+				w_pos = Vector3(0.20, 1.06 + sy_off, -0.20).lerp(s_wind, w_coil).lerp(s_end, w_slash).lerp(Vector3(0.22, 1.02 + sy_off, -0.18), w_rec)
+				w_rot = Vector3(-12.0, lerpf(42.0, -56.0, w_slash), -68.0)
+				w_yaw = lerpf(22.0, -42.0, w_slash) * (1.0 - w_rec)
+			else:
+				var st_back := Vector3(0.24, 1.04 + sy_off, -0.06)
+				var st_fwd := Vector3(0.04, 1.12 + sy_off, -0.68)
+				w_pos = Vector3(0.22, 1.04 + sy_off, -0.18).lerp(st_back, w_coil).lerp(st_fwd, w_slash).lerp(Vector3(0.22, 1.00 + sy_off, -0.18), w_rec)
+				w_rot = Vector3(-6.0, 4.0, 6.0)
+				w_yaw = lerpf(-24.0, 44.0, w_slash) * (1.0 - w_rec)
+				w_pitch = 8.0 + w_slash * 8.0
+		elif eff_style == "throw":
+			var th_back := Vector3(0.26, 1.54 + sy_off, 0.16)
+			var th_fwd := Vector3(0.06, 1.34 + sy_off, -0.60)
+			w_pos = Vector3(0.24, 1.06 + sy_off, -0.16).lerp(th_back, w_coil).lerp(th_fwd, w_slash).lerp(Vector3(0.22, 1.02 + sy_off, -0.18), w_rec)
+			w_rot = Vector3(lerpf(48.0, -42.0, w_slash), 0.0, 0.0)
+			w_yaw = lerpf(-28.0, 46.0, w_slash) * (1.0 - w_rec)
+		elif eff_style == "ground_smash" or combo_idx == 2:
+			var p_top := Vector3(0.10, 1.66 + sy_off, -0.14)
+			var low_y: float = (0.56 if eff_style == "ground_smash" else 0.88) + sy_off
+			var p_bot := Vector3(0.04, low_y, -0.56)
+			w_pos = Vector3(0.24, 1.10 + sy_off, -0.20).lerp(p_top, w_coil).lerp(p_bot, w_slash).lerp(Vector3(0.24, 1.02 + sy_off, -0.18), w_rec)
+			w_rot = Vector3(lerpf(18.0, 76.0, w_coil) - w_slash * 144.0 + w_rec * 64.0, -6.0, 8.0)
+			w_yaw = (-18.0 * w_coil + 32.0 * w_slash) * (1.0 - w_rec)
+			w_pitch = (24.0 if eff_style == "ground_smash" else 14.0) * w_slash * (1.0 - w_rec)
+		else:
+			var s_dir: float = 1.0 if (combo_idx == 0) else -1.0
+			var p_wind := Vector3(0.38 * s_dir, 1.42 + sy_off, -0.24)
+			var p_mid := Vector3(0.05 * s_dir, 1.20 + sy_off, -0.58)
+			var p_end := Vector3(-0.28 * s_dir, 1.04 + sy_off, -0.42)
+			if p < 0.22:
+				w_pos = Vector3(0.24, 1.08 + sy_off, -0.20).lerp(p_wind, w_coil)
+			elif p < 0.64:
+				w_pos = p_wind.lerp(p_mid, w_slash).lerp(p_mid.lerp(p_end, w_slash), w_slash)
+			else:
+				w_pos = p_end.lerp(Vector3(0.24, 1.02 + sy_off, -0.18), w_rec)
+			w_rot = Vector3(lerpf(22.0, -22.0, w_slash), (-42.0 + w_slash * 96.0) * s_dir, 52.0 * s_dir)
+			w_yaw = (-36.0 * w_coil + 76.0 * w_slash) * s_dir * (1.0 - w_rec)
+
+		weapon_mount.position = w_pos
+		weapon_mount.rotation_degrees = w_rot
+		_set_bone_model_euler("Hips", Vector3(4.0, w_yaw * 0.42, 0.0), b_snap)
+		_set_bone_model_euler("Spine", Vector3(w_pitch * 0.45, w_yaw * 0.34, 0.0), b_snap)
+		_set_bone_model_euler("Spine1", Vector3(w_pitch * 0.35, w_yaw * 0.34, 0.0), b_snap)
+		_set_bone_model_euler("Spine2", Vector3(w_pitch * 0.20, w_yaw * 0.32, 0.0), b_snap)
+		_set_bone_model_euler("Head", Vector3(-w_pitch * 0.35, -w_yaw * 0.76, 0.0), b_snap)
+		_skel.force_update_all_bone_transforms()
+		_solve_arm_ik("Right", weapon_mount.to_global(Vector3(0.0, 0.0, 0.03)), Vector3(0.34, -0.28, 0.14), Vector3(-1.0, 0.0, 0.0))
+		if two_hand:
+			_solve_arm_ik("Left", weapon_mount.to_global(Vector3(0.0, 0.0, 0.12)), Vector3(-0.30, -0.30, 0.12), Vector3(1.0, 0.0, 0.0))
+		else:
+			_solve_arm_ik("Left", pelvis_root.to_global(Vector3(-0.22, sy - 0.20, -0.18)), Vector3(-0.30, -0.44, 0.14), Vector3(0.8, -0.2, 0.2))
+		_apply_grip_fingers(true, true, 0.98)
+		_using_gun_ik = true
+		return
+
+	# 6. 徒手 / 指虎直拳、重勾拳与冲刺重拳 (Jab / Hook / Running Punch)
+	var l_guard := Vector3(-0.14, sy - 0.08, -0.25)
+	var r_guard := Vector3(0.14, sy - 0.10, -0.17)
 	var l_pos: Vector3 = l_guard
 	var r_pos: Vector3 = r_guard
-	var l_pole := Vector3(-0.26, -0.46, 0.08)
-	var r_pole := Vector3(0.28, -0.46, 0.10)
+	var l_pole := Vector3(-0.24, -0.46, 0.10)
+	var r_pole := Vector3(0.26, -0.46, 0.12)
 	var l_palm := Vector3(0.85, -0.25, 0.30)
 	var r_palm := Vector3(-0.85, -0.25, 0.30)
 	var torso_yaw: float = -20.0
 	var torso_pitch: float = 8.0
 	var hip_yaw: float = -10.0
-	var lunge_dip: float = -0.035
+	var lunge_dip: float = -0.03
 
-	if combo_idx == 0:
-		# 第一拳：干脆利落左直刺拳 (Snappy Left Jab)
-		var wind: float = clampf(p / 0.16, 0.0, 1.0)
+	if eff_style == "jab" and combo_idx == 0:
+		var wind: float = clampf(p / 0.15, 0.0, 1.0)
 		var ext: float = 0.0
-		if p < 0.16:
-			ext = -0.18 * sin(wind * PI * 0.5)
-		elif p < 0.38:
-			var t1: float = (p - 0.16) / 0.22
-			ext = lerpf(-0.18, 1.0, 1.0 - pow(1.0 - t1, 3.0))
-		elif p < 0.50:
+		if p < 0.15:
+			ext = -0.16 * sin(wind * PI * 0.5)
+		elif p < 0.36:
+			var t1: float = (p - 0.15) / 0.21
+			ext = lerpf(-0.16, 1.0, 1.0 - pow(1.0 - t1, 3.0))
+		elif p < 0.48:
 			ext = 1.0
 		else:
-			var t2: float = clampf((p - 0.50) / 0.50, 0.0, 1.0)
+			var t2: float = clampf((p - 0.48) / 0.52, 0.0, 1.0)
 			ext = lerpf(1.0, 0.0, t2 * t2 * (3.0 - 2.0 * t2))
 		var fwd_f: float = maxf(0.0, ext)
-		l_pos = l_guard.lerp(Vector3(-0.04, sy - 0.015, -0.72), fwd_f)
+		l_pos = l_guard.lerp(Vector3(-0.03, sy - 0.02, -0.68), fwd_f)
 		if ext < 0.0:
-			l_pos.z -= ext * 0.20
+			l_pos.z -= ext * 0.18
 		r_pos = r_guard + Vector3(0.01 * fwd_f, 0.015 * fwd_f, 0.03 * fwd_f)
-		l_pole = Vector3(-0.34, -0.28, 0.12).lerp(Vector3(-0.42, -0.08, 0.06), fwd_f)
+		l_pole = Vector3(-0.32, -0.28, 0.12).lerp(Vector3(-0.40, -0.08, 0.06), fwd_f)
 		l_palm = Vector3(0.85, -0.20, 0.25).lerp(Vector3(0.28, -0.94, 0.0), fwd_f)
-		torso_yaw = lerpf(-22.0, -34.0, fwd_f)
+		torso_yaw = lerpf(-20.0, -34.0, fwd_f)
 		hip_yaw = lerpf(-10.0, -18.0, fwd_f)
 		torso_pitch = lerpf(7.0, 12.0, fwd_f)
-		lunge_dip = -0.035 - fwd_f * 0.025
-	elif combo_idx == 1:
-		# 第二拳：转胯沉肩重型右直拳 (Power Right Cross)
+		lunge_dip = -0.03 - fwd_f * 0.022
+	else:
 		var ext2: float = 0.0
 		var coil: float = 0.0
-		if p < 0.21:
-			coil = sin((p / 0.21) * PI * 0.5)
-		elif p < 0.45:
-			var t1: float = (p - 0.21) / 0.24
+		if p < 0.20:
+			coil = sin((p / 0.20) * PI * 0.5)
+		elif p < 0.44:
+			var t1: float = (p - 0.20) / 0.24
 			var e_out: float = 1.0 - pow(1.0 - t1, 3.0)
 			coil = 1.0 - e_out
 			ext2 = e_out
-		elif p < 0.57:
+		elif p < 0.56:
 			ext2 = 1.0
 		else:
-			var t2: float = clampf((p - 0.57) / 0.43, 0.0, 1.0)
+			var t2: float = clampf((p - 0.56) / 0.44, 0.0, 1.0)
 			ext2 = lerpf(1.0, 0.0, t2 * t2 * (3.0 - 2.0 * t2))
-		var chamber_r := Vector3(0.24, sy - 0.085, -0.14)
-		var impact_r := Vector3(0.01, sy - 0.015, -0.75)
+		var chamber_r := Vector3(0.24, sy - 0.08, -0.10)
+		var impact_r := Vector3(-0.02, sy - 0.015, -0.71)
 		r_pos = r_guard.lerp(chamber_r, coil).lerp(impact_r, ext2)
-		l_pos = l_guard.lerp(Vector3(-0.18, sy - 0.06, -0.22), ext2)
-		r_pole = Vector3(0.32, -0.32, 0.10).lerp(Vector3(0.44, -0.08, 0.06), ext2)
+		l_pos = l_guard.lerp(Vector3(-0.16, sy - 0.07, -0.18), ext2)
+		r_pole = Vector3(0.32, -0.30, 0.10).lerp(Vector3(0.44, -0.06, 0.06), ext2)
 		r_palm = Vector3(-0.85, -0.20, 0.25).lerp(Vector3(-0.28, -0.94, 0.0), ext2)
-		torso_yaw = lerpf(-22.0, -34.0, coil) + ext2 * 62.0
-		hip_yaw = lerpf(-10.0, -18.0, coil) + ext2 * 32.0
-		torso_pitch = 7.0 - coil * 3.0 + ext2 * 9.0
-		lunge_dip = -0.04 - ext2 * 0.032
-	else:
-		# 第三拳：蓄力横扫右摆拳终结技 (Heavy Right Hook / Haymaker)
-		var coil3: float = 0.0
-		var swing3: float = 0.0
-		var rec3: float = 0.0
-		if p < 0.24:
-			coil3 = sin((p / 0.24) * PI * 0.5)
-		elif p < 0.50:
-			var t1: float = (p - 0.24) / 0.26
-			swing3 = 1.0 - pow(1.0 - t1, 2.6)
-			coil3 = 1.0 - swing3
-		elif p < 0.64:
-			swing3 = 1.0
-		else:
-			rec3 = clampf((p - 0.64) / 0.36, 0.0, 1.0)
-			rec3 = rec3 * rec3 * (3.0 - 2.0 * rec3)
-			swing3 = 1.0 - rec3
-		var wind_r := Vector3(0.42, sy - 0.08, -0.18)
-		var mid_arc := Vector3(0.32, sy - 0.01, -0.64)
-		var end_hook := Vector3(-0.12, sy + 0.01, -0.60)
-		if p < 0.24:
-			r_pos = r_guard.lerp(wind_r, coil3)
-		elif p < 0.64:
-			var a1: Vector3 = wind_r.lerp(mid_arc, swing3)
-			var a2: Vector3 = mid_arc.lerp(end_hook, swing3)
-			r_pos = a1.lerp(a2, swing3)
-		else:
-			r_pos = end_hook.lerp(r_guard, rec3)
-		l_pos = l_guard.lerp(Vector3(-0.20, sy - 0.12, -0.22), maxf(coil3, swing3))
-		r_pole = Vector3(0.54, -0.02, 0.12).lerp(Vector3(0.48, 0.06, -0.08), swing3)
-		r_palm = Vector3(-0.85, -0.20, 0.25).lerp(Vector3(-0.42, -0.82, 0.28), swing3)
-		torso_yaw = lerpf(-22.0, -40.0, coil3) + swing3 * 82.0
-		hip_yaw = lerpf(-10.0, -22.0, coil3) + swing3 * 46.0
-		torso_pitch = 8.0 + coil3 * 4.0 + swing3 * 8.0
-		lunge_dip = -0.045 - coil3 * 0.035 - swing3 * 0.02
+		torso_yaw = lerpf(-20.0, -34.0, coil) + ext2 * 64.0
+		hip_yaw = lerpf(-10.0, -18.0, coil) + ext2 * 30.0
+		torso_pitch = 7.0 - coil * 3.0 + ext2 * 10.0
+		lunge_dip = -0.035 - ext2 * 0.028
 
-	pelvis_root.position.y = lerpf(pelvis_root.position.y, lunge_dip, clampf(b * 1.4, 0.0, 1.0))
-	var b_snap: float = clampf(b * 1.65, 0.0, 1.0)
-	_set_bone_model_euler("Hips", Vector3(4.0, hip_yaw, 0.0), b_snap)
+	if weapon_mount != null and _active_weapon_id == "brass_knuckle":
+		weapon_mount.position = r_pos
+		weapon_mount.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+	if eff_style != "run_punch":
+		pelvis_root.position.y = lerpf(pelvis_root.position.y, lunge_dip, clampf(b * 1.4, 0.0, 1.0))
+		_set_bone_model_euler("Hips", Vector3(4.0, hip_yaw, 0.0), b_snap)
 	_set_bone_model_euler("Spine", Vector3(torso_pitch * 0.42, torso_yaw * 0.34, 0.0), b_snap)
 	_set_bone_model_euler("Spine1", Vector3(torso_pitch * 0.36, torso_yaw * 0.34, 0.0), b_snap)
 	_set_bone_model_euler("Spine2", Vector3(torso_pitch * 0.22, torso_yaw * 0.32, 0.0), b_snap)
 	_set_bone_model_euler("Head", Vector3(-torso_pitch * 0.55, -(torso_yaw + hip_yaw * 0.5) * 0.82, 0.0), b_snap)
-	_set_bone_model_euler("LeftShoulder", Vector3(0.0, -8.0 if combo_idx == 0 else 4.0, -_shoulder_drop_deg * 0.4), b_snap)
-	_set_bone_model_euler("RightShoulder", Vector3(0.0, 10.0 if combo_idx != 0 else -4.0, _shoulder_drop_deg * 0.4), b_snap)
+	_set_bone_model_euler("LeftShoulder", Vector3(0.0, -8.0 if (eff_style == "jab" and combo_idx == 0) else 4.0, -_shoulder_drop_deg * 0.4), b_snap)
+	_set_bone_model_euler("RightShoulder", Vector3(0.0, 10.0 if not (eff_style == "jab" and combo_idx == 0) else -4.0, _shoulder_drop_deg * 0.4), b_snap)
 	_skel.force_update_all_bone_transforms()
 	_solve_arm_ik("Left", pelvis_root.to_global(l_pos), l_pole, l_palm)
 	_solve_arm_ik("Right", pelvis_root.to_global(r_pos), r_pole, r_palm)
@@ -2154,12 +2895,19 @@ func _apply_melee_punch_ik(p: float, combo_idx: int, b: float) -> void:
 	_using_gun_ik = true
 
 
-func trigger_melee_swing(combo_idx: int = 0) -> void:
-	_melee_combo_idx = posmod(combo_idx, 3)
-	if _active_weapon_id == "katana":
+func trigger_melee_swing(combo_idx: int = 0, move_style: String = "") -> void:
+	_melee_combo_idx = maxi(0, combo_idx)
+	_melee_style = move_style
+	if move_style == "ground_kick" or move_style == "ground_smash":
+		_melee_duration = 0.46
+	elif move_style == "kick" or (_melee_style == "" and _melee_combo_idx == 2):
+		_melee_duration = 0.48
+	elif move_style == "run_punch" or move_style == "stab":
+		_melee_duration = 0.34
+	elif _active_weapon_id in ["katana", "baseball_bat", "golf_club"]:
 		_melee_duration = 0.44 if _melee_combo_idx == 2 else 0.38
 	else:
-		_melee_duration = 0.36 if _melee_combo_idx == 0 else (0.42 if _melee_combo_idx == 1 else 0.50)
+		_melee_duration = 0.34 if _melee_combo_idx == 0 else 0.40
 	_melee_swing = 1.0
 	_melee_guard_timer = 1.45
 
@@ -2167,12 +2915,17 @@ func trigger_melee_swing(combo_idx: int = 0) -> void:
 func start_ragdoll(impulse_vel: Vector3, seed_val: int = 0) -> void:
 	_ragdoll_active = true
 	_knockdown_active = false
+	_action_clip_id = ""
 	_ragdoll_time = 0.0
 	_ragdoll_pose_seed = absi(seed_val)
 	_ragdoll_ang_vel = clampf(impulse_vel.length() * 0.52, 3.2, 10.5)
 	_ragdoll_air_spin = 0.0
 	_ragdoll_was_airborne = impulse_vel.y > 1.8
+	var ko_pool: Array[String] = ["ko_skid_back", "ko_skid_front", "ko_spin_left", "ko_spin_right", "ko_shot_front", "ko_shot_stomach", "ko_shot_face"]
+	_ragdoll_clip_id = ko_pool[_ragdoll_pose_seed % ko_pool.size()]
 	_clear_hand_ik_if_needed()
+	if not _can_use_motion_bank():
+		_clear_motion_pose_if_needed()
 	if _anim_player != null:
 		_anim_player.stop()
 
@@ -2181,6 +2934,19 @@ func update_ragdoll(delta: float, lin_vel: Vector3, on_ground: bool) -> void:
 	if not _ragdoll_active or pelvis_root == null:
 		return
 	_ragdoll_time += delta
+	if _can_use_motion_bank():
+		var r_clip: String = _ragdoll_clip_id if _motion_clips.has(_ragdoll_clip_id) else "ko_skid_back"
+		if _motion_clips.has(r_clip):
+			pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+			pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+			position = position.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+			rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+			rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+			var r_dur: float = maxf(0.25, float(_motion_clips[r_clip]["dur"]))
+			var r_phase: float = clampf(_ragdoll_time / r_dur, 0.0, 1.0)
+			_motion_pose_t_mask = _sample_motion_into(r_clip, r_phase, _motion_pose_q, _motion_pose_t)
+			_apply_motion_pose_to_skeleton(delta)
+			return
 	var arch: int = _ragdoll_pose_seed % 4
 	var side_v: float = 1.0 if (_ragdoll_pose_seed % 2 == 0) else -1.0
 	var face_down: bool = (arch == 1)
@@ -2252,7 +3018,7 @@ func update_ragdoll(delta: float, lin_vel: Vector3, on_ground: bool) -> void:
 		_set_bone_model_euler("LeftLeg", Vector3(76.0, 0.0, 0.0), b)
 		_set_bone_model_euler("RightLeg", Vector3(52.0, 0.0, 0.0), b)
 	else:
-		# 仰面摊倒（罪恶都市最经典姿态）：头自然侧偏、双臂贴地不穿胸不浮空、单膝微曲
+		# 仰面自然摊倒：头侧偏、双臂贴地放松、单膝微曲
 		var twist_m: float = 1.45 if arch == 3 else 1.0
 		_set_bone_model_euler("Hips", Vector3(-4.0, side_v * 10.0 * twist_m, 0.0), b)
 		_set_bone_model_euler("Spine", Vector3(-4.0, side_v * 10.0 * twist_m, side_v * 6.0), b)
@@ -2276,14 +3042,31 @@ func start_knockdown(impulse_vel: Vector3, duration: float = 1.85, seed_val: int
 	if _ragdoll_active:
 		return
 	_knockdown_active = true
+	_action_clip_id = ""
 	_knockdown_time = 0.0
-	_knockdown_duration = maxf(1.15, duration)
 	_knockdown_seed = absi(seed_val)
 	_knockdown_is_bailout = is_bailout
+	var kd_variant: int = _knockdown_seed % 4
+	if kd_variant == 1:
+		_knockdown_fall_clip = "ko_skid_front"
+		_knockdown_getup_clip = "getup_front"
+	elif kd_variant == 2:
+		_knockdown_fall_clip = "kd_left"
+		_knockdown_getup_clip = "getup_back"
+	elif kd_variant == 3:
+		_knockdown_fall_clip = "kd_right"
+		_knockdown_getup_clip = "getup_back"
+	else:
+		_knockdown_fall_clip = "ko_skid_back"
+		_knockdown_getup_clip = "getup_back"
+	var min_kd_dur: float = 1.15 if is_bailout else (2.15 if _can_use_motion_bank() else 1.15)
+	_knockdown_duration = maxf(min_kd_dur, duration)
 	_knockdown_ang_vel = clampf(impulse_vel.length() * 0.45, 3.0, 9.0)
 	_melee_swing = 0.0
 	_veh_trans_mode = ""
 	_clear_hand_ik_if_needed()
+	if is_bailout or not _can_use_motion_bank():
+		_clear_motion_pose_if_needed()
 	if _anim_player != null:
 		_anim_player.stop()
 
@@ -2300,6 +3083,23 @@ func update_knockdown(delta: float, lin_vel: Vector3, on_ground: bool) -> bool:
 		rotation.x = 0.0
 		rotation.z = 0.0
 		return false
+
+	if not _knockdown_is_bailout and _can_use_motion_bank() and _motion_clips.has(_knockdown_fall_clip) and _motion_clips.has(_knockdown_getup_clip):
+		pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+		pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+		position = position.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+		rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+		rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+		var fall_dur: float = minf(1.05, maxf(0.35, float(_motion_clips[_knockdown_fall_clip]["dur"])))
+		var getup_span: float = minf(1.15, maxf(0.65, _knockdown_duration - fall_dur))
+		if remaining <= getup_span:
+			var gu_phase: float = clampf((getup_span - remaining) / maxf(0.1, getup_span), 0.0, 1.0)
+			_motion_pose_t_mask = _sample_motion_into(_knockdown_getup_clip, gu_phase, _motion_pose_q, _motion_pose_t)
+		else:
+			var kd_phase: float = clampf(_knockdown_time / fall_dur, 0.0, 1.0)
+			_motion_pose_t_mask = _sample_motion_into(_knockdown_fall_clip, kd_phase, _motion_pose_q, _motion_pose_t)
+		_apply_motion_pose_to_skeleton(delta)
+		return true
 
 	var b: float = clampf(delta * 13.0, 0.0, 1.0)
 	var side_v: float = 1.0 if (_knockdown_seed % 2 == 0) else -1.0
@@ -2387,8 +3187,11 @@ func update_knockdown(delta: float, lin_vel: Vector3, on_ground: bool) -> bool:
 		_apply_grip_fingers(true, true, 0.12)
 		return true
 
-	# 阶段 1：被撞飞 / 重击倒地瞬间（空中失衡挥臂 -> 双臂贴地仰倒护头，绝非木板直挺挺倒下！）
-	var k_bounce: float = sin(_knockdown_time * 13.0) * exp(-_knockdown_time * 4.8) * 10.0
+	# 阶段 1：被撞飞 / 重击倒地瞬间（空中失衡挥臂 -> 双臂贴地仰倒护头，倒地受踢产生明显震颤）
+	if _floor_hit_timer > 0.0:
+		_floor_hit_timer = maxf(0.0, _floor_hit_timer - delta)
+	var floor_jolt: float = sin((_floor_hit_timer / 0.24) * PI) * 18.0 if _floor_hit_timer > 0.0 else 0.0
+	var k_bounce: float = sin(_knockdown_time * 13.0) * exp(-_knockdown_time * 4.8) * 10.0 + floor_jolt
 	var air_flail: float = sin(_knockdown_time * 16.0) * (1.0 if not on_ground else 0.0)
 	var tgt_rx: float = 84.0 if on_ground else (54.0 + clampf(-lin_vel.y * 4.0, -24.0, 26.0))
 	pelvis_root.rotation_degrees.x = lerpf(pelvis_root.rotation_degrees.x, tgt_rx + k_bounce * 0.35, clampf(delta * 9.5, 0.0, 1.0))
@@ -3006,13 +3809,16 @@ func animate(
 		if _minigun_spin_speed > 0.05:
 			_minigun_barrels.rotation.z += _minigun_spin_speed * delta
 			_minigun_spin_speed = move_toward(_minigun_spin_speed, 0.0, delta * 24.0)
-	var has_firearm: bool = (_active_weapon_id != "fists" and _active_weapon_id != "" and _active_weapon_id != "katana")
+	var has_firearm: bool = _is_firearm_weapon(_active_weapon_id)
+	var has_melee_prop: bool = _is_melee_or_thrown_prop(_active_weapon_id)
 	var has_katana: bool = (_active_weapon_id == "katana")
+	var has_any_visible_weapon: bool = (_active_weapon_id != "fists" and _active_weapon_id != "")
 	var target_aim_b: float = 1.0 if ((is_aiming or is_reloading) and has_firearm) else 0.0
 	_aim_blend = move_toward(_aim_blend, target_aim_b, delta * (16.0 if target_aim_b > _aim_blend else 9.0))
 	var b: float = clampf(delta * 14.0, 0.0, 1.0)
 
 	if gesture_mode in ["sitting_driver", "sitting_passenger", "passenger_driveby", "riding_bike"]:
+		_clear_motion_pose_if_needed()
 		_apply_vehicle_seated_pose(delta, b, gesture_mode, is_aiming, aim_pitch, turn_bank, is_reloading, reload_progress, has_firearm)
 		return
 
@@ -3029,7 +3835,7 @@ func animate(
 					_skel.set_bone_pose_rotation(int(_bones[hname]["idx"]), (_bones[hname]["rest_l"] as Basis).get_rotation_quaternion())
 		_refresh_holster_and_sling_visibility()
 
-	if _use_native_anim and not is_swimming and not is_aiming and not is_crouching and gesture_mode == "" and _melee_swing <= 0.0 and _cover_mode == "":
+	if _use_native_anim and not has_any_visible_weapon and not is_swimming and not is_aiming and not is_crouching and gesture_mode == "" and _melee_swing <= 0.0 and _cover_mode == "" and _hit_flinch_timer <= 0.0:
 		pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, b)
 		pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, b)
 		position.y = lerpf(position.y, 0.0, b)
@@ -3048,29 +3854,64 @@ func animate(
 		_cur_native_anim = ""
 
 	if is_swimming:
+		_clear_motion_pose_if_needed()
 		_apply_swimming_pose(delta, b, move_speed, is_aiming, aim_pitch, is_reloading, reload_progress, has_firearm)
 		return
 
 	if gesture_mode in ["entering_car", "entering_bike"]:
+		_clear_motion_pose_if_needed()
 		_apply_vehicle_enter_anim(gesture_mode, _veh_trans_progress, _veh_trans_side, b)
 		return
 
+	if _can_use_motion_bank() and _action_clip_id != "" and _motion_clips.has(_action_clip_id):
+		pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, clampf(delta * 20.0, 0.0, 1.0))
+		pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 20.0, 0.0, 1.0))
+		position = position.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+		rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 18.0, 0.0, 1.0))
+		rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 18.0, 0.0, 1.0))
+		_clear_hand_ik_if_needed()
+		_motion_pose_t_mask = _sample_motion_into(_action_clip_id, _action_clip_phase, _motion_pose_q, _motion_pose_t)
+		_apply_motion_pose_to_skeleton(delta)
+		if _skel != null and _active_weapon_id != "" and _active_weapon_id != "fists" and _active_weapon_id != "brass_knuckle" and _active_weapon_id != "brass_knuckles":
+			_skel.force_update_all_bone_transforms()
+			_sync_weapon_mount_to_hand_bones(resolve_weapon_motion_group(_active_weapon_id))
+		return
+
+	if (_cover_mode != "" or in_cover) and not _is_airborne:
+		_clear_motion_pose_if_needed()
+		var eff_cover_early: String = _cover_mode if _cover_mode != "" else ("peek_over" if is_aiming else "hug_low")
+		_apply_cover_pose(delta, b, eff_cover_early, _cover_peek_side, move_speed, is_aiming, aim_pitch, is_reloading, reload_progress, has_firearm)
+		return
+	_cover_peek_blend = move_toward(_cover_peek_blend, 0.0, delta * 8.0)
+
+	if _can_use_motion_bank() and not _is_parachuting:
+		_apply_keyframe_locomotion_and_jump(
+			delta,
+			b,
+			move_speed,
+			is_aiming,
+			aim_pitch,
+			turn_bank,
+			gesture_mode,
+			is_crouching,
+			is_reloading,
+			reload_progress,
+			has_firearm,
+			has_melee_prop
+		)
+		return
+
 	if _is_airborne and not is_swimming:
+		_clear_motion_pose_if_needed()
 		_apply_airborne_pose(delta, b, move_speed, is_aiming, aim_pitch, is_reloading, reload_progress, has_firearm)
 		return
 	_air_time = 0.0
 
-	if _cover_mode != "" or in_cover:
-		var eff_cover: String = _cover_mode if _cover_mode != "" else ("peek_over" if is_aiming else "hug_low")
-		_apply_cover_pose(delta, b, eff_cover, _cover_peek_side, move_speed, is_aiming, aim_pitch, is_reloading, reload_progress, has_firearm)
-		return
-	_cover_peek_blend = move_toward(_cover_peek_blend, 0.0, delta * 8.0)
-
 	position.z = lerpf(position.z, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 	pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 10.0, 0.0, 1.0))
 
-	var crouch_active: bool = is_crouching or (in_cover and not is_aiming)
-	var brawler_guard: bool = (not has_firearm and not has_katana and gesture_mode == "melee_guard") or (not has_firearm and not has_katana and _melee_guard_timer > 0.0 and gesture_mode == "")
+	var crouch_active: bool = is_crouching or (in_cover and not is_aiming) or gesture_mode == "cower"
+	var brawler_guard: bool = (not has_firearm and not has_melee_prop and gesture_mode == "melee_guard") or (not has_firearm and (_active_weapon_id == "fists" or _active_weapon_id == "brass_knuckle") and _melee_guard_timer > 0.0 and gesture_mode == "")
 	if _melee_guard_timer > 0.0:
 		_melee_guard_timer = maxf(0.0, _melee_guard_timer - delta)
 	_melee_guard_blend = move_toward(_melee_guard_blend, 1.0 if brawler_guard else 0.0, delta * (10.0 if brawler_guard else 5.5))
@@ -3095,7 +3936,8 @@ func animate(
 	var idle_breath: float = sin(_gesture_clock * 1.95)
 	var idle_shift: float = sin(_gesture_clock * 0.52)
 
-	var combat_stance_w: float = maxf(_aim_blend, 0.38 if (has_firearm and _active_weapon_id in ["carbine", "shotgun", "rpg"] and gesture_mode == "") else 0.0)
+	var is_two_hand_long: bool = has_firearm and _active_weapon_id in ["carbine", "ruger", "m60", "flamethrower", "sniper", "laserscope", "shotgun", "chromegun", "stubby", "rpg", "minigun"]
+	var combat_stance_w: float = maxf(_aim_blend, 0.34 if (is_two_hand_long and gesture_mode == "") else 0.0)
 	var stand_combat_w: float = maxf(_aim_blend, _melee_guard_blend) * (1.0 - _loco_weight)
 	var is_idle_f: float = 1.0 - _loco_weight
 
@@ -3158,14 +4000,22 @@ func animate(
 			flinch_knee_buckle = 54.0 * flinch_w * _hit_flinch_strength
 			flinch_pelvis_drop = -0.075 * flinch_w * _hit_flinch_strength
 			flinch_pitch += 16.0 * flinch_w
+		elif _hit_flinch_zone == "gut":
+			flinch_pitch = 26.0 * flinch_w * minf(1.25, _hit_flinch_strength)
+			flinch_knee_buckle = 26.0 * flinch_w
+			flinch_pelvis_drop = -0.045 * flinch_w
 		elif _hit_flinch_zone == "melee":
-			flinch_pitch = 30.0 * flinch_w * minf(1.25, _hit_flinch_strength)
-			flinch_knee_buckle = 24.0 * flinch_w
-			flinch_pelvis_drop = -0.04 * flinch_w
+			if _hit_flinch_local.z >= -0.10:
+				flinch_pitch = -22.0 * flinch_w * minf(1.25, _hit_flinch_strength)
+				flinch_head_extra = -16.0 * flinch_w
+			else:
+				flinch_pitch = 22.0 * flinch_w * minf(1.25, _hit_flinch_strength)
+			flinch_knee_buckle = 18.0 * flinch_w
+			flinch_pelvis_drop = -0.03 * flinch_w
 		elif _hit_flinch_zone == "torso":
-			flinch_pitch += 18.0 * flinch_w * minf(1.2, _hit_flinch_strength)
-			flinch_knee_buckle = 20.0 * flinch_w
-			flinch_pelvis_drop = -0.035 * flinch_w
+			flinch_pitch += (-14.0 if _hit_flinch_local.z >= 0.0 else 18.0) * flinch_w * minf(1.2, _hit_flinch_strength)
+			flinch_knee_buckle = 18.0 * flinch_w
+			flinch_pelvis_drop = -0.03 * flinch_w
 		elif _hit_flinch_zone == "left":
 			flinch_yaw -= 28.0 * flinch_w
 		elif _hit_flinch_zone == "right":
@@ -3182,11 +4032,12 @@ func animate(
 	_set_bone_model_euler("LeftUpLeg", Vector3(l_hip_pitch, 0.0, -stance_abduct - (exit_bike_abduct if _exit_side > 0.0 else 0.0)), b)
 	_set_bone_model_euler("RightUpLeg", Vector3(r_hip_pitch, 0.0, stance_abduct + (exit_bike_abduct if _exit_side < 0.0 else 0.0)), b)
 
-	var knee_swing_peak: float = (26.0 if crouch_active else (lerpf(42.0, 62.0, jog_w) + sprint_w * 18.0)) * _loco_weight
-	var l_stance_cushion: float = maxf(0.0, l_sin) * (8.0 + jog_w * 6.0) * _loco_weight
-	var r_stance_cushion: float = maxf(0.0, r_sin) * (8.0 + jog_w * 6.0) * _loco_weight
-	var l_knee_deg: float = base_knee_flex + pow(l_lift, 0.85) * knee_swing_peak + maxf(0.0, -l_sin) * knee_swing_peak * 0.24 + l_stance_cushion + land_knee_flex + exit_knee_flex + flinch_knee_buckle
-	var r_knee_deg: float = base_knee_flex + pow(r_lift, 0.85) * knee_swing_peak + maxf(0.0, -r_sin) * knee_swing_peak * 0.24 + r_stance_cushion + land_knee_flex + exit_knee_flex + flinch_knee_buckle * 0.45 + _limp_factor * 14.0
+	var knee_swing_peak: float = (28.0 if crouch_active else (lerpf(56.0, 88.0, jog_w) + sprint_w * 20.0)) * _loco_weight
+	var stance_base_flex: float = (0.0 if crouch_active else lerpf(16.0, 22.0, jog_w)) * _loco_weight
+	var l_stance_cushion: float = stance_base_flex + maxf(0.0, l_sin) * (10.0 + jog_w * 14.0) * _loco_weight
+	var r_stance_cushion: float = stance_base_flex + maxf(0.0, r_sin) * (10.0 + jog_w * 14.0) * _loco_weight
+	var l_knee_deg: float = base_knee_flex + pow(l_lift, 0.82) * knee_swing_peak + maxf(0.0, -l_sin) * knee_swing_peak * 0.28 + l_stance_cushion + land_knee_flex + exit_knee_flex + flinch_knee_buckle
+	var r_knee_deg: float = base_knee_flex + pow(r_lift, 0.82) * knee_swing_peak + maxf(0.0, -r_sin) * knee_swing_peak * 0.28 + r_stance_cushion + land_knee_flex + exit_knee_flex + flinch_knee_buckle * 0.45 + _limp_factor * 14.0
 	_set_bone_model_euler("LeftLeg", Vector3(l_knee_deg, 0.0, 0.0), b)
 	_set_bone_model_euler("RightLeg", Vector3(r_knee_deg, 0.0, 0.0), b)
 
@@ -3197,8 +4048,8 @@ func animate(
 	_set_bone_model_euler("RightFoot", Vector3(r_ankle, 0.0, 0.0), b)
 
 	# 重心垂直起伏与精确屈膝贴地下沉（严格按大腿+小腿余弦几何计算，保证任何深蹲/落地/下车/受击时鞋底严丝合缝贴地，绝不陷脚！）
-	var bounce_amp: float = (0.018 + jog_w * 0.018 + sprint_w * 0.010) * _loco_weight * (0.45 if is_aiming else 1.0)
-	var walk_bob_y: float = -absf(cos(_anim_phase)) * bounce_amp + bounce_amp * 0.55
+	var bounce_amp: float = (0.020 + jog_w * 0.024 + sprint_w * 0.012) * _loco_weight * (0.45 if is_aiming else 1.0)
+	var walk_bob_y: float = -absf(cos(_anim_phase)) * bounce_amp + bounce_amp * 0.45 - 0.018 * _loco_weight
 	var limp_dip: float = -maxf(0.0, r_sin) * 0.055 * _limp_factor * _loco_weight
 	var stance_hip_a: float = clampf(-minf(land_hip_flex + exit_hip_flex, 0.0), 0.0, 82.0)
 	var stance_kn_a: float = clampf(land_knee_flex + exit_knee_flex, 0.0, 120.0)
@@ -3244,71 +4095,50 @@ func animate(
 	if _melee_swing > 0.0:
 		_melee_swing = maxf(0.0, _melee_swing - delta / maxf(0.24, _melee_duration))
 
-	var use_firearm_ik_now: bool = (has_firearm or has_katana) and gesture_mode == "" and _melee_swing <= 0.0
+	var use_firearm_ik_now: bool = has_firearm and gesture_mode == "" and _melee_swing <= 0.0
 	if use_firearm_ik_now:
 		var pitch_deg: float = rad_to_deg(aim_pitch)
-		var arm_sw_f: float = (lerpf(18.0, 32.0, jog_w) + sprint_w * 12.0) * _loco_weight
+		var arm_sw_f: float = (lerpf(20.0, 38.0, jog_w) + sprint_w * 14.0) * _loco_weight
 		var idle_sway_f: float = idle_breath * 1.4
-		# 单手持手枪/冲锋枪/武士刀低姿行走时，左手沿真实解剖轴自然摆臂与弯肘；瞄准/双手长枪/换弹由双骨 IK 接管
 		_set_bone_model_euler("LeftShoulder", Vector3(0.0, 0.0, -_shoulder_drop_deg), b)
-		_set_bone_model_euler("LeftArm", Vector3(-r_sin * arm_sw_f + 3.0 + idle_sway_f, 2.0 * is_idle_f, -_arm_relax_deg + 2.5 * _loco_weight), b)
-		var l_el_gun: float = lerpf(18.0, 56.0, jog_w) + sprint_w * 26.0 + maxf(0.0, -r_sin) * 14.0 * _loco_weight
-		_set_elbow_bend("Left", l_el_gun, b, 10.0)
-		var cheek_roll: float = (6.5 if _active_weapon_id in ["carbine", "shotgun"] else 1.5) * _aim_blend
+		_set_bone_model_euler("LeftArm", Vector3(-r_sin * arm_sw_f + 3.0 + idle_sway_f - jog_w * 6.0 * _loco_weight, 2.0 * is_idle_f, -_arm_relax_deg + 2.8 * _loco_weight), b)
+		var l_el_gun: float = lerpf(18.0, 76.0, jog_w) + sprint_w * 24.0 + maxf(0.0, -r_sin) * 18.0 * _loco_weight
+		_set_elbow_bend("Left", l_el_gun, b, lerpf(8.0, 20.0, jog_w))
+		var cheek_roll: float = (6.5 if _active_weapon_id in ["carbine", "ruger", "shotgun", "chromegun", "sniper", "laserscope"] else 1.5) * _aim_blend
 		var head_yaw_comp: float = lerpf(sin(_gesture_clock * 0.55) * 4.5 - spine_yaw * 0.45, -stance_yaw * 0.88, _aim_blend)
 		var head_pitch_comp: float = lerpf(-loco_lean * 0.45 - idle_breath * 1.0, -pitch_deg * 0.42 - _recoil_kick * 3.8, _aim_blend) + flinch_pitch * 0.65
 		_set_bone_model_euler("Head", Vector3(head_pitch_comp, head_yaw_comp, cheek_roll - flinch_roll * 0.45), b)
 		_apply_firearm_ik(delta, _aim_blend, aim_pitch, move_speed, is_reloading, reload_progress, false, false)
 	elif _melee_swing > 0.0:
 		var mp: float = clampf(1.0 - _melee_swing, 0.0, 1.0)
-		if has_katana and weapon_mount != null:
-			# 三段式武士刀斩击：右斜袈裟斩 -> 左逆风横斩 -> 双手举顶劈斩（带真实转腰收力与手部 IK）
-			var sy_k: float = _shoulder_rest_y - 1.46
-			var k_coil: float = clampf(mp / 0.22, 0.0, 1.0)
-			var k_slash: float = clampf((mp - 0.22) / 0.34, 0.0, 1.0)
-			k_slash = 1.0 - pow(1.0 - k_slash, 2.8)
-			var k_rec: float = clampf((mp - 0.66) / 0.34, 0.0, 1.0)
-			k_rec = k_rec * k_rec * (3.0 - 2.0 * k_rec)
-			var slash_dir: float = 1.0 if (_melee_combo_idx == 0) else (-1.0 if _melee_combo_idx == 1 else 0.0)
-			var k_pos := Vector3(0.24, 1.18 + sy_k, -0.34)
-			var k_rot := Vector3(0.0, 0.0, 0.0)
-			var k_torso_yaw: float = 0.0
-			if _melee_combo_idx == 2:
-				var p_top := Vector3(0.10, 1.66 + sy_k, -0.18)
-				var p_bot := Vector3(0.06, 0.92 + sy_k, -0.58)
-				k_pos = Vector3(0.24, 1.12 + sy_k, -0.22).lerp(p_top, k_coil).lerp(p_bot, k_slash).lerp(Vector3(0.24, 1.06 + sy_k, -0.18), k_rec)
-				k_rot = Vector3(lerpf(16.0, 74.0, k_coil) - k_slash * 138.0 + k_rec * 60.0, -8.0, 8.0)
-				k_torso_yaw = -16.0 * k_coil + 28.0 * k_slash * (1.0 - k_rec)
-			else:
-				var p_wind := Vector3(0.38 * slash_dir, 1.46 + sy_k, -0.32)
-				var p_mid := Vector3(0.06 * slash_dir, 1.24 + sy_k, -0.60)
-				var p_end := Vector3(-0.26 * slash_dir, 1.06 + sy_k, -0.44)
-				if mp < 0.22:
-					k_pos = Vector3(0.24, 1.12 + sy_k, -0.22).lerp(p_wind, k_coil)
-				elif mp < 0.66:
-					k_pos = p_wind.lerp(p_mid, k_slash).lerp(p_mid.lerp(p_end, k_slash), k_slash)
-				else:
-					k_pos = p_end.lerp(Vector3(0.24, 1.04 + sy_k, -0.18), k_rec)
-				k_rot = Vector3(lerpf(22.0, -24.0, k_slash), (-38.0 + k_slash * 92.0) * slash_dir, 46.0 * slash_dir)
-				k_torso_yaw = (-34.0 * k_coil + 72.0 * k_slash) * slash_dir * (1.0 - k_rec)
-			weapon_mount.position = k_pos
-			weapon_mount.rotation_degrees = k_rot
-			var b_k: float = clampf(b * 1.5, 0.0, 1.0)
-			_set_bone_model_euler("Spine", Vector3(6.0, k_torso_yaw * 0.34, 0.0), b_k)
-			_set_bone_model_euler("Spine1", Vector3(5.0, k_torso_yaw * 0.34, 0.0), b_k)
-			_set_bone_model_euler("Spine2", Vector3(4.0, k_torso_yaw * 0.32, 0.0), b_k)
-			_set_bone_model_euler("Head", Vector3(2.0, -k_torso_yaw * 0.78, 0.0), b_k)
-			if _skel != null:
-				_skel.force_update_all_bone_transforms()
-			_solve_arm_ik("Right", weapon_mount.to_global(Vector3(0.0, 0.0, 0.03)), Vector3(0.34, -0.28, 0.14), Vector3(-1.0, 0.0, 0.0))
-			_solve_arm_ik("Left", pelvis_root.to_global(Vector3(-0.26, _shoulder_rest_y - 0.24, -0.16)), Vector3(-0.32, -0.44, 0.14), Vector3(0.8, -0.2, 0.2))
-			_apply_grip_fingers(true, true, 0.98)
-			_using_gun_ik = true
-		else:
-			_apply_melee_punch_ik(mp, _melee_combo_idx, b)
+		_apply_melee_attack_pose(mp, _melee_combo_idx, _melee_style, b)
 	elif brawler_guard:
-		_set_bone_model_euler("Head", Vector3(-3.0 + flinch_pitch * 0.5, 18.0, -flinch_roll * 0.4), b)
+		_set_bone_model_euler("Head", Vector3(-4.0 + flinch_pitch * 0.5, 18.0, -flinch_roll * 0.4), b)
 		_apply_boxing_guard_ik(_melee_guard_blend, move_speed)
+	elif has_melee_prop and _active_weapon_id != "brass_knuckle" and gesture_mode in ["", "melee_guard"]:
+		_set_bone_model_euler("Head", Vector3(-loco_lean * 0.40 + flinch_pitch * 0.5, -spine_yaw * 0.45, -flinch_roll * 0.4), b)
+		_apply_melee_carry_pose(move_speed, l_sin, r_sin, jog_w, sprint_w, b)
+	elif gesture_mode == "cower":
+		_clear_hand_ik_if_needed()
+		var cw: float = sin(_gesture_clock * 11.0) * 2.5
+		_set_bone_model_euler("Spine", Vector3(26.0, 0.0, 0.0), b)
+		_set_bone_model_euler("Spine1", Vector3(20.0, 0.0, 0.0), b)
+		_set_bone_model_euler("LeftArm", Vector3(-118.0 - cw, 20.0, -_arm_relax_deg + 24.0), b)
+		_set_bone_model_euler("RightArm", Vector3(-118.0 + cw, -20.0, _arm_relax_deg - 24.0), b)
+		_set_elbow_bend("Left", 112.0, b, 12.0)
+		_set_elbow_bend("Right", 112.0, b, 12.0)
+		_set_bone_model_euler("Head", Vector3(24.0, cw * 1.4, 0.0), b)
+	elif gesture_mode == "panic_flee":
+		_clear_hand_ik_if_needed()
+		var pf_l: float = sin(_anim_phase * 1.15) * 22.0
+		var pf_r: float = -pf_l
+		var glance: float = sin(_gesture_clock * 2.4)
+		var look_back: float = (46.0 * signf(glance)) if absf(glance) > 0.72 else (glance * 10.0)
+		_set_bone_model_euler("LeftArm", Vector3(-92.0 + pf_l, -14.0, -_arm_relax_deg + 22.0), b)
+		_set_bone_model_euler("RightArm", Vector3(-92.0 + pf_r, 14.0, _arm_relax_deg - 22.0), b)
+		_set_elbow_bend("Left", 86.0 + maxf(0.0, -pf_l) * 0.5, b, 8.0)
+		_set_elbow_bend("Right", 86.0 + maxf(0.0, -pf_r) * 0.5, b, 8.0)
+		_set_bone_model_euler("Head", Vector3(-6.0 + flinch_pitch * 0.4, look_back, 0.0), b)
 	elif gesture_mode == "hands_up":
 		_clear_hand_ik_if_needed()
 		var tr: float = sin(_gesture_clock * 14.0) * 3.0
@@ -3352,8 +4182,8 @@ func animate(
 			_set_bone_model_euler("Head", Vector3(14.0 * land_env, 0.0, 0.0), b)
 		else:
 			_clear_hand_ik_if_needed()
-			# 自然放松的 1986 迈阿密步态与街头站姿：按男女骨架精确保持体侧间隙，摆臂由慢走到冲刺平滑过渡，绝不内扣穿模！
-			var arm_sw_amp: float = (lerpf(21.0, 38.0, jog_w) + sprint_w * 16.0) * _loco_weight
+			# 自然放松的街头步态与站姿：按男女骨架精确保持体侧间隙，摆臂由慢走到冲刺平滑过渡
+			var arm_sw_amp: float = (lerpf(21.0, 40.0, jog_w) + sprint_w * 16.0) * _loco_weight
 			if _is_female_rig and jog_w < 0.35:
 				arm_sw_amp *= 0.84
 			var idle_sway: float = idle_breath * 1.4 * is_idle_f
@@ -3392,9 +4222,9 @@ func animate(
 
 			# 真实解剖轴弯肘：待机 16°~19° 微曲 -> 漫步 20°~34° -> 健跑 62°~82° -> 冲刺 88°~104°！
 			var idle_el: float = 19.0 if _is_female_rig else 15.0
-			var walk_el: float = lerpf(idle_el, 24.0, _loco_weight) + jog_w * 42.0 + sprint_w * 24.0 + land_env * 22.0 + exit_env * 26.0 + flinch_arm_el
-			var l_el_target: float = walk_el + maxf(0.0, -r_sin) * (12.0 + jog_w * 10.0) * _loco_weight
-			var r_el_target: float = walk_el + 1.5 * is_idle_f + maxf(0.0, -l_sin) * (12.0 + jog_w * 10.0) * _loco_weight
+			var walk_el: float = lerpf(idle_el, 26.0, _loco_weight) + jog_w * 56.0 + sprint_w * 22.0 + land_env * 22.0 + exit_env * 26.0 + flinch_arm_el
+			var l_el_target: float = walk_el + maxf(0.0, -r_sin) * (14.0 + jog_w * 16.0) * _loco_weight
+			var r_el_target: float = walk_el + 1.5 * is_idle_f + maxf(0.0, -l_sin) * (14.0 + jog_w * 16.0) * _loco_weight
 			_set_elbow_bend("Left", l_el_target, b, lerpf(6.0, 22.0, jog_w))
 			_set_elbow_bend("Right", r_el_target, b, lerpf(6.0, 22.0, jog_w))
 
@@ -3443,3 +4273,324 @@ func _cyl(parent: Node3D, pos: Vector3, top_r: float, bot_r: float, length: floa
 	mi.material_override = mat
 	parent.add_child(mi)
 	return mi
+
+
+func _apply_keyframe_locomotion_and_jump(
+	delta: float,
+	b: float,
+	move_speed: float,
+	is_aiming: bool,
+	aim_pitch: float,
+	turn_bank: float,
+	gesture_mode: String,
+	is_crouching: bool,
+	is_reloading: bool,
+	reload_progress: float,
+	has_firearm: bool,
+	has_melee_prop: bool
+) -> void:
+	pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+	pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+	position = position.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+	rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 14.0, 0.0, 1.0))
+	rotation.z = lerpf(rotation.z, clampf(turn_bank, -0.14, 0.14), clampf(delta * 10.0, 0.0, 1.0))
+
+	if _melee_guard_timer > 0.0:
+		_melee_guard_timer = maxf(0.0, _melee_guard_timer - delta)
+	var brawler_guard: bool = (not has_firearm and not has_melee_prop and gesture_mode == "melee_guard") or (not has_firearm and (_active_weapon_id in ["fists", "brass_knuckle", "brass_knuckles"]) and _melee_guard_timer > 0.0 and gesture_mode == "")
+	_melee_guard_blend = move_toward(_melee_guard_blend, 1.0 if brawler_guard else 0.0, delta * (10.0 if brawler_guard else 5.5))
+
+	var is_player_ctrl: bool = _ctrl_loco_active
+	var w_group: String = _ctrl_weapon_group if is_player_ctrl else resolve_weapon_motion_group(_active_weapon_id)
+	var mr: float = _ctrl_move_ratio
+	var sw: float = _ctrl_sprint_weight
+	var exhausted: bool = _ctrl_exhausted if is_player_ctrl else false
+	var strafe_v: Vector2 = _ctrl_strafe_local if is_player_ctrl else Vector2(0.0, 1.0)
+	var j_stage: String = _ctrl_jump_stage
+	var j_prog: float = _ctrl_jump_progress
+	var trans_clip: String = _ctrl_transient_clip
+	var trans_prog: float = _ctrl_transient_progress
+
+	if not is_player_ctrl:
+		var target_mr: float = 0.0
+		if move_speed >= 0.10:
+			if move_speed < 2.20:
+				target_mr = clampf(move_speed / 1.65, 0.30, 1.0)
+			elif move_speed < 4.75:
+				target_mr = 1.0 + clampf((move_speed - 2.20) / 2.55, 0.0, 1.0)
+			else:
+				target_mr = 2.0
+		var prev_mr: float = _auto_move_ratio
+		_auto_move_ratio = move_toward(_auto_move_ratio, target_mr, delta * 7.0)
+		var target_sw: float = clampf((move_speed - 5.8) / 2.2, 0.0, 1.0)
+		if gesture_mode == "panic_flee" and move_speed > 3.5:
+			target_sw = 1.0
+		_auto_sprint_w = move_toward(_auto_sprint_w, target_sw, delta * 2.4)
+		if _auto_transient_timer > 0.0:
+			_auto_transient_timer = maxf(0.0, _auto_transient_timer - delta)
+			if _auto_transient_timer <= 0.0:
+				_auto_transient_clip = ""
+		if prev_mr < 0.08 and target_mr >= 0.35:
+			_auto_transient_clip = "walk_start_armed" if w_group == "two_armed_gun" else ("walk_start_heavy" if w_group == "heavy" else ("walk_start_saw" if w_group == "chainsaw" else "walk_start"))
+			_auto_transient_dur = 0.26
+			_auto_transient_timer = _auto_transient_dur
+		elif _auto_was_fast and target_mr < 0.10:
+			_auto_transient_clip = "run_stop_left" if _loco_cycle_phase < 0.5 else "run_stop_right"
+			_auto_transient_dur = 0.58
+			_auto_transient_timer = _auto_transient_dur
+		elif target_mr > 0.35 and _auto_transient_clip.begins_with("run_stop"):
+			_auto_transient_clip = ""
+			_auto_transient_timer = 0.0
+		_auto_was_fast = (_auto_move_ratio > 1.65 and move_speed > 4.2)
+		mr = _auto_move_ratio
+		sw = _auto_sprint_w
+		trans_clip = _auto_transient_clip
+		trans_prog = clampf(1.0 - (_auto_transient_timer / maxf(0.05, _auto_transient_dur)), 0.0, 1.0) if _auto_transient_clip != "" else 0.0
+		if _is_airborne:
+			_air_time += delta
+			j_stage = "fall" if (_air_time > 0.58 and _air_vert_vel < -5.2) else "glide"
+			j_prog = clampf(_air_time / 0.60, 0.0, 1.0)
+		else:
+			_air_time = 0.0
+			if _landing_timer > 0.0 and _landing_dur > 0.01:
+				j_stage = "fall_land" if _landing_strength > 0.62 else "land"
+				j_prog = clampf(1.0 - (_landing_timer / _landing_dur), 0.0, 1.0)
+			else:
+				j_stage = ""
+				j_prog = 0.0
+	else:
+		if _is_airborne:
+			_air_time += delta
+		else:
+			_air_time = 0.0
+
+	var target_loco_w: float = clampf((move_speed - 0.08) / 0.45, 0.0, 1.0)
+	_loco_weight = lerpf(_loco_weight, target_loco_w, clampf(delta * 10.0, 0.0, 1.0))
+
+	var idle_clip: String = "idle_stance"
+	if exhausted:
+		idle_clip = "idle_tired"
+	elif w_group == "two_armed_gun":
+		idle_clip = "idle_armed"
+	elif w_group == "heavy":
+		idle_clip = "idle_heavy"
+	elif w_group == "chainsaw":
+		idle_clip = "idle_saw"
+	elif brawler_guard and move_speed < 0.25:
+		idle_clip = "idle_fight"
+	elif not is_player_ctrl and _is_female_rig:
+		idle_clip = "idle_female"
+
+	var walk_clip: String = "walk_player" if is_player_ctrl else ("walk_female" if _is_female_rig else "walk_civ")
+	if _limp_factor > 0.45:
+		walk_clip = "walk_limp"
+	elif w_group == "two_armed_gun":
+		walk_clip = "walk_armed"
+	elif w_group == "heavy":
+		walk_clip = "walk_heavy"
+	elif w_group == "chainsaw":
+		walk_clip = "walk_saw"
+
+	var run_clip: String = "run_player" if is_player_ctrl else ("run_female" if _is_female_rig else "run_civ")
+	if is_player_ctrl and w_group == "one_armed":
+		run_clip = "run_one_arm"
+	elif w_group == "two_armed_gun":
+		run_clip = "run_armed"
+	elif w_group == "heavy":
+		run_clip = "run_heavy"
+	elif w_group == "chainsaw":
+		run_clip = "run_saw"
+
+	var sprint_clip: String = "sprint_fast"
+	if not is_player_ctrl and gesture_mode == "panic_flee":
+		sprint_clip = "sprint_female_panic" if _is_female_rig else "sprint_panic"
+
+	var idle_dur: float = float(_motion_clips[idle_clip]["dur"]) if _motion_clips.has(idle_clip) else 2.5
+	var idle_phase: float = fposmod(_gesture_clock / maxf(0.1, idle_dur), 1.0)
+
+	var t_wr: float = clampf(mr - 1.0, 0.0, 1.0)
+	var run_stride: float = 4.15
+	if _motion_clips.has(run_clip):
+		run_stride = clampf(absf(float(_motion_clips[run_clip]["disp_fwd"])), 2.8, 4.5)
+	var eff_stride: float = lerpf(lerpf(1.48, run_stride, t_wr), 3.85, sw)
+	if not _is_airborne and move_speed > 0.06:
+		var cycle_hz: float = clampf(move_speed / maxf(0.85, eff_stride), 0.35, 3.10)
+		_loco_cycle_phase = fposmod(_loco_cycle_phase + delta * cycle_hz, 1.0)
+	_anim_phase = _loco_cycle_phase * TAU
+
+	# 1. 地面步态基础层（四档步态包络或瞄准四向横移）
+	var use_aim_strafe: bool = (is_aiming or _aim_blend > 0.30) and move_speed > 0.14 and strafe_v.length_squared() > 0.02
+	if use_aim_strafe:
+		var sv: Vector2 = strafe_v.normalized()
+		var fast_strafe: bool = move_speed > 2.45
+		var fwd_c: String = run_clip if fast_strafe else walk_clip
+		var back_c: String = "strafe_run_back" if fast_strafe else "strafe_walk_back"
+		var left_c: String = "strafe_run_left" if fast_strafe else "strafe_walk_left"
+		var right_c: String = "strafe_run_right" if fast_strafe else "strafe_walk_right"
+		if w_group == "heavy":
+			back_c = "heavy_run_back" if fast_strafe else "heavy_walk_back"
+			left_c = "heavy_run_left" if fast_strafe else "heavy_walk_left"
+			right_c = "heavy_run_right" if fast_strafe else "heavy_walk_right"
+		elif w_group == "chainsaw":
+			back_c = "saw_walk_back"
+			left_c = "saw_walk_left"
+			right_c = "saw_walk_right"
+		var fb_clip: String = fwd_c if sv.y >= 0.0 else back_c
+		var lr_clip: String = right_c if sv.x >= 0.0 else left_c
+		var ax_x: float = absf(sv.x)
+		var ax_y: float = absf(sv.y)
+		if ax_y >= ax_x:
+			_motion_pose_t_mask = _sample_motion_into(fb_clip, _loco_cycle_phase, _motion_pose_q, _motion_pose_t)
+			if ax_x > 0.12:
+				var tm_lr: int = _sample_motion_into(lr_clip, _loco_cycle_phase, _motion_tmp_q, _motion_tmp_t)
+				_blend_tmp_into_pose(ax_x / maxf(0.01, ax_x + ax_y), tm_lr)
+		else:
+			_motion_pose_t_mask = _sample_motion_into(lr_clip, _loco_cycle_phase, _motion_pose_q, _motion_pose_t)
+			if ax_y > 0.12:
+				var tm_fb: int = _sample_motion_into(fb_clip, _loco_cycle_phase, _motion_tmp_q, _motion_tmp_t)
+				_blend_tmp_into_pose(ax_y / maxf(0.01, ax_x + ax_y), tm_fb)
+	elif mr <= 0.025:
+		_motion_pose_t_mask = _sample_motion_into(idle_clip, idle_phase, _motion_pose_q, _motion_pose_t)
+	elif mr <= 1.0:
+		var w_walk: float = clampf(mr * 1.45 + 0.15, 0.0, 1.0)
+		_motion_pose_t_mask = _sample_motion_into(idle_clip, idle_phase, _motion_pose_q, _motion_pose_t)
+		var tm_w: int = _sample_motion_into(walk_clip, _loco_cycle_phase, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(w_walk, tm_w)
+	elif mr < 2.0:
+		_motion_pose_t_mask = _sample_motion_into(walk_clip, _loco_cycle_phase, _motion_pose_q, _motion_pose_t)
+		var tm_r: int = _sample_motion_into(run_clip, _loco_cycle_phase, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(t_wr, tm_r)
+	else:
+		_motion_pose_t_mask = _sample_motion_into(run_clip, _loco_cycle_phase, _motion_pose_q, _motion_pose_t)
+		if sw > 0.005:
+			var tm_s: int = _sample_motion_into(sprint_clip, _loco_cycle_phase, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(sw, tm_s)
+
+	# 2. 起步迈步 (walk_start) 与快跑急停 (run_stop) 过渡叠加
+	if trans_clip != "" and _motion_clips.has(trans_clip) and j_stage == "":
+		var tw: float = 1.0 - clampf((trans_prog - 0.52) / 0.48, 0.0, 1.0)
+		if trans_clip.begins_with("walk_start"):
+			tw = (1.0 - trans_prog) * 0.85
+		if tw > 0.01:
+			var tm_tr: int = _sample_motion_into(trans_clip, trans_prog, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(tw, tm_tr)
+
+	# 3. 蹲伏姿态平滑过渡
+	var crouch_want: float = 1.0 if (is_crouching or gesture_mode == "cower") and j_stage == "" else 0.0
+	_crouch_pose_blend = move_toward(_crouch_pose_blend, crouch_want, delta * 4.5)
+	if _crouch_pose_blend > 0.01 and _motion_clips.has("crouch_pose"):
+		var crouch_w: float = _crouch_pose_blend * (0.62 if move_speed > 0.35 else 1.0)
+		var tm_cr: int = _sample_motion_into("crouch_pose", _crouch_pose_blend, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(crouch_w, tm_cr)
+
+	# 4. 三段式跳跃 (蓄力蹬地 -> 腾空跨步/高空坠落 -> 着地缓冲)
+	if j_stage == "launch":
+		var tm_jl: int = _sample_motion_into("jump_launch", j_prog, _motion_tmp_q, _motion_tmp_t)
+		var jlw: float = clampf(j_prog * 4.0 + 0.45, 0.0, 1.0)
+		_blend_tmp_into_pose(jlw, tm_jl)
+	elif j_stage == "glide":
+		_motion_pose_t_mask = _sample_motion_into("jump_glide", j_prog, _motion_pose_q, _motion_pose_t)
+		if _air_time > 0.56 and _air_vert_vel < -5.0:
+			var fall_w: float = clampf((_air_time - 0.56) / 0.26, 0.0, 1.0)
+			var fall_ph: float = fposmod(_air_time / 0.80, 1.0)
+			var tm_fl: int = _sample_motion_into("fall_loop", fall_ph, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(fall_w, tm_fl)
+	elif j_stage == "fall":
+		var fall_ph2: float = fposmod(_air_time / 0.80, 1.0)
+		_motion_pose_t_mask = _sample_motion_into("fall_loop", fall_ph2, _motion_pose_q, _motion_pose_t)
+	elif j_stage == "land":
+		var land_fade: float = clampf((j_prog - 0.60) / 0.40, 0.0, 1.0)
+		var land_w: float = 1.0 - land_fade * land_fade * (3.0 - 2.0 * land_fade)
+		var tm_ld: int = _sample_motion_into("jump_land", j_prog, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(land_w, tm_ld)
+	elif j_stage == "fall_land" or j_stage == "fall_collapse":
+		var fclip: String = "fall_collapse" if j_stage == "fall_collapse" else "fall_land"
+		var fl_fade: float = clampf((j_prog - 0.72) / 0.28, 0.0, 1.0)
+		var fl_w: float = 1.0 - fl_fade * fl_fade * (3.0 - 2.0 * fl_fade)
+		var tm_fld: int = _sample_motion_into(fclip, j_prog, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(fl_w, tm_fld)
+
+	if _melee_swing > 0.0:
+		_melee_swing = maxf(0.0, _melee_swing - delta / maxf(0.24, _melee_duration))
+
+	var use_aim_ik: bool = has_firearm and (_aim_blend > 0.04 or is_aiming or is_reloading) and gesture_mode == "" and _melee_swing <= 0.0
+	var use_melee_swing: bool = (_melee_swing > 0.0)
+	var use_upper_gesture: bool = gesture_mode in ["cower", "hands_up", "call_police", "argue"]
+
+	if not use_aim_ik and not use_melee_swing and not use_upper_gesture:
+		_clear_hand_ik_if_needed()
+
+	_apply_motion_pose_to_skeleton(delta)
+
+	# 5. 受击颤动增量叠加（保持真实下盘步态不中断）
+	if _hit_flinch_timer > 0.0 and _hit_flinch_dur > 0.01 and _skel != null:
+		var fp: float = clampf(1.0 - (_hit_flinch_timer / _hit_flinch_dur), 0.0, 1.0)
+		var fw: float = pow(fp / 0.20, 0.55) if fp < 0.20 else pow(clampf(1.0 - (fp - 0.20) / 0.80, 0.0, 1.0), 1.80)
+		if fw > 0.02:
+			var sp_idx: int = _motion_bone_map[3]
+			var hd_idx: int = _motion_bone_map[5]
+			var pitch_r: float = deg_to_rad(-_hit_flinch_local.z * 16.0 * fw)
+			var roll_r: float = deg_to_rad(_hit_flinch_local.x * 14.0 * fw)
+			if sp_idx >= 0:
+				var dq_sp := Quaternion.from_euler(Vector3(roll_r, pitch_r, 0.0))
+				_skel.set_bone_pose_rotation(sp_idx, _skel.get_bone_pose_rotation(sp_idx) * dq_sp)
+			if hd_idx >= 0:
+				var dq_hd := Quaternion.from_euler(Vector3(roll_r * 0.6, pitch_r * 0.8, 0.0))
+				_skel.set_bone_pose_rotation(hd_idx, _skel.get_bone_pose_rotation(hd_idx) * dq_hd)
+
+	# 6. 上半身瞄准 IK / 近战挥击 / 特殊手势 / 常规持械跟随
+	if use_aim_ik:
+		var pitch_deg: float = rad_to_deg(aim_pitch)
+		var aim_w: float = clampf(maxf(_aim_blend, 0.85 if is_reloading else 0.0), 0.0, 1.0)
+		var stance_yaw: float = -24.0 if _active_weapon_id in ["carbine", "m4", "ruger", "shotgun", "chromegun", "stubby", "sniper", "laserscope"] else (-10.0 if _active_weapon_id == "minigun" else -16.0)
+		var gun_lean: float = (-6.0 if _active_weapon_id == "minigun" else 5.5) * aim_w
+		var recoil_back: float = -_recoil_kick * (5.8 if _active_weapon_id in ["shotgun", "rpg"] else 4.2)
+		var ub_b: float = clampf(b * aim_w, 0.0, 1.0)
+		_set_bone_model_euler("Spine", Vector3((gun_lean + recoil_back) * 0.45, stance_yaw * 0.42, 0.0), ub_b)
+		_set_bone_model_euler("Spine1", Vector3((gun_lean + recoil_back) * 0.55, stance_yaw * 0.58, 0.0), ub_b)
+		var cheek_roll: float = (6.0 if w_group == "two_armed_gun" else 1.5) * aim_w
+		_set_bone_model_euler("Head", Vector3(-pitch_deg * 0.44 - _recoil_kick * 3.6, -stance_yaw * 0.86, cheek_roll), ub_b)
+		_apply_firearm_ik(delta, aim_w, aim_pitch, move_speed, is_reloading, reload_progress, false, false)
+	elif use_melee_swing:
+		var mp: float = clampf(1.0 - _melee_swing, 0.0, 1.0)
+		_apply_melee_attack_pose(mp, _melee_combo_idx, _melee_style, b)
+	elif gesture_mode == "cower":
+		_clear_hand_ik_if_needed()
+		var cw: float = sin(_gesture_clock * 11.0) * 2.5
+		_set_bone_model_euler("Spine", Vector3(26.0, 0.0, 0.0), b)
+		_set_bone_model_euler("Spine1", Vector3(20.0, 0.0, 0.0), b)
+		_set_bone_model_euler("LeftArm", Vector3(-118.0 - cw, 20.0, -_arm_relax_deg + 24.0), b)
+		_set_bone_model_euler("RightArm", Vector3(-118.0 + cw, -20.0, _arm_relax_deg - 24.0), b)
+		_set_elbow_bend("Left", 112.0, b, 12.0)
+		_set_elbow_bend("Right", 112.0, b, 12.0)
+		_set_bone_model_euler("Head", Vector3(24.0, cw * 1.4, 0.0), b)
+	elif gesture_mode == "hands_up":
+		_clear_hand_ik_if_needed()
+		var tr: float = sin(_gesture_clock * 14.0) * 3.0
+		_set_bone_model_euler("LeftArm", Vector3(-136.0 - tr, -14.0, -_arm_relax_deg + 26.0), b)
+		_set_bone_model_euler("RightArm", Vector3(-136.0 + tr, 14.0, _arm_relax_deg - 26.0), b)
+		_set_elbow_bend("Left", 48.0, b, 0.0)
+		_set_elbow_bend("Right", 48.0, b, 0.0)
+		_set_bone_model_euler("Head", Vector3(8.0, 0.0, 0.0), b)
+	elif gesture_mode == "call_police":
+		_clear_hand_ik_if_needed()
+		var pw: float = sin(_gesture_clock * 5.2) * 10.0
+		_set_bone_model_euler("RightArm", Vector3(-76.0, 22.0, _arm_relax_deg - 14.0), b)
+		_set_elbow_bend("Right", 104.0, b, 16.0)
+		_set_bone_model_euler("LeftArm", Vector3(-42.0 - pw, -8.0, -_arm_relax_deg + 10.0), b)
+		_set_elbow_bend("Left", 40.0, b, 8.0)
+		_set_bone_model_euler("Head", Vector3(sin(_gesture_clock * 3.4) * 4.0, -8.0, 0.0), b)
+	elif gesture_mode == "argue" and move_speed < 0.85:
+		_clear_hand_ik_if_needed()
+		var ba: float = sin(_gesture_clock * 6.8)
+		var bb: float = cos(_gesture_clock * 5.4)
+		_set_bone_model_euler("LeftArm", Vector3(-54.0 - ba * 20.0, -10.0, -_arm_relax_deg + 14.0), b)
+		_set_bone_model_euler("RightArm", Vector3(-56.0 + ba * 22.0, 10.0, _arm_relax_deg - 14.0), b)
+		_set_elbow_bend("Left", 62.0 + maxf(0.0, -ba) * 24.0, b, 14.0)
+		_set_elbow_bend("Right", 62.0 + maxf(0.0, ba) * 24.0, b, 14.0)
+		_set_bone_model_euler("Head", Vector3(4.0, bb * 8.0, 0.0), b)
+	else:
+		if _skel != null and _active_weapon_id != "" and _active_weapon_id != "fists" and _active_weapon_id != "brass_knuckle" and _active_weapon_id != "brass_knuckles":
+			_skel.force_update_all_bone_transforms()
+			_sync_weapon_mount_to_hand_bones(w_group)
+

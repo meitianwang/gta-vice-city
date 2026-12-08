@@ -1,5 +1,5 @@
 extends CanvasLayer
-## 《侠盗猎车手：罪恶都市 (1986)》前端开场动画、主菜单、加载过渡与游戏内暂停菜单总控
+## 罪恶都市前端开场动画、主菜单、加载过渡与游戏内暂停菜单总控
 
 const FrontendWidgets = preload("res://scripts/ui/frontend_widgets.gd")
 const PauseMapCanvas = preload("res://scripts/ui/pause_map_canvas.gd")
@@ -8,11 +8,19 @@ const UI_DIR: String = "res://assets/vc/ui/"
 const FONT_DIR: String = "res://assets/vc/hud/fonts/"
 const MAIN_SCENE_PATH: String = "res://scenes/main.tscn"
 const BOOT_SCENE_PATH: String = "res://scenes/boot.tscn"
+const HDRI_PATHS: Array[String] = [
+	"res://assets/hdri/sunset.hdr",
+	"res://assets/hdri/noon.hdr",
+	"res://assets/hdri/dawn.hdr",
+	"res://assets/hdri/night.hdr",
+]
 
 var _stage: String = "hidden" # hidden | stinger | intro | legal | main_menu | loading | pause
+var _initial_boot_completed: bool = false
 var _stage_elapsed: float = 0.0
 var _fade_alpha: float = 0.0
 var _fade_dir: int = 0 # -1 fade-in to clear, +1 fade-out to black, 0 steady
+var _fade_speed: float = 2.8
 var _pending_next_stage: String = ""
 
 # VCW1 视频帧包播放器状态
@@ -45,6 +53,8 @@ var _bg_character: TextureRect = null
 var _bg_dimmer: ColorRect = null
 
 var _legal_root: Control = null
+var _legal_logo: TextureRect = null
+var _legal_badge_rects: Array[TextureRect] = []
 var _legal_title_lbl: Label = null
 var _legal_copy_lbl: Label = null
 
@@ -59,6 +69,9 @@ var _focus_in_panel: bool = false
 var _panel_visible_in_main: bool = false
 
 var _right_panel: Control = null
+var _right_top_bar: Control = null
+var _section_banner_bg: ColorRect = null
+var _section_banner_accent: ColorRect = null
 var _tab_bar_box: HBoxContainer = null
 var _q_hint_lbl: Label = null
 var _e_hint_lbl: Label = null
@@ -71,52 +84,99 @@ var _status_toast_timer: float = 0.0
 var _footer_lbl: Label = null
 
 var _active_section: String = ""
+var _map_fullscreen: bool = false
+var _map_opened_directly: bool = false
+var _last_pause_toggle_frame: int = -10
 var _tab_defs: Array[Dictionary] = []
 var _tab_idx: int = 0
+var _prev_game_tab_idx: int = 0
+var _tab_nav_dir: int = 0
 var _row_defs: Array[Dictionary] = []
 var _row_widgets: Array = []
 var _row_idx: int = 0
 
-# 确认弹窗
-var _confirm_overlay: Control = null
-var _confirm_title_lbl: Label = null
-var _confirm_msg_lbl: Label = null
-var _confirm_btn_yes: FrontendWidgets.SlantButton = null
-var _confirm_btn_no: FrontendWidgets.SlantButton = null
-var _confirm_focus_yes: bool = false
-var _confirm_action_id: String = ""
-var _confirm_slot_arg: int = -1
+# 右侧面板内嵌确认页（新游戏 / 覆写 / 加载 / 删除存档）
+var _tab_confirm_box: Control = null
+var _tab_confirm_msg_lbl: Label = null
+var _tab_confirm_btn_yes: FrontendWidgets.SlantButton = null
+var _tab_confirm_btn_no: FrontendWidgets.SlantButton = null
+var _tab_confirm_focus_yes: bool = false
+var _tab_confirm_action_id: String = ""
+var _tab_confirm_slot_arg: int = -1
+var _tab_confirm_slot_exists: bool = false
 
-# 加载过渡屏
+# 全屏离开确认弹窗
+var _confirm_overlay: Control = null
+var _confirm_card: Control = null
+var _confirm_msg_lbl: Label = null
+var _confirm_btns: Array = []
+var _confirm_choice_ids: Array[String] = []
+var _confirm_focus_idx: int = 0
+var _confirm_action_id: String = ""
+
+# 加载过渡屏与后台流式预热管线
 var _loading_root: Control = null
-var _loading_art_a: TextureRect = null
-var _loading_art_b: TextureRect = null
-var _loading_bar_fill: ColorRect = null
-var _loading_bar_track: Control = null
-var _loading_progress: float = 0.0
-var _loading_phase: int = 0 # 0: threaded request, 1: mounting scene, 2: settling world, 3: debug hold
+var _loading_aspect: AspectRatioContainer = null
+var _loading_logo: TextureRect = null
+var _loading_art: TextureRect = null
+var _loading_phase: int = 0
 var _loading_wait_frames: int = 0
 var _loading_art_idx: int = 0
-var _loading_swapped_art: bool = false
+var _load_bundle_task_id: int = -1
+var _load_bundle_holder: Dictionary = {}
+var _load_bundle_data: Dictionary = {}
+var _load_district_tasks: Dictionary = {}
+var _load_hlod_tasks: Dictionary = {}
+var _load_hlod_queue_names: Array[String] = []
+var _load_parsed_districts: Dictionary = {}
+var _load_parsed_hlods: Dictionary = {}
+var _load_tex_upload_queue: Array[Dictionary] = []
+var _load_queued_tex_paths: Dictionary = {}
+var _load_hdri_pending: Array[String] = []
 
 var _fade_rect: ColorRect = null
+var _blank_cursor_tex: ImageTexture = null
+var _blank_cursor_applied: bool = false
+var _cursor_target_stage: String = "hidden"
+var _cursor_refresh_frames: int = 0
+var _ui_tex_warm_queue: Array[String] = []
+var _ui_warm_delay_frames: int = 0
 
 
 func _ready() -> void:
 	layer = 32
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name() != "headless":
+		var c_img: Image = Image.create(1, 1, false, Image.FORMAT_RGBA8)
+		c_img.fill(Color(0.0, 0.0, 0.0, 0.0))
+		_blank_cursor_tex = ImageTexture.create_from_image(c_img)
 	_load_fonts_and_textures()
 	_build_ui_tree()
 	hide_all()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		if _stage != "hidden":
+			_update_mouse_cursor_for_stage(_stage)
+
+
 func _exit_tree() -> void:
+	_cleanup_loading_pipeline()
 	_close_vcw1_video()
 	AudioManager.stop_menu_radio_preview()
+	_clear_custom_blank_cursor()
+	_blank_cursor_tex = null
+	_ui_tex_warm_queue.clear()
+	_legal_badge_rects.clear()
+	_confirm_btns.clear()
+	_rail_buttons.clear()
+	_row_widgets.clear()
 	_tex_cache.clear()
 	_font_en_display = null
 	_font_zh_display = null
 	_font_body = null
+	FrontendWidgets.clear_cache()
 
 
 func _get_tex(file_name: String) -> Texture2D:
@@ -150,16 +210,16 @@ func _load_fonts_and_textures() -> void:
 	if _font_en_display == null:
 		_font_en_display = _font_zh_display
 
-	for fn: String in [
+	_ui_tex_warm_queue = [
 		"menu_bg_palms.png", "menu_character.png", "vc_logo.png",
 		"studio_badge_a.png", "studio_badge_b.png",
 		"btn_slant_resume.png", "btn_slant_game.png", "btn_slant_options.png",
 		"btn_slant_briefs.png", "btn_slant_stats.png", "btn_slant_gen.png",
 		"btn_conf_left.png", "btn_conf_right.png",
 		"arrow_select.png", "slider_bar.png", "slider_thumb.png",
-		"loading_1.png", "loading_2.png", "loading_3.png"
-	]:
-		_get_tex(fn)
+		"loading_1.png", "loading_2.png", "loading_3.png", "loading_4.png", "loading_5.png"
+	]
+	_ui_warm_delay_frames = 0
 
 
 func _display_font() -> Font:
@@ -180,7 +240,6 @@ func _build_ui_tree() -> void:
 	# 热带青色棕榈背景 + 右侧立绘
 	_bg_palms = TextureRect.new()
 	_bg_palms.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_bg_palms.texture = _get_tex("menu_bg_palms.png")
 	_bg_palms.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg_palms.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_root_ctrl.add_child(_bg_palms)
@@ -196,7 +255,6 @@ func _build_ui_tree() -> void:
 	_bg_character.anchor_top = -0.025
 	_bg_character.anchor_right = 1.000
 	_bg_character.anchor_bottom = 1.000
-	_bg_character.texture = _get_tex("menu_character.png")
 	_bg_character.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_bg_character.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_bg_character.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -250,15 +308,14 @@ func _build_legal_layer() -> void:
 	_legal_root.visible = false
 	_root_ctrl.add_child(_legal_root)
 
-	var logo := TextureRect.new()
-	logo.anchor_left = 0.095
-	logo.anchor_top = 0.070
-	logo.anchor_right = 0.475
-	logo.anchor_bottom = 0.615
-	logo.texture = _get_tex("vc_logo.png")
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_legal_root.add_child(logo)
+	_legal_logo = TextureRect.new()
+	_legal_logo.anchor_left = 0.095
+	_legal_logo.anchor_top = 0.070
+	_legal_logo.anchor_right = 0.475
+	_legal_logo.anchor_bottom = 0.615
+	_legal_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_legal_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_legal_root.add_child(_legal_logo)
 
 	var badge_row := HBoxContainer.new()
 	badge_row.anchor_left = 0.215
@@ -269,13 +326,14 @@ func _build_legal_layer() -> void:
 	badge_row.add_theme_constant_override("separation", 20)
 	_legal_root.add_child(badge_row)
 
-	for b_fn: String in ["studio_badge_a.png", "studio_badge_b.png"]:
+	_legal_badge_rects.clear()
+	for _b_idx: int in range(2):
 		var bt := TextureRect.new()
 		bt.custom_minimum_size = Vector2(58.0, 58.0)
-		bt.texture = _get_tex(b_fn)
 		bt.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		bt.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		badge_row.add_child(bt)
+		_legal_badge_rects.append(bt)
 
 	_legal_copy_lbl = Label.new()
 	_legal_copy_lbl.anchor_left = 0.055
@@ -311,7 +369,6 @@ func _build_menu_layer() -> void:
 	_left_logo.anchor_top = 0.01
 	_left_logo.anchor_right = 0.94
 	_left_logo.anchor_bottom = 0.42
-	_left_logo.texture = _get_tex("vc_logo.png")
 	_left_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_left_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	_left_rail.add_child(_left_logo)
@@ -323,77 +380,80 @@ func _build_menu_layer() -> void:
 	_left_btn_box.anchor_bottom = 0.98
 	_left_rail.add_child(_left_btn_box)
 
-	# 右侧多页签面板
+	# 右侧多页签与地图面板
 	_right_panel = Control.new()
 	_right_panel.anchor_left = 0.278
 	_right_panel.anchor_top = 0.052
-	_right_panel.anchor_right = 0.952
-	_right_panel.anchor_bottom = 0.922
+	_right_panel.anchor_right = 0.954
+	_right_panel.anchor_bottom = 0.918
 	_menu_root.add_child(_right_panel)
 
-	var panel_bg := ColorRect.new()
-	panel_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	panel_bg.color = Color(0.012, 0.038, 0.062, 0.76)
-	panel_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_right_panel.add_child(panel_bg)
+	_right_top_bar = Control.new()
+	_right_top_bar.anchor_left = 0.0
+	_right_top_bar.anchor_top = 0.0
+	_right_top_bar.anchor_right = 1.0
+	_right_top_bar.anchor_bottom = 0.088
+	_right_panel.add_child(_right_top_bar)
 
-	var top_bar := Control.new()
-	top_bar.anchor_left = 0.0
-	top_bar.anchor_top = 0.0
-	top_bar.anchor_right = 1.0
-	top_bar.anchor_bottom = 0.092
-	_right_panel.add_child(top_bar)
+	_section_banner_bg = ColorRect.new()
+	_section_banner_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_section_banner_bg.color = FrontendWidgets.COL_TEAL_HEADER
+	_section_banner_bg.visible = false
+	_right_top_bar.add_child(_section_banner_bg)
 
-	var top_bg := ColorRect.new()
-	top_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	top_bg.color = Color(0.005, 0.12, 0.18, 0.92)
-	top_bar.add_child(top_bg)
-
-	var top_border := ColorRect.new()
-	top_border.anchor_left = 0.0
-	top_border.anchor_top = 0.95
-	top_border.anchor_right = 1.0
-	top_border.anchor_bottom = 1.0
-	top_border.color = FrontendWidgets.COL_PINK
-	top_bar.add_child(top_border)
+	_section_banner_accent = ColorRect.new()
+	_section_banner_accent.anchor_left = 0.0
+	_section_banner_accent.anchor_top = 0.0
+	_section_banner_accent.anchor_right = 0.0
+	_section_banner_accent.anchor_bottom = 1.0
+	_section_banner_accent.offset_right = 6.0
+	_section_banner_accent.color = FrontendWidgets.COL_PINK
+	_section_banner_accent.visible = false
+	_right_top_bar.add_child(_section_banner_accent)
 
 	_q_hint_lbl = Label.new()
-	_q_hint_lbl.anchor_left = 0.012
+	_q_hint_lbl.anchor_left = 0.004
 	_q_hint_lbl.anchor_top = 0.0
-	_q_hint_lbl.anchor_right = 0.068
+	_q_hint_lbl.anchor_right = 0.062
 	_q_hint_lbl.anchor_bottom = 1.0
 	_q_hint_lbl.text = "[Q]"
 	_q_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_q_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_q_hint_lbl.add_theme_font_override("font", _font_zh_display)
 	_q_hint_lbl.add_theme_font_size_override("font_size", 18)
-	_q_hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.94, 1.0))
-	top_bar.add_child(_q_hint_lbl)
+	_q_hint_lbl.add_theme_color_override("font_color", Color.WHITE)
+	_q_hint_lbl.add_theme_color_override("font_shadow_color", FrontendWidgets.COL_TEAL_SHADOW)
+	_q_hint_lbl.add_theme_constant_override("shadow_offset_x", 2)
+	_q_hint_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_right_top_bar.add_child(_q_hint_lbl)
 
 	_e_hint_lbl = Label.new()
-	_e_hint_lbl.anchor_left = 0.932
+	_e_hint_lbl.anchor_left = 0.938
 	_e_hint_lbl.anchor_top = 0.0
-	_e_hint_lbl.anchor_right = 0.988
+	_e_hint_lbl.anchor_right = 0.996
 	_e_hint_lbl.anchor_bottom = 1.0
 	_e_hint_lbl.text = "[E]"
 	_e_hint_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_e_hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_e_hint_lbl.add_theme_font_override("font", _font_zh_display)
 	_e_hint_lbl.add_theme_font_size_override("font_size", 18)
-	_e_hint_lbl.add_theme_color_override("font_color", Color(0.75, 0.94, 1.0))
-	top_bar.add_child(_e_hint_lbl)
+	_e_hint_lbl.add_theme_color_override("font_color", Color.WHITE)
+	_e_hint_lbl.add_theme_color_override("font_shadow_color", FrontendWidgets.COL_TEAL_SHADOW)
+	_e_hint_lbl.add_theme_constant_override("shadow_offset_x", 2)
+	_e_hint_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	_right_top_bar.add_child(_e_hint_lbl)
 
 	_tab_bar_box = HBoxContainer.new()
-	_tab_bar_box.anchor_left = 0.072
-	_tab_bar_box.anchor_top = 0.10
-	_tab_bar_box.anchor_right = 0.928
-	_tab_bar_box.anchor_bottom = 0.90
+	_tab_bar_box.anchor_left = 0.068
+	_tab_bar_box.anchor_top = 0.06
+	_tab_bar_box.anchor_right = 0.932
+	_tab_bar_box.anchor_bottom = 0.92
 	_tab_bar_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tab_bar_box.add_theme_constant_override("separation", 8)
-	top_bar.add_child(_tab_bar_box)
+	_tab_bar_box.add_theme_constant_override("separation", 10)
+	_right_top_bar.add_child(_tab_bar_box)
 
 	_section_banner_lbl = Label.new()
-	_section_banner_lbl.anchor_left = 0.025
+	_section_banner_lbl.anchor_left = 0.026
 	_section_banner_lbl.anchor_top = 0.0
 	_section_banner_lbl.anchor_right = 0.975
 	_section_banner_lbl.anchor_bottom = 1.0
@@ -402,24 +462,25 @@ func _build_menu_layer() -> void:
 	_section_banner_lbl.add_theme_font_size_override("font_size", 22)
 	_section_banner_lbl.add_theme_color_override("font_color", Color.WHITE)
 	_section_banner_lbl.visible = false
-	top_bar.add_child(_section_banner_lbl)
+	_right_top_bar.add_child(_section_banner_lbl)
 
 	# 交互大地图区
 	_map_canvas = PauseMapCanvas.new()
-	_map_canvas.anchor_left = 0.012
-	_map_canvas.anchor_top = 0.108
-	_map_canvas.anchor_right = 0.988
-	_map_canvas.anchor_bottom = 0.984
+	_map_canvas.anchor_left = 0.0
+	_map_canvas.anchor_top = 0.0
+	_map_canvas.anchor_right = 1.0
+	_map_canvas.anchor_bottom = 1.0
 	_map_canvas.visible = false
 	_map_canvas.area_changed.connect(_on_map_area_changed)
+	_map_canvas.expand_requested.connect(_on_map_expand_requested)
 	_right_panel.add_child(_map_canvas)
 
 	# 滚动列表区
 	_list_scroll = ScrollContainer.new()
-	_list_scroll.anchor_left = 0.014
-	_list_scroll.anchor_top = 0.108
-	_list_scroll.anchor_right = 0.986
-	_list_scroll.anchor_bottom = 0.940
+	_list_scroll.anchor_left = 0.0
+	_list_scroll.anchor_top = 0.104
+	_list_scroll.anchor_right = 1.0
+	_list_scroll.anchor_bottom = 0.942
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_right_panel.add_child(_list_scroll)
 
@@ -428,24 +489,105 @@ func _build_menu_layer() -> void:
 	_list_vbox.add_theme_constant_override("separation", 3)
 	_list_scroll.add_child(_list_vbox)
 
+	# 右侧页签内嵌确认面板
+	_tab_confirm_box = Control.new()
+	_tab_confirm_box.anchor_left = 0.0
+	_tab_confirm_box.anchor_top = 0.104
+	_tab_confirm_box.anchor_right = 1.0
+	_tab_confirm_box.anchor_bottom = 0.942
+	_tab_confirm_box.visible = false
+	_right_panel.add_child(_tab_confirm_box)
+
+	var tc_bg := ColorRect.new()
+	tc_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	tc_bg.color = FrontendWidgets.COL_CONF_PANEL
+	_tab_confirm_box.add_child(tc_bg)
+
+	_tab_confirm_msg_lbl = Label.new()
+	_tab_confirm_msg_lbl.anchor_left = 0.08
+	_tab_confirm_msg_lbl.anchor_top = 0.22
+	_tab_confirm_msg_lbl.anchor_right = 0.92
+	_tab_confirm_msg_lbl.anchor_bottom = 0.54
+	_tab_confirm_msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tab_confirm_msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_tab_confirm_msg_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_tab_confirm_msg_lbl.add_theme_font_override("font", _font_body)
+	_tab_confirm_msg_lbl.add_theme_font_size_override("font_size", 24)
+	_tab_confirm_msg_lbl.add_theme_color_override("font_color", FrontendWidgets.COL_TEAL_TEXT)
+	_tab_confirm_box.add_child(_tab_confirm_msg_lbl)
+
+	_tab_confirm_btn_yes = FrontendWidgets.SlantButton.new()
+	_tab_confirm_btn_yes.btn_index = 0
+	_tab_confirm_btn_yes.anchor_left = 0.20
+	_tab_confirm_btn_yes.anchor_top = 0.60
+	_tab_confirm_btn_yes.anchor_right = 0.47
+	_tab_confirm_btn_yes.anchor_bottom = 0.72
+	_tab_confirm_btn_yes.font_size = 24
+	_tab_confirm_btn_yes.align_center = true
+	_tab_confirm_btn_yes.use_frosted_idle = true
+	_tab_confirm_btn_yes.hovered.connect(func(_idx: int) -> void:
+		if not _tab_confirm_focus_yes:
+			_tab_confirm_focus_yes = true
+			AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
+			_refresh_tab_confirm_buttons()
+	)
+	_tab_confirm_btn_yes.activated.connect(func(_idx: int) -> void:
+		_tab_confirm_focus_yes = true
+		_execute_tab_confirmation(true)
+	)
+	_tab_confirm_box.add_child(_tab_confirm_btn_yes)
+
+	_tab_confirm_btn_no = FrontendWidgets.SlantButton.new()
+	_tab_confirm_btn_no.btn_index = 1
+	_tab_confirm_btn_no.anchor_left = 0.53
+	_tab_confirm_btn_no.anchor_top = 0.60
+	_tab_confirm_btn_no.anchor_right = 0.80
+	_tab_confirm_btn_no.anchor_bottom = 0.72
+	_tab_confirm_btn_no.font_size = 24
+	_tab_confirm_btn_no.align_center = true
+	_tab_confirm_btn_no.use_frosted_idle = true
+	_tab_confirm_btn_no.hovered.connect(func(_idx: int) -> void:
+		if _tab_confirm_focus_yes:
+			_tab_confirm_focus_yes = false
+			AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
+			_refresh_tab_confirm_buttons()
+	)
+	_tab_confirm_btn_no.activated.connect(func(_idx: int) -> void:
+		_tab_confirm_focus_yes = false
+		_execute_tab_confirmation(false)
+	)
+	_tab_confirm_box.add_child(_tab_confirm_btn_no)
+
 	_status_toast_lbl = Label.new()
-	_status_toast_lbl.anchor_left = 0.020
-	_status_toast_lbl.anchor_top = 0.944
-	_status_toast_lbl.anchor_right = 0.980
-	_status_toast_lbl.anchor_bottom = 0.994
+	_status_toast_lbl.anchor_left = 0.010
+	_status_toast_lbl.anchor_top = 0.946
+	_status_toast_lbl.anchor_right = 0.992
+	_status_toast_lbl.anchor_bottom = 0.996
 	_status_toast_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status_toast_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_toast_lbl.add_theme_font_override("font", _font_zh_display)
 	_status_toast_lbl.add_theme_font_size_override("font_size", 16)
-	_status_toast_lbl.add_theme_color_override("font_color", Color(1.0, 0.76, 0.90))
+	_status_toast_lbl.add_theme_color_override("font_color", Color.WHITE)
+	_status_toast_lbl.add_theme_color_override("font_shadow_color", FrontendWidgets.COL_TEAL_SHADOW)
+	_status_toast_lbl.add_theme_constant_override("shadow_offset_x", 2)
+	_status_toast_lbl.add_theme_constant_override("shadow_offset_y", 2)
 	_right_panel.add_child(_status_toast_lbl)
 
 	# 底部按键提示栏
+	var footer_bg := ColorRect.new()
+	footer_bg.anchor_left = 0.024
+	footer_bg.anchor_top = 0.936
+	footer_bg.anchor_right = 0.976
+	footer_bg.anchor_bottom = 0.988
+	footer_bg.color = Color(0.000, 0.315, 0.435, 0.56)
+	footer_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_root.add_child(footer_bg)
+
 	_footer_lbl = Label.new()
-	_footer_lbl.anchor_left = 0.045
-	_footer_lbl.anchor_top = 0.942
-	_footer_lbl.anchor_right = 0.955
-	_footer_lbl.anchor_bottom = 0.990
+	_footer_lbl.anchor_left = 0.042
+	_footer_lbl.anchor_top = 0.936
+	_footer_lbl.anchor_right = 0.960
+	_footer_lbl.anchor_bottom = 0.988
 	_footer_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_footer_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_footer_lbl.add_theme_font_override("font", _font_zh_display)
@@ -468,64 +610,40 @@ func _build_loading_layer() -> void:
 	l_bg.color = Color.BLACK
 	_loading_root.add_child(l_bg)
 
-	_loading_art_a = TextureRect.new()
-	_loading_art_a.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading_art_a.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_loading_art_a.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_loading_root.add_child(_loading_art_a)
+	_loading_aspect = AspectRatioContainer.new()
+	_loading_aspect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_aspect.ratio = 16.0 / 9.0
+	_loading_aspect.stretch_mode = AspectRatioContainer.STRETCH_FIT
+	_loading_aspect.alignment_horizontal = AspectRatioContainer.ALIGNMENT_CENTER
+	_loading_aspect.alignment_vertical = AspectRatioContainer.ALIGNMENT_CENTER
+	_loading_root.add_child(_loading_aspect)
 
-	_loading_art_b = TextureRect.new()
-	_loading_art_b.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading_art_b.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_loading_art_b.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	_loading_art_b.modulate.a = 0.0
-	_loading_root.add_child(_loading_art_b)
+	var stage_canvas := Control.new()
+	stage_canvas.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stage_canvas.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_loading_aspect.add_child(stage_canvas)
 
-	var block := Control.new()
-	block.anchor_left = 0.048
-	block.anchor_top = 0.495
-	block.anchor_right = 0.398
-	block.anchor_bottom = 0.955
-	_loading_root.add_child(block)
+	_loading_art = TextureRect.new()
+	_loading_art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_loading_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_loading_art.stretch_mode = TextureRect.STRETCH_SCALE
+	stage_canvas.add_child(_loading_art)
 
-	var l_logo := TextureRect.new()
-	l_logo.anchor_left = 0.02
-	l_logo.anchor_top = 0.00
-	l_logo.anchor_right = 0.98
-	l_logo.anchor_bottom = 0.85
-	l_logo.texture = _get_tex("vc_logo.png")
-	l_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	l_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	block.add_child(l_logo)
+	var logo_container := Control.new()
+	logo_container.anchor_left = 0.050
+	logo_container.anchor_top = 0.500
+	logo_container.anchor_right = 0.400
+	logo_container.anchor_bottom = 0.980
+	stage_canvas.add_child(logo_container)
 
-	var bar_outer := ColorRect.new()
-	bar_outer.anchor_left = 0.02
-	bar_outer.anchor_top = 0.87
-	bar_outer.anchor_right = 0.98
-	bar_outer.anchor_bottom = 0.975
-	bar_outer.color = Color(0.0, 0.0, 0.0, 0.96)
-	block.add_child(bar_outer)
-
-	_loading_bar_track = Control.new()
-	_loading_bar_track.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_loading_bar_track.offset_left = 7.0
-	_loading_bar_track.offset_top = 7.0
-	_loading_bar_track.offset_right = -7.0
-	_loading_bar_track.offset_bottom = -7.0
-	bar_outer.add_child(_loading_bar_track)
-
-	var track_pink := ColorRect.new()
-	track_pink.set_anchors_preset(Control.PRESET_FULL_RECT)
-	track_pink.color = Color(0.863, 0.184, 0.402, 1.0)
-	_loading_bar_track.add_child(track_pink)
-
-	_loading_bar_fill = ColorRect.new()
-	_loading_bar_fill.anchor_left = 0.0
-	_loading_bar_fill.anchor_top = 0.0
-	_loading_bar_fill.anchor_right = 0.0
-	_loading_bar_fill.anchor_bottom = 1.0
-	_loading_bar_fill.color = Color.WHITE
-	_loading_bar_track.add_child(_loading_bar_fill)
+	_loading_logo = TextureRect.new()
+	_loading_logo.anchor_left = 0.000
+	_loading_logo.anchor_top = 0.000
+	_loading_logo.anchor_right = 1.000
+	_loading_logo.anchor_bottom = 0.900
+	_loading_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_loading_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo_container.add_child(_loading_logo)
 
 
 func _build_confirm_layer() -> void:
@@ -537,106 +655,166 @@ func _build_confirm_layer() -> void:
 
 	var backdrop := ColorRect.new()
 	backdrop.set_anchors_preset(Control.PRESET_FULL_RECT)
-	backdrop.color = Color(0.008, 0.024, 0.045, 0.86)
+	backdrop.color = Color(0.000, 0.115, 0.175, 0.44)
 	_confirm_overlay.add_child(backdrop)
 
-	var card := Control.new()
-	card.anchor_left = 0.25
-	card.anchor_top = 0.30
-	card.anchor_right = 0.75
-	card.anchor_bottom = 0.68
-	_confirm_overlay.add_child(card)
-
-	var card_sh := ColorRect.new()
-	card_sh.set_anchors_preset(Control.PRESET_FULL_RECT)
-	card_sh.offset_left = 8.0
-	card_sh.offset_top = 8.0
-	card_sh.offset_right = 8.0
-	card_sh.offset_bottom = 8.0
-	card_sh.color = FrontendWidgets.COL_TEAL_SHADOW
-	card.add_child(card_sh)
+	_confirm_card = Control.new()
+	_confirm_card.anchor_left = 0.22
+	_confirm_card.anchor_top = 0.31
+	_confirm_card.anchor_right = 0.78
+	_confirm_card.anchor_bottom = 0.67
+	_confirm_overlay.add_child(_confirm_card)
 
 	var card_bg := ColorRect.new()
 	card_bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	card_bg.color = Color(0.018, 0.045, 0.072, 0.97)
-	card.add_child(card_bg)
-
-	var card_top := ColorRect.new()
-	card_top.anchor_left = 0.0
-	card_top.anchor_top = 0.0
-	card_top.anchor_right = 1.0
-	card_top.anchor_bottom = 0.18
-	card_top.color = FrontendWidgets.COL_PINK
-	card.add_child(card_top)
-
-	_confirm_title_lbl = Label.new()
-	_confirm_title_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_confirm_title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_confirm_title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_confirm_title_lbl.add_theme_font_override("font", _font_zh_display)
-	_confirm_title_lbl.add_theme_font_size_override("font_size", 24)
-	_confirm_title_lbl.add_theme_color_override("font_color", Color.WHITE)
-	card_top.add_child(_confirm_title_lbl)
+	card_bg.color = Color(1.000, 1.000, 1.000, 0.62)
+	_confirm_card.add_child(card_bg)
 
 	_confirm_msg_lbl = Label.new()
-	_confirm_msg_lbl.anchor_left = 0.07
-	_confirm_msg_lbl.anchor_top = 0.25
-	_confirm_msg_lbl.anchor_right = 0.93
-	_confirm_msg_lbl.anchor_bottom = 0.66
+	_confirm_msg_lbl.anchor_left = 0.06
+	_confirm_msg_lbl.anchor_top = 0.16
+	_confirm_msg_lbl.anchor_right = 0.94
+	_confirm_msg_lbl.anchor_bottom = 0.58
 	_confirm_msg_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_confirm_msg_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_confirm_msg_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_confirm_msg_lbl.add_theme_font_override("font", _font_body)
-	_confirm_msg_lbl.add_theme_font_size_override("font_size", 20)
-	_confirm_msg_lbl.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
-	card.add_child(_confirm_msg_lbl)
+	_confirm_msg_lbl.add_theme_font_size_override("font_size", 24)
+	_confirm_msg_lbl.add_theme_color_override("font_color", FrontendWidgets.COL_TEAL_TEXT)
+	_confirm_card.add_child(_confirm_msg_lbl)
 
-	_confirm_btn_yes = FrontendWidgets.SlantButton.new()
-	_confirm_btn_yes.btn_index = 0
-	_confirm_btn_yes.anchor_left = 0.14
-	_confirm_btn_yes.anchor_top = 0.72
-	_confirm_btn_yes.anchor_right = 0.46
-	_confirm_btn_yes.anchor_bottom = 0.90
-	_confirm_btn_yes.mask_tex = _get_tex("btn_conf_left.png")
-	_confirm_btn_yes.font_size = 24
-	_confirm_btn_yes.align_center = true
-	_confirm_btn_yes.hovered.connect(func(_idx: int) -> void:
-		if not _confirm_focus_yes:
-			_confirm_focus_yes = true
-			AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
-			_refresh_confirm_buttons()
-	)
-	_confirm_btn_yes.activated.connect(func(_idx: int) -> void:
-		_confirm_focus_yes = true
-		_execute_confirmation(true)
-	)
-	card.add_child(_confirm_btn_yes)
+	_confirm_btns.clear()
+	for bi: int in range(3):
+		var cbtn := FrontendWidgets.SlantButton.new()
+		cbtn.btn_index = bi
+		cbtn.anchor_top = 0.66
+		cbtn.anchor_bottom = 0.85
+		cbtn.font_size = 23
+		cbtn.align_center = true
+		cbtn.use_frosted_idle = true
+		cbtn.hovered.connect(func(idx_h: int) -> void:
+			if _confirm_focus_idx != idx_h and idx_h < _confirm_choice_ids.size():
+				_confirm_focus_idx = idx_h
+				AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
+				_refresh_confirm_buttons()
+		)
+		cbtn.activated.connect(func(idx_a: int) -> void:
+			if idx_a < _confirm_choice_ids.size():
+				_confirm_focus_idx = idx_a
+				_execute_full_confirm_choice(idx_a)
+		)
+		_confirm_card.add_child(cbtn)
+		_confirm_btns.append(cbtn)
 
-	_confirm_btn_no = FrontendWidgets.SlantButton.new()
-	_confirm_btn_no.btn_index = 1
-	_confirm_btn_no.anchor_left = 0.54
-	_confirm_btn_no.anchor_top = 0.72
-	_confirm_btn_no.anchor_right = 0.86
-	_confirm_btn_no.anchor_bottom = 0.90
-	_confirm_btn_no.mask_tex = _get_tex("btn_conf_right.png")
-	_confirm_btn_no.font_size = 24
-	_confirm_btn_no.align_center = true
-	_confirm_btn_no.hovered.connect(func(_idx: int) -> void:
-		if _confirm_focus_yes:
-			_confirm_focus_yes = false
-			AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
-			_refresh_confirm_buttons()
-	)
-	_confirm_btn_no.activated.connect(func(_idx: int) -> void:
-		_confirm_focus_yes = false
-		_execute_confirmation(false)
-	)
-	card.add_child(_confirm_btn_no)
+
+func _clear_fade_overlay() -> void:
+	_fade_dir = 0
+	_fade_alpha = 0.0
+	_pending_next_stage = ""
+	if _fade_rect != null:
+		_fade_rect.color = Color(0.0, 0.0, 0.0, 0.0)
+		_fade_rect.visible = false
+
+
+func _ensure_stage_textures(st: String) -> void:
+	if st in ["legal", "main_menu", "pause"]:
+		if _bg_palms != null and _bg_palms.texture == null:
+			_bg_palms.texture = _get_tex("menu_bg_palms.png")
+	if st in ["legal", "main_menu"]:
+		if _bg_character != null and _bg_character.texture == null:
+			_bg_character.texture = _get_tex("menu_character.png")
+	if st == "legal":
+		if _legal_logo != null and _legal_logo.texture == null:
+			_legal_logo.texture = _get_tex("vc_logo.png")
+		var b_files: Array[String] = ["studio_badge_a.png", "studio_badge_b.png"]
+		for i: int in range(mini(_legal_badge_rects.size(), b_files.size())):
+			if _legal_badge_rects[i] != null and _legal_badge_rects[i].texture == null:
+				_legal_badge_rects[i].texture = _get_tex(b_files[i])
+	elif st in ["main_menu", "pause"]:
+		if _left_logo != null and _left_logo.texture == null:
+			_left_logo.texture = _get_tex("vc_logo.png")
+		if _tab_confirm_btn_yes != null and _tab_confirm_btn_yes.mask_tex == null:
+			_tab_confirm_btn_yes.mask_tex = _get_tex("btn_conf_left.png")
+		if _tab_confirm_btn_no != null and _tab_confirm_btn_no.mask_tex == null:
+			_tab_confirm_btn_no.mask_tex = _get_tex("btn_conf_right.png")
+		var masks: Array[String] = ["btn_conf_left.png", "btn_slant_gen.png", "btn_conf_right.png"]
+		for ci: int in range(_confirm_btns.size()):
+			var cb: FrontendWidgets.SlantButton = _confirm_btns[ci] as FrontendWidgets.SlantButton
+			if cb != null and cb.mask_tex == null:
+				cb.mask_tex = _get_tex(masks[mini(ci, masks.size() - 1)])
+	elif st == "loading":
+		if _loading_logo != null and _loading_logo.texture == null:
+			_loading_logo.texture = _get_tex("vc_logo.png")
+
+
+func _clear_custom_blank_cursor() -> void:
+	if not _blank_cursor_applied:
+		return
+	_blank_cursor_applied = false
+	if DisplayServer.get_name() == "headless":
+		return
+	Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+	Input.set_custom_mouse_cursor(null, Input.CURSOR_WAIT)
+	Input.set_custom_mouse_cursor(null, Input.CURSOR_BUSY)
+
+
+func _apply_mouse_cursor_state(st: String, force_rebind: bool = false) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if st in ["stinger", "intro", "legal", "loading"]:
+		if _blank_cursor_tex != null and (not _blank_cursor_applied or force_rebind):
+			Input.set_custom_mouse_cursor(_blank_cursor_tex, Input.CURSOR_ARROW)
+			Input.set_custom_mouse_cursor(_blank_cursor_tex, Input.CURSOR_WAIT)
+			Input.set_custom_mouse_cursor(_blank_cursor_tex, Input.CURSOR_BUSY)
+			_blank_cursor_applied = true
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		Input.set_mouse_mode(Input.MOUSE_MODE_HIDDEN)
+	elif st in ["main_menu", "pause"]:
+		_clear_custom_blank_cursor()
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	else:
+		_clear_custom_blank_cursor()
+		Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+
+func _update_mouse_cursor_for_stage(st: String) -> void:
+	_cursor_target_stage = st
+	_cursor_refresh_frames = 8
+	_apply_mouse_cursor_state(st, true)
+
+
+func _on_game_window_presented() -> void:
+	if _stage != "hidden":
+		_update_mouse_cursor_for_stage(_stage)
+
+
+func can_accept_gameplay_pause() -> bool:
+	return not GameState.pause_menu_open and not GameState.frontend_active and Engine.get_process_frames() != _last_pause_toggle_frame
+
+
+func has_completed_initial_boot() -> bool:
+	return _initial_boot_completed
+
+
+func ensure_main_menu_after_world_exit() -> void:
+	_initial_boot_completed = true
+	visible = true
+	_root_ctrl.visible = true
+	GameState.frontend_active = true
+	GameState.pause_menu_open = false
+	if _stage != "main_menu":
+		_enter_stage("main_menu")
 
 
 func hide_all() -> void:
 	_close_vcw1_video()
 	AudioManager.stop_menu_radio_preview()
+	_clear_fade_overlay()
+	_close_tab_confirmation(false)
+	_map_fullscreen = false
+	_map_opened_directly = false
 	_stage = "hidden"
 	visible = false
 	_root_ctrl.visible = false
@@ -647,18 +825,25 @@ func hide_all() -> void:
 
 
 func start_post_launch_sequence() -> void:
+	_initial_boot_completed = true
 	visible = true
 	_root_ctrl.visible = true
 	GameState.frontend_active = true
 	GameState.pause_menu_open = false
-	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+	if DisplayServer.get_name() != "headless" and not GameState.is_frontend_cli_shot_mode():
+		DisplayServer.window_move_to_foreground()
 	_enter_stage("stinger")
 
 
 func open_pause_menu(initial_section: String = "resume") -> void:
 	if GameState.frontend_active and _stage != "pause":
 		return
+	_initial_boot_completed = true
+	_last_pause_toggle_frame = Engine.get_process_frames()
+	_clear_fade_overlay()
+	_close_tab_confirmation(false)
+	_map_fullscreen = false
+	_map_opened_directly = (initial_section == "map_direct")
 	visible = true
 	_root_ctrl.visible = true
 	_confirm_overlay.visible = false
@@ -670,8 +855,6 @@ func open_pause_menu(initial_section: String = "resume") -> void:
 		get_tree().paused = true
 	AudioManager.set_gameplay_audio_paused(true)
 	AudioManager.play_sfx("ui_select", -5.5, 1.0)
-	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
 	_enter_stage("pause")
 	_select_pause_initial_section(initial_section)
 
@@ -679,9 +862,13 @@ func open_pause_menu(initial_section: String = "resume") -> void:
 func close_pause_menu() -> void:
 	if _stage != "pause":
 		return
+	_last_pause_toggle_frame = Engine.get_process_frames()
 	AudioManager.stop_menu_radio_preview()
 	AudioManager.set_gameplay_audio_paused(false)
 	AudioManager.play_sfx("ui_back", -5.5, 1.0)
+	_clear_fade_overlay()
+	_map_fullscreen = false
+	_map_opened_directly = false
 	_confirm_overlay.visible = false
 	_stage = "hidden"
 	visible = false
@@ -691,16 +878,22 @@ func close_pause_menu() -> void:
 	if get_tree() != null:
 		get_tree().paused = false
 	GameState.call("_refresh_time_scale")
-	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+	_update_mouse_cursor_for_stage("hidden")
 
 
 func _select_pause_initial_section(sec: String) -> void:
 	var target_id: String = sec
 	var sub_tab: int = 0
-	if sec == "save":
+	var enter_full_map: bool = false
+	if sec == "map_direct":
+		target_id = "map"
+		enter_full_map = true
+	elif sec == "save":
 		target_id = "game"
 		sub_tab = 0
+	elif sec == "new_game":
+		target_id = "game"
+		sub_tab = 2
 	elif sec == "options_audio":
 		target_id = "options"
 		sub_tab = 3
@@ -708,54 +901,57 @@ func _select_pause_initial_section(sec: String) -> void:
 		if String(_rail_defs[i].get("id", "")) == target_id:
 			_rail_idx = i
 			break
-	_focus_in_panel = (target_id in ["map", "game", "options"]) and (sec != "resume")
+	_map_fullscreen = enter_full_map
+	_focus_in_panel = enter_full_map or (target_id in ["game", "options"] and sec != "resume")
 	_sync_rail_selection(false)
 	if sub_tab > 0 and sub_tab < _tab_defs.size():
 		_switch_tab(sub_tab, false)
 	if sec == "exit":
-		_open_confirmation("pause_quit_menu", -1)
+		_open_full_confirmation("pause_exit_choice")
 
 
 func debug_jump_to_stage(stage_code: String, seek_sec: float = 0.0) -> void:
+	_initial_boot_completed = true
 	visible = true
 	_root_ctrl.visible = true
 	_confirm_overlay.visible = false
-	_fade_dir = 0
-	_fade_alpha = 0.0
-	_fade_rect.visible = false
+	_close_tab_confirmation(false)
+	_clear_fade_overlay()
 	GameState.frontend_active = true
 	GameState.pause_menu_open = false
 	match stage_code:
 		"stinger":
 			_enter_stage("stinger")
-			_fade_dir = 0
-			_fade_rect.visible = false
+			_clear_fade_overlay()
 			_seek_vcw1_video(seek_sec)
 		"intro":
 			_enter_stage("intro")
-			_fade_dir = 0
-			_fade_rect.visible = false
+			_clear_fade_overlay()
 			_seek_vcw1_video(seek_sec)
 		"legal":
 			_enter_stage("legal")
-			_fade_dir = 0
-			_fade_rect.visible = false
+			_clear_fade_overlay()
 		"main_menu":
 			_enter_stage("main_menu")
-			_fade_dir = 0
-			_fade_rect.visible = false
+			_clear_fade_overlay()
 		"menu_game":
 			_enter_stage("main_menu")
-			_fade_dir = 0
-			_fade_rect.visible = false
+			_clear_fade_overlay()
 			_rail_idx = 1
 			_panel_visible_in_main = true
 			_focus_in_panel = true
 			_sync_rail_selection(false)
+		"menu_new_game":
+			_enter_stage("main_menu")
+			_clear_fade_overlay()
+			_rail_idx = 1
+			_panel_visible_in_main = true
+			_focus_in_panel = true
+			_sync_rail_selection(false)
+			_switch_tab(1, false)
 		"menu_options", "menu_controls", "menu_gameplay", "menu_graphics", "menu_audio", "menu_accessibility":
 			_enter_stage("main_menu")
-			_fade_dir = 0
-			_fade_rect.visible = false
+			_clear_fade_overlay()
 			_rail_idx = 2
 			_panel_visible_in_main = true
 			_focus_in_panel = true
@@ -767,17 +963,16 @@ func debug_jump_to_stage(stage_code: String, seek_sec: float = 0.0) -> void:
 			_switch_tab(int(tab_map.get(stage_code, 2)), false)
 		"menu_quit":
 			_enter_stage("main_menu")
-			_fade_dir = 0
-			_fade_rect.visible = false
+			_clear_fade_overlay()
 			_rail_idx = 3
 			_sync_rail_selection(false)
-			_open_confirmation("quit_desktop", -1)
+			_open_full_confirmation("quit_desktop")
 		"loading":
 			_enter_stage("loading", true)
-			_fade_dir = 0
-			_fade_rect.visible = false
-			_loading_progress = clampf(seek_sec, 0.05, 0.95)
-			_loading_bar_fill.anchor_right = _loading_progress
+			_clear_fade_overlay()
+			if seek_sec >= 1.0:
+				var pick_i: int = clampi(int(seek_sec) - 1, 0, 4)
+				_loading_art.texture = _get_tex("loading_%d.png" % (pick_i + 1))
 
 
 func _enter_stage(new_stage: String, debug_hold_only: bool = false) -> void:
@@ -787,15 +982,19 @@ func _enter_stage(new_stage: String, debug_hold_only: bool = false) -> void:
 	_stage_elapsed = 0.0
 	_pending_next_stage = ""
 	_confirm_overlay.visible = false
+	_close_tab_confirmation(false)
+	_active_section = ""
 
+	_ensure_stage_textures(new_stage)
 	_video_root.visible = (new_stage in ["stinger", "intro"])
 	_legal_root.visible = (new_stage == "legal")
 	_menu_root.visible = (new_stage in ["main_menu", "pause"])
 	_loading_root.visible = (new_stage == "loading")
 	_bg_palms.visible = (new_stage in ["legal", "main_menu", "pause"])
-	_bg_dimmer.visible = (new_stage == "pause")
+	_bg_dimmer.visible = false
 	_bg_character.visible = (new_stage in ["legal", "main_menu"])
 	_bg_character.modulate = Color.WHITE
+	_update_mouse_cursor_for_stage(new_stage)
 
 	if new_stage == "stinger":
 		if not _open_vcw1_video(UI_DIR + "stinger_video.bin", UI_DIR + "stinger_audio.ogg"):
@@ -813,6 +1012,7 @@ func _enter_stage(new_stage: String, debug_hold_only: bool = false) -> void:
 	elif new_stage == "main_menu":
 		GameState.frontend_active = true
 		GameState.pause_menu_open = false
+		_map_fullscreen = false
 		_panel_visible_in_main = false
 		_focus_in_panel = false
 		_rebuild_left_rail()
@@ -820,6 +1020,7 @@ func _enter_stage(new_stage: String, debug_hold_only: bool = false) -> void:
 		_sync_rail_selection(false)
 		_start_fade_in()
 	elif new_stage == "pause":
+		_clear_fade_overlay()
 		_focus_in_panel = false
 		_rebuild_left_rail()
 		_rail_idx = 0
@@ -827,32 +1028,50 @@ func _enter_stage(new_stage: String, debug_hold_only: bool = false) -> void:
 	elif new_stage == "loading":
 		GameState.frontend_active = true
 		GameState.pause_menu_open = false
-		if get_tree() != null:
+		_map_fullscreen = false
+		if not debug_hold_only and get_tree() != null:
+			var cur_sc: Node = get_tree().current_scene
+			if cur_sc != null and cur_sc.scene_file_path == MAIN_SCENE_PATH:
+				cur_sc.process_mode = Node.PROCESS_MODE_DISABLED
+				if cur_sc is Node3D:
+					(cur_sc as Node3D).visible = false
+			get_tree().paused = false
+		elif get_tree() != null:
 			get_tree().paused = false
 		AudioManager.stop_all_gameplay_audio()
 		_start_loading_transition(debug_hold_only)
-		_start_fade_in()
+		_start_fade_in(1.0)
 
 
-func _start_fade_in() -> void:
+func _start_fade_in(duration_sec: float = 0.36) -> void:
 	_fade_alpha = 1.0
 	_fade_dir = -1
+	_fade_speed = 1.0 / maxf(0.05, duration_sec)
 	_fade_rect.color = Color(0.0, 0.0, 0.0, 1.0)
 	_fade_rect.visible = true
 
 
-func _begin_fade_to_stage(next_st: String) -> void:
+func _begin_fade_to_stage(next_st: String, duration_sec: float = -1.0) -> void:
 	if _pending_next_stage != "":
 		return
+	var eff_dur: float = duration_sec
+	if eff_dur <= 0.0:
+		if next_st == "loading":
+			eff_dur = 0.50
+		elif next_st == "gameplay":
+			eff_dur = 0.80
+		else:
+			eff_dur = 0.36
 	_pending_next_stage = next_st
 	_fade_dir = 1
+	_fade_speed = 1.0 / maxf(0.05, eff_dur)
 	_fade_rect.visible = true
 
 
 func _refresh_legal_text() -> void:
 	_legal_copy_lbl.text = _tr(
-		"© 1986–2026 Grand Theft Auto: Vice City 开放世界版。保留所有权利。\n本作品中的罪恶都市街区、帮派人物、电台节目、商铺品牌与故事剧情纯属艺术虚构，如有雷同，纯属巧合。\n未经授权严禁非法复制、篡改或用于商业发行。",
-		"© 1986–2026 Grand Theft Auto: Vice City. All rights reserved.\nAll locations, characters, radio broadcasts, businesses, and storylines depicted in Vice City are entirely fictional.\nUnauthorized duplication, modification, or distribution is strictly prohibited."
+		"© 1986–2026 Klaus Games · Grand Theft Auto: Vice City。保留所有权利。\n本作品中的罪恶都市街区、帮派人物、电台节目、商铺品牌与故事剧情纯属艺术虚构，如有雷同，纯属巧合。\nKlaus Games 及 K★ 标志为工作室标识，未经授权严禁非法复制、篡改或用于商业发行。",
+		"© 1986–2026 Klaus Games. Grand Theft Auto: Vice City. All rights reserved.\nAll locations, characters, radio broadcasts, businesses, and storylines depicted in Vice City are entirely fictional.\nKlaus Games and the K★ mark are studio trademarks. Unauthorized duplication, modification, or distribution is strictly prohibited."
 	)
 
 
@@ -949,8 +1168,15 @@ func _close_vcw1_video() -> void:
 
 
 func _process(delta: float) -> void:
+	if _cursor_refresh_frames > 0:
+		_cursor_refresh_frames -= 1
+		_apply_mouse_cursor_state(_cursor_target_stage, _cursor_refresh_frames in [7, 4, 0])
 	if _stage == "hidden":
 		return
+	if not _ui_tex_warm_queue.is_empty():
+		_ui_warm_delay_frames += 1
+		if _ui_warm_delay_frames >= 10:
+			_get_tex(String(_ui_tex_warm_queue.pop_front()))
 	var dt: float = clampf(delta, 0.001, 0.08)
 	_stage_elapsed += dt
 
@@ -960,7 +1186,7 @@ func _process(delta: float) -> void:
 			_status_toast_lbl.text = ""
 
 	if _fade_dir != 0:
-		_fade_alpha = clampf(_fade_alpha + float(_fade_dir) * dt * 2.8, 0.0, 1.0)
+		_fade_alpha = clampf(_fade_alpha + float(_fade_dir) * dt * _fade_speed, 0.0, 1.0)
 		_fade_rect.color = Color(0.0, 0.0, 0.0, _fade_alpha)
 		_fade_rect.visible = (_fade_alpha > 0.005)
 		if _fade_dir < 0 and _fade_alpha <= 0.001:
@@ -972,6 +1198,10 @@ func _process(delta: float) -> void:
 			_pending_next_stage = ""
 			if nxt == "gameplay":
 				_finish_loading_into_gameplay()
+			elif nxt == "return_main_menu":
+				_finish_return_to_main_menu()
+			elif nxt == "quit_app":
+				_finish_quit_application()
 			elif nxt != "":
 				_enter_stage(nxt)
 			return
@@ -993,83 +1223,323 @@ func _process(delta: float) -> void:
 		_tick_loading_transition(dt)
 
 
-func _start_loading_transition(debug_hold_only: bool = false) -> void:
-	_loading_progress = 0.04
-	_loading_wait_frames = 0
-	_loading_swapped_art = false
-	_loading_art_idx = randi() % 5
-	if debug_hold_only:
-		_loading_art_idx = 0
-	var art_a_name: String = "loading_%d.png" % ((_loading_art_idx % 5) + 1)
-	var art_b_name: String = "loading_%d.png" % (((_loading_art_idx + 1) % 5) + 1)
-	_loading_art_a.texture = _get_tex(art_a_name)
-	_loading_art_b.texture = _get_tex(art_b_name)
-	_loading_art_a.scale = Vector2.ONE
-	_loading_art_b.scale = Vector2.ONE
-	_loading_art_b.modulate.a = 0.0
-	_loading_bar_fill.anchor_right = _loading_progress
-	if debug_hold_only:
-		_loading_phase = 3
+func _cleanup_loading_pipeline() -> void:
+	if _load_bundle_task_id >= 0:
+		WorkerThreadPool.wait_for_task_completion(_load_bundle_task_id)
+		_load_bundle_task_id = -1
+	_load_bundle_holder.clear()
+	_load_bundle_data.clear()
+
+	for dk: Variant in _load_district_tasks.keys():
+		var dt_entry: Dictionary = _load_district_tasks[dk] as Dictionary
+		var tid: int = int(dt_entry.get("task_id", -1))
+		if tid >= 0:
+			WorkerThreadPool.wait_for_task_completion(tid)
+		var holder: Dictionary = dt_entry.get("holder", {}) as Dictionary
+		if holder.get("res", null) is Dictionary:
+			VCAssetLoader.discard_parsed_gltf(holder["res"] as Dictionary)
+	_load_district_tasks.clear()
+
+	for hk: Variant in _load_hlod_tasks.keys():
+		var ht_entry: Dictionary = _load_hlod_tasks[hk] as Dictionary
+		var htid: int = int(ht_entry.get("task_id", -1))
+		if htid >= 0:
+			WorkerThreadPool.wait_for_task_completion(htid)
+		var hholder: Dictionary = ht_entry.get("holder", {}) as Dictionary
+		if hholder.get("res", null) is Dictionary:
+			VCAssetLoader.discard_parsed_gltf(hholder["res"] as Dictionary)
+	_load_hlod_tasks.clear()
+	_load_hlod_queue_names.clear()
+
+	for pdk: Variant in _load_parsed_districts.keys():
+		if _load_parsed_districts[pdk] is Dictionary:
+			VCAssetLoader.discard_parsed_gltf(_load_parsed_districts[pdk] as Dictionary)
+	_load_parsed_districts.clear()
+
+	for phk: Variant in _load_parsed_hlods.keys():
+		if _load_parsed_hlods[phk] is Dictionary:
+			VCAssetLoader.discard_parsed_gltf(_load_parsed_hlods[phk] as Dictionary)
+	_load_parsed_hlods.clear()
+
+	_load_tex_upload_queue.clear()
+	_load_queued_tex_paths.clear()
+	_load_hdri_pending.clear()
+	ViceCityWorld.clear_preloaded_bundle()
+	GameState.streaming_boot_in_progress = false
+	GameState.streaming_boot_holds_physics = false
+
+
+func _enqueue_predecoded_texture(res_path: String, img: Image) -> void:
+	if res_path == "" or img == null:
 		return
+	if _load_queued_tex_paths.has(res_path) or VCAssetLoader.has_cached_texture(res_path):
+		return
+	_load_queued_tex_paths[res_path] = true
+	_load_tex_upload_queue.append({"path": res_path, "img": img})
+
+
+func _pump_hlod_worker_pool() -> void:
+	while _load_hlod_tasks.size() < 4 and not _load_hlod_queue_names.is_empty():
+		var h_nm: String = _load_hlod_queue_names.pop_front()
+		var h_path: String = "res://assets/vc/world/hlod/%s_hlod.gltf" % h_nm
+		var h_holder: Dictionary = {}
+		var h_tid: int = WorkerThreadPool.add_task(func() -> void:
+			h_holder["res"] = VCAssetLoader.parse_hlod_async(h_path)
+		)
+		_load_hlod_tasks[h_nm] = {"task_id": h_tid, "holder": h_holder}
+
+
+func _poll_hdri_uploads_step() -> void:
+	if _load_hdri_pending.is_empty():
+		return
+	for i: int in range(_load_hdri_pending.size() - 1, -1, -1):
+		var hp: String = _load_hdri_pending[i]
+		var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(hp)
+		if st == ResourceLoader.THREAD_LOAD_LOADED:
+			var tex: Texture2D = ResourceLoader.load_threaded_get(hp) as Texture2D
+			if tex != null:
+				AssetLibrary.register_tex(hp, tex)
+			_load_hdri_pending.remove_at(i)
+			return
+		elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			_load_hdri_pending.remove_at(i)
+
+
+func _start_loading_transition(debug_hold_only: bool = false) -> void:
+	_cleanup_loading_pipeline()
+	_loading_wait_frames = 0
+	_loading_art_idx = 0 if debug_hold_only else (randi() % 5)
+	var art_name: String = "loading_%d.png" % ((_loading_art_idx % 5) + 1)
+	_loading_art.texture = _get_tex(art_name)
+	_loading_art.scale = Vector2.ONE
+	if debug_hold_only:
+		_loading_phase = 99
+		return
+
+	GameState.streaming_boot_in_progress = true
+	GameState.streaming_boot_holds_physics = true
 	_loading_phase = 0
 	ResourceLoader.load_threaded_request(MAIN_SCENE_PATH)
+	for hp: String in HDRI_PATHS:
+		if not AssetLibrary.has_tex(hp):
+			ResourceLoader.load_threaded_request(hp)
+			_load_hdri_pending.append(hp)
+	AudioManager.poll_banks_ready()
+
+	var target_pos: Vector3 = GameState.get_pending_spawn_position()
+	var water_cells: PackedByteArray = GameState.get_water_cells_snapshot()
+	_load_bundle_holder = {}
+	var b_holder: Dictionary = _load_bundle_holder
+	_load_bundle_task_id = WorkerThreadPool.add_task(func() -> void:
+		b_holder["res"] = ViceCityWorld.build_startup_world_bundle_worker(target_pos, water_cells)
+	)
 
 
-func _tick_loading_transition(dt: float) -> void:
-	var drift: float = 1.0 + minf(_stage_elapsed * 0.014, 0.045)
-	_loading_art_a.pivot_offset = _loading_art_a.size * 0.5
-	_loading_art_b.pivot_offset = _loading_art_b.size * 0.5
-	_loading_art_a.scale = Vector2(drift, drift)
-	_loading_art_b.scale = Vector2(drift, drift)
-
-	if _loading_phase == 3:
-		_loading_bar_fill.anchor_right = clampf(_loading_progress, 0.0, 1.0)
+func _tick_loading_transition(_dt: float) -> void:
+	if _loading_phase == 99:
 		return
 
-	if _loading_progress >= 0.48:
-		_loading_swapped_art = true
-	if _loading_swapped_art:
-		_loading_art_b.modulate.a = move_toward(_loading_art_b.modulate.a, 1.0, dt * 1.4)
+	_poll_hdri_uploads_step()
+	AudioManager.poll_banks_ready()
 
 	if _loading_phase == 0:
-		var prog_arr: Array = []
-		var st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(MAIN_SCENE_PATH, prog_arr)
-		var loader_p: float = float(prog_arr[0]) if not prog_arr.is_empty() else 0.5
-		var target_p: float = minf(0.78, 0.12 + loader_p * 0.66)
-		_loading_progress = move_toward(_loading_progress, target_p, dt * 0.58)
-		if st == ResourceLoader.THREAD_LOAD_LOADED and _stage_elapsed >= 1.15 and _loading_progress >= 0.68:
+		if _load_bundle_task_id >= 0 and WorkerThreadPool.is_task_completed(_load_bundle_task_id):
+			WorkerThreadPool.wait_for_task_completion(_load_bundle_task_id)
+			_load_bundle_task_id = -1
+			_load_bundle_data = _load_bundle_holder.get("res", {}) as Dictionary
+			_load_bundle_holder.clear()
+
+			var radar_img: Image = _load_bundle_data.get("radar_img") as Image
+			_load_bundle_data.erase("radar_img")
+			if radar_img != null:
+				_enqueue_predecoded_texture("res://assets/vc/hud/vc_radar_map.png", radar_img)
+
+			var atlas_img: Image = _load_bundle_data.get("hlod_atlas_img") as Image
+			_load_bundle_data.erase("hlod_atlas_img")
+			if atlas_img != null:
+				_enqueue_predecoded_texture("res://assets/vc/world/hlod/hlod_atlas.jpg", atlas_img)
+
+			var known_snap: Dictionary = VCAssetLoader.snapshot_known_normal_paths()
+			var init_metas: Array = _load_bundle_data.get("initial_metas", []) as Array
+			for mv: Variant in init_metas:
+				if mv is Dictionary:
+					var md: Dictionary = mv as Dictionary
+					var d_nm: String = String(md.get("name", ""))
+					var d_gltf: String = String(md.get("path", ""))
+					if d_nm != "" and d_gltf != "":
+						var d_holder: Dictionary = {}
+						var local_known: Dictionary = known_snap.duplicate()
+						var d_tid: int = WorkerThreadPool.add_task(func() -> void:
+							d_holder["res"] = VCAssetLoader.parse_gltf_async(d_gltf, d_nm, local_known)
+						)
+						_load_district_tasks[d_nm] = {"task_id": d_tid, "holder": d_holder}
+
+			var h_list: Array = _load_bundle_data.get("hlod_names", []) as Array
+			for hv: Variant in h_list:
+				var hs: String = String(hv)
+				if hs != "":
+					_load_hlod_queue_names.append(hs)
+			_pump_hlod_worker_pool()
+			_loading_phase = 1
+		return
+
+	if _loading_phase == 1:
+		var done_d: Array[String] = []
+		for dk_v: Variant in _load_district_tasks.keys():
+			var d_key: String = String(dk_v)
+			var dt_e: Dictionary = _load_district_tasks[d_key] as Dictionary
+			var d_tid2: int = int(dt_e.get("task_id", -1))
+			if d_tid2 >= 0 and WorkerThreadPool.is_task_completed(d_tid2):
+				WorkerThreadPool.wait_for_task_completion(d_tid2)
+				var d_res: Dictionary = (dt_e.get("holder", {}) as Dictionary).get("res", {}) as Dictionary
+				var miss_arr: Array = d_res.get("missing_normals", []) as Array
+				if not miss_arr.is_empty():
+					VCAssetLoader.register_missing_paths(miss_arr)
+				var pre_imgs: Dictionary = d_res.get("normals", {}) as Dictionary
+				for tp_v: Variant in pre_imgs.keys():
+					var tp_s: String = String(tp_v)
+					var t_im: Image = pre_imgs[tp_v] as Image
+					_enqueue_predecoded_texture(tp_s, t_im)
+				pre_imgs.clear()
+				_load_parsed_districts[d_key] = d_res
+				done_d.append(d_key)
+		for fin_d: String in done_d:
+			_load_district_tasks.erase(fin_d)
+
+		var done_h: Array[String] = []
+		for hk_v: Variant in _load_hlod_tasks.keys():
+			var h_key: String = String(hk_v)
+			var ht_e: Dictionary = _load_hlod_tasks[h_key] as Dictionary
+			var h_tid2: int = int(ht_e.get("task_id", -1))
+			if h_tid2 >= 0 and WorkerThreadPool.is_task_completed(h_tid2):
+				WorkerThreadPool.wait_for_task_completion(h_tid2)
+				var h_res: Dictionary = (ht_e.get("holder", {}) as Dictionary).get("res", {}) as Dictionary
+				_load_parsed_hlods[h_key] = h_res
+				done_h.append(h_key)
+		for fin_h: String in done_h:
+			_load_hlod_tasks.erase(fin_h)
+		if not _load_hlod_queue_names.is_empty():
+			_pump_hlod_worker_pool()
+
+		var upload_budget: int = 14
+		var uploaded: int = 0
+		while uploaded < upload_budget and not _load_tex_upload_queue.is_empty():
+			var up_item: Dictionary = _load_tex_upload_queue.pop_front()
+			var up_path: String = String(up_item.get("path", ""))
+			var up_img: Image = up_item.get("img") as Image
+			if up_path != "" and up_img != null and not VCAssetLoader.has_cached_texture(up_path):
+				var cost: int = 12 if up_img.get_width() >= 2048 else 1
+				VCAssetLoader.register_predecoded_image(up_path, up_img)
+				uploaded += cost
+
+		var scene_st: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(MAIN_SCENE_PATH)
+		var scene_done: bool = (
+			scene_st == ResourceLoader.THREAD_LOAD_LOADED
+			or scene_st == ResourceLoader.THREAD_LOAD_FAILED
+			or scene_st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+		)
+		if (
+			_fade_dir == 0
+			and scene_done
+			and _load_district_tasks.is_empty()
+			and _load_hlod_queue_names.is_empty()
+			and _load_hlod_tasks.is_empty()
+			and _load_tex_upload_queue.is_empty()
+			and _load_hdri_pending.is_empty()
+		):
+			_loading_phase = 2
+		return
+
+	if _loading_phase == 2:
+		_load_bundle_data["parsed_districts"] = _load_parsed_districts
+		_load_bundle_data["parsed_hlods"] = _load_parsed_hlods
+		_load_parsed_districts = {}
+		_load_parsed_hlods = {}
+		ViceCityWorld.set_preloaded_bundle(_load_bundle_data)
+		_load_bundle_data = {}
+		_load_queued_tex_paths.clear()
+
+		var st_m: ResourceLoader.ThreadLoadStatus = ResourceLoader.load_threaded_get_status(MAIN_SCENE_PATH)
+		if st_m == ResourceLoader.THREAD_LOAD_LOADED:
 			var packed: PackedScene = ResourceLoader.load_threaded_get(MAIN_SCENE_PATH) as PackedScene
 			if packed != null:
 				get_tree().change_scene_to_packed(packed)
-				_loading_phase = 1
-				_loading_wait_frames = 0
-		elif st == ResourceLoader.THREAD_LOAD_FAILED or st == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			else:
+				get_tree().change_scene_to_file(MAIN_SCENE_PATH)
+		else:
 			get_tree().change_scene_to_file(MAIN_SCENE_PATH)
-			_loading_phase = 1
-			_loading_wait_frames = 0
-	elif _loading_phase == 1:
-		_loading_wait_frames += 1
-		_loading_progress = move_toward(_loading_progress, 0.94, dt * 0.75)
-		if _loading_wait_frames >= 4:
-			GameState.apply_pending_save_if_any()
-			_loading_phase = 2
-	elif _loading_phase == 2:
-		_loading_progress = move_toward(_loading_progress, 1.0, dt * 1.1)
-		if _loading_progress >= 0.995 and _pending_next_stage == "":
-			_begin_fade_to_stage("gameplay")
+		_loading_phase = 3
+		return
 
-	_loading_bar_fill.anchor_right = clampf(_loading_progress, 0.0, 1.0)
+	if _loading_phase == 3:
+		var vc_w: ViceCityWorld = GameState.city_root as ViceCityWorld
+		if vc_w == null or not is_instance_valid(vc_w):
+			return
+		vc_w.step_streaming_boot()
+		if vc_w.is_initial_collision_ready():
+			GameState.streaming_boot_holds_physics = false
+			GameState.apply_pending_save_if_any()
+			_loading_phase = 4
+		return
+
+	if _loading_phase == 4:
+		var vc_w2: ViceCityWorld = GameState.city_root as ViceCityWorld
+		var sp_w: WorldSpawner = GameState.spawner as WorldSpawner
+		if vc_w2 != null and is_instance_valid(vc_w2) and not vc_w2.is_streaming_boot_complete():
+			vc_w2.step_streaming_boot()
+			return
+		if sp_w != null and is_instance_valid(sp_w) and not sp_w.is_streaming_boot_complete():
+			sp_w.step_streaming_boot()
+			return
+		if not AudioManager.poll_banks_ready():
+			return
+		GameState.streaming_boot_in_progress = false
+		_loading_wait_frames = 0
+		_loading_phase = 5
+		return
+
+	if _loading_phase == 5:
+		_loading_wait_frames += 1
+		if _loading_wait_frames >= 4 and _stage_elapsed >= 1.85 and _pending_next_stage == "":
+			_begin_fade_to_stage("gameplay", 0.80)
 
 
 func _finish_loading_into_gameplay() -> void:
+	GameState.streaming_boot_holds_physics = false
+	GameState.streaming_boot_in_progress = false
+	AudioManager.ensure_banks_ready()
 	hide_all()
+	_clear_fade_overlay()
 	if get_tree() != null:
 		get_tree().paused = false
 	GameState.apply_pending_save_if_any()
 	GameState.call("_refresh_time_scale")
-	if DisplayServer.get_name() != "headless":
-		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
-	GameState.trigger_screen_fade(0.42, Color(0.0, 0.0, 0.0, 0.96))
+	_update_mouse_cursor_for_stage("hidden")
+	GameState.trigger_screen_fade(0.75, Color(0.0, 0.0, 0.0, 1.0))
+
+
+func _finish_return_to_main_menu() -> void:
+	_initial_boot_completed = true
+	_cleanup_loading_pipeline()
+	AudioManager.stop_all_gameplay_audio()
+	AudioManager.set_gameplay_audio_paused(false)
+	GameState.reset_for_main_menu()
+	if get_tree() != null:
+		get_tree().paused = false
+		get_tree().change_scene_to_file(BOOT_SCENE_PATH)
+	visible = true
+	_root_ctrl.visible = true
+	_enter_stage("main_menu")
+
+
+func _finish_quit_application() -> void:
+	_cleanup_loading_pipeline()
+	AudioManager.stop_all_gameplay_audio()
+	AudioManager.set_gameplay_audio_paused(false)
+	if get_tree() != null:
+		get_tree().paused = false
+	VCAssetLoader.clear_cache()
+	get_tree().quit(0)
 
 
 func _rebuild_left_rail() -> void:
@@ -1088,7 +1558,7 @@ func _rebuild_left_rail() -> void:
 			{"id": "start_or_resume", "label": start_lbl, "mask": "btn_slant_resume.png"},
 			{"id": "game", "label": "game" if is_en else "游戏", "mask": "btn_slant_game.png"},
 			{"id": "options", "label": "options" if is_en else "选项", "mask": "btn_slant_options.png"},
-			{"id": "exit", "label": "quit" if is_en else "离开", "mask": "btn_slant_gen.png"}
+			{"id": "exit", "label": "exit" if is_en else "离开", "mask": "btn_slant_gen.png"}
 		]
 	else:
 		_left_logo.anchor_bottom = 0.30
@@ -1100,7 +1570,7 @@ func _rebuild_left_rail() -> void:
 			{"id": "briefs", "label": "briefs" if is_en else "概要", "mask": "btn_slant_briefs.png"},
 			{"id": "stats", "label": "stats" if is_en else "统计信息", "mask": "btn_slant_stats.png"},
 			{"id": "options", "label": "options" if is_en else "选项", "mask": "btn_slant_options.png"},
-			{"id": "exit", "label": "quit" if is_en else "离开", "mask": "btn_slant_gen.png"}
+			{"id": "exit", "label": "exit" if is_en else "离开", "mask": "btn_slant_gen.png"}
 		]
 
 	var count: int = _rail_defs.size()
@@ -1124,23 +1594,55 @@ func _rebuild_left_rail() -> void:
 		_rail_buttons.append(btn)
 
 
-func _on_rail_hovered(idx: int) -> void:
-	if _confirm_overlay.visible or idx == _rail_idx and not _focus_in_panel:
+func _apply_right_panel_layout() -> void:
+	if _left_rail == null or _right_panel == null or _map_canvas == null:
 		return
-	_rail_idx = clampi(idx, 0, _rail_defs.size() - 1)
-	_focus_in_panel = false
-	if _stage == "main_menu":
-		var sid: String = String(_rail_defs[_rail_idx].get("id", ""))
-		_panel_visible_in_main = (sid in ["game", "options"])
-	_sync_rail_selection(true)
+	var full_map: bool = (_stage == "pause" and _map_fullscreen)
+	_left_rail.visible = not full_map
+	if full_map:
+		_right_panel.anchor_left = 0.024
+		_right_panel.anchor_top = 0.036
+		_right_panel.anchor_right = 0.976
+		_right_panel.anchor_bottom = 0.918
+	else:
+		_right_panel.anchor_left = 0.278
+		_right_panel.anchor_top = 0.052
+		_right_panel.anchor_right = 0.954
+		_right_panel.anchor_bottom = 0.918
+	_map_canvas.set_fullscreen_mode(full_map)
+
+
+func _on_map_expand_requested() -> void:
+	if _stage != "pause" or _confirm_overlay.visible:
+		return
+	for i: int in range(_rail_defs.size()):
+		if String(_rail_defs[i].get("id", "")) == "map":
+			_rail_idx = i
+			break
+	_map_fullscreen = true
+	_focus_in_panel = true
+	AudioManager.play_sfx("ui_select", -5.5, 1.02)
+	_sync_rail_selection(false)
+
+
+func _on_rail_hovered(idx: int) -> void:
+	if _confirm_overlay.visible or _pending_next_stage != "" or (_stage == "pause" and _map_fullscreen):
+		return
+	if idx != _rail_idx:
+		AudioManager.play_sfx("ui_highlight", -7.5, 1.0)
 
 
 func _on_rail_activated(idx: int) -> void:
-	if _confirm_overlay.visible:
+	if _confirm_overlay.visible or _pending_next_stage != "":
 		return
-	_rail_idx = clampi(idx, 0, _rail_defs.size() - 1)
-	var sid: String = String(_rail_defs[_rail_idx].get("id", ""))
+	var clamped_idx: int = clampi(idx, 0, _rail_defs.size() - 1)
+	var sid: String = String(_rail_defs[clamped_idx].get("id", ""))
 	if sid == "start_or_resume":
+		_rail_idx = clamped_idx
+		_panel_visible_in_main = false
+		_focus_in_panel = false
+		_close_tab_confirmation(false)
+		_sync_rail_selection(false)
 		AudioManager.play_sfx("ui_select", -5.0, 1.0)
 		var latest_slot: int = GameState.get_most_recent_save_slot()
 		if latest_slot >= 0 and GameState.prepare_load_from_slot(latest_slot):
@@ -1150,15 +1652,28 @@ func _on_rail_activated(idx: int) -> void:
 			_begin_fade_to_stage("loading")
 	elif sid == "resume":
 		close_pause_menu()
+	elif sid == "map":
+		_rail_idx = clamped_idx
+		_close_tab_confirmation(false)
+		AudioManager.play_sfx("ui_select", -5.5, 1.0)
+		_map_fullscreen = true
+		_focus_in_panel = true
+		_sync_rail_selection(false)
 	elif sid == "exit":
+		_rail_idx = clamped_idx
+		if _stage == "main_menu":
+			_panel_visible_in_main = false
+			_focus_in_panel = false
+		_close_tab_confirmation(false)
+		_sync_rail_selection(false)
 		AudioManager.play_sfx("ui_select", -5.5, 1.0)
 		if _stage == "main_menu":
-			_open_confirmation("quit_desktop", -1)
+			_open_full_confirmation("quit_desktop")
 		else:
-			_panel_visible_in_main = true
-			_focus_in_panel = true
-			_sync_rail_selection(false)
+			_open_full_confirmation("pause_exit_choice")
 	else:
+		_rail_idx = clamped_idx
+		_close_tab_confirmation(false)
 		AudioManager.play_sfx("ui_select", -5.5, 1.0)
 		_panel_visible_in_main = true
 		_focus_in_panel = true
@@ -1178,21 +1693,35 @@ func _sync_rail_selection(play_sound: bool = true) -> void:
 	if _rail_defs.is_empty():
 		return
 	var sec_id: String = String(_rail_defs[_rail_idx].get("id", ""))
+	var content_sec: String = sec_id
+	if _stage == "pause":
+		if sec_id == "resume":
+			content_sec = "map"
+		elif sec_id == "exit":
+			content_sec = _active_section if _active_section != "" else "map"
+	if content_sec != "map":
+		_map_fullscreen = false
+	_apply_right_panel_layout()
+
 	var show_right: bool = false
 	if _stage == "main_menu":
 		show_right = _panel_visible_in_main and (sec_id in ["game", "options"])
-		_bg_character.modulate = Color(0.45, 0.62, 0.70, 0.34) if show_right else Color.WHITE
+		_bg_character.visible = not show_right
 	else:
-		show_right = (sec_id in ["map", "game", "briefs", "stats", "options"]) or (sec_id == "exit" and _focus_in_panel)
+		show_right = true
+		_bg_character.visible = false
 	_right_panel.visible = show_right
-	GameState.world_map_open = (_stage == "pause" and show_right and sec_id == "map")
+	GameState.world_map_open = (_stage == "pause" and show_right and content_sec == "map")
 
 	if show_right:
-		if _active_section != sec_id:
-			_active_section = sec_id
-			_populate_section(sec_id, 0)
+		if _active_section != content_sec:
+			_active_section = content_sec
+			_populate_section(content_sec, 0)
 		else:
-			_refresh_row_selection_visuals()
+			if content_sec == "map":
+				_map_canvas.set_fullscreen_mode(_map_fullscreen)
+			else:
+				_refresh_row_selection_visuals()
 	else:
 		_active_section = ""
 		AudioManager.stop_menu_radio_preview()
@@ -1204,22 +1733,28 @@ func _populate_section(sec_id: String, initial_tab: int = 0) -> void:
 		ch.queue_free()
 	_tab_defs.clear()
 	_tab_idx = 0
+	_prev_game_tab_idx = 0
+	_tab_nav_dir = 0
+	_close_tab_confirmation(false)
+	_status_toast_timer = 0.0
+	if _status_toast_lbl != null:
+		_status_toast_lbl.text = ""
 	AudioManager.stop_menu_radio_preview()
 
 	var is_en: bool = (GameState.get_ui_lang() == "en")
 	if sec_id == "game":
 		if _stage == "pause":
 			_tab_defs = [
-				{"id": "save", "title": "save" if is_en else "保存游戏"},
+				{"id": "save", "title": "save" if is_en else "保存"},
 				{"id": "load", "title": "load game" if is_en else "加载游戏"},
 				{"id": "new", "title": "new game" if is_en else "新游戏"},
-				{"id": "delete", "title": "delete game" if is_en else "删除存档"}
+				{"id": "delete", "title": "delete game" if is_en else "删除游戏"}
 			]
 		else:
 			_tab_defs = [
 				{"id": "load", "title": "load game" if is_en else "加载游戏"},
 				{"id": "new", "title": "new game" if is_en else "新游戏"},
-				{"id": "delete", "title": "delete game" if is_en else "删除存档"}
+				{"id": "delete", "title": "delete game" if is_en else "删除游戏"}
 			]
 	elif sec_id == "options":
 		_tab_defs = [
@@ -1230,11 +1765,16 @@ func _populate_section(sec_id: String, initial_tab: int = 0) -> void:
 			{"id": "accessibility", "title": "display & lang" if is_en else "辅助功能"}
 		]
 
+	var is_map: bool = (sec_id == "map")
 	var has_tabs: bool = not _tab_defs.is_empty()
+	_right_top_bar.visible = not is_map
 	_tab_bar_box.visible = has_tabs
 	_q_hint_lbl.visible = has_tabs
 	_e_hint_lbl.visible = has_tabs
-	_section_banner_lbl.visible = not has_tabs
+	_section_banner_bg.visible = (not has_tabs and not is_map)
+	_section_banner_accent.visible = (not has_tabs and not is_map)
+	_section_banner_lbl.visible = (not has_tabs and not is_map)
+	_status_toast_lbl.visible = not is_map
 
 	if has_tabs:
 		for i: int in range(_tab_defs.size()):
@@ -1242,15 +1782,16 @@ func _populate_section(sec_id: String, initial_tab: int = 0) -> void:
 			chip.tab_idx = i
 			chip.title_text = String(_tab_defs[i]["title"])
 			chip.display_font = _display_font()
-			chip.font_size = 24 if is_en else 18
+			chip.font_size = 24 if is_en else 20
 			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			chip.clicked.connect(func(t_i: int) -> void: _switch_tab(t_i, true))
+			chip.clicked.connect(func(t_i: int) -> void: _switch_tab(t_i, true, 0))
 			_tab_bar_box.add_child(chip)
-		_switch_tab(clampi(initial_tab, 0, _tab_defs.size() - 1), false)
+		_switch_tab(clampi(initial_tab, 0, _tab_defs.size() - 1), false, 0)
 	else:
-		_map_canvas.visible = (sec_id == "map")
-		_list_scroll.visible = (sec_id != "map")
-		if sec_id == "map":
+		_map_canvas.visible = is_map
+		_list_scroll.visible = not is_map
+		if is_map:
+			_map_canvas.set_fullscreen_mode(_map_fullscreen)
 			_map_canvas.reset_view_to_player()
 		elif sec_id == "briefs":
 			_section_banner_lbl.text = _tr("故事简报与街头通讯记录", "MISSION BRIEFS & PAGER LOG")
@@ -1262,9 +1803,6 @@ func _populate_section(sec_id: String, initial_tab: int = 0) -> void:
 				"CRIMINAL RATING: %s (%d)   ·   COMPLETION: %.1f%%" % [String(cr["title"]), int(cr["score"]), GameState.get_completion_percentage()]
 			)
 			_build_stats_rows()
-		elif sec_id == "exit":
-			_section_banner_lbl.text = _tr("离开当前游戏会话", "EXIT SESSION")
-			_build_pause_exit_rows()
 	_update_footer_help()
 
 
@@ -1273,10 +1811,14 @@ func _on_map_area_changed(area_title: String) -> void:
 		_section_banner_lbl.text = _tr("地图区域：%s" % area_title, "MAP AREA: %s" % area_title)
 
 
-func _switch_tab(new_idx: int, play_sfx: bool = true) -> void:
-	if _tab_defs.is_empty():
+func _switch_tab(new_idx: int, play_sfx: bool = true, nav_dir: int = 0) -> void:
+	if _tab_defs.is_empty() or _pending_next_stage != "":
 		return
+	if _tab_idx >= 0 and _tab_idx < _tab_defs.size() and String(_tab_defs[_tab_idx]["id"]) != "new":
+		_prev_game_tab_idx = _tab_idx
+	_tab_nav_dir = nav_dir
 	_tab_idx = posmod(new_idx, _tab_defs.size())
+	_focus_in_panel = true
 	if play_sfx:
 		AudioManager.play_sfx("ui_highlight", -6.5, 1.05)
 	for i: int in range(_tab_bar_box.get_child_count()):
@@ -1286,6 +1828,7 @@ func _switch_tab(new_idx: int, play_sfx: bool = true) -> void:
 			chip.display_font = _display_font()
 			chip.queue_redraw()
 
+	_close_tab_confirmation(false)
 	_map_canvas.visible = false
 	_list_scroll.visible = true
 	var tid: String = String(_tab_defs[_tab_idx]["id"])
@@ -1293,7 +1836,8 @@ func _switch_tab(new_idx: int, play_sfx: bool = true) -> void:
 	if tid in ["save", "load", "delete"]:
 		_build_save_slot_rows(tid)
 	elif tid == "new":
-		_build_new_game_rows()
+		_clear_rows()
+		_open_tab_confirmation("new_game", -1)
 	else:
 		_build_options_rows(tid)
 		if tid == "audio":
@@ -1326,7 +1870,7 @@ func _append_row(def: Dictionary) -> void:
 	row.arrow_tex = _get_tex("arrow_select.png")
 	row.slider_bar_tex = _get_tex("slider_bar.png")
 	row.slider_thumb_tex = _get_tex("slider_thumb.png")
-	var row_h: float = 64.0 if row.row_kind in ["save_slot", "brief"] else (44.0 if row.row_kind == "header" else 50.0)
+	var row_h: float = 74.0 if row.row_kind == "brief" else (64.0 if row.row_kind == "save_slot" else (44.0 if row.row_kind == "header" else 50.0))
 	row.custom_minimum_size = Vector2(0.0, row_h)
 	row.row_hovered.connect(_on_row_hovered)
 	row.row_activated.connect(_on_row_activated)
@@ -1408,43 +1952,6 @@ func _build_save_slot_rows(mode: String) -> void:
 	_finalize_rows()
 
 
-func _build_new_game_rows() -> void:
-	_clear_rows()
-	_append_row({
-		"kind": "header",
-		"label": _tr("1986 年 · 罪恶都市全新篇章", "VICE CITY · 1986 NEW CAMPAIGN"),
-		"value": _tr("海滩大道 · 海景酒店", "Ocean Beach"),
-		"interactive": false
-	})
-	_append_row({
-		"kind": "action",
-		"id": "start_new_game",
-		"label": _tr("开始新游戏（从头开启汤米·维尔切蒂的罪恶都市崛起之路）", "Start New Game (Begin Tommy Vercetti's 1986 story from scratch)"),
-		"value": _tr("确认启动 >", "LAUNCH >"),
-		"interactive": true
-	})
-	_finalize_rows()
-
-
-func _build_pause_exit_rows() -> void:
-	_clear_rows()
-	_append_row({
-		"kind": "action",
-		"id": "pause_to_main_menu",
-		"label": _tr("返回主菜单", "Quit to Main Menu"),
-		"value": _tr("未保存进度将丢失 >", "Return to Title >"),
-		"interactive": true
-	})
-	_append_row({
-		"kind": "action",
-		"id": "pause_to_desktop",
-		"label": _tr("直接退出至桌面", "Quit Game to Desktop"),
-		"value": _tr("关闭程序 >", "Exit Application >"),
-		"interactive": true
-	})
-	_finalize_rows()
-
-
 func _build_briefs_rows() -> void:
 	_clear_rows()
 	for entry: Dictionary in GameState.brief_history:
@@ -1482,6 +1989,7 @@ func _build_stats_rows() -> void:
 		[_tr("累计击败敌对目标", "Hostiles Neutralized"), "%d" % GameState.total_kills],
 		[_tr("完成极限飞车特技", "Unique Stunt Jumps"), "%d" % GameState.stunts_completed],
 		[_tr("商铺突袭次数", "Stores Knocked Off"), "%d" % GameState.stores_robbed],
+		[_tr("作弊激活次数", "Times Cheated"), "%d" % GameState.times_cheated],
 		[_tr("当前通缉星级", "Current Wanted Level"), "%d ★" % GameState.wanted_level],
 		[_tr("罪恶都市历时天数", "Days Passed in Vice City"), _tr("%d 天 (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()], "Day %d (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()])],
 		[_tr("当前所在街区", "Current District"), GameState.current_district],
@@ -1618,7 +2126,7 @@ func _show_panel_toast(msg: String) -> void:
 
 
 func _on_row_hovered(idx: int) -> void:
-	if _confirm_overlay.visible or idx < 0 or idx >= _row_defs.size():
+	if _confirm_overlay.visible or _is_tab_confirm_open() or _pending_next_stage != "" or idx < 0 or idx >= _row_defs.size():
 		return
 	if not bool(_row_defs[idx].get("interactive", true)):
 		return
@@ -1630,7 +2138,7 @@ func _on_row_hovered(idx: int) -> void:
 
 
 func _on_row_activated(idx: int) -> void:
-	if _confirm_overlay.visible or idx < 0 or idx >= _row_defs.size():
+	if _confirm_overlay.visible or _is_tab_confirm_open() or _pending_next_stage != "" or idx < 0 or idx >= _row_defs.size():
 		return
 	_focus_in_panel = true
 	_row_idx = idx
@@ -1640,20 +2148,7 @@ func _on_row_activated(idx: int) -> void:
 		_on_row_stepped(idx, 1)
 		return
 	var aid: String = String(def.get("id", ""))
-	if aid == "start_new_game":
-		AudioManager.play_sfx("ui_select", -5.5, 1.0)
-		if _stage == "pause" or GameState.has_any_save_slot():
-			_open_confirmation("new_game", -1)
-		else:
-			GameState.prepare_new_game_state()
-			_begin_fade_to_stage("loading")
-	elif aid == "pause_to_main_menu":
-		AudioManager.play_sfx("ui_select", -5.5, 1.0)
-		_open_confirmation("pause_quit_menu", -1)
-	elif aid == "pause_to_desktop":
-		AudioManager.play_sfx("ui_select", -5.5, 1.0)
-		_open_confirmation("quit_desktop", -1)
-	elif aid == "slot_action":
+	if aid == "slot_action":
 		var mode: String = String(def.get("mode", "load"))
 		var s_idx: int = int(def.get("slot_index", 1))
 		var exists: bool = bool(def.get("exists", false))
@@ -1662,31 +2157,39 @@ func _on_row_activated(idx: int) -> void:
 				AudioManager.play_sfx("ui_error", -4.5, 1.0)
 				_show_panel_toast(_tr("执行任务期间无法保存进度！", "Cannot save during an active mission!"))
 				return
-			if exists:
+			if s_idx <= 0:
+				AudioManager.play_sfx("ui_error", -4.5, 1.0)
+				_show_panel_toast(_tr("您无法覆写自动保存槽位", "You cannot overwrite an autosave slot"))
+				return
+			if GameState.has_cheated:
 				AudioManager.play_sfx("ui_select", -5.5, 1.0)
-				_open_confirmation("overwrite_save", s_idx)
+				_tab_confirm_slot_exists = exists
+				_open_tab_confirmation("cheat_save_warning", s_idx)
+			elif exists:
+				AudioManager.play_sfx("ui_select", -5.5, 1.0)
+				_open_tab_confirmation("overwrite_save", s_idx)
 			else:
 				if GameState.save_game_to_slot(s_idx, false):
 					AudioManager.play_sfx("ui_select", -4.5, 1.06)
 					_build_save_slot_rows("save")
-					_show_panel_toast(_tr("进度已成功保存至存档槽位 %d" % s_idx, "Game saved to Slot %d" % s_idx))
+					_show_panel_toast(_tr("保存成功。", "Save successful."))
 		elif mode == "load":
 			if not exists:
 				AudioManager.play_sfx("ui_error", -5.0, 1.0)
 				_show_panel_toast(_tr("该槽位尚无存档数据", "Selected slot is empty"))
 				return
 			AudioManager.play_sfx("ui_select", -5.5, 1.0)
-			if _stage == "pause":
-				_open_confirmation("load_slot", s_idx)
-			else:
-				if GameState.prepare_load_from_slot(s_idx):
-					_begin_fade_to_stage("loading")
+			_open_tab_confirmation("load_slot", s_idx)
 		elif mode == "delete":
-			if not exists or s_idx <= 0:
+			if s_idx <= 0:
+				AudioManager.play_sfx("ui_error", -5.0, 1.0)
+				_show_panel_toast(_tr("您无法删除自动保存槽位", "You cannot delete an autosave slot"))
+				return
+			if not exists:
 				AudioManager.play_sfx("ui_error", -5.0, 1.0)
 				return
 			AudioManager.play_sfx("ui_select", -5.5, 1.0)
-			_open_confirmation("delete_slot", s_idx)
+			_open_tab_confirmation("delete_slot", s_idx)
 
 
 func _on_row_stepped(idx: int, step_dir: int) -> void:
@@ -1767,85 +2270,232 @@ func _on_row_scrubbed(idx: int, ratio: float) -> void:
 		_sync_audio_tab_radio_preview()
 
 
-func _open_confirmation(action_id: String, slot_arg: int) -> void:
-	_confirm_action_id = action_id
-	_confirm_slot_arg = slot_arg
-	_confirm_focus_yes = false
-	_confirm_overlay.visible = true
+func _is_tab_confirm_open() -> bool:
+	return _tab_confirm_box != null and _tab_confirm_box.visible and _right_panel != null and _right_panel.visible
+
+
+func _close_tab_confirmation(restore_list: bool = true) -> void:
+	_tab_confirm_action_id = ""
+	_tab_confirm_slot_arg = -1
+	if _tab_confirm_box != null:
+		_tab_confirm_box.visible = false
+	if restore_list and _list_scroll != null and _active_section != "map":
+		_list_scroll.visible = true
+
+
+func _format_slot_display_name(slot_idx: int) -> String:
+	var slots: Array[Dictionary] = GameState.list_save_slots(true)
+	for meta: Dictionary in slots:
+		if int(meta.get("slot_index", -99)) == slot_idx:
+			var is_auto: bool = bool(meta.get("is_autosave", slot_idx == 0))
+			var prefix: String = _tr("自动保存", "AUTOSAVE") if is_auto else _tr("存档槽位 %d" % slot_idx, "SAVE SLOT %d" % slot_idx)
+			var t_str: String = String(meta.get("title", "")).strip_edges()
+			if bool(meta.get("exists", false)) and t_str != "":
+				return "%s — %s" % [prefix, t_str]
+			return prefix
+	return _tr("自动保存", "AUTOSAVE") if slot_idx <= 0 else _tr("存档槽位 %d" % slot_idx, "SAVE SLOT %d" % slot_idx)
+
+
+func _open_tab_confirmation(action_id: String, slot_arg: int) -> void:
+	_tab_confirm_action_id = action_id
+	_tab_confirm_slot_arg = slot_arg
+	_tab_confirm_focus_yes = false
+	_focus_in_panel = true
+	if _list_scroll != null:
+		_list_scroll.visible = false
+	if _tab_confirm_box != null:
+		_tab_confirm_box.visible = true
 
 	var is_en: bool = (GameState.get_ui_lang() == "en")
-	_confirm_btn_yes.title_text = "confirm" if is_en else "确认"
-	_confirm_btn_no.title_text = "cancel" if is_en else "取消"
-	_confirm_btn_yes.display_font = _display_font()
-	_confirm_btn_no.display_font = _display_font()
+	var f_sz: int = 28 if is_en else 23
+	_tab_confirm_btn_yes.title_text = "confirm" if is_en else "确认"
+	_tab_confirm_btn_no.title_text = "cancel" if is_en else "取消"
+	_tab_confirm_btn_yes.display_font = _display_font()
+	_tab_confirm_btn_no.display_font = _display_font()
+	_tab_confirm_btn_yes.font_size = f_sz
+	_tab_confirm_btn_no.font_size = f_sz
+	if _tab_confirm_btn_yes.mask_tex == null:
+		_tab_confirm_btn_yes.mask_tex = _get_tex("btn_conf_left.png")
+	if _tab_confirm_btn_no.mask_tex == null:
+		_tab_confirm_btn_no.mask_tex = _get_tex("btn_conf_right.png")
 
+	var slot_nm: String = _format_slot_display_name(slot_arg) if slot_arg >= 0 else ""
 	match action_id:
-		"quit_desktop":
-			_confirm_title_lbl.text = _tr("离开游戏", "QUIT GAME")
-			_confirm_msg_lbl.text = _tr("您是否确定要离开罪恶都市并退出至桌面？", "Are you sure you want to exit Grand Theft Auto: Vice City?")
-		"pause_quit_menu":
-			_confirm_title_lbl.text = _tr("返回主菜单", "QUIT TO MAIN MENU")
-			_confirm_msg_lbl.text = _tr("返回主菜单将丢失所有尚未保存的当前进度，是否确定继续？", "Any unsaved progress will be lost. Return to Main Menu?")
 		"new_game":
-			_confirm_title_lbl.text = _tr("开始新游戏", "START NEW GAME")
-			_confirm_msg_lbl.text = _tr("开启新游戏将从 1986 年海滩大道重新开始，当前未保存的进度将会丢失，是否继续？", "Starting a new game will reset current unsaved progress. Continue?")
+			_tab_confirm_msg_lbl.text = _tr("您是否确定要开始新游戏？", "Are you sure you want to start a new game?")
 		"overwrite_save":
-			_confirm_title_lbl.text = _tr("覆盖存档", "OVERWRITE SAVE")
-			_confirm_msg_lbl.text = _tr("存档槽位 %d 已存在记录，是否确认用当前进度覆盖它？" % slot_arg, "Overwrite existing save data in Slot %d?" % slot_arg)
+			_tab_confirm_msg_lbl.text = _tr("您是否确定要覆写“%s”？" % slot_nm, "Are you sure you want to overwrite \"%s\"?" % slot_nm)
+		"cheat_save_warning":
+			_tab_confirm_msg_lbl.text = _tr(
+				"已激活一项或多项作弊码，这可能会影响您的存档记录。建议不要保存此游戏。您是否确定仍要保存？",
+				"One or more cheats have been activated. This may affect your save game. It is recommended that you do not save this game. Are you sure you still want to save?"
+			)
 		"load_slot":
-			_confirm_title_lbl.text = _tr("加载游戏存档", "LOAD GAME")
-			_confirm_msg_lbl.text = _tr("加载所选存档将放弃当前未保存的进度，是否确认加载？", "Loading this save will discard unsaved progress. Proceed?")
+			_tab_confirm_msg_lbl.text = _tr("您是否确定要加载“%s”？" % slot_nm, "Are you sure you want to load \"%s\"?" % slot_nm)
 		"delete_slot":
-			_confirm_title_lbl.text = _tr("删除存档", "DELETE SAVE")
-			_confirm_msg_lbl.text = _tr("确定要永久删除存档槽位 %d 的记录吗？此操作不可撤销。" % slot_arg, "Permanently delete Save Slot %d? This cannot be undone." % slot_arg)
+			_tab_confirm_msg_lbl.text = _tr("您是否确定要删除“%s”？" % slot_nm, "Are you sure you want to delete \"%s\"?" % slot_nm)
+	_refresh_tab_confirm_buttons()
+	_update_footer_help()
+
+
+func _refresh_tab_confirm_buttons() -> void:
+	if _tab_confirm_btn_yes == null or _tab_confirm_btn_no == null:
+		return
+	_tab_confirm_btn_yes.is_selected = _tab_confirm_focus_yes
+	_tab_confirm_btn_no.is_selected = not _tab_confirm_focus_yes
+	_tab_confirm_btn_yes.queue_redraw()
+	_tab_confirm_btn_no.queue_redraw()
+
+
+func _execute_tab_confirmation(confirmed: bool) -> void:
+	var act: String = _tab_confirm_action_id
+	var s_arg: int = _tab_confirm_slot_arg
+	if not confirmed:
+		AudioManager.play_sfx("ui_back", -5.5, 1.0)
+		if act == "new_game":
+			var fallback_tab: int = _prev_game_tab_idx
+			if _tab_nav_dir < 0 and not _tab_defs.is_empty():
+				fallback_tab = posmod(_tab_idx - 1, _tab_defs.size())
+			if fallback_tab < 0 or fallback_tab >= _tab_defs.size() or String(_tab_defs[fallback_tab].get("id", "")) == "new":
+				fallback_tab = 0
+			_switch_tab(fallback_tab, false, 0)
+		else:
+			_close_tab_confirmation(true)
+			_refresh_row_selection_visuals()
+			_update_footer_help()
+		return
+
+	AudioManager.play_sfx("ui_select", -4.5, 1.05)
+	match act:
+		"new_game":
+			_close_tab_confirmation(false)
+			GameState.prepare_new_game_state()
+			_begin_fade_to_stage("loading")
+		"overwrite_save":
+			_close_tab_confirmation(true)
+			if GameState.save_game_to_slot(s_arg, false):
+				_build_save_slot_rows("save")
+				_show_panel_toast(_tr("保存成功。", "Save successful."))
+		"cheat_save_warning":
+			if _tab_confirm_slot_exists:
+				_open_tab_confirmation("overwrite_save", s_arg)
+				return
+			_close_tab_confirmation(true)
+			if GameState.save_game_to_slot(s_arg, false):
+				_build_save_slot_rows("save")
+				_show_panel_toast(_tr("保存成功。", "Save successful."))
+		"load_slot":
+			_close_tab_confirmation(false)
+			if GameState.prepare_load_from_slot(s_arg):
+				_begin_fade_to_stage("loading")
+		"delete_slot":
+			_close_tab_confirmation(true)
+			if GameState.delete_save_slot(s_arg):
+				var keep_rail: int = _rail_idx
+				_build_save_slot_rows("delete")
+				_rebuild_left_rail()
+				_rail_idx = clampi(keep_rail, 0, maxi(0, _rail_defs.size() - 1))
+				_sync_rail_selection(false)
+				_show_panel_toast(_tr("已删除存档。", "Save deleted."))
+	_update_footer_help()
+
+
+func _open_full_confirmation(action_id: String) -> void:
+	_confirm_action_id = action_id
+	_confirm_overlay.visible = true
+	var is_en: bool = (GameState.get_ui_lang() == "en")
+	var f_sz: int = 26 if is_en else 22
+
+	if action_id == "pause_exit_choice":
+		_confirm_card.anchor_left = 0.19
+		_confirm_card.anchor_right = 0.81
+		_confirm_msg_lbl.text = _tr(
+			"您是否确定要退出？上次保存后所有未保存的进度将丢失。",
+			"Are you sure you want to quit? All progress since the last save game will be lost."
+		)
+		_confirm_choice_ids = ["return_main_menu", "quit_desktop", "cancel"]
+		var titles_p: Array[String] = [
+			"quit to main menu" if is_en else "返回主菜单",
+			"quit game" if is_en else "退出游戏",
+			"cancel" if is_en else "取消"
+		]
+		var anchors_p: Array[Vector2] = [
+			Vector2(0.05, 0.34),
+			Vector2(0.36, 0.64),
+			Vector2(0.66, 0.95)
+		]
+		var masks_p: Array[String] = ["btn_conf_left.png", "btn_slant_gen.png", "btn_conf_right.png"]
+		for i: int in range(3):
+			var b3: FrontendWidgets.SlantButton = _confirm_btns[i] as FrontendWidgets.SlantButton
+			b3.visible = true
+			b3.title_text = titles_p[i]
+			b3.display_font = _display_font()
+			b3.font_size = f_sz
+			b3.mask_tex = _get_tex(masks_p[i])
+			b3.anchor_left = anchors_p[i].x
+			b3.anchor_right = anchors_p[i].y
+		_confirm_focus_idx = 2
+	else:
+		_confirm_card.anchor_left = 0.25
+		_confirm_card.anchor_right = 0.75
+		_confirm_msg_lbl.text = _tr("您是否确定要离开游戏？", "Are you sure you want to exit the game?")
+		_confirm_choice_ids = ["quit_desktop", "cancel"]
+		var titles_q: Array[String] = [
+			"confirm" if is_en else "确认",
+			"cancel" if is_en else "取消"
+		]
+		var anchors_q: Array[Vector2] = [
+			Vector2(0.14, 0.46),
+			Vector2(0.54, 0.86)
+		]
+		var masks_q: Array[String] = ["btn_conf_left.png", "btn_conf_right.png"]
+		for i: int in range(2):
+			var b2: FrontendWidgets.SlantButton = _confirm_btns[i] as FrontendWidgets.SlantButton
+			b2.visible = true
+			b2.title_text = titles_q[i]
+			b2.display_font = _display_font()
+			b2.font_size = f_sz
+			b2.mask_tex = _get_tex(masks_q[i])
+			b2.anchor_left = anchors_q[i].x
+			b2.anchor_right = anchors_q[i].y
+		(_confirm_btns[2] as Control).visible = false
+		_confirm_focus_idx = 1
+
 	_refresh_confirm_buttons()
 	_update_footer_help()
 
 
 func _refresh_confirm_buttons() -> void:
-	_confirm_btn_yes.is_selected = _confirm_focus_yes
-	_confirm_btn_no.is_selected = not _confirm_focus_yes
-	_confirm_btn_yes.queue_redraw()
-	_confirm_btn_no.queue_redraw()
+	for i: int in range(_confirm_btns.size()):
+		var b: FrontendWidgets.SlantButton = _confirm_btns[i] as FrontendWidgets.SlantButton
+		if b != null and b.visible:
+			b.is_selected = (i == _confirm_focus_idx)
+			b.queue_redraw()
 
 
-func _execute_confirmation(confirmed: bool) -> void:
+func _cancel_full_confirmation() -> void:
 	_confirm_overlay.visible = false
-	if not confirmed:
-		AudioManager.play_sfx("ui_back", -5.5, 1.0)
-		_update_footer_help()
+	AudioManager.play_sfx("ui_back", -5.5, 1.0)
+	if _stage == "main_menu" and not _panel_visible_in_main:
+		_rail_idx = 0
+		_sync_rail_selection(false)
+	_update_footer_help()
+
+
+func _execute_full_confirm_choice(choice_idx: int) -> void:
+	if choice_idx < 0 or choice_idx >= _confirm_choice_ids.size():
+		_cancel_full_confirmation()
 		return
+	var cid: String = _confirm_choice_ids[choice_idx]
+	if cid == "cancel":
+		_cancel_full_confirmation()
+		return
+	_confirm_overlay.visible = false
 	AudioManager.play_sfx("ui_select", -4.5, 1.05)
-	match _confirm_action_id:
-		"quit_desktop":
-			if get_tree() != null:
-				get_tree().paused = false
-			VCAssetLoader.clear_cache()
-			get_tree().quit(0)
-		"pause_quit_menu":
-			AudioManager.stop_all_gameplay_audio()
-			if get_tree() != null:
-				get_tree().paused = false
-				get_tree().change_scene_to_file(BOOT_SCENE_PATH)
-			GameState.pause_menu_open = false
-			GameState.world_map_open = false
-			_enter_stage("main_menu")
-		"new_game":
-			GameState.prepare_new_game_state()
-			_begin_fade_to_stage("loading")
-		"overwrite_save":
-			if GameState.save_game_to_slot(_confirm_slot_arg, false):
-				_build_save_slot_rows("save")
-				_show_panel_toast(_tr("已更新存档槽位 %d" % _confirm_slot_arg, "Updated Save Slot %d" % _confirm_slot_arg))
-		"load_slot":
-			if GameState.prepare_load_from_slot(_confirm_slot_arg):
-				_begin_fade_to_stage("loading")
-		"delete_slot":
-			if GameState.delete_save_slot(_confirm_slot_arg):
-				_build_save_slot_rows("delete")
-				_rebuild_left_rail()
-				_sync_rail_selection(false)
-				_show_panel_toast(_tr("已删除存档槽位 %d" % _confirm_slot_arg, "Deleted Save Slot %d" % _confirm_slot_arg))
+	if cid == "return_main_menu":
+		_begin_fade_to_stage("return_main_menu", 0.32)
+	elif cid == "quit_desktop":
+		_begin_fade_to_stage("quit_app", 0.25)
 	_update_footer_help()
 
 
@@ -1855,15 +2505,28 @@ func _update_footer_help() -> void:
 	if _confirm_overlay.visible:
 		_footer_lbl.text = _tr("[←/→] 选择   [Enter] 确认   [Esc] 取消", "[←/→] Select   [Enter] Confirm   [Esc] Cancel")
 		return
+	if _is_tab_confirm_open():
+		_footer_lbl.text = _tr("[←/→] 选择   [Enter] 确认   [Q/E] 切换分页   [Esc] 取消", "[←/→] Select   [Enter] Confirm   [Q/E] Switch Tab   [Esc] Cancel")
+		return
 	if _active_section == "map" and _right_panel.visible:
-		_footer_lbl.text = _tr(
-			"[滚轮/+/-] 缩放   [拖拽/WASD] 移动   [右键/C] 路径点   [Space] 定位主角   [L] 图例   [Esc/M] 返回",
-			"[Wheel/+/-] Zoom   [Drag/WASD] Pan   [Right-Click/C] Waypoint   [Space] Center   [L] Legend   [Esc/M] Back"
-		)
+		if _map_fullscreen:
+			_footer_lbl.text = _tr(
+				"[滚轮/+/-] 缩放   [拖拽/WASD] 移动   [右键/C] 导航点   [Space] 定位汤米   [L] 图例   [Esc/M] 返回",
+				"[Wheel/+/-] Zoom   [Drag/WASD] Pan   [Right-Click/C] Waypoint   [Space] Center   [L] Legend   [Esc/M] Back"
+			)
+		else:
+			var enter_lbl: String = _tr(
+				"[↑/↓] 选择菜单   [Enter] 返回游戏   [点击地图/M] 展开大地图   [右键] 导航点",
+				"[↑/↓] Navigate   [Enter] Resume   [Click Map/M] Full Map   [Right-Click] Waypoint"
+			) if (_rail_idx == 0) else _tr(
+				"[↑/↓] 选择菜单   [Enter/→] 展开交互大地图   [右键] 导航点   [Esc] 返回游戏",
+				"[↑/↓] Navigate   [Enter/→] Open Full Map   [Right-Click] Waypoint   [Esc] Resume"
+			)
+			_footer_lbl.text = enter_lbl
 		return
 	if _active_section == "options" and _right_panel.visible:
 		_footer_lbl.text = _tr(
-			"[↑/↓] 选择   [←/→] 调整参数   [Q/E] 切换分页   [R] 还原当前页默认设置   [Esc] 返回",
+			"[↑/↓] 选择   [←/→] 调整参数   [Q/E] 切换分页   [R] 恢复当前页默认设置   [Esc] 返回",
 			"[↑/↓] Select   [←/→] Adjust   [Q/E] Switch Tab   [R] Restore Defaults   [Esc] Back"
 		)
 		return
@@ -1894,12 +2557,12 @@ func _move_row_focus(delta_step: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _stage == "hidden":
+	if _stage == "hidden" or _pending_next_stage != "":
 		return
 
 	# 片头动画与版权页按键/点击跳过
 	if _stage in ["stinger", "intro", "legal"]:
-		var can_skip: bool = (_stage_elapsed >= 0.40)
+		var can_skip: bool = (_stage_elapsed >= 0.15)
 		var skip_hit: bool = false
 		if event is InputEventKey and event.pressed and not event.echo:
 			var kc_s: int = (event as InputEventKey).keycode
@@ -1922,7 +2585,11 @@ func _input(event: InputEvent) -> void:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.button_index == MOUSE_BUTTON_RIGHT:
 			if _confirm_overlay.visible:
-				_execute_confirmation(false)
+				_cancel_full_confirmation()
+				get_viewport().set_input_as_handled()
+				return
+			if _is_tab_confirm_open():
+				_execute_tab_confirmation(false)
 				get_viewport().set_input_as_handled()
 				return
 			if _active_section != "map":
@@ -1934,66 +2601,88 @@ func _input(event: InputEvent) -> void:
 		return
 	var kc: int = (event as InputEventKey).keycode
 
-	# 1) 确认弹窗输入优先
+	# 1) 全屏离开确认弹窗输入优先
 	if _confirm_overlay.visible:
-		if kc in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
-			_confirm_focus_yes = not _confirm_focus_yes
+		if kc in [KEY_LEFT, KEY_A]:
+			_confirm_focus_idx = posmod(_confirm_focus_idx - 1, maxi(_confirm_choice_ids.size(), 1))
+			AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
+			_refresh_confirm_buttons()
+		elif kc in [KEY_RIGHT, KEY_D]:
+			_confirm_focus_idx = posmod(_confirm_focus_idx + 1, maxi(_confirm_choice_ids.size(), 1))
 			AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
 			_refresh_confirm_buttons()
 		elif kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
-			_execute_confirmation(_confirm_focus_yes)
+			_execute_full_confirm_choice(_confirm_focus_idx)
 		elif kc == KEY_ESCAPE:
-			_execute_confirmation(false)
+			_cancel_full_confirmation()
 		get_viewport().set_input_as_handled()
 		return
 
-	# 2) 暂停菜单按 M 直接收起大地图回游戏
+	# 2) 暂停菜单按 M 展开或收起全屏大地图
 	if _stage == "pause" and kc == KEY_M:
-		if _active_section == "map":
+		if _map_fullscreen:
 			close_pause_menu()
 		else:
-			_select_pause_initial_section("map")
+			_on_map_expand_requested()
 		get_viewport().set_input_as_handled()
 		return
 
-	# 3) Q / E 切换右侧页签，R 还原当前设置页默认值
+	# 3) Q / E 切换右侧页签，R 恢复当前设置页默认值
 	if _right_panel.visible and not _tab_defs.is_empty():
 		if kc == KEY_Q:
-			_switch_tab(_tab_idx - 1, true)
+			_switch_tab(_tab_idx - 1, true, -1)
 			get_viewport().set_input_as_handled()
 			return
 		elif kc == KEY_E:
-			_switch_tab(_tab_idx + 1, true)
+			_switch_tab(_tab_idx + 1, true, 1)
 			get_viewport().set_input_as_handled()
 			return
+
+	# 4) 右侧内嵌确认页（新游戏 / 覆写 / 加载 / 删除存档）
+	if _is_tab_confirm_open():
+		if kc in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
+			_tab_confirm_focus_yes = not _tab_confirm_focus_yes
+			AudioManager.play_sfx("ui_highlight", -7.0, 1.0)
+			_refresh_tab_confirm_buttons()
+		elif kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			_execute_tab_confirmation(_tab_confirm_focus_yes)
+		elif kc == KEY_ESCAPE:
+			_execute_tab_confirmation(false)
+		get_viewport().set_input_as_handled()
+		return
+
 	if _right_panel.visible and _active_section == "options" and kc == KEY_R:
 		var cat_id: String = String(_tab_defs[_tab_idx]["id"])
 		GameState.reset_settings_category(cat_id)
 		AudioManager.play_sfx("ui_select", -5.0, 0.96)
-		_switch_tab(_tab_idx, false)
+		_switch_tab(_tab_idx, false, 0)
 		_show_panel_toast(_tr("已恢复当前分页默认设置", "Restored default settings for current tab"))
 		get_viewport().set_input_as_handled()
 		return
 
-	# 4) 大地图处于焦点时响应地图快捷键
-	if _right_panel.visible and _active_section == "map" and _focus_in_panel:
+	# 5) 全屏大地图模式下响应地图快捷键
+	if _stage == "pause" and _active_section == "map" and _map_fullscreen:
 		if kc == KEY_ESCAPE:
-			_focus_in_panel = false
-			AudioManager.play_sfx("ui_back", -6.0, 1.0)
-			_sync_rail_selection(false)
+			if _map_opened_directly:
+				close_pause_menu()
+			else:
+				_map_fullscreen = false
+				_focus_in_panel = false
+				AudioManager.play_sfx("ui_back", -6.0, 1.0)
+				_sync_rail_selection(false)
 			get_viewport().set_input_as_handled()
 			return
 		if _map_canvas.handle_key_navigation(kc):
 			get_viewport().set_input_as_handled()
 			return
 
-	# 5) Esc 返回控制
+	# 6) Esc 返回控制
 	if kc == KEY_ESCAPE:
 		_handle_back_action()
 		get_viewport().set_input_as_handled()
 		return
 
-	# 6) 右侧面板焦点与左栏焦点键盘导航
+	# 7) 右侧面板焦点与左栏焦点键盘导航
 	if _focus_in_panel and _right_panel.visible:
 		if kc in [KEY_UP, KEY_W]:
 			_move_row_focus(-1)
@@ -2028,7 +2717,10 @@ func _input(event: InputEvent) -> void:
 		_sync_rail_selection(true)
 		get_viewport().set_input_as_handled()
 	elif kc in [KEY_RIGHT, KEY_D]:
-		if _right_panel.visible:
+		if _stage == "pause" and _active_section == "map":
+			_on_map_expand_requested()
+			get_viewport().set_input_as_handled()
+		elif _right_panel.visible:
 			_focus_in_panel = true
 			AudioManager.play_sfx("ui_select", -6.0, 1.02)
 			_sync_rail_selection(false)
@@ -2039,18 +2731,29 @@ func _input(event: InputEvent) -> void:
 
 
 func _handle_back_action() -> void:
-	if _focus_in_panel:
-		_focus_in_panel = false
-		if _stage == "main_menu":
-			_panel_visible_in_main = false
-		AudioManager.play_sfx("ui_back", -6.0, 1.0)
-		_sync_rail_selection(false)
-	elif _stage == "main_menu":
-		if _panel_visible_in_main:
-			_panel_visible_in_main = false
+	if _is_tab_confirm_open():
+		_execute_tab_confirmation(false)
+		return
+	if _stage == "pause" and _map_fullscreen:
+		if _map_opened_directly:
+			close_pause_menu()
+		else:
+			_map_fullscreen = false
+			_focus_in_panel = false
 			AudioManager.play_sfx("ui_back", -6.0, 1.0)
 			_sync_rail_selection(false)
-		else:
-			_open_confirmation("quit_desktop", -1)
+		return
+	if _stage == "main_menu":
+		if _panel_visible_in_main or _focus_in_panel:
+			_focus_in_panel = false
+			_panel_visible_in_main = false
+			_rail_idx = 0
+			AudioManager.play_sfx("ui_back", -6.0, 1.0)
+			_sync_rail_selection(false)
+		return
+	if _focus_in_panel:
+		_focus_in_panel = false
+		AudioManager.play_sfx("ui_back", -6.0, 1.0)
+		_sync_rail_selection(false)
 	elif _stage == "pause":
 		close_pause_menu()

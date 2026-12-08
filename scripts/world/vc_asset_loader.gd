@@ -1,6 +1,6 @@
 extends RefCounted
 class_name VCAssetLoader
-## 1986 罪恶都市高精度 3D 资产运行时加载与模板缓存系统（支持角色骨骼、载具底盘/车轮、法线贴图、远景天际线与分区空间碰撞网格）
+## 3D 资产运行时加载与模板缓存系统（支持角色骨骼、载具底盘/车轮、法线贴图、远景天际线与分区空间碰撞网格）
 
 const COL_CELL_SIZE: float = 160.0
 
@@ -8,6 +8,192 @@ static var _template_cache: Dictionary = {}
 static var _missing_cache: Dictionary = {}
 static var _tex_cache: Dictionary = {}
 static var _font_cache: Dictionary = {}
+static var _s_shaders_ready: bool = false
+static var _s_night_factor: float = 0.0
+static var _s_night_mats: Array[ShaderMaterial] = []
+static var _s_window_shader: Shader = null
+static var _s_window_glass_shader: Shader = null
+static var _s_decal_shader: Shader = null
+static var _s_neon_vcol_shader: Shader = null
+static var _s_neon_tube_night_shader: Shader = null
+
+
+static func _ensure_world_shaders() -> void:
+	if _s_shaders_ready:
+		return
+	_s_shaders_ready = true
+
+	_s_window_shader = Shader.new()
+	_s_window_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
+
+uniform float vc_night_emission = 0.0;
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_emissive : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_emissive = false;
+uniform bool has_normal = false;
+uniform vec3 base_tint = vec3(1.0);
+uniform vec3 int_color = vec3(0.86, 0.72, 0.50);
+uniform float int_bright = 1.35;
+uniform float wall_roughness = 0.84;
+uniform float glass_spec = 0.65;
+uniform float normal_strength = 0.58;
+
+void fragment() {
+	vec4 alb = texture(tex_albedo, UV);
+	float wall_mask = smoothstep(0.52, 0.78, alb.a);
+	vec3 wall_col = alb.rgb * base_tint;
+
+	vec3 view_dir = normalize(VIEW);
+	vec2 p_off = vec2(dot(view_dir, TANGENT), dot(view_dir, BINORMAL)) * 0.022;
+	vec3 em_tex = has_emissive ? texture(tex_emissive, UV - p_off).rgb : vec3(0.0);
+	float fres = pow(1.0 - clamp(dot(NORMAL, view_dir), 0.0, 1.0), 3.0);
+	vec3 sky_glass = mix(vec3(0.11, 0.16, 0.21), vec3(0.28, 0.36, 0.44), fres);
+	vec3 room_day = (has_emissive ? em_tex : vec3(0.24)) * int_color * 0.26;
+	float painted_curtain = clamp(dot(alb.rgb, vec3(0.3333)) * 1.45, 0.0, 0.68);
+	vec3 glass_col = mix(sky_glass + room_day, wall_col, painted_curtain);
+
+	ALBEDO = mix(glass_col, wall_col, wall_mask);
+	METALLIC = mix(0.16, 0.0, wall_mask);
+	ROUGHNESS = mix(0.13, wall_roughness, wall_mask);
+	SPECULAR = mix(glass_spec, 0.24, wall_mask);
+
+	if (has_normal) {
+		NORMAL_MAP = mix(vec3(0.5, 0.5, 1.0), texture(tex_normal, UV).rgb, wall_mask);
+		NORMAL_MAP_DEPTH = normal_strength;
+	}
+
+	vec3 night_room = has_emissive ? em_tex : (vec3(0.26) * step(0.45, fract(sin(dot(floor(UV * 6.0), vec2(12.9898, 78.233))) * 43758.5453)));
+	float night_e = clamp(int_bright * 0.36, 0.45, 1.05);
+	EMISSION = (1.0 - wall_mask) * night_room * int_color * (night_e * vc_night_emission);
+}
+"""
+
+	_s_window_glass_shader = Shader.new()
+	_s_window_glass_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_prepass_alpha, cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform float vc_night_emission = 0.0;
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D tex_emissive : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_emissive = false;
+uniform vec3 base_tint = vec3(1.0);
+uniform vec3 int_color = vec3(0.88, 0.74, 0.54);
+uniform float int_bright = 1.1;
+uniform float wall_roughness = 0.78;
+uniform float glass_spec = 0.85;
+
+void fragment() {
+	vec4 alb = texture(tex_albedo, UV);
+	float wall_mask = smoothstep(0.48, 0.75, alb.a);
+	float fres = pow(1.0 - clamp(abs(dot(NORMAL, normalize(VIEW))), 0.0, 1.0), 3.0);
+	vec3 glass_col = mix(vec3(0.14, 0.20, 0.25), vec3(0.36, 0.44, 0.52), fres);
+	ALBEDO = mix(glass_col, alb.rgb * base_tint, wall_mask);
+	ALPHA = mix(0.26 + fres * 0.18, 1.0, wall_mask);
+	METALLIC = mix(0.18, 0.0, wall_mask);
+	ROUGHNESS = mix(0.09, wall_roughness, wall_mask);
+	SPECULAR = mix(glass_spec, 0.25, wall_mask);
+	vec3 em_tex = has_emissive ? texture(tex_emissive, UV).rgb : vec3(0.0);
+	EMISSION = (1.0 - wall_mask) * em_tex * int_color * (int_bright * 0.65 * vc_night_emission);
+}
+"""
+
+	_s_decal_shader = Shader.new()
+	_s_decal_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_albedo = true;
+uniform vec4 base_color = vec4(1.0);
+uniform float roughness_val = 0.78;
+uniform float specular_val = 0.14;
+
+void vertex() {
+	vec4 mv = MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
+	float dist = max(length(mv.xyz), 0.1);
+	float pull = min(0.028, dist * 0.0007 + 0.007);
+	mv.xyz *= max(0.0, 1.0 - pull / dist);
+	POSITION = PROJECTION_MATRIX * mv;
+}
+
+void fragment() {
+	vec4 tex = has_albedo ? texture(tex_albedo, UV) : vec4(1.0);
+	vec4 c = tex * base_color;
+	ALBEDO = c.rgb;
+	ALPHA = clamp(c.a, 0.0, 1.0);
+	METALLIC = 0.0;
+	ROUGHNESS = roughness_val;
+	SPECULAR = specular_val;
+}
+"""
+
+	_s_neon_vcol_shader = Shader.new()
+	_s_neon_vcol_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+
+uniform float vc_night_emission = 0.0;
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_albedo = true;
+uniform vec4 base_color = vec4(1.0);
+uniform float emission_energy = 2.2;
+uniform float night_only = 0.0;
+
+void fragment() {
+	vec4 tex = has_albedo ? texture(tex_albedo, UV) : vec4(1.0);
+	vec4 vc = COLOR;
+	float vis = mix(1.0, vc_night_emission, night_only);
+	ALBEDO = tex.rgb * vc.rgb * base_color.rgb * emission_energy;
+	ALPHA = clamp(tex.a * vc.a * base_color.a * vis, 0.0, 1.0);
+}
+"""
+
+	_s_neon_tube_night_shader = Shader.new()
+	_s_neon_tube_night_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform float vc_night_emission = 0.0;
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_albedo = false;
+uniform vec3 tube_color = vec3(1.0);
+uniform float emission_energy = 2.6;
+
+void fragment() {
+	vec3 tex = has_albedo ? texture(tex_albedo, UV).rgb : vec3(1.0);
+	vec3 c = tex * tube_color;
+	ALBEDO = mix(c * 0.28 + vec3(0.10), c, vc_night_emission);
+	ROUGHNESS = 0.22;
+	SPECULAR = 0.68;
+	EMISSION = c * (emission_energy * vc_night_emission);
+}
+"""
+
+
+static func _register_night_shader_mat(shm: ShaderMaterial) -> void:
+	shm.set_shader_parameter("vc_night_emission", _s_night_factor)
+	_s_night_mats.append(shm)
+
+
+static func set_world_night_factor(night_factor: float) -> void:
+	_ensure_world_shaders()
+	var nf: float = clampf(night_factor, 0.0, 1.0)
+	if absf(nf - _s_night_factor) < 0.003:
+		return
+	_s_night_factor = nf
+	var write_idx: int = 0
+	for i: int in range(_s_night_mats.size()):
+		var m: ShaderMaterial = _s_night_mats[i]
+		if m != null and is_instance_valid(m):
+			m.set_shader_parameter("vc_night_emission", nf)
+			_s_night_mats[write_idx] = m
+			write_idx += 1
+	if write_idx < _s_night_mats.size():
+		_s_night_mats.resize(write_idx)
 
 
 static func load_texture(res_path: String, is_normal: bool = false) -> Texture2D:
@@ -25,6 +211,40 @@ static func load_texture(res_path: String, is_normal: bool = false) -> Texture2D
 		return null
 	if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
 		img.generate_mipmaps(is_normal)
+	var tex: ImageTexture = ImageTexture.create_from_image(img)
+	_tex_cache[res_path] = tex
+	return tex
+
+
+static func decode_image_worker(res_path: String, is_normal: bool = false) -> Image:
+	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	if not FileAccess.file_exists(abs_path):
+		return null
+	var img := Image.new()
+	if img.load(abs_path) != OK:
+		return null
+	if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
+		img.generate_mipmaps(is_normal)
+	return img
+
+
+static func has_cached_texture(res_path: String) -> bool:
+	return _tex_cache.has(res_path) or _missing_cache.has(res_path)
+
+
+static func register_missing_paths(paths: Array) -> void:
+	for p: Variant in paths:
+		var s: String = String(p)
+		if s != "":
+			_missing_cache[s] = true
+
+
+static func register_predecoded_image(res_path: String, img: Image) -> Texture2D:
+	if _tex_cache.has(res_path):
+		return _tex_cache[res_path] as Texture2D
+	if img == null:
+		_missing_cache[res_path] = true
+		return null
 	var tex: ImageTexture = ImageTexture.create_from_image(img)
 	_tex_cache[res_path] = tex
 	return tex
@@ -95,6 +315,50 @@ static func _extract_mat_uri_map(state: GLTFState, res_path: String) -> Dictiona
 	return out
 
 
+static func _extract_mat_extras_map(state: GLTFState) -> Dictionary:
+	var out: Dictionary = {}
+	if state == null:
+		return out
+	var j: Dictionary = state.json
+	if j.is_empty():
+		return out
+	var mats: Variant = j.get("materials", [])
+	if not (mats is Array):
+		return out
+	for m_raw: Variant in (mats as Array):
+		if not (m_raw is Dictionary):
+			continue
+		var md: Dictionary = m_raw as Dictionary
+		var mname: String = String(md.get("name", ""))
+		var ext: Variant = md.get("extras", null)
+		if mname != "" and ext is Dictionary:
+			out[mname] = ext as Dictionary
+	return out
+
+
+static func _extract_node_schedules_map(state: GLTFState) -> Dictionary:
+	var out: Dictionary = {}
+	if state == null:
+		return out
+	var j: Dictionary = state.json
+	if j.is_empty():
+		return out
+	var nodes_v: Variant = j.get("nodes", [])
+	if not (nodes_v is Array):
+		return out
+	for nd_raw: Variant in (nodes_v as Array):
+		if not (nd_raw is Dictionary):
+			continue
+		var nd: Dictionary = nd_raw as Dictionary
+		var nm: String = String(nd.get("name", ""))
+		var ext: Variant = nd.get("extras", null)
+		if nm != "" and ext is Dictionary:
+			var ed: Dictionary = ext as Dictionary
+			if ed.has("time_on") and ed.has("time_off"):
+				out[nm] = Vector2i(int(ed["time_on"]), int(ed["time_off"]))
+	return out
+
+
 static func load_gltf_node(res_path: String, use_cache: bool = true, is_hlod: bool = false) -> Node3D:
 	if _missing_cache.has(res_path):
 		return null
@@ -116,6 +380,8 @@ static func load_gltf_node(res_path: String, use_cache: bool = true, is_hlod: bo
 		return null
 
 	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
+	var mat_extras: Dictionary = _extract_mat_extras_map(state)
+	var node_scheds: Dictionary = _extract_node_schedules_map(state)
 	var root: Node = doc.generate_scene(state)
 	if root == null or not (root is Node3D):
 		if root != null:
@@ -124,7 +390,10 @@ static func load_gltf_node(res_path: String, use_cache: bool = true, is_hlod: bo
 		return null
 
 	var root3d := root as Node3D
-	_fix_materials_recursive(root3d, not is_hlod and use_cache, not use_cache and not is_hlod, is_hlod, mat_uris)
+	var timed_nodes: Array = []
+	_fix_materials_recursive(root3d, not is_hlod and use_cache, not use_cache and not is_hlod, is_hlod, mat_uris, {}, {}, mat_extras, node_scheds, timed_nodes)
+	if not timed_nodes.is_empty():
+		root3d.set_meta("timed_nodes", timed_nodes)
 	if use_cache:
 		_template_cache[res_path] = root3d
 		return root3d.duplicate() as Node3D
@@ -140,34 +409,66 @@ static func snapshot_known_normal_paths() -> Dictionary:
 	return snap
 
 
-static func _preload_normal_images_worker(mat_uris: Dictionary, known_paths: Dictionary = {}) -> Dictionary:
+static func _preload_single_worker_img(res_p: String, is_normal: bool, images: Dictionary, missing: Array[String], known_paths: Dictionary) -> void:
+	if res_p == "" or known_paths.has(res_p) or images.has(res_p):
+		return
+	var abs_p: String = ProjectSettings.globalize_path(res_p)
+	if not FileAccess.file_exists(abs_p):
+		known_paths[res_p] = true
+		missing.append(res_p)
+		return
+	var img := Image.new()
+	if img.load(abs_p) == OK:
+		if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
+			img.generate_mipmaps(is_normal)
+		images[res_p] = img
+	else:
+		known_paths[res_p] = true
+		missing.append(res_p)
+
+
+static func _preload_normal_images_worker(mat_uris: Dictionary, known_paths: Dictionary = {}, mat_extras: Dictionary = {}) -> Dictionary:
 	var images: Dictionary = {}
 	var missing: Array[String] = []
 	for mname: Variant in mat_uris.keys():
+		var m_str: String = String(mname)
 		var tex_res: String = String(mat_uris[mname])
-		if tex_res == "":
-			continue
-		var stem: String = tex_res.get_file().get_basename()
-		var n_res: String = "res://assets/vc/world/tex_n/" + stem + ".jpg"
-		if known_paths.has(n_res) or images.has(n_res):
-			continue
-		var abs_n: String = ProjectSettings.globalize_path(n_res)
-		if not FileAccess.file_exists(abs_n):
-			known_paths[n_res] = true
-			missing.append(n_res)
-			continue
-		var img := Image.new()
-		if img.load(abs_n) == OK:
-			if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
-				img.generate_mipmaps(true)
-			images[n_res] = img
-		else:
-			known_paths[n_res] = true
-			missing.append(n_res)
+		if tex_res != "":
+			_preload_single_worker_img(tex_res, false, images, missing, known_paths)
+			var ext_d: Dictionary = mat_extras.get(m_str, {}) as Dictionary
+			if not bool(ext_d.get("flat_normal", false)):
+				var stem: String = tex_res.get_file().get_basename()
+				var n_res: String = "res://assets/vc/world/tex_n/" + stem + ".jpg"
+				_preload_single_worker_img(n_res, true, images, missing, known_paths)
+	for mname2: Variant in mat_extras.keys():
+		var ext2: Dictionary = mat_extras[mname2] as Dictionary
+		var em_fn: String = String(ext2.get("emissive_tex", ""))
+		if em_fn != "":
+			_preload_single_worker_img("res://assets/vc/world/tex_e/" + em_fn, false, images, missing, known_paths)
 	return {"images": images, "missing": missing}
 
 
-static func _apply_world_pbr_detail(sm: StandardMaterial3D, mat_uris: Dictionary, is_hlod: bool, preloaded_normals: Dictionary = {}) -> void:
+static func _fetch_cached_or_preloaded_tex(res_p: String, is_normal: bool, preloaded_map: Dictionary) -> Texture2D:
+	if res_p == "":
+		return null
+	if _tex_cache.has(res_p):
+		return _tex_cache[res_p] as Texture2D
+	if preloaded_map.has(res_p):
+		var im: Image = preloaded_map[res_p] as Image
+		if im != null:
+			var tx: ImageTexture = ImageTexture.create_from_image(im)
+			_tex_cache[res_p] = tx
+			return tx
+	return load_texture(res_p, is_normal)
+
+
+static func _apply_world_pbr_detail(
+	sm: StandardMaterial3D,
+	mat_uris: Dictionary,
+	is_hlod: bool,
+	preloaded_normals: Dictionary = {},
+	mat_extras: Dictionary = {}
+) -> Material:
 	var mname: String = sm.resource_name
 	var tex_res: String = String(mat_uris.get(mname, ""))
 	if is_hlod:
@@ -176,43 +477,151 @@ static func _apply_world_pbr_detail(sm: StandardMaterial3D, mat_uris: Dictionary
 		if atlas_tex != null:
 			sm.albedo_texture = atlas_tex
 		sm.roughness = 0.88
-		return
+		return sm
 
-	if sm.albedo_texture == null and tex_res != "":
-		var disk_tex: Texture2D = load_texture(tex_res, false)
-		if disk_tex != null:
-			sm.albedo_texture = disk_tex
+	_ensure_world_shaders()
+	var ext: Dictionary = mat_extras.get(mname, {}) as Dictionary
+	var surf_type: String = String(ext.get("surf_type", ""))
+	var d_tex: Texture2D = _fetch_cached_or_preloaded_tex(tex_res, false, preloaded_normals)
+	if d_tex != null:
+		sm.albedo_texture = d_tex
 
-	if tex_res != "":
+	var n_tex: Texture2D = null
+	if tex_res != "" and not bool(ext.get("flat_normal", false)):
 		var stem: String = tex_res.get_file().get_basename()
-		var n_path: String = "res://assets/vc/world/tex_n/" + stem + ".jpg"
-		var n_tex: Texture2D = null
-		if _tex_cache.has(n_path):
-			n_tex = _tex_cache[n_path] as Texture2D
-		elif preloaded_normals.has(n_path):
-			var n_img: Image = preloaded_normals[n_path] as Image
-			if n_img != null:
-				n_tex = ImageTexture.create_from_image(n_img)
-				_tex_cache[n_path] = n_tex
-		else:
-			n_tex = load_texture(n_path, true)
-		if n_tex != null:
-			sm.normal_enabled = true
-			sm.normal_texture = n_tex
-			sm.normal_scale = 0.72
+		n_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_n/" + stem + ".jpg", true, preloaded_normals)
 
-	var low: String = (mname + "_" + tex_res.get_file()).to_lower()
-	if (low.contains("glass") or low.contains("win")) and sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-		sm.roughness = 0.14
-		sm.metallic_specular = 0.75
-	elif low.contains("road") or low.contains("asph") or low.contains("tarmac") or low.contains("street") or low.contains("alley"):
-		sm.roughness = 0.74
-		sm.metallic_specular = 0.42
-	elif low.contains("sand") or low.contains("beach") or low.contains("grass"):
-		sm.roughness = 0.92
-		sm.metallic_specular = 0.22
+	var em_tex: Texture2D = null
+	var em_fn: String = String(ext.get("emissive_tex", ""))
+	if em_fn != "":
+		em_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_e/" + em_fn, false, preloaded_normals)
+
+	# 1. 建筑玻璃立面与透视橱窗着色器（白昼高光反射玻璃 + 夜间室内灯光掩码）
+	if (surf_type == "window" or surf_type == "window_see_through") and d_tex != null:
+		var shm := ShaderMaterial.new()
+		shm.resource_name = mname
+		var is_see: bool = (surf_type == "window_see_through")
+		shm.shader = _s_window_glass_shader if is_see else _s_window_shader
+		shm.set_shader_parameter("tex_albedo", d_tex)
+		shm.set_shader_parameter("base_tint", Vector3(sm.albedo_color.r, sm.albedo_color.g, sm.albedo_color.b))
+		shm.set_shader_parameter("wall_roughness", clampf(sm.roughness, 0.58, 0.94))
+		shm.set_shader_parameter("glass_spec", clampf(float(ext.get("glass_spec", 0.65)), 0.2, 0.96))
+		var ic_v: Variant = ext.get("int_color", [0.86, 0.72, 0.50])
+		if ic_v is Array and (ic_v as Array).size() >= 3:
+			var ic_a: Array = ic_v as Array
+			shm.set_shader_parameter("int_color", Vector3(float(ic_a[0]), float(ic_a[1]), float(ic_a[2])))
+		shm.set_shader_parameter("int_bright", float(ext.get("int_bright", 1.35)))
+		if em_tex != null:
+			shm.set_shader_parameter("has_emissive", true)
+			shm.set_shader_parameter("tex_emissive", em_tex)
+		if not is_see and n_tex != null:
+			shm.set_shader_parameter("has_normal", true)
+			shm.set_shader_parameter("tex_normal", n_tex)
+			shm.set_shader_parameter("normal_strength", float(ext.get("normal_scale", 0.56)))
+		_register_night_shader_mat(shm)
+		return shm
+
+	# 2. 路面标线/车位线/导向箭头无闪烁贴花着色器
+	if surf_type == "decal":
+		var dmat := ShaderMaterial.new()
+		dmat.resource_name = mname
+		dmat.shader = _s_decal_shader
+		dmat.render_priority = maxi(1, int(ext.get("decal_layer", 1)))
+		dmat.set_shader_parameter("has_albedo", d_tex != null)
+		if d_tex != null:
+			dmat.set_shader_parameter("tex_albedo", d_tex)
+		dmat.set_shader_parameter("base_color", Vector4(sm.albedo_color.r, sm.albedo_color.g, sm.albedo_color.b, sm.albedo_color.a))
+		dmat.set_shader_parameter("roughness_val", clampf(sm.roughness, 0.55, 0.95))
+		dmat.set_shader_parameter("specular_val", clampf(float(ext.get("specular", 0.14)), 0.04, 0.35))
+		return dmat
+
+	# 3. 含顶点色渐变光晕的霓虹灯牌与夜景灯光层着色器
+	var use_vcol: bool = bool(ext.get("use_vertex_color", false))
+	if use_vcol and surf_type in ["neon", "neon_night", "emissive"]:
+		var nmat := ShaderMaterial.new()
+		nmat.resource_name = mname
+		nmat.shader = _s_neon_vcol_shader
+		nmat.render_priority = 2
+		nmat.set_shader_parameter("has_albedo", d_tex != null)
+		if d_tex != null:
+			nmat.set_shader_parameter("tex_albedo", d_tex)
+		nmat.set_shader_parameter("base_color", Vector4(sm.albedo_color.r, sm.albedo_color.g, sm.albedo_color.b, sm.albedo_color.a))
+		nmat.set_shader_parameter("emission_energy", maxf(0.8, float(ext.get("emissive_energy", 2.0))))
+		nmat.set_shader_parameter("night_only", 1.0 if surf_type == "neon_night" else 0.0)
+		if surf_type == "neon_night":
+			_register_night_shader_mat(nmat)
+		return nmat
+
+	if not use_vcol and surf_type == "neon_night" and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED:
+		var tmat := ShaderMaterial.new()
+		tmat.resource_name = mname
+		tmat.shader = _s_neon_tube_night_shader
+		tmat.set_shader_parameter("has_albedo", d_tex != null)
+		if d_tex != null:
+			tmat.set_shader_parameter("tex_albedo", d_tex)
+		var tc := Color(sm.emission.r, sm.emission.g, sm.emission.b)
+		if tc.r + tc.g + tc.b < 0.03:
+			tc = sm.albedo_color
+		tmat.set_shader_parameter("tube_color", Vector3(tc.r, tc.g, tc.b))
+		tmat.set_shader_parameter("emission_energy", maxf(1.2, float(ext.get("emissive_energy", 2.6))))
+		_register_night_shader_mat(tmat)
+		return tmat
+
+	sm.vertex_color_use_as_albedo = use_vcol
+	if use_vcol:
+		sm.vertex_color_is_srgb = true
+
+	if n_tex != null and not bool(ext.get("unshaded_neon", false)):
+		sm.normal_enabled = true
+		sm.normal_texture = n_tex
+		sm.normal_scale = float(ext.get("normal_scale", 0.58))
+
+	var w_uv: float = float(ext.get("world_uv_scale", 0.0))
+	if w_uv > 0.0:
+		sm.uv1_triplanar = true
+		sm.uv1_world_triplanar = true
+		sm.uv1_triplanar_sharpness = 4.0
+		sm.uv1_scale = Vector3(w_uv, w_uv, w_uv)
+
+	var decal_layer: int = int(ext.get("decal_layer", 0))
+	if decal_layer != 0:
+		sm.render_priority = decal_layer
+
+	if bool(ext.get("additive", false)):
+		sm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	elif bool(ext.get("unshaded_neon", false)):
+		sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+
+	var em_energy: float = float(ext.get("emissive_energy", 0.0))
+	if em_energy > 0.0:
+		sm.emission_enabled = true
+		sm.emission_energy_multiplier = em_energy
+		if em_tex != null:
+			sm.emission_texture = em_tex
+			sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		elif bool(ext.get("use_albedo_as_emission", false)) and sm.albedo_texture != null:
+			sm.emission_texture = sm.albedo_texture
+			sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
 	else:
-		sm.roughness = clampf(sm.roughness, 0.58, 0.90)
+		sm.emission_enabled = false
+
+	if ext.has("specular"):
+		sm.metallic_specular = clampf(float(ext["specular"]), 0.0, 1.0)
+	else:
+		var low: String = (mname + "_" + tex_res.get_file()).to_lower()
+		if (low.contains("glass") or low.contains("win")) and sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			sm.roughness = 0.14
+			sm.metallic_specular = 0.75
+		elif low.contains("road") or low.contains("asph") or low.contains("tarmac") or low.contains("street") or low.contains("alley"):
+			sm.roughness = 0.92
+			sm.metallic_specular = 0.10
+		elif low.contains("sand") or low.contains("beach") or low.contains("grass"):
+			sm.roughness = 0.92
+			sm.metallic_specular = 0.12
+		else:
+			sm.roughness = clampf(sm.roughness, 0.52, 0.92)
+	return sm
 
 
 static func _fix_materials_recursive(
@@ -222,62 +631,93 @@ static func _fix_materials_recursive(
 	is_hlod: bool = false,
 	mat_uris: Dictionary = {},
 	preloaded_normals: Dictionary = {},
-	visited_mats: Dictionary = {}
+	visited_mats: Dictionary = {},
+	mat_extras: Dictionary = {},
+	node_scheds: Dictionary = {},
+	timed_nodes_out: Array = []
 ) -> void:
+	if node is Node3D and not node_scheds.is_empty():
+		var nd_nm: String = String(node.name)
+		if node_scheds.has(nd_nm):
+			var sch: Vector2i = node_scheds[nd_nm] as Vector2i
+			node.set_meta("time_on", sch.x)
+			node.set_meta("time_off", sch.y)
+			timed_nodes_out.append(node)
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
+		var nm_low: String = mi.name.to_lower()
 		var aabb_len: float = 0.0
+		var world_aabb_sz := Vector3.ZERO
 		var has_alpha_cutout: bool = false
+		var all_no_shadow: bool = true
+		var surf_cnt: int = 0
 		if mi.mesh != null:
-			aabb_len = mi.mesh.get_aabb().size.length()
-			for i: int in range(mi.mesh.get_surface_count()):
+			var s_abs := Vector3(absf(mi.scale.x), absf(mi.scale.y), absf(mi.scale.z))
+			world_aabb_sz = mi.mesh.get_aabb().size * s_abs
+			aabb_len = world_aabb_sz.length()
+			surf_cnt = mi.mesh.get_surface_count()
+			for i: int in range(surf_cnt):
 				var m: Material = mi.mesh.surface_get_material(i)
 				if m is StandardMaterial3D:
 					var sm := m as StandardMaterial3D
+					var m_ext: Dictionary = mat_extras.get(sm.resource_name, {}) as Dictionary
+					if not bool(m_ext.get("no_shadow", false)):
+						all_no_shadow = false
 					if sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
 						has_alpha_cutout = true
 					var sm_id: int = sm.get_instance_id()
 					if not visited_mats.has(sm_id):
-						visited_mats[sm_id] = true
 						sm.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 						if disable_vertex_color:
 							sm.vertex_color_use_as_albedo = false
-						if sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+						if sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR or sm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
 							sm.cull_mode = BaseMaterial3D.CULL_DISABLED
+						var final_mat: Material = sm
 						if is_world_chunk or is_hlod:
-							_apply_world_pbr_detail(sm, mat_uris, is_hlod, preloaded_normals)
+							final_mat = _apply_world_pbr_detail(sm, mat_uris, is_hlod, preloaded_normals, mat_extras)
+						visited_mats[sm_id] = final_mat
+					var repl_mat: Material = visited_mats[sm_id] as Material
+					if repl_mat != null and repl_mat != m:
+						mi.mesh.surface_set_material(i, repl_mat)
+				else:
+					all_no_shadow = false
 		var is_macos: bool = (OS.get_name() == "macOS")
 		if is_hlod:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.visibility_range_end = 3600.0 if is_macos else 3800.0
 		elif is_world_chunk:
-			var aabb_sz: Vector3 = mi.mesh.get_aabb().size if mi.mesh != null else Vector3.ZERO
-			var nm_low: String = mi.name.to_lower()
 			var is_flat_ground: bool = (
-				(aabb_sz.y <= 4.5 and maxf(aabb_sz.x, aabb_sz.z) >= 10.0)
+				(world_aabb_sz.y <= 4.5 and maxf(world_aabb_sz.x, world_aabb_sz.z) >= 10.0)
 				or nm_low.contains("road") or nm_low.contains("rd_") or nm_low.contains("alleyground") or nm_low.contains("beach") or nm_low.contains("sand")
 			)
+			var is_light_overlay: bool = nm_low.contains("nitelite") or nm_low.contains("neon") or (surf_cnt > 0 and all_no_shadow)
 			if is_flat_ground:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				mi.visibility_range_end = 760.0 if is_macos else 900.0
+				mi.visibility_range_end = 780.0 if is_macos else 960.0
+			elif is_light_overlay:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = 380.0 if is_macos else 520.0
+			elif aabb_len < 4.2:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.visibility_range_end = 95.0 if is_macos else 120.0
 			elif has_alpha_cutout or aabb_len < (12.0 if is_macos else 11.5):
-				# Apple Silicon TBDR 优化：Mac 上小栅栏/灌木关闭 Alpha-Scissor 阴影保护 Early-Z；Windows 独显保持全细节阴影
-				var shadow_min_len: float = 15.5 if is_macos else 8.5
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (aabb_len >= shadow_min_len) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				# Apple Silicon TBDR 优化：Mac 上小栅栏/灌木关闭 Alpha-Scissor 阴影保护 Early-Z；Windows 独显对主干乔木保留阴影并裁剪远距叶片阴影
+				var shadow_min_len: float = 15.5 if is_macos else (11.5 if has_alpha_cutout else 8.5)
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if (aabb_len >= shadow_min_len and not all_no_shadow) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				if is_macos:
-					mi.visibility_range_end = 200.0 if aabb_len < 9.0 else 320.0
+					mi.visibility_range_end = 165.0 if aabb_len < 9.0 else 280.0
 				else:
-					mi.visibility_range_end = 250.0 if aabb_len < 9.0 else 400.0
+					mi.visibility_range_end = 195.0 if aabb_len < 9.0 else 340.0
 			elif aabb_len < 28.0:
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				mi.visibility_range_end = 460.0 if is_macos else 560.0
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (surf_cnt > 0 and all_no_shadow) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.visibility_range_end = 560.0 if is_macos else 760.0
 			else:
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-				mi.visibility_range_end = 760.0 if is_macos else 920.0
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (surf_cnt > 0 and all_no_shadow) else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				mi.visibility_range_end = 820.0 if is_macos else 1040.0
 		else:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for c: Node in node.get_children():
-		_fix_materials_recursive(c, disable_vertex_color, is_world_chunk, is_hlod, mat_uris, preloaded_normals, visited_mats)
+		_fix_materials_recursive(c, disable_vertex_color, is_world_chunk, is_hlod, mat_uris, preloaded_normals, visited_mats, mat_extras, node_scheds, timed_nodes_out)
 
 
 static func load_district_collision_faces(chunk_name: String) -> PackedVector3Array:
@@ -371,13 +811,61 @@ static func parse_gltf_async(res_path: String, chunk_name: String = "", known_pa
 	if doc.append_from_file(abs_path, state) != OK:
 		return {"missing_gltf": res_path}
 	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
-	var norm_pack: Dictionary = _preload_normal_images_worker(mat_uris, known_paths) if chunk_name != "" else {}
+	var mat_extras: Dictionary = _extract_mat_extras_map(state)
+	var node_scheds: Dictionary = _extract_node_schedules_map(state)
+	var norm_pack: Dictionary = _preload_normal_images_worker(mat_uris, known_paths.duplicate(), mat_extras) if chunk_name != "" else {}
 	var preloaded_normals: Dictionary = norm_pack.get("images", {}) as Dictionary
 	var missing_normals: Array = norm_pack.get("missing", []) as Array
 	var shapes: Array[ConcavePolygonShape3D] = []
 	if chunk_name != "":
 		shapes = build_spatial_collision_shapes(chunk_name)
-	return {"doc": doc, "state": state, "shapes": shapes, "mat_uris": mat_uris, "normals": preloaded_normals, "missing_normals": missing_normals}
+	return {"doc": doc, "state": state, "shapes": shapes, "mat_uris": mat_uris, "mat_extras": mat_extras, "node_scheds": node_scheds, "normals": preloaded_normals, "missing_normals": missing_normals}
+
+
+static func parse_hlod_async(res_path: String) -> Dictionary:
+	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	if not FileAccess.file_exists(abs_path):
+		return {"missing_gltf": res_path}
+	var doc := GLTFDocument.new()
+	var state := GLTFState.new()
+	if doc.append_from_file(abs_path, state) != OK:
+		return {"missing_gltf": res_path}
+	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
+	var mat_extras: Dictionary = _extract_mat_extras_map(state)
+	return {"doc": doc, "state": state, "mat_uris": mat_uris, "mat_extras": mat_extras}
+
+
+static func finalize_hlod_node(parsed: Dictionary) -> Node3D:
+	if parsed.is_empty():
+		return null
+	if parsed.has("missing_gltf"):
+		_missing_cache[String(parsed["missing_gltf"])] = true
+		return null
+	var doc: GLTFDocument = parsed.get("doc") as GLTFDocument
+	var state: GLTFState = parsed.get("state") as GLTFState
+	if doc == null or state == null:
+		return null
+	var root: Node = doc.generate_scene(state)
+	if root == null or not (root is Node3D):
+		if root != null:
+			root.queue_free()
+		return null
+	var root3d := root as Node3D
+	var mat_uris: Dictionary = parsed.get("mat_uris", {}) as Dictionary
+	var mat_extras: Dictionary = parsed.get("mat_extras", {}) as Dictionary
+	_fix_materials_recursive(root3d, false, false, true, mat_uris, {}, {}, mat_extras)
+	return root3d
+
+
+static func discard_parsed_gltf(parsed: Dictionary) -> void:
+	if parsed.has("doc") and parsed.has("state"):
+		var doc: GLTFDocument = parsed.get("doc") as GLTFDocument
+		var st: GLTFState = parsed.get("state") as GLTFState
+		if doc != null and st != null:
+			var tmp: Node = doc.generate_scene(st)
+			if tmp != null:
+				tmp.free()
+	parsed.clear()
 
 
 static func finalize_gltf_node(parsed: Dictionary, is_world_chunk: bool = true) -> Node3D:
@@ -400,8 +888,13 @@ static func finalize_gltf_node(parsed: Dictionary, is_world_chunk: bool = true) 
 		return null
 	var root3d := root as Node3D
 	var mat_uris: Dictionary = parsed.get("mat_uris", {}) as Dictionary
+	var mat_extras: Dictionary = parsed.get("mat_extras", {}) as Dictionary
+	var node_scheds: Dictionary = parsed.get("node_scheds", {}) as Dictionary
 	var preloaded_normals: Dictionary = parsed.get("normals", {}) as Dictionary
-	_fix_materials_recursive(root3d, not is_world_chunk, is_world_chunk, false, mat_uris, preloaded_normals)
+	var timed_nodes: Array = []
+	_fix_materials_recursive(root3d, not is_world_chunk, is_world_chunk, false, mat_uris, preloaded_normals, {}, mat_extras, node_scheds, timed_nodes)
+	if not timed_nodes.is_empty():
+		root3d.set_meta("timed_nodes", timed_nodes)
 	return root3d
 
 
@@ -479,3 +972,4 @@ static func clear_cache() -> void:
 	_missing_cache.clear()
 	_tex_cache.clear()
 	_font_cache.clear()
+	_s_night_mats.clear()

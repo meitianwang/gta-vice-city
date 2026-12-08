@@ -30,7 +30,7 @@ func setup_roadblock(spawner: Node, world_pos: Vector3, approach_yaw: float, mir
 
 	_build_barricades_and_spike_strip()
 	_spawn_blockade_cruisers_and_officers()
-	AudioManager.play_sfx("spike_deploy", -5.5, randf_range(0.95, 1.08))
+	AudioManager.play_sfx_3d("spike_deploy", world_pos, -5.5, randf_range(0.95, 1.08), 55.0, 10.0)
 
 
 func get_spike_strip_world_center() -> Vector3:
@@ -318,7 +318,7 @@ func _physics_process(delta: float) -> void:
 					continue
 				var off_c: NpcActor = raw_off as NpcActor
 				if off_c != null and not off_c.is_dead:
-					off_c.say_overhead("前方 VCPD 封锁路障与钉刺带！立即停车！！", Color(0.38, 0.78, 1.0), 3.2)
+					off_c._play_voice("chase", true)
 					break
 
 	# 逐车轮高精度检测是否碾过 6.8m 钢刺破胎带（包含高速防隧穿包络）
@@ -334,7 +334,7 @@ func _physics_process(delta: float) -> void:
 			continue
 
 		var z_sweep_half: float = maxf(0.56, absf(veh.current_speed) * delta * 0.72)
-		for w_i: int in range(4):
+		for w_i: int in range(veh.get_wheel_count()):
 			if veh.tire_blown[w_i]:
 				continue
 			var w_local: Vector3 = spike_strip_node.to_local(veh.get_wheel_world_pos(w_i))
@@ -348,10 +348,16 @@ func dissolve_roadblock(force_despawn_units: bool = false) -> void:
 		if raw_c == null or not is_instance_valid(raw_c):
 			continue
 		var c: VehicleActor = raw_c as VehicleActor
-		if c != null and not c.is_destroyed:
+		if c != null:
 			if force_despawn_units and c.driver_player == null:
+				c.remove_from_group("vehicles")
+				c.remove_from_group("damageable")
+				c.collision_layer = 0
+				c.collision_mask = 0
+				c.set_physics_process(false)
+				c.set_process(false)
 				c.queue_free()
-			elif c.ai_mode == "POLICE_ROADBLOCK":
+			elif not c.is_destroyed and c.ai_mode == "POLICE_ROADBLOCK":
 				c.ai_mode = "TRAFFIC"
 				c.has_ai_driver = true
 				c.cop_crew = 0
@@ -359,12 +365,19 @@ func dissolve_roadblock(force_despawn_units: bool = false) -> void:
 		if raw_off == null or not is_instance_valid(raw_off):
 			continue
 		var off_n: NpcActor = raw_off as NpcActor
-		if off_n != null and not off_n.is_dead:
+		if off_n != null:
 			if force_despawn_units:
+				off_n.remove_from_group("npcs")
+				off_n.remove_from_group("damageable")
+				off_n.collision_layer = 0
+				off_n.collision_mask = 0
+				off_n.set_physics_process(false)
+				off_n.set_process(false)
 				off_n.queue_free()
-			else:
+			elif not off_n.is_dead:
 				off_n.ai_state = "wander"
 	for raw_b: Variant in barricades:
 		if raw_b != null and is_instance_valid(raw_b):
 			(raw_b as Node).queue_free()
+	remove_from_group("police_roadblocks")
 	queue_free()

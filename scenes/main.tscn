@@ -20,11 +20,11 @@ script = ExtResource("2_city")
 script = ExtResource("3_spawner")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 240.0, 4.4, 1272.0)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.2, 3.55, 819.6)
 script = ExtResource("4_player")
 
 [node name="Partner" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 242.4, 4.4, 1273.5)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 134.0, 3.65, 819.0)
 script = ExtResource("7_partner")
 
 [node name="MissionManager" type="Node3D" parent="."]

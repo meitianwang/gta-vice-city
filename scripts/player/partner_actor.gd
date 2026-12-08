@@ -4,7 +4,6 @@ class_name PartnerActor
 
 var partner_id: String = "lance"
 var visuals: CharacterVisuals = null
-var _speech_label: Label3D = null
 var _speech_timer: float = 0.0
 var _fire_cd: float = 0.6
 var _bark_cd: float = 6.0
@@ -17,14 +16,15 @@ func _ready() -> void:
 	GameState.partner_actor = self
 	collision_layer = 8
 	collision_mask = 1 | 4 | 8 | 16
+	safe_margin = 0.02
 	add_to_group("player_allies")
 
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.34
-	cap.height = 1.74
+	cap.radius = 0.41
+	cap.height = 1.76
 	cs.shape = cap
-	cs.position = Vector3(0.0, 0.87, 0.0)
+	cs.position = Vector3(0.0, 0.88, 0.0)
 	add_child(cs)
 
 	visuals = CharacterVisuals.new()
@@ -44,21 +44,11 @@ func refresh_partner_identity() -> void:
 		visuals.set_loadout_visuals("fists", String(prof["long_gun_id"]), String(prof["sidearm_id"]))
 
 
-func say_callout(text: String, col: Color = Color(0.45, 0.94, 1.0), dur: float = 2.6) -> void:
-	if _speech_label == null or not is_instance_valid(_speech_label):
-		_speech_label = Label3D.new()
-		_speech_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_speech_label.shaded = false
-		_speech_label.pixel_size = 0.0042
-		_speech_label.font_size = 40
-		_speech_label.outline_size = 13
-		_speech_label.outline_modulate = Color(0.03, 0.03, 0.07, 0.98)
-		_speech_label.position = Vector3(0.0, 2.22, 0.0)
-		add_child(_speech_label)
-	_speech_label.text = text
-	_speech_label.modulate = col
-	_speech_label.visible = true
+func say_callout(text: String, _col: Color = Color(0.96, 0.96, 0.96), dur: float = 2.6) -> void:
 	_speech_timer = dur
+	if text != "":
+		GameState.subtitle_message_pushed.emit(text, dur)
+		AudioManager.play_npc_voice("gang", "cubans", false, "fight", global_position)
 
 
 func arrive_near_player(callout_text: String = "") -> void:
@@ -76,14 +66,15 @@ func arrive_near_player(callout_text: String = "") -> void:
 			visuals.rotation = Vector3(0.0, p_yaw, 0.0)
 			visuals.set_seated_scale(1.0)
 	if callout_text != "":
-		say_callout(callout_text, Color(0.45, 0.94, 1.0), 3.0)
+		say_callout(callout_text, Color(0.96, 0.96, 0.96), 3.0)
 
 
 func _physics_process(delta: float) -> void:
+	if GameState.streaming_boot_holds_physics:
+		velocity = Vector3.ZERO
+		return
 	if _speech_timer > 0.0:
 		_speech_timer -= delta
-		if _speech_timer <= 0.0 and _speech_label != null and is_instance_valid(_speech_label):
-			_speech_label.visible = false
 	if _fire_cd > 0.0:
 		_fire_cd -= delta
 	if _bark_cd > 0.0:
@@ -94,8 +85,6 @@ func _physics_process(delta: float) -> void:
 		visible = false
 		collision_layer = 0
 		velocity = Vector3.ZERO
-		if _speech_label != null and is_instance_valid(_speech_label):
-			_speech_label.visible = false
 		if visuals != null:
 			visuals.position = Vector3.ZERO
 			visuals.set_seated_scale(1.0)
@@ -317,7 +306,9 @@ func _shoot_at_enemy(enemy: Node3D, weapon_id: String, muzzle_pos: Vector3) -> v
 		var col: Object = hit["collider"]
 		var hit_n: Vector3 = hit.get("normal", -shot_dir)
 		WeaponSystem.spawn_surface_impact(get_parent(), end_p, hit_n, "flesh" if col is NpcActor else ("metal" if col is VehicleActor else "concrete"))
-		if col != null and col.has_method("apply_damage"):
+		if col is VehicleActor:
+			(col as VehicleActor).apply_ballistic_damage(float(wcfg["damage"]) * 0.72, end_p, ray_orig_p, self)
+		elif col != null and col.has_method("apply_damage"):
 			col.call("apply_damage", float(wcfg["damage"]) * 0.72, end_p, self)
 	WeaponSystem.spawn_tracer(get_parent(), muzzle_pos + shot_dir * 0.08, end_p, Color(1.0, 0.90, 0.52), 225.0)
-	AudioManager.play_sfx(String(wcfg["sfx"]), -9.5, randf_range(0.95, 1.08))
+	AudioManager.play_sfx_3d(String(wcfg["sfx"]), global_position, -6.5, randf_range(0.95, 1.08), 78.0, 10.0)

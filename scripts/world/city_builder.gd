@@ -1,6 +1,6 @@
 extends Node3D
 class_name CityBuilder
-## 《侠盗猎车手：罪恶都市 (1986)》完整三岛+机场开放世界生成器
+## 罪恶都市 (1986) 完整三岛+机场开放世界生成器
 ## 东岛 (Vice City Beach)：Ocean Beach (海景酒店/灯塔/钢管舞俱乐部/科尔特斯码头)、Washington Beach (肯律师事务所/VCPD警局/工地)、Vice Point (北点购物中心/马里布夜总会)
 ## 中湾 (Vice Bay)：Starfish Island (迪亚兹豪宅/维尔切蒂庄园)、Leaf Links (绿叶高尔夫球场)、Prawn Island (虾岛电影制片厂) + 三座跨海大桥
 ## 西岸 (Vice City Mainland)：Downtown (海曼体育场/VCN大楼)、Little Haiti (印钞厂/考夫曼出租车行)、Little Havana (阳光车行/罗宾娜咖啡馆/樱桃冰淇淋厂/大腐败银行)、Viceport (造船厂/深水港) + Escobar 国际机场与巴克斯特空军基地
@@ -42,7 +42,7 @@ func _ready() -> void:
 	GameState.stunt_ramps.clear()
 	GameState.interior_buildings.clear()
 
-	# 优先加载完整 1:1 罪恶都市 22 大实景街区流式世界
+	# 优先加载完整罪恶都市 22 大实景街区流式世界
 	if FileAccess.file_exists(ProjectSettings.globalize_path(ViceCityWorld.MANIFEST_PATH)):
 		var vc_world := ViceCityWorld.new()
 		vc_world.name = "RealViceCityWorld"
@@ -984,7 +984,7 @@ func _build_ocean_drive_and_beach_condos() -> void:
 		_build_atlas_sign(east_root, Vector3(hx + hw * 0.5 + 0.26, minf(hh - 3.2, 16.5), hz), Vector2(11.6, 3.4), 90.0, alb_p, em_p, 2, 4, int(h["cell"]), 2.2)
 		seed_idx += 1.0
 
-	# 8b. 迈阿密南海滩 Lummus Park 东侧海滨绿草坪公园与矮石护墙（就在 Ocean Drive 东侧 X=294..315，原版罪恶都市最经典的街景层次！）
+	# 8b. 迈阿密南海滩 Lummus Park 东侧海滨绿草坪公园与矮石护墙（Ocean Drive 东侧 X=294..315）
 	var lummus_grass := AssetLibrary.make_pbr_mat("coast_sand_01", Color(0.24, 0.52, 0.22), Vector3(0.24, 0.24, 0.24), 0.92, 0.0, 0.65, true)
 	var lummus_wall := _make_mat(Color(0.95, 0.91, 0.85), 0.72, 0.02)
 	for lz_seg: Vector2 in [Vector2(-380.0, -278.0), Vector2(-242.0, -18.0), Vector2(18.0, 242.0), Vector2(278.0, 440.0)]:
@@ -1108,7 +1108,7 @@ func _build_malibu_club(parent: Node3D, pos: Vector3) -> void:
 	_add_mesh_box(body, Vector3(-14.6, 4.4, 0.0), Vector3(4.2, 0.65, 18.0), purple)
 	_add_mesh_box(body, Vector3(-16.8, 4.4, 0.0), Vector3(0.2, 0.28, 18.4), pink_n)
 	_add_mesh_box(body, Vector3(-13.2, 12.2, 0.0), Vector3(0.28, 0.34, 44.4), cyan_n)
-	# VIP 红毯入口 + 原版发光 THE MALIBU 霓虹灯牌
+	# VIP 红毯入口 + 发光 THE MALIBU 霓虹灯牌
 	_add_mesh_box(body, Vector3(-15.5, 0.08, 0.0), Vector3(6.2, 0.06, 5.2), _make_mat(Color(0.76, 0.08, 0.18), 0.72, 0.04))
 	_build_atlas_sign(body, Vector3(-13.3, 8.2, 0.0), Vector2(12.8, 3.8), -90.0, "res://assets/textures/custom/neon_signs_atlas.png", "res://assets/textures/custom/neon_signs_emissive.png", 2, 4, 1, 2.3)
 	GameState.building_footprints.append({"rect": Rect2(pos.x - 13.0, pos.z - 22.0, 26.0, 44.0), "color": Color(0.46, 0.18, 0.42)})
@@ -2218,14 +2218,14 @@ func _build_marina_docks_and_helipads() -> void:
 	mh_root.name = "MarinasAndHelipads"
 	add_child(mh_root)
 
-	# 1. 五大原版罪恶都市游艇/快艇码头（含海湾游艇码头/科尔特斯上校游艇泊位、海星岛庄园后码头、罪恶港造船厂码头）
+	# 1. 五大游艇/快艇码头（含海湾游艇码头/科尔特斯上校游艇泊位、海星岛庄园后码头、罪恶港造船厂码头）
 	_build_wooden_marina(mh_root, "OceanBayMarinaCortez", Vector3(154.0, 0.0, 315.0), 34.0, -1.0, Color(1.0, 0.30, 0.74))
 	_build_wooden_marina(mh_root, "OceanBeachEastMarina", Vector3(398.0, 0.0, 24.0), 34.0, 1.0, Color(0.06, 0.94, 0.90))
 	_build_wooden_marina(mh_root, "VercettiEstateDock", Vector3(72.0, 0.0, -48.0), 24.0, 1.0, Color(1.0, 0.74, 0.22))
 	_build_wooden_marina(mh_root, "ViceportBoatyardDock", Vector3(-124.0, 0.0, 355.0), 26.0, 1.0, Color(0.18, 0.96, 0.92))
 	_build_wooden_marina(mh_root, "DowntownBayMarina", Vector3(-124.0, 0.0, -92.0), 26.0, 1.0, Color(0.28, 0.86, 1.0))
 
-	# 2. 七座原版罪恶都市停机坪（含维尔切蒂庄园屋顶、华盛顿海滩警局屋顶、VCN大厦屋顶、巴克斯特空军基地阿帕奇停机坪！）
+	# 2. 七座停机坪（含维尔切蒂庄园屋顶、华盛顿海滩警局屋顶、VCN大厦屋顶、巴克斯特空军基地阿帕奇停机坪）
 	_build_helipad(mh_root, "VercettiMansionHelipad", "维尔切蒂庄园屋顶停机坪", Vector3(10.0, 18.02, -62.0), Color(1.0, 0.42, 0.80))
 	_build_helipad(mh_root, "FortBaxterHunterHelipad", "巴克斯特空军基地阿帕奇停机坪", Vector3(-495.0, 0.04, 625.0), Color(0.38, 0.92, 0.42))
 	_build_helipad(mh_root, "VcpdRoofHelipad", "华盛顿海滩警局楼顶停机坪", Vector3(242.0, 14.02, -65.0), Color(0.24, 0.72, 1.0))
@@ -2372,7 +2372,7 @@ func _build_escobar_airport_and_fort_baxter() -> void:
 	_add_label_3d(air_body, Vector3(-428.0, 6.5, 618.0), "FORT BAXTER AIR BASE · 巴克斯特空军基地", Color(0.56, 1.0, 0.48), 38, 90.0)
 	GameState.building_footprints.append({"rect": Rect2(-565.0, 587.0, 34.0, 42.0), "color": Color(0.24, 0.32, 0.22)})
 
-	# 8. 机场黄黑条纹特技飞车跳台（经典罪恶都市机场飞车点！）
+	# 8. 机场黄黑条纹特技飞车跳台
 	for rx_s: float in [-410.0, -280.0]:
 		_add_static_box(air_body, Vector3(rx_s, 1.4, 812.0), Vector3(14.0, 0.45, 7.6), yellow_paint, Vector3(0.0, 0.0, 16.0))
 		GameState.stunt_ramps.append({
@@ -3538,7 +3538,7 @@ func _build_realistic_street_dressing() -> void:
 	dress.name = "RealisticStreetDressing"
 	add_child(dress)
 
-	# 1. 全城经典罪恶都市地标建筑贴墙霓虹灯牌（精确贴合真实建筑墙面，避免重复叠牌！）
+	# 1. 全城地标建筑贴墙霓虹灯牌（贴合建筑墙面，避免重复叠牌）
 	var landmark_signs: Array[Dictionary] = [
 		{"pos": Vector3(201.6, 6.2, -25.5),  "sz": Vector2(9.6, 2.8),  "yaw": -90.0, "a2": false, "cell": 5},
 		{"pos": Vector3(-296.5, 6.8, -65.0), "sz": Vector2(10.8, 3.2), "yaw": 90.0,  "a2": false, "cell": 7},
@@ -3712,7 +3712,7 @@ func _build_realistic_street_dressing() -> void:
 		["res://assets/models/vehicles/ferrari_gt.glb", Vector3(2.02, 1.32, 4.55), 0.0, true, Vector3(-4.0, 0.0, -34.0), -35.0],
 		["res://assets/models/vehicles/g63_suv.glb", Vector3(2.10, 1.98, 4.82), 180.0, true, Vector3(24.0, 0.0, -34.0), 35.0],
 	]
-	# 原版《罪恶都市》原则：不摆无法驾驶的静态假车摆件，街头可见车 100% 为真实实体车
+	# 不摆无法驾驶的静态假车摆件，街头可见车全部为可驾驶实体车
 	curb_cars.clear()
 	for cc: Array in curb_cars:
 		var v_inst: Node3D = AssetLibrary.instantiate_vehicle_glb(String(cc[0]), cc[1], float(cc[2]), bool(cc[3]), 0.0)

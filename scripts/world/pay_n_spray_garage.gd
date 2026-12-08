@@ -1,6 +1,6 @@
 extends Node3D
 class_name PayNSprayGarage
-## GTA 经典可驶入式修车喷漆行（Pay 'n' Spray / Vice Customs）：自动卷帘门、高压彩色漆雾、100% 钣金修复、必换新金属车漆与消除通缉星级
+## 可驶入式修车喷漆行（Pay 'n' Spray / Vice Customs）：自动卷帘门、高压彩色漆雾、100% 钣金修复、必换新金属车漆与消除通缉星级
 
 const SERVICE_COST: int = 100
 
@@ -40,7 +40,7 @@ static func is_vehicle_eligible(veh: VehicleActor) -> bool:
 		return false
 	if veh.domain != "land" or veh.is_destroyed:
 		return false
-	# 原版《罪恶都市 (1986)》铁律：Pay 'n' Spray 拒收警车、特警装甲车与 Rhino 坦克
+	# Pay 'n' Spray 拒收警车、特警装甲车与 Rhino 坦克
 	if veh.is_police or veh.vehicle_type in ["vcpd_cruiser", "swat_van", "rhino_tank"]:
 		return false
 	return true

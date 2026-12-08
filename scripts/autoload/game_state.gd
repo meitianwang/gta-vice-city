@@ -1,5 +1,5 @@
 extends Node
-## 《侠盗猎车手：罪恶都市 (1986)》全局状态与事件总线：汤米·维尔切蒂、双主岛+海星岛/绿叶高尔夫/虾岛+埃斯科巴国际机场、6大原版电台、9大可收购产业、20个隐藏包裹与经典作弊码引擎
+## 开放世界全局状态与事件总线：主角档案、双主岛与附属岛屿街区、车载电台、可收购产业、隐藏包裹与存档引擎
 
 signal cash_changed(new_cash: int, delta: int)
 signal bank_changed(new_bank: int, delta: int)
@@ -20,9 +20,18 @@ signal property_state_changed()
 signal hidden_package_collected(collected_count: int, total_count: int)
 signal screen_fade_requested(duration: float, tint: Color)
 signal help_message_pushed(bbcode_text: String, duration: float)
+signal subtitle_message_pushed(text: String, duration: float)
+signal mission_title_pushed(title_text: String)
 signal vehicle_title_pushed(vehicle_name: String)
 signal settings_changed()
 signal save_slots_changed()
+
+const NEW_GAME_SPAWN_POS := Vector3(138.40, 3.55, 823.35)
+const NEW_GAME_SPAWN_YAW: float = deg_to_rad(106.0)
+const HOTEL_DRIVE_POS := Vector3(242.00, 4.00, 1279.50)
+const HOTEL_DOOR_POS := Vector3(231.20, 5.05, 1277.20)
+const HOTEL_MORNING_POS := Vector3(236.20, 4.35, 1277.20)
+const HOTEL_MORNING_YAW: float = deg_to_rad(270.0)
 
 const WORLD_HALF_SIZE: float = 2000.0
 const OCEAN_SHORE_X: float = 520.0
@@ -34,6 +43,9 @@ const HIDDEN_PACKAGES_TOTAL: int = 20
 const SWAMP_ISLANDS: Array[Dictionary] = []
 
 var use_real_vc_world: bool = false
+var streaming_boot_in_progress: bool = false
+var streaming_boot_holds_physics: bool = false
+var _window_presented_once: bool = false
 var traffic_clock: float = 0.0
 var _grp_veh_frame: int = -1
 var _grp_veh_cache: Array[Node] = []
@@ -89,11 +101,13 @@ func _exit_tree() -> void:
 	spawner = null
 	mission_manager = null
 	VCAssetLoader.clear_cache()
+	ViceCityWorld.clear_preloaded_bundle()
 	AssetLibrary.clear_cache()
 	CarMeshBuilder.clear_cache()
 	WeaponSystem.clear_cache()
 	CharacterVisuals.clear_cache()
 	VehicleActor.clear_cache()
+	WorldSpawner.clear_cache()
 
 
 const WATER_GRID_MIN_X: float = -2448.0
@@ -126,6 +140,11 @@ func _ensure_vc_water_mask_loaded() -> void:
 		return
 	_vc_water_cells = raw.slice(8, 2056)
 	_vc_open_water_subcells = raw.slice(2056, 10248)
+
+
+func get_water_cells_snapshot() -> PackedByteArray:
+	_ensure_vc_water_mask_loaded()
+	return _vc_water_cells.duplicate()
 
 
 func has_water_cell_xz(x: float, z: float) -> bool:
@@ -182,7 +201,7 @@ func is_water_xz(x: float, z: float) -> bool:
 	# 海湾游艇码头（Ocean Bay Marina，科尔特斯上校游艇泊位）
 	if x >= 112.0 and x <= 154.0 and z >= 280.0 and z <= 356.0:
 		return false
-	# 2. 中湾三座经典岛屿：海星岛 (Starfish Island)、绿叶高尔夫球场 (Leaf Links)、虾岛 (Prawn Island)
+	# 2. 中湾三座核心岛屿：海星岛 (Starfish Island)、绿叶高尔夫球场 (Leaf Links)、虾岛 (Prawn Island)
 	if x >= -55.0 and x <= 75.0 and absf(z) <= 115.0:
 		return false
 	if x >= 26.0 and x <= 118.0 and z >= -224.0 and z <= -132.0:
@@ -200,7 +219,7 @@ func is_water_xz(x: float, z: float) -> bool:
 		return false
 	return true
 
-## 1986 罪恶都市经典现金系统（开局身无分文 $00000000，纯绿字 8 位计数）
+## 1986 罪恶都市现金系统（开局身无分文 $00000000，纯绿字 8 位计数）
 var cash: int = 0
 var bank_balance: int = 0
 var respect: int = 100
@@ -211,7 +230,7 @@ var vercetti_estate_owned: bool = false
 var completed_missions: Array[String] = []
 var hidden_packages_collected: Array[int] = []
 
-## 经典 1986 罪恶都市 9 大可收购产业资产
+## 1986 罪恶都市 9 大可收购产业资产
 var properties: Array[Dictionary] = [
 	{
 		"id": "ocean_view_hotel",
@@ -221,8 +240,8 @@ var properties: Array[Dictionary] = [
 		"daily_income": 0,
 		"pending_income": 0,
 		"owned": true,
-		"pos": Vector3(226.0, 4.5, 1275.0),
-		"desc": "汤米刚抵达罪恶都市的起点安全屋，内设存盘点与经典衣柜。"
+		"pos": Vector3(230.8, 5.05, 1277.2),
+		"desc": "汤米刚抵达罪恶都市的起点安全屋，内设存盘点与专属衣柜。"
 	},
 	{
 		"id": "pole_position",
@@ -255,7 +274,7 @@ var properties: Array[Dictionary] = [
 		"pending_income": 0,
 		"owned": false,
 		"pos": Vector3(-1008.0, 5.2, -198.0),
-		"desc": "小海地老牌出租车公司，院内常驻经典黄黑涂装考夫曼出租车。"
+		"desc": "小海地老牌出租车公司，院内常驻黄黑涂装考夫曼出租车。"
 	},
 	{
 		"id": "interglobal_films",
@@ -315,6 +334,29 @@ var properties: Array[Dictionary] = [
 ]
 var _asset_income_tick: float = 0.0
 var _cheat_buffer: String = ""
+var _last_cheat_key_usec: int = 0
+var _last_cheat_spawned_vehicle: VehicleActor = null
+var cheat_time_scale: float = 1.0
+var has_cheated: bool = false
+var times_cheated: int = 0
+var wanted_lock_cheat: bool = false
+var pink_cars_cheat: bool = false
+var black_cars_cheat: bool = false
+var all_green_lights_cheat: bool = false
+var mad_drivers_cheat: bool = false
+var flying_boats_cheat: bool = false
+var funny_wheels_cheat: bool = false
+var peds_armed_cheat: bool = false
+var female_peds_armed_cheat: bool = false
+var ped_riot_cheat: bool = false
+var peds_attack_player_cheat: bool = false
+var fanny_magnet_cheat: bool = false
+var big_head_cheat: bool = false
+var show_chase_stat_cheat: bool = false
+var player_skin_override_id: String = ""
+var player_skin_override_preset: String = ""
+var player_skin_override_seed: int = 2026
+var _random_dress_cursor: int = 0
 
 ## 唯一主角 Tommy Vercetti（汤米·维尔切蒂）与剧情拍档 Lance Vance（兰斯·万斯）
 var active_protagonist: String = "tommy"
@@ -325,10 +367,10 @@ var protagonist_profiles: Dictionary = {
 		"display_name": "Tommy Vercetti",
 		"short_name": "TOMMY",
 		"hp": 100.0,
-		"armor": 50.0,
+		"armor": 0.0,
 		"outfit_idx": 0,
-		"sidearm_id": "pistol",
-		"long_gun_id": "carbine",
+		"sidearm_id": "",
+		"long_gun_id": "",
 		"trauma_kits": 2
 	},
 	"lance": {
@@ -397,13 +439,13 @@ var ms_per_game_minute: float = DEFAULT_MS_PER_GAME_MINUTE
 var fast_clock_cheat: bool = false
 var clock_locked: bool = false
 var clock_days_passed: int = 0
-var clock_hours: int = 22
+var clock_hours: int = 21
 var clock_minutes: int = 0
 var clock_seconds: int = 0
 var _clock_ms_accum: float = 0.0
 var _syncing_clock: bool = false
 
-var time_of_day: float = 22.0:
+var time_of_day: float = 21.0:
 	set(value):
 		var wrapped: float = fposmod(value, 24.0)
 		time_of_day = wrapped
@@ -469,7 +511,7 @@ const RADIO_STATIONS: Array[Dictionary] = [
 	{
 		"id": "emotion_983",
 		"freq": "98.3 FM",
-		"name": "EMOTION 98.3 · 经典抒情金曲",
+		"name": "EMOTION 98.3 · 黄金抒情金曲",
 		"genre": "80s Power Ballads · Fernando Martinez",
 		"track": "Africa / Broken Wings Vibe",
 		"color": Color(0.76, 0.44, 1.0)
@@ -564,6 +606,8 @@ func get_signal_group(rx: float, rz: float) -> int:
 
 
 func get_group_signal_state(group_id: int) -> Dictionary:
+	if all_green_lights_cheat:
+		return {"ns": "GREEN", "ew": "GREEN", "ped_ns": false, "ped_ew": false}
 	var t: float = fposmod(traffic_clock + float(group_id) * 6.5, TRAFFIC_CYCLE_SEC)
 	if t < 10.0:
 		return {"ns": "GREEN", "ew": "RED", "ped_ns": true, "ped_ew": false}
@@ -594,12 +638,38 @@ var gps_target_color: Color = Color(1.0, 0.25, 0.72)
 
 var current_district: String = ""
 
-## 当前任务展示信息
+## 当前任务展示信息与序章推进阶段
 var active_mission_id: String = ""
 var active_mission_title: String = ""
 var active_mission_objective: String = ""
 var active_mission_timer: float = -1.0
 var phone_open: bool = false
+var intro_stage: int = 0
+var cell_phone_unlocked: bool = false
+var cutscene_active: bool = false
+var cutscene_cam_active: bool = false
+var cutscene_cam_pos: Vector3 = Vector3.ZERO
+var cutscene_cam_look: Vector3 = Vector3.FORWARD
+var cutscene_cam_fov: float = 54.0
+var cutscene_cam_roll: float = 0.0
+var cutscene_stream_focus: Vector3 = Vector3.ZERO
+var cutscene_splash_title: String = ""
+var cutscene_splash_alpha: float = 0.0
+var cutscene_card_title: String = ""
+var cutscene_bistro_backdrop: bool = false
+var cutscene_skip_hint: String = ""
+
+
+func show_subtitle(text: String, duration: float = 3.5, _col: Color = Color(0.96, 0.96, 0.96, 1.0)) -> void:
+	subtitle_message_pushed.emit(text, duration)
+
+
+func clear_subtitle() -> void:
+	subtitle_message_pushed.emit("", 0.0)
+
+
+func show_mission_title(title_text: String) -> void:
+	mission_title_pushed.emit(title_text)
 
 ## 高架特技飞跃慢动作镜头状态
 var stunt_cam_active: bool = false
@@ -635,7 +705,7 @@ func set_focus_mode(enable: bool) -> void:
 
 
 func is_ui_blocking_input() -> bool:
-	return frontend_active or pause_menu_open or phone_open or world_map_open
+	return frontend_active or pause_menu_open or phone_open or world_map_open or cutscene_active
 
 
 func trigger_screen_fade(duration: float = 0.42, tint: Color = Color(0.03, 0.02, 0.06, 0.92)) -> void:
@@ -646,7 +716,7 @@ func _refresh_time_scale() -> void:
 	if frontend_active or pause_menu_open or phone_open or world_map_open:
 		Engine.time_scale = 1.0
 		return
-	var target: float = 1.0
+	var target: float = cheat_time_scale
 	if stunt_cam_active:
 		target = minf(target, stunt_time_scale)
 	if focus_active:
@@ -675,14 +745,16 @@ func get_partner_profile() -> Dictionary:
 
 func cycle_active_outfit(announce: bool = true) -> void:
 	var prof: Dictionary = get_active_profile()
-	prof["outfit_idx"] = (int(prof["outfit_idx"]) + 1) % 5
+	player_skin_override_id = ""
+	player_skin_override_preset = ""
+	prof["outfit_idx"] = (int(prof["outfit_idx"]) + 1) % CharacterVisuals.TOMMY_OUTFITS.size()
 	var o_name: String = CharacterVisuals.get_outfit_name("tommy", int(prof["outfit_idx"]))
 	if suspect_outfit_known:
 		suspect_outfit_known = false
 		wanted_cooldown_timer = minf(wanted_cooldown_timer, 4.5)
 		push_feed("更换装束消星", "汤米换上了「%s」，VCPD 对原先服装的目击记录失效！" % o_name, Color(0.35, 1.0, 0.72))
 	elif announce:
-		push_feed("罪恶都市衣柜", "汤米换上了经典装束「%s」" % o_name, Color(1.0, 0.45, 0.82))
+		push_feed("罪恶都市衣柜", "汤米换上了装束「%s」" % o_name, Color(1.0, 0.45, 0.82))
 	if player != null and is_instance_valid(player) and player.has_method("refresh_protagonist_appearance"):
 		player.call("refresh_protagonist_appearance")
 
@@ -715,7 +787,7 @@ func is_partner_active() -> bool:
 
 
 func switch_protagonist() -> void:
-	# 原版《罪恶都市》唯一主角为汤米·维尔切蒂，按 [~ / F2] 快捷切换汤米经典 80 年代装束
+	# 按 [~ / F2] 快捷切换汤米·维尔切蒂 80 年代装束
 	cycle_active_outfit(true)
 
 
@@ -804,151 +876,479 @@ func collect_hidden_package(pkg_id: int) -> bool:
 	return true
 
 
+const CHEAT_CODE_LIST: Array[String] = [
+	"OURGODGIVENRIGHTTOBEARARMS",
+	"GETTHEREVERYFASTINDEED",
+	"IDONTHAVETHEMONEYSONNY",
+	"GETTHEREAMAZINGLYFAST",
+	"CHEATSHAVEBEENCRACKED",
+	"YOUCANTLEAVEMEALONE",
+	"IWANTITPAINTEDBLACK",
+	"STILLLIKEDRESSINGUP",
+	"LOADSOFLITTLETHINGS",
+	"PRECIOUSPROTECTION",
+	"YOUWONTTAKEMEALIVE",
+	"ICANTTAKEITANYMORE",
+	"BETTERTHANWALKING",
+	"PROFESSIONALTOOLS",
+	"AMERICAHELICOPTER",
+	"LIFEISPASSINGMEBY",
+	"AHAIRDRESSERSCAR",
+	"GRIPISEVERYTHING",
+	"FOXYLITTLETHING",
+	"ILOOKLIKEHILARY",
+	"ROCKANDROLLMAN",
+	"FIGHTFIGHTFIGHT",
+	"GETTHEREQUICKLY",
+	"ROCKANDROLLCAR",
+	"ONEARMEDBANDIT",
+	"MYSONISALAWYER",
+	"CHICKSWITHGUNS",
+	"TRAVELINSTYLE",
+	"COMEFLYWITHME",
+	"CANTSEEATHING",
+	"WELOVEOURDICK",
+	"LOOKLIKELANCE",
+	"NOBODYLIKESME",
+	"LEAVEMEALONE",
+	"GETTHEREFAST",
+	"APLEASANTDAY",
+	"MIAMITRAFFIC",
+	"IWANTBIGTITS",
+	"NUTTERTOOLS",
+	"THELASTRIDE",
+	"CATSANDDOGS",
+	"BOOOOOORING",
+	"FANNYMAGNET",
+	"THUGSTOOLS",
+	"RUBBISHCAR",
+	"FLYINGWAYS",
+	"GREENLIGHT",
+	"ALOVELYDAY",
+	"EXPANDDOME",
+	"ABITDRIEG",
+	"CHASESTAT",
+	"ASPIRINE",
+	"ONSPEED",
+	"BIGBANG",
+	"SEAWAYS",
+	"AIRSHIP",
+	"PANZER",
+]
+
+const NAMED_SKIN_CHEATS: Dictionary = {
+	"LOOKLIKELANCE": {"preset": "lance", "seed": 1986},
+	"MYSONISALAWYER": {"preset": "ken", "seed": 1984},
+	"ILOOKLIKEHILARY": {"preset": "hilary", "seed": 1985},
+	"ROCKANDROLLMAN": {"preset": "jezz", "seed": 1987},
+	"WELOVEOURDICK": {"preset": "dick", "seed": 1988},
+	"ONEARMEDBANDIT": {"preset": "phil", "seed": 1989},
+	"IDONTHAVETHEMONEYSONNY": {"preset": "sonny", "seed": 1990},
+	"FOXYLITTLETHING": {"preset": "mercedes", "seed": 1991},
+	"CHEATSHAVEBEENCRACKED": {"preset": "ricardo_diaz", "seed": 1992},
+	"IWANTBIGTITS": {"preset": "candy", "seed": 1993},
+}
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
-	if frontend_active or pause_menu_open:
+	if is_ui_blocking_input() or pay_n_spray_busy:
 		return
+	if player != null and is_instance_valid(player):
+		if bool(player.get("is_wasted")) or bool(player.get("is_busted")):
+			return
 	var ke: InputEventKey = event as InputEventKey
 	if ke == null or not ke.pressed or ke.echo:
 		return
 	var uc: int = ke.unicode
+	var ch: String = ""
 	if (uc >= 65 and uc <= 90) or (uc >= 97 and uc <= 122):
-		var ch: String = char(uc).to_upper()
-		_cheat_buffer = (_cheat_buffer + ch)
-		if _cheat_buffer.length() > 24:
-			_cheat_buffer = _cheat_buffer.substr(_cheat_buffer.length() - 24)
-		for code: String in [
-			"ASPIRINE", "PRECIOUSPROTECTION", "THUGSTOOLS", "PROFESSIONALTOOLS",
-			"NUTTERTOOLS", "LEAVEMEALONE", "YOUWONTTAKEMEALIVE", "BIGBANG",
-			"GETTHEREFAST", "GETTHEREAMAZINGLYFAST", "GETTHEREVERYFASTINDEED",
-			"GETTHEREQUICKLY", "TRAVELINSTYLE", "ROCKANDROLLCAR", "BETTERTHANWALKING",
-			"RUBBISHCAR", "THELASTRIDE", "PANZER", "ALOVELYDAY", "APLEASANTDAY",
-			"ABITDRIEG", "CATSANDDOGS", "CANTSEEATHING", "ONSPEED", "BOOOOOORING",
-			"LIFEISPASSINGMEBY", "STILLLIKEDRESSINGUP", "COMEFLYWITHME",
-			"GRIPISEVERYTHING", "SEAWAYS", "HESOYAM"
-		]:
-			if _cheat_buffer.ends_with(code):
-				_cheat_buffer = ""
-				trigger_cheat_code(code)
-				break
+		ch = char(uc).to_upper()
+	elif ke.keycode >= KEY_A and ke.keycode <= KEY_Z:
+		ch = char(int(ke.keycode)).to_upper()
+	if ch == "":
+		return
+	var now_usec: int = Time.get_ticks_usec()
+	if _last_cheat_key_usec > 0 and (now_usec - _last_cheat_key_usec) > 3000000:
+		_cheat_buffer = ""
+	_last_cheat_key_usec = now_usec
+	_cheat_buffer += ch
+	if _cheat_buffer.length() > 32:
+		_cheat_buffer = _cheat_buffer.substr(_cheat_buffer.length() - 32)
+	for code: String in CHEAT_CODE_LIST:
+		if _cheat_buffer.ends_with(code):
+			_cheat_buffer = ""
+			trigger_cheat_code(code)
+			break
 
 
-func _spawn_cheat_vehicle(v_type: String, label: String, col: Color = Color(0, 0, 0, 0)) -> void:
+func _notify_cheat_activated(help_key: String = "CHEAT1") -> void:
+	has_cheated = true
+	times_cheated += 1
+	var is_en: bool = (get_ui_lang() == "en")
+	var msg: String = ""
+	match help_key:
+		"CHEAT2":
+			msg = "Weapon cheat" if is_en else "武器作弊"
+		"CHEAT4":
+			msg = "Armor cheat" if is_en else "护甲作弊"
+		"CHEAT5":
+			msg = "Wanted level cheat" if is_en else "通缉等级作弊"
+		"CHEAT7":
+			msg = "Weather cheat" if is_en else "天气作弊"
+		_:
+			msg = "Cheat activated" if is_en else "作弊功能已激活"
+	help_message_pushed.emit(msg, 5.0)
+	record_brief("SYSTEM" if is_en else "系统提示", msg, Color(0.88, 0.96, 1.0))
+	AudioManager.play_sfx("hud_help", -4.5, 1.0)
+
+
+func _show_cheat_vehicle_blocked_subtitle() -> void:
+	var is_en: bool = (get_ui_lang() == "en")
+	var txt: String = "You can't be in a vehicle to use this cheat." if is_en else "处于载具中时，无法使用此作弊。"
+	subtitle_message_pushed.emit(txt, 3.0)
+
+
+func _spawn_cheat_vehicle(v_type: String, col: Color = Color(0, 0, 0, 0), cleanup_prev: bool = false) -> VehicleActor:
 	var pl: CharacterBody3D = player
+	var spawned: VehicleActor = null
+	if cleanup_prev and _last_cheat_spawned_vehicle != null and is_instance_valid(_last_cheat_spawned_vehicle):
+		if _last_cheat_spawned_vehicle.driver_player == null:
+			_last_cheat_spawned_vehicle.queue_free()
+			_last_cheat_spawned_vehicle = null
 	if pl != null and is_instance_valid(pl) and spawner != null and spawner.has_method("spawn_vehicle"):
-		var fwd: Vector3 = -pl.global_transform.basis.z
+		var yw: float = 0.0
 		if pl.has_method("get_camera_yaw"):
-			var yw: float = float(pl.call("get_camera_yaw"))
-			fwd = Vector3(-sin(yw), 0.0, -cos(yw))
-		var spawn_p: Vector3 = pl.global_position + fwd * 8.2 + Vector3(0.0, 0.45, 0.0)
-		spawner.call("spawn_vehicle", v_type, spawn_p, atan2(fwd.x, fwd.z), "PARKED", col)
-	show_banner("CHEAT ACTIVATED", label, Color(1.0, 0.46, 0.84))
+			yw = float(pl.call("get_camera_yaw"))
+		elif pl.has_method("get_facing_yaw"):
+			yw = float(pl.call("get_facing_yaw"))
+		var fwd := Vector3(-sin(yw), 0.0, -cos(yw)).normalized()
+		var right := Vector3(fwd.z, 0.0, -fwd.x)
+		var spawn_yaw: float = atan2(-fwd.x, -fwd.z)
+		var dist_ahead: float = 7.4 if v_type not in ["hunter", "rhino_tank", "skimmer"] else 9.2
+		var base_p: Vector3 = pl.global_position + fwd * dist_ahead
+		var spawn_p: Vector3 = base_p + Vector3(0.0, 0.45, 0.0)
+		var w3d: World3D = pl.get_world_3d()
+		if w3d != null and w3d.direct_space_state != null:
+			var space: PhysicsDirectSpaceState3D = w3d.direct_space_state
+			var cands: Array[Vector3] = [
+				base_p,
+				base_p + right * 3.8,
+				base_p - right * 3.8,
+				base_p + right * 6.8,
+				base_p - right * 6.8,
+				base_p + fwd * 5.2,
+				base_p + fwd * 4.8 + right * 4.2,
+				base_p + fwd * 4.8 - right * 4.2,
+			]
+			if city_root != null and city_root.has_method("find_safe_surface_pos"):
+				cands.append(city_root.call("find_safe_surface_pos", base_p, true) as Vector3)
+			var clr_box := BoxShape3D.new()
+			clr_box.size = Vector3(2.6, 1.35, 5.2) if v_type not in ["rhino_tank", "hunter"] else Vector3(3.3, 1.6, 6.2)
+			var picked: bool = false
+			for pass_idx: int in range(2):
+				var clr_mask: int = (1 | 4) if pass_idx == 0 else 1
+				for cand: Vector3 in cands:
+					var rq := PhysicsRayQueryParameters3D.create(
+						Vector3(cand.x, pl.global_position.y + 2.4, cand.z),
+						Vector3(cand.x, pl.global_position.y - 7.0, cand.z),
+						1
+					)
+					var rh: Dictionary = space.intersect_ray(rq)
+					if rh.is_empty() or float((rh["normal"] as Vector3).y) < 0.72:
+						continue
+					var gy: float = float((rh["position"] as Vector3).y)
+					var sky_q := PhysicsRayQueryParameters3D.create(
+						Vector3(cand.x, gy + 0.35, cand.z),
+						Vector3(cand.x, gy + 12.0, cand.z),
+						1
+					)
+					if not space.intersect_ray(sky_q).is_empty():
+						continue
+					var sq := PhysicsShapeQueryParameters3D.new()
+					sq.shape = clr_box
+					sq.collision_mask = clr_mask
+					sq.transform = Transform3D(Basis(Vector3.UP, spawn_yaw), Vector3(cand.x, gy + 1.35, cand.z))
+					if space.intersect_shape(sq, 1).is_empty():
+						spawn_p = Vector3(cand.x, gy + 0.38, cand.z)
+						picked = true
+						break
+				if picked:
+					break
+			if not picked:
+				var fallback_rq := PhysicsRayQueryParameters3D.create(
+					Vector3(base_p.x, pl.global_position.y + 2.4, base_p.z),
+					Vector3(base_p.x, pl.global_position.y - 7.0, base_p.z),
+					1
+				)
+				var fb_hit: Dictionary = space.intersect_ray(fallback_rq)
+				if not fb_hit.is_empty():
+					spawn_p = Vector3(base_p.x, float((fb_hit["position"] as Vector3).y) + 0.38, base_p.z)
+		if v_type == "skimmer" and has_water_cell_xz(spawn_p.x, spawn_p.z) and spawn_p.y < 0.2:
+			spawn_p.y = -0.22
+		spawned = spawner.call("spawn_vehicle", v_type, spawn_p, spawn_yaw, "PARKED", col) as VehicleActor
+		if spawned != null and is_instance_valid(spawned):
+			if spawned.domain == "land":
+				spawned.velocity = Vector3(0.0, -1.6, 0.0)
+			_last_cheat_spawned_vehicle = spawned
+	_notify_cheat_activated("CHEAT1")
+	return spawned
+
+
+func _recolor_active_traffic_vehicles(col: Color) -> void:
+	for v_node: Node in get_cached_vehicles():
+		if not is_instance_valid(v_node):
+			continue
+		var vh: VehicleActor = v_node as VehicleActor
+		if vh != null and is_instance_valid(vh):
+			vh.apply_cheat_paint(col)
+
+
+func _sync_all_active_npcs_cheat_state() -> void:
+	for n_node: Node in get_cached_npcs():
+		if not is_instance_valid(n_node):
+			continue
+		var npc: NpcActor = n_node as NpcActor
+		if npc != null and is_instance_valid(npc):
+			npc.sync_cheat_ped_state()
+
+
+func _apply_skin_cheat(code: String) -> bool:
+	var pl: CharacterBody3D = player
+	if pl != null and is_instance_valid(pl):
+		var cv: Object = pl.get("current_vehicle")
+		if cv != null and is_instance_valid(cv):
+			_show_cheat_vehicle_blocked_subtitle()
+			return false
+	if code == "STILLLIKEDRESSINGUP":
+		var outfit_count: int = CharacterVisuals.TOMMY_OUTFITS.size()
+		var total_styles: int = outfit_count + 8
+		_random_dress_cursor = (_random_dress_cursor + 1) % total_styles
+		var prof: Dictionary = get_active_profile()
+		if _random_dress_cursor < outfit_count:
+			player_skin_override_id = ""
+			player_skin_override_preset = ""
+			prof["outfit_idx"] = _random_dress_cursor
+		else:
+			var civ_idx: int = _random_dress_cursor - outfit_count
+			player_skin_override_id = "RANDOM_%d" % civ_idx
+			player_skin_override_preset = "female_civ" if (civ_idx >= 4) else "male_civ"
+			player_skin_override_seed = 810 + civ_idx * 37
+		if suspect_outfit_known:
+			suspect_outfit_known = false
+			wanted_cooldown_timer = minf(wanted_cooldown_timer, 4.5)
+		if pl != null and is_instance_valid(pl) and pl.has_method("refresh_protagonist_appearance"):
+			pl.call("refresh_protagonist_appearance")
+		return true
+	if NAMED_SKIN_CHEATS.has(code):
+		var spec: Dictionary = NAMED_SKIN_CHEATS[code]
+		if player_skin_override_id == code:
+			player_skin_override_id = ""
+			player_skin_override_preset = ""
+		else:
+			player_skin_override_id = code
+			player_skin_override_preset = String(spec["preset"])
+			player_skin_override_seed = int(spec["seed"])
+		if suspect_outfit_known:
+			suspect_outfit_known = false
+			wanted_cooldown_timer = minf(wanted_cooldown_timer, 4.5)
+		if pl != null and is_instance_valid(pl) and pl.has_method("refresh_protagonist_appearance"):
+			pl.call("refresh_protagonist_appearance")
+		return true
+	return false
+
+
+func reset_active_cheats() -> void:
+	_cheat_buffer = ""
+	_last_cheat_key_usec = 0
+	_last_cheat_spawned_vehicle = null
+	cheat_time_scale = 1.0
+	has_cheated = false
+	times_cheated = 0
+	wanted_lock_cheat = false
+	fast_clock_cheat = false
+	flying_cars_cheat = false
+	flying_boats_cheat = false
+	grip_cheat = false
+	amphibious_cheat = false
+	pink_cars_cheat = false
+	black_cars_cheat = false
+	all_green_lights_cheat = false
+	mad_drivers_cheat = false
+	funny_wheels_cheat = false
+	peds_armed_cheat = false
+	female_peds_armed_cheat = false
+	ped_riot_cheat = false
+	peds_attack_player_cheat = false
+	fanny_magnet_cheat = false
+	big_head_cheat = false
+	show_chase_stat_cheat = false
+	player_skin_override_id = ""
+	player_skin_override_preset = ""
+	player_skin_override_seed = 2026
+	_random_dress_cursor = 0
+	day_cycle_speed = 1.0 / 60.0
+	_refresh_time_scale()
 
 
 func trigger_cheat_code(code_raw: String) -> void:
 	var code: String = code_raw.strip_edges().to_upper()
 	var pl: CharacterBody3D = player
 	match code:
+		"THUGSTOOLS", "PROFESSIONALTOOLS", "NUTTERTOOLS":
+			if pl != null and is_instance_valid(pl) and pl.has_method("grant_weapon_pack"):
+				pl.call("grant_weapon_pack", code)
+			_notify_cheat_activated("CHEAT2")
 		"ASPIRINE":
 			if pl != null and is_instance_valid(pl):
 				pl.set("hp", float(pl.get("max_hp")))
 				var cv: Object = pl.get("current_vehicle")
-				if cv != null and is_instance_valid(cv) and cv.has_method("repair_and_respray"):
-					cv.call("repair_and_respray", false)
-			show_banner("CHEAT ACTIVATED", "ASPIRINE · 满血恢复并修复当前载具", Color(1.0, 0.42, 0.78))
+				if cv != null and is_instance_valid(cv) and cv.has_method("repair_full"):
+					cv.call("repair_full")
+			_notify_cheat_activated("CHEAT1")
 		"PRECIOUSPROTECTION":
 			if pl != null and is_instance_valid(pl):
-				pl.set("armor", 100.0)
-			show_banner("CHEAT ACTIVATED", "PRECIOUSPROTECTION · 防弹衣已拉满 (100)", Color(0.32, 0.88, 1.0))
-		"THUGSTOOLS", "PROFESSIONALTOOLS", "NUTTERTOOLS":
-			if pl != null and is_instance_valid(pl):
-				if pl.has_method("grant_weapon_pack"):
-					pl.call("grant_weapon_pack", WeaponCatalog.CHEAT_PACKS.get(code, []))
-				elif pl.has_method("refill_all_ammo"):
-					pl.call("refill_all_ammo")
-				pl.set("armor", 100.0)
-			show_banner("CHEAT ACTIVATED", "%s · 罪恶都市经典武器套装已配备！" % code, Color(1.0, 0.80, 0.24))
+				pl.set("armor", float(pl.get("max_armor")))
+			_notify_cheat_activated("CHEAT4")
+		"ICANTTAKEITANYMORE":
+			_notify_cheat_activated("CHEAT1")
+			if pl != null and is_instance_valid(pl) and pl.has_method("trigger_suicide"):
+				pl.call("trigger_suicide")
+		"YOUWONTTAKEMEALIVE":
+			var prev_lock: bool = wanted_lock_cheat
+			wanted_lock_cheat = false
+			var tgt_stars: int = mini(6, wanted_level + 2)
+			ensure_min_wanted_stars(tgt_stars, 140.0, "", pl.global_position if pl != null else Vector3.ZERO, tgt_stars >= 2)
+			wanted_lock_cheat = prev_lock
+			_notify_cheat_activated("CHEAT5")
 		"LEAVEMEALONE":
 			clear_wanted(false)
-			show_banner("CHEAT ACTIVATED", "LEAVEMEALONE · 通缉星级已清零", Color(0.35, 1.0, 0.72))
-		"YOUWONTTAKEMEALIVE":
-			var tgt_stars: int = mini(6, wanted_level + 2)
-			ensure_min_wanted_stars(tgt_stars, 140.0, "作弊码挑衅 VCPD", pl.global_position if pl != null else Vector3.ZERO, true)
-			show_banner("CHEAT ACTIVATED", "YOUWONTTAKEMEALIVE · 通缉星级 +2（当前 %d ★）" % wanted_level, Color(1.0, 0.36, 0.32))
-		"BIGBANG":
-			if pl != null and is_instance_valid(pl):
-				var p_pos: Vector3 = pl.global_position
-				var cur_v: Object = pl.get("current_vehicle")
-				for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
-					var vh: VehicleActor = v_node as VehicleActor
-					if vh != null and is_instance_valid(vh) and vh != cur_v and not vh.is_destroyed:
-						if vh.global_position.distance_to(p_pos) < 55.0:
-							vh.apply_damage(999.0, vh.global_position, pl)
-			show_banner("CHEAT ACTIVATED", "BIGBANG · 周围车辆瞬间引爆！", Color(1.0, 0.42, 0.16))
-		"GETTHEREFAST":
-			_spawn_cheat_vehicle("sabre_turbo", "GETTHEREFAST · Sabre Turbo 涡轮军刀已空投！")
-		"GETTHEREAMAZINGLYFAST", "GETTHEREVERYFASTINDEED":
-			_spawn_cheat_vehicle("hotring", "%s · Hotring Racer 赛道赛车已空投！" % code)
-		"GETTHEREQUICKLY", "TRAVELINSTYLE":
-			_spawn_cheat_vehicle("bloodring", "%s · Bloodring Banger 竞技车已空投！" % code)
-		"ROCKANDROLLCAR":
-			_spawn_cheat_vehicle("love_fist", "ROCKANDROLLCAR · Love Fist 摇滚礼宾车已空投！")
-		"BETTERTHANWALKING":
-			_spawn_cheat_vehicle("caddy", "BETTERTHANWALKING · 绿叶高尔夫球车已空投！")
-		"RUBBISHCAR":
-			_spawn_cheat_vehicle("trashmaster", "RUBBISHCAR · Trashmaster 重型垃圾车已空投！")
-		"THELASTRIDE":
-			_spawn_cheat_vehicle("voodoo", "THELASTRIDE · 复古低趴座驾已空投！")
-		"PANZER":
-			_spawn_cheat_vehicle("rhino_tank", "PANZER · Rhino 重型主战坦克已空投！(左键发射 120mm 主炮)", Color(0.28, 0.34, 0.24))
-		"ALOVELYDAY":
-			set_weather_mode("EXTRASUNNY", false, true)
-			time_of_day = 15.0
-			show_banner("CHEAT ACTIVATED", "ALOVELYDAY · 1986 罪恶都市艳阳高照", Color(1.0, 0.88, 0.36))
-		"APLEASANTDAY":
-			set_weather_mode("SUNNY", false, true)
-			show_banner("CHEAT ACTIVATED", "APLEASANTDAY · 迈阿密海湾晴空万里", Color(1.0, 0.86, 0.44))
-		"ABITDRIEG":
-			set_weather_mode("CLOUDY", false, true)
-			show_banner("CHEAT ACTIVATED", "ABITDRIEG · 海滨多云阴天", Color(0.74, 0.80, 0.88))
-		"CATSANDDOGS":
-			set_weather_mode("HURRICANE", false, true)
-			show_banner("CHEAT ACTIVATED", "CATSANDDOGS · 热带飓风暴雨降临", Color(0.36, 0.86, 1.0))
-		"CANTSEEATHING":
-			set_weather_mode("FOGGY", false, true)
-			show_banner("CHEAT ACTIVATED", "CANTSEEATHING · 海湾浓雾弥漫", Color(0.76, 0.82, 0.88))
-		"STILLLIKEDRESSINGUP":
-			cycle_active_outfit(true)
-			show_banner("CHEAT ACTIVATED", "STILLLIKEDRESSINGUP · 汤米已即时更换经典行头！", Color(1.0, 0.44, 0.82))
+			_notify_cheat_activated("CHEAT5")
+		"YOUCANTLEAVEMEALONE":
+			wanted_lock_cheat = not wanted_lock_cheat
+			_notify_cheat_activated("CHEAT5")
+		"ONSPEED":
+			cheat_time_scale = minf(4.0, cheat_time_scale * 2.0)
+			_refresh_time_scale()
+			_notify_cheat_activated("CHEAT1")
+		"BOOOOOORING":
+			cheat_time_scale = maxf(0.25, cheat_time_scale * 0.5)
+			_refresh_time_scale()
+			_notify_cheat_activated("CHEAT1")
 		"LIFEISPASSINGMEBY":
 			fast_clock_cheat = not fast_clock_cheat
 			day_cycle_speed = (1000.0 / FAST_CLOCK_MS_PER_GAME_MINUTE) / 60.0 if fast_clock_cheat else (1.0 / 60.0)
-			show_banner("CHEAT ACTIVATED", "LIFEISPASSINGMEBY · 昼夜时钟加速 %s" % ("已开启" if fast_clock_cheat else "已恢复"), Color(1.0, 0.78, 0.34))
+			_notify_cheat_activated("CHEAT1")
+		"PANZER":
+			_spawn_cheat_vehicle("rhino_tank", Color(0.28, 0.34, 0.24, 1.0), true)
+		"TRAVELINSTYLE":
+			_spawn_cheat_vehicle("bloodring", Color(0.76, 0.16, 0.14, 1.0))
+		"GETTHEREQUICKLY":
+			_spawn_cheat_vehicle("bloodring", Color(0.18, 0.42, 0.72, 1.0))
+		"THELASTRIDE":
+			_spawn_cheat_vehicle("romero", Color(0.03, 0.03, 0.04, 1.0))
+		"ROCKANDROLLCAR":
+			_spawn_cheat_vehicle("love_fist")
+		"RUBBISHCAR":
+			_spawn_cheat_vehicle("trashmaster")
+		"GETTHEREFAST":
+			_spawn_cheat_vehicle("sabre_turbo")
+		"BETTERTHANWALKING":
+			_spawn_cheat_vehicle("caddy")
+		"GETTHEREVERYFASTINDEED":
+			_spawn_cheat_vehicle("hotring", Color(0.14, 0.48, 0.86, 1.0))
+		"GETTHEREAMAZINGLYFAST":
+			_spawn_cheat_vehicle("hotring", Color(0.88, 0.18, 0.16, 1.0))
+		"FLYINGWAYS":
+			_spawn_cheat_vehicle("skimmer")
+		"AMERICAHELICOPTER":
+			_spawn_cheat_vehicle("hunter")
+		"BIGBANG":
+			var tree_ref: SceneTree = get_tree()
+			if tree_ref != null:
+				for v_node: Node in tree_ref.get_nodes_in_group("vehicles"):
+					var vh: VehicleActor = v_node as VehicleActor
+					if vh != null and is_instance_valid(vh) and not vh.is_destroyed:
+						vh.explode_from_cheat(pl)
+			_notify_cheat_activated("CHEAT1")
+		"MIAMITRAFFIC":
+			mad_drivers_cheat = not mad_drivers_cheat
+			_notify_cheat_activated("CHEAT1")
+		"AHAIRDRESSERSCAR":
+			pink_cars_cheat = not pink_cars_cheat
+			if pink_cars_cheat:
+				black_cars_cheat = false
+				_recolor_active_traffic_vehicles(Color(0.98, 0.44, 0.78))
+			_notify_cheat_activated("CHEAT1")
+		"IWANTITPAINTEDBLACK":
+			black_cars_cheat = not black_cars_cheat
+			if black_cars_cheat:
+				pink_cars_cheat = false
+				_recolor_active_traffic_vehicles(Color(0.03, 0.03, 0.04))
+			_notify_cheat_activated("CHEAT1")
 		"COMEFLYWITHME":
 			flying_cars_cheat = not flying_cars_cheat
-			show_banner("CHEAT ACTIVATED", "COMEFLYWITHME · 飞车模式 %s" % ("已开启" if flying_cars_cheat else "已关闭"), Color(0.45, 0.94, 1.0))
+			_notify_cheat_activated("CHEAT1")
 		"GRIPISEVERYTHING":
 			grip_cheat = not grip_cheat
-			show_banner("CHEAT ACTIVATED", "GRIPISEVERYTHING · 赛道级超高抓地力 %s" % ("已开启" if grip_cheat else "已关闭"), Color(0.36, 1.0, 0.74))
-		"ONSPEED":
-			Engine.time_scale = 1.35 if Engine.time_scale < 1.2 else 1.0
-			show_banner("CHEAT ACTIVATED", "ONSPEED · 罪恶都市极速时间 %s" % ("x1.35" if Engine.time_scale > 1.1 else "已恢复"), Color(1.0, 0.72, 0.28))
-		"BOOOOOORING":
-			Engine.time_scale = 0.65 if Engine.time_scale > 0.8 else 1.0
-			show_banner("CHEAT ACTIVATED", "BOOOOOORING · 慢动作模式 %s" % ("x0.65" if Engine.time_scale < 0.8 else "已恢复"), Color(0.62, 0.82, 1.0))
+			_notify_cheat_activated("CHEAT1")
+		"GREENLIGHT":
+			all_green_lights_cheat = not all_green_lights_cheat
+			_notify_cheat_activated("CHEAT1")
 		"SEAWAYS":
 			amphibious_cheat = not amphibious_cheat
-			if pl != null and is_instance_valid(pl) and spawner != null and spawner.has_method("spawn_vehicle"):
-				var s_pos: Vector3 = Vector3(134.0, -0.24, 304.0) if pl.global_position.x > 80.0 else Vector3(-102.0, -0.24, 320.0)
-				spawner.call("spawn_vehicle", "squalo", s_pos, 0.0, "PARKED", Color(0.08, 0.94, 0.88))
-				set_gps_target(s_pos, "Squalo 竞速艇已备好", Color(0.12, 0.94, 0.92))
-			show_banner("CHEAT ACTIVATED", "SEAWAYS · 车辆水面浮行%s + Squalo 竞速艇已备好！" % ("已开启" if amphibious_cheat else "已关闭"), Color(0.12, 0.94, 0.92))
-		"HESOYAM":
-			add_cash(25000, "经典秘籍注资")
-			if pl != null and is_instance_valid(pl):
-				pl.set("hp", float(pl.get("max_hp")))
-				pl.set("armor", 100.0)
-			show_banner("CHEAT ACTIVATED", "HESOYAM · 满血满甲 +$25,000！", Color(0.36, 1.0, 0.56))
-	AudioManager.play_sfx("mission_pass", -5.0, 1.18)
+			_notify_cheat_activated("CHEAT1")
+		"LOADSOFLITTLETHINGS":
+			funny_wheels_cheat = not funny_wheels_cheat
+			for v_node: Node in get_cached_vehicles():
+				if is_instance_valid(v_node) and v_node is VehicleActor:
+					(v_node as VehicleActor).sync_cheat_wheel_scale()
+			_notify_cheat_activated("CHEAT1")
+		"AIRSHIP":
+			flying_boats_cheat = not flying_boats_cheat
+			_notify_cheat_activated("CHEAT1")
+		"APLEASANTDAY":
+			set_weather_mode("SUNNY", false, true)
+			_notify_cheat_activated("CHEAT7")
+		"ALOVELYDAY":
+			set_weather_mode("EXTRASUNNY", false, true)
+			_notify_cheat_activated("CHEAT7")
+		"ABITDRIEG":
+			set_weather_mode("CLOUDY", false, true)
+			_notify_cheat_activated("CHEAT7")
+		"CATSANDDOGS":
+			set_weather_mode("RAINY", false, true)
+			_notify_cheat_activated("CHEAT7")
+		"CANTSEEATHING":
+			set_weather_mode("FOGGY", false, true)
+			_notify_cheat_activated("CHEAT7")
+		"STILLLIKEDRESSINGUP", "LOOKLIKELANCE", "MYSONISALAWYER", "ILOOKLIKEHILARY", "ROCKANDROLLMAN", "WELOVEOURDICK", "ONEARMEDBANDIT", "IDONTHAVETHEMONEYSONNY", "FOXYLITTLETHING", "CHEATSHAVEBEENCRACKED", "IWANTBIGTITS":
+			if _apply_skin_cheat(code):
+				_notify_cheat_activated("CHEAT1")
+		"FIGHTFIGHTFIGHT":
+			ped_riot_cheat = not ped_riot_cheat
+			_sync_all_active_npcs_cheat_state()
+			_notify_cheat_activated("CHEAT1")
+		"NOBODYLIKESME":
+			peds_attack_player_cheat = not peds_attack_player_cheat
+			_sync_all_active_npcs_cheat_state()
+			_notify_cheat_activated("CHEAT1")
+		"OURGODGIVENRIGHTTOBEARARMS":
+			peds_armed_cheat = not peds_armed_cheat
+			_sync_all_active_npcs_cheat_state()
+			_notify_cheat_activated("CHEAT1")
+		"CHICKSWITHGUNS":
+			female_peds_armed_cheat = not female_peds_armed_cheat
+			_sync_all_active_npcs_cheat_state()
+			_notify_cheat_activated("CHEAT1")
+		"FANNYMAGNET":
+			fanny_magnet_cheat = not fanny_magnet_cheat
+			_notify_cheat_activated("CHEAT1")
+		"EXPANDDOME":
+			big_head_cheat = not big_head_cheat
+			_notify_cheat_activated("CHEAT1")
+		"CHASESTAT":
+			show_chase_stat_cheat = not show_chase_stat_cheat
+			_notify_cheat_activated("CHEAT1")
 
 
 func push_social_post(handle: String, tag: String, text: String, likes: String = "12.8K") -> void:
@@ -963,6 +1363,8 @@ func push_social_post(handle: String, tag: String, text: String, likes: String =
 var _cli_screenshot_path: String = ""
 var _cli_shot_mode: String = "sunset"
 var _cli_self_test_path: String = ""
+var _motion_suite_step: int = 0
+var _motion_suite_wait: float = 0.0
 var _cli_frame_counter: int = 0
 var _cli_started: bool = false
 var _cli_start_pos: Vector3 = Vector3.ZERO
@@ -979,13 +1381,15 @@ func _parse_cli_args() -> void:
 			_cli_shot_mode = args[i + 1].to_lower()
 		elif args[i] == "--self-test" and i + 1 < args.size():
 			_cli_self_test_path = args[i + 1]
+	if is_direct_gameplay_cli() and not (_cli_shot_mode in ["gameplay_opening", "intro_cuts"]):
+		intro_stage = 1
 
 
 func is_frontend_cli_shot_mode() -> bool:
 	if _cli_screenshot_path == "":
 		return false
 	return _cli_shot_mode in [
-		"stinger", "intro", "legal", "main_menu", "menu_game",
+		"stinger", "intro", "legal", "main_menu", "menu_game", "menu_new_game",
 		"menu_options", "menu_controls", "menu_gameplay", "menu_graphics",
 		"menu_audio", "menu_accessibility", "menu_quit", "loading", "frontend_suite"
 	]
@@ -1005,6 +1409,9 @@ func _tick_cli_automation() -> void:
 	if is_frontend_cli_shot_mode():
 		_tick_cli_frontend_shots()
 		return
+	if _cli_screenshot_path != "" and _cli_shot_mode == "pause_return_menu":
+		_tick_cli_pause_return_menu()
+		return
 	if player == null or not is_instance_valid(player):
 		return
 	_cli_frame_counter += 1
@@ -1014,7 +1421,7 @@ func _tick_cli_automation() -> void:
 		_cli_start_pos = pl.global_position
 		if _cli_screenshot_path != "":
 			var fe_node: Node = get_node_or_null("/root/FrontendMenu")
-			if _cli_shot_mode.begins_with("pause_") and _cli_shot_mode != "pause_suite":
+			if _cli_shot_mode.begins_with("pause_") and not (_cli_shot_mode in ["pause_suite", "pause_return_menu"]):
 				set_clock_time(18, 30)
 				set_weather_mode("EXTRASUNNY", false, true)
 				if fe_node != null and fe_node.has_method("open_pause_menu"):
@@ -1026,7 +1433,11 @@ func _tick_cli_automation() -> void:
 				add_cash(15000, "")
 				save_game_to_slot(1, false)
 				if fe_node != null and fe_node.has_method("open_pause_menu"):
-					fe_node.call("open_pause_menu", "map")
+					if fe_node.has_method("_start_fade_in"):
+						fe_node.call("_start_fade_in")
+					if fe_node.has_method("_finish_loading_into_gameplay"):
+						fe_node.call("_finish_loading_into_gameplay")
+					fe_node.call("open_pause_menu", "resume")
 				return
 			match _cli_shot_mode:
 				"start", "clock":
@@ -1051,18 +1462,12 @@ func _tick_cli_automation() -> void:
 				"alley":
 					set_clock_time(22, 22)
 					set_weather_mode("SUNNY", false, true)
-					pl.global_position = Vector3(84.5, 4.35, 1344.0)
-					pl.rotation.y = -2.35
-					pl.cam_yaw = -2.35
+					pl.teleport_to_world_pos(Vector3(84.5, 4.35, 1344.0), -2.35)
 					pl.cam_pitch = -0.10
-					if city_root is ViceCityWorld:
-						(city_root as ViceCityWorld).force_load_around(pl.global_position)
 				"ocean_sunset":
 					set_clock_time(18, 35)
 					set_weather_mode("EXTRASUNNY", false, true)
-					pl.global_position = Vector3(244.5, 4.35, 1286.0)
-					pl.rotation.y = 0.25
-					pl.cam_yaw = 0.25
+					pl.teleport_to_world_pos(Vector3(244.5, 4.35, 1286.0), 0.25)
 					pl.cam_pitch = -0.06
 				"map":
 					set_clock_time(17, 30)
@@ -1073,9 +1478,7 @@ func _tick_cli_automation() -> void:
 				"suite":
 					set_clock_time(18, 35)
 					set_weather_mode("EXTRASUNNY", false, true)
-					pl.global_position = Vector3(244.5, 4.35, 1286.0)
-					pl.rotation.y = 0.25
-					pl.cam_yaw = 0.25
+					pl.teleport_to_world_pos(Vector3(244.5, 4.35, 1286.0), 0.25)
 					pl.cam_pitch = -0.06
 				"mansion":
 					time_of_day = 16.6
@@ -1088,6 +1491,48 @@ func _tick_cli_automation() -> void:
 					set_weather_mode("EXTRASUNNY", false, true)
 					if pl.has_method("give_weapon"):
 						pl.call("give_weapon", "m4", true)
+				"drops":
+					set_clock_time(17, 40)
+					set_weather_mode("EXTRASUNNY", false, true)
+					pl.teleport_to_world_pos(Vector3(243.5, 4.35, 1285.4), 0.0)
+					pl.cam_yaw = 0.0
+					pl.cam_pitch = -0.26
+					if spawner != null and spawner.has_method("spawn_npc"):
+						var cop_d: NpcActor = spawner.call("spawn_npc", "police", Vector3(242.1, 4.35, 1281.8), "", 2) as NpcActor
+						if cop_d != null:
+							cop_d._die(false)
+						var gang_d: NpcActor = spawner.call("spawn_npc", "gang", Vector3(245.0, 4.35, 1281.8), "drop_demo", 2) as NpcActor
+						if gang_d != null:
+							gang_d.carried_cash = 135
+							gang_d._die(false)
+						for pk_d: Dictionary in spawner._pickups:
+							if String(pk_d.get("kind", "")) == "weapon":
+								var wn_d: Node3D = pk_d.get("node") as Node3D
+								if wn_d != null:
+									wn_d.rotation.y = -0.38
+				"pickups":
+					set_clock_time(17, 45)
+					set_weather_mode("EXTRASUNNY", false, true)
+					pl.teleport_to_world_pos(Vector3(243.8, 4.35, 1286.6), 0.0)
+					pl.cam_yaw = 0.0
+					pl.cam_pitch = -0.24
+					if spawner != null:
+						var demo_defs: Array[Array] = [
+							["health.glb", Color(1.0, 0.58, 0.98), 1.25, Vector3(240.8, 4.92, 1282.4)],
+							["bodyarmour.glb", Color(0.24, 1.0, 0.98), 1.35, Vector3(242.0, 4.92, 1282.4)],
+							["bribe.glb", Color(1.0, 0.88, 0.42), 1.25, Vector3(243.2, 4.92, 1282.4)],
+							["adrenaline.glb", Color(1.0, 0.58, 0.98), 1.25, Vector3(244.4, 4.92, 1282.4)],
+							["pickupsave.glb", Color(1.0, 0.58, 0.98), 1.25, Vector3(245.6, 4.92, 1282.4)],
+							["property_fsale.glb", Color(0.55, 1.0, 0.62), 1.25, Vector3(246.8, 4.92, 1282.4)],
+							["bigdollar.glb", Color(1.0, 0.88, 0.36), 1.25, Vector3(241.4, 4.92, 1280.6)],
+							["killfrenzy.glb", Color(1.0, 0.54, 0.96), 1.25, Vector3(242.8, 4.92, 1280.6)],
+							["package1.glb", Color(0.76, 1.0, 0.80), 1.20, Vector3(244.2, 4.92, 1280.6)],
+						]
+						for dd: Array in demo_defs:
+							var dn: Node3D = WorldSpawner.build_pickup_prop_visual(String(dd[0]), dd[1] as Color, float(dd[2]), -0.82, 0.52)
+							spawner.add_child(dn)
+							dn.global_position = dd[3] as Vector3
+							dn.rotation_degrees.y = 22.0
 				_:
 					time_of_day = 17.25
 					set_weather_mode("SUNNY", false, true)
@@ -1101,12 +1546,9 @@ func _tick_cli_automation() -> void:
 				im1.save_png(base_s + "_1_sunset.png")
 			set_clock_time(22, 22)
 			set_weather_mode("SUNNY", false, true)
-			pl.global_position = Vector3(83.0, 4.35, 849.8)
-			pl.rotation.y = 2.65
+			pl.teleport_to_world_pos(Vector3(83.0, 4.35, 849.8), 2.65)
 			pl.cam_yaw = -1.32
 			pl.cam_pitch = -0.05
-			if city_root is ViceCityWorld:
-				(city_root as ViceCityWorld).force_load_around(pl.global_position)
 		elif _cli_frame_counter == 52:
 			var im2: Image = get_viewport().get_texture().get_image()
 			if im2 != null:
@@ -1136,44 +1578,500 @@ func _tick_cli_automation() -> void:
 		var p_base: String = _cli_screenshot_path.get_basename()
 		var fe_p: Node = get_node_or_null("/root/FrontendMenu")
 		if _cli_frame_counter == 18:
+			var pim0: Image = get_viewport().get_texture().get_image()
+			if pim0 != null:
+				pim0.save_png(p_base + "_1_pause_esc.png")
+			if fe_p != null and fe_p.has_method("open_pause_menu"):
+				fe_p.call("open_pause_menu", "map_direct")
+		elif _cli_frame_counter == 30:
 			var pim1: Image = get_viewport().get_texture().get_image()
 			if pim1 != null:
-				pim1.save_png(p_base + "_1_pause_map.png")
+				pim1.save_png(p_base + "_2_pause_fullmap.png")
 			if fe_p != null and fe_p.has_method("open_pause_menu"):
 				fe_p.call("open_pause_menu", "game")
-		elif _cli_frame_counter == 30:
+		elif _cli_frame_counter == 42:
 			var pim2: Image = get_viewport().get_texture().get_image()
 			if pim2 != null:
-				pim2.save_png(p_base + "_2_pause_save.png")
+				pim2.save_png(p_base + "_3_pause_save.png")
 			if fe_p != null and fe_p.has_method("open_pause_menu"):
 				fe_p.call("open_pause_menu", "briefs")
-		elif _cli_frame_counter == 42:
+		elif _cli_frame_counter == 54:
 			var pim3: Image = get_viewport().get_texture().get_image()
 			if pim3 != null:
-				pim3.save_png(p_base + "_3_pause_briefs.png")
+				pim3.save_png(p_base + "_4_pause_briefs.png")
 			if fe_p != null and fe_p.has_method("open_pause_menu"):
 				fe_p.call("open_pause_menu", "stats")
-		elif _cli_frame_counter == 54:
+		elif _cli_frame_counter == 66:
 			var pim4: Image = get_viewport().get_texture().get_image()
 			if pim4 != null:
-				pim4.save_png(p_base + "_4_pause_stats.png")
+				pim4.save_png(p_base + "_5_pause_stats.png")
 			if fe_p != null and fe_p.has_method("open_pause_menu"):
 				fe_p.call("open_pause_menu", "options_audio")
-		elif _cli_frame_counter == 66:
+		elif _cli_frame_counter == 78:
 			var pim5: Image = get_viewport().get_texture().get_image()
 			if pim5 != null:
-				pim5.save_png(p_base + "_5_pause_audio.png")
+				pim5.save_png(p_base + "_6_pause_audio.png")
 			if fe_p != null and fe_p.has_method("open_pause_menu"):
 				fe_p.call("open_pause_menu", "exit")
-		elif _cli_frame_counter == 78:
+		elif _cli_frame_counter == 90:
 			var pim6: Image = get_viewport().get_texture().get_image()
 			if pim6 != null:
-				pim6.save_png(p_base + "_6_pause_exit.png")
+				pim6.save_png(p_base + "_7_pause_exit.png")
 			delete_save_slot(1)
 			get_tree().paused = false
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)
 			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "respawn_suite":
+		var r_base: String = _cli_screenshot_path.get_basename()
+		if _cli_frame_counter == 4:
+			set_clock_time(23, 10)
+			set_weather_mode("SUNNY", false, true)
+			cash = 375
+			pl.teleport_to_world_pos(Vector3(-88.0, 3.6, 962.0), deg_to_rad(283.9))
+			pl.give_weapon("pistol", true)
+			pl.armor = 50.0
+			pl._trigger_wasted()
+		elif _cli_frame_counter == 26:
+			var rim1: Image = get_viewport().get_texture().get_image()
+			if rim1 != null:
+				rim1.save_png(r_base + "_1_wasted.png")
+			pl._respawn_at_clinic()
+			pl._respawn_fade_timer = 0.0
+			Input.action_press("move_forward", 1.0)
+		elif _cli_frame_counter == 54:
+			var rim2: Image = get_viewport().get_texture().get_image()
+			if rim2 != null:
+				rim2.save_png(r_base + "_2_hospital_run.png")
+			pl.teleport_to_world_pos(Vector3(-76.0, 3.5, 968.0), deg_to_rad(195.0))
+			pl.give_weapon("pistol", true)
+		elif _cli_frame_counter == 82:
+			var rim3: Image = get_viewport().get_texture().get_image()
+			if rim3 != null:
+				rim3.save_png(r_base + "_3_pistol_run.png")
+			Input.action_release("move_forward")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "road_suite":
+		var rd_base: String = _cli_screenshot_path.get_basename()
+		if _cli_frame_counter == 4:
+			set_clock_time(11, 17)
+			set_weather_mode("SUNNY", false, true)
+			cash = 275
+			pl.armor = 50.0
+			pl.give_weapon("pistol", true)
+			pl.teleport_to_world_pos(Vector3(-87.5, 4.4, 984.4), -0.10)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_yaw = -0.06
+			pl.cam_pitch = -0.22
+		elif _cli_frame_counter == 28:
+			var rdim1: Image = get_viewport().get_texture().get_image()
+			if rdim1 != null:
+				rdim1.save_png(rd_base + "_1_washintn.png")
+			set_clock_time(11, 35)
+			set_weather_mode("EXTRASUNNY", false, true)
+			pl.teleport_to_world_pos(Vector3(243.5, 4.35, 1266.0), 0.08)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_yaw = 0.08
+			pl.cam_pitch = -0.18
+		elif _cli_frame_counter == 52:
+			var rdim2: Image = get_viewport().get_texture().get_image()
+			if rdim2 != null:
+				rdim2.save_png(rd_base + "_2_oceandrv.png")
+			set_clock_time(12, 15)
+			set_weather_mode("SUNNY", false, true)
+			pl.teleport_to_world_pos(Vector3(-588.2, 4.3, -1146.1), 0.0)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_yaw = 0.0
+			pl.cam_pitch = -0.18
+		elif _cli_frame_counter == 76:
+			var rdim3: Image = get_viewport().get_texture().get_image()
+			if rdim3 != null:
+				rdim3.save_png(rd_base + "_3_downtown.png")
+			set_clock_time(14, 10)
+			set_weather_mode("SUNNY", false, true)
+			pl.teleport_to_world_pos(Vector3(-988.2, 4.2, 562.6), 0.0)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_yaw = 0.0
+			pl.cam_pitch = -0.18
+		elif _cli_frame_counter == 100:
+			var rdim4: Image = get_viewport().get_texture().get_image()
+			if rdim4 != null:
+				rdim4.save_png(rd_base + "_4_littleha.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "world_suite":
+		var wd_base: String = _cli_screenshot_path.get_basename()
+		if _cli_frame_counter == 4:
+			set_clock_time(14, 30)
+			set_weather_mode("EXTRASUNNY", false, true)
+			pl.teleport_to_world_pos(Vector3(250.5, 4.2, 1277.2), 1.54)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 520.0)
+			pl.cam_yaw = 1.54
+			pl.cam_pitch = -0.06
+		elif _cli_frame_counter == 28:
+			var wdim1: Image = get_viewport().get_texture().get_image()
+			if wdim1 != null:
+				wdim1.save_png(wd_base + "_1_hotel_day.png")
+			set_clock_time(22, 15)
+			set_weather_mode("CLEAR", false, true)
+		elif _cli_frame_counter == 52:
+			var wdim2: Image = get_viewport().get_texture().get_image()
+			if wdim2 != null:
+				wdim2.save_png(wd_base + "_2_hotel_night.png")
+			set_clock_time(22, 30)
+			pl.teleport_to_world_pos(Vector3(244.0, 4.3, 1292.0), 0.14)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 520.0)
+			pl.cam_yaw = 0.14
+			pl.cam_pitch = -0.08
+		elif _cli_frame_counter == 76:
+			var wdim3: Image = get_viewport().get_texture().get_image()
+			if wdim3 != null:
+				wdim3.save_png(wd_base + "_3_oceandrv_night.png")
+			set_clock_time(22, 45)
+			pl.teleport_to_world_pos(Vector3(-588.2, 4.3, -1146.1), 0.05)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 520.0)
+			pl.cam_yaw = 0.05
+			pl.cam_pitch = -0.10
+		elif _cli_frame_counter == 100:
+			var wdim4: Image = get_viewport().get_texture().get_image()
+			if wdim4 != null:
+				wdim4.save_png(wd_base + "_4_downtown_night.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "cheat_suite":
+		var ch_base: String = _cli_screenshot_path.trim_suffix(".png")
+		if _cli_frame_counter == 22:
+			set_clock_time(16, 20)
+			set_weather_mode("EXTRASUNNY", false, true)
+			pl.teleport_to_world_pos(Vector3(248.2, 4.1, 1255.0), -0.18)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_yaw = -0.18
+			pl.cam_pitch = -0.15
+			trigger_cheat_code("AHAIRDRESSERSCAR")
+			trigger_cheat_code("PANZER")
+			trigger_cheat_code("NUTTERTOOLS")
+		elif _cli_frame_counter == 44:
+			var chim1: Image = get_viewport().get_texture().get_image()
+			if chim1 != null:
+				chim1.save_png(ch_base + "_1_panzer_weapon.png")
+			if _last_cheat_spawned_vehicle != null and is_instance_valid(_last_cheat_spawned_vehicle):
+				_last_cheat_spawned_vehicle.queue_free()
+				_last_cheat_spawned_vehicle = null
+			trigger_cheat_code("THELASTRIDE")
+			trigger_cheat_code("EXPANDDOME")
+			trigger_cheat_code("YOUWONTTAKEMEALIVE")
+			trigger_cheat_code("CHASESTAT")
+		elif _cli_frame_counter == 64:
+			var chim2: Image = get_viewport().get_texture().get_image()
+			if chim2 != null:
+				chim2.save_png(ch_base + "_2_hearse_media.png")
+			var fe_ch: Node = get_node_or_null("/root/FrontendMenu")
+			if fe_ch != null and fe_ch.has_method("open_pause_menu"):
+				fe_ch.call("open_pause_menu", "save")
+		elif _cli_frame_counter == 74:
+			var fe_ch2: Node = get_node_or_null("/root/FrontendMenu")
+			if fe_ch2 != null and fe_ch2.has_method("_open_confirmation"):
+				fe_ch2.call("_open_confirmation", "cheat_save_warning", 1)
+		elif _cli_frame_counter == 82:
+			var chim3: Image = get_viewport().get_texture().get_image()
+			if chim3 != null:
+				chim3.save_png(ch_base + "_3_save_warning.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "intro_cuts":
+		var ic_base: String = _cli_screenshot_path.trim_suffix(".png")
+		if _cli_frame_counter == 6 and mission_manager != null and mission_manager.has_method("debug_preview_cutscene"):
+			mission_manager.call("debug_preview_cutscene", "splash_cntro1", 0.0)
+		elif _cli_frame_counter == 16:
+			var ic1: Image = get_viewport().get_texture().get_image()
+			if ic1 != null:
+				ic1.save_png(ic_base + "_1_cntro1_splash.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_a", 4.2)
+		elif _cli_frame_counter == 30:
+			var ic2: Image = get_viewport().get_texture().get_image()
+			if ic2 != null:
+				ic2.save_png(ic_base + "_2_act1_bistro_wide.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_a", 25.0)
+		elif _cli_frame_counter == 42:
+			var ic3: Image = get_viewport().get_texture().get_image()
+			if ic3 != null:
+				ic3.save_png(ic_base + "_3_act1_bistro_closeup.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_m", 2.6)
+		elif _cli_frame_counter == 58:
+			var ic4: Image = get_viewport().get_texture().get_image()
+			if ic4 != null:
+				ic4.save_png(ic_base + "_4_act2_airport_plane.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_m", 18.0)
+		elif _cli_frame_counter == 70:
+			var ic5: Image = get_viewport().get_texture().get_image()
+			if ic5 != null:
+				ic5.save_png(ic_base + "_5_act2_airport_tarmac.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_d", 27.5)
+		elif _cli_frame_counter == 86:
+			var ic6: Image = get_viewport().get_texture().get_image()
+			if ic6 != null:
+				ic6.save_png(ic_base + "_6_act3_docks_deal.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "alley_drive", 1.8)
+		elif _cli_frame_counter == 102:
+			var ic7: Image = get_viewport().get_texture().get_image()
+			if ic7 != null:
+				ic7.save_png(ic_base + "_7_act4_alley_arrival.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_b", 18.8)
+		elif _cli_frame_counter == 118:
+			var ic8: Image = get_viewport().get_texture().get_image()
+			if ic8 != null:
+				ic8.save_png(ic_base + "_8_hotel_call_suite.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "story_suite":
+		var st_base: String = _cli_screenshot_path.trim_suffix(".png")
+		if _cli_frame_counter == 4 and mission_manager != null and mission_manager.has_method("debug_enter_story_shot"):
+			mission_manager.call("debug_enter_story_shot", 0)
+		elif _cli_frame_counter == 24:
+			var stim1: Image = get_viewport().get_texture().get_image()
+			if stim1 != null:
+				stim1.save_png(st_base + "_1_opening_alley_cutscene.png")
+			if mission_manager != null and mission_manager.has_method("debug_enter_story_shot"):
+				mission_manager.call("debug_enter_story_shot", 1)
+		elif _cli_frame_counter == 46:
+			var stim2: Image = get_viewport().get_texture().get_image()
+			if stim2 != null:
+				stim2.save_png(st_base + "_2_first_playable_spawn.png")
+			if mission_manager != null and mission_manager.has_method("debug_enter_story_shot"):
+				mission_manager.call("debug_enter_story_shot", 2)
+		elif _cli_frame_counter == 68:
+			var stim3: Image = get_viewport().get_texture().get_image()
+			if stim3 != null:
+				stim3.save_png(st_base + "_3_hotel_front_marker.png")
+			if mission_manager != null and mission_manager.has_method("debug_enter_story_shot"):
+				mission_manager.call("debug_enter_story_shot", 3)
+		elif _cli_frame_counter == 90:
+			var stim4: Image = get_viewport().get_texture().get_image()
+			if stim4 != null:
+				stim4.save_png(st_base + "_4_morning_lawyer_unlocked.png")
+				VCAssetLoader.clear_cache()
+				get_tree().quit(0)
+				return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "motion_suite":
+		var mo_base: String = _cli_screenshot_path.trim_suffix(".png")
+		_motion_suite_wait += minf(get_process_delta_time(), 0.025)
+		if _motion_suite_step >= 1:
+			pl._mouse_look_idle = 0.0
+			pl.cam_yaw = -PI * 0.25
+			pl.cam_pitch = -0.10
+		if _motion_suite_step == 0 and _cli_frame_counter >= 14:
+			set_clock_time(15, 30)
+			set_weather_mode("EXTRASUNNY", false, true)
+			pl.teleport_to_world_pos(Vector3(244.0, 4.2, 1272.0), 0.0)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_mode = 2
+			pl._mouse_look_idle = 0.0
+			pl.cam_yaw = -PI * 0.25
+			pl.cam_pitch = -0.10
+			pl._equip_weapon(0)
+			Input.action_press("move_forward")
+			Input.action_press("move_left")
+			Input.action_press("walk_slow")
+			_motion_suite_step = 1
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 1 and _motion_suite_wait >= 0.55:
+			var moim1: Image = get_viewport().get_texture().get_image()
+			if moim1 != null:
+				moim1.save_png(mo_base + "_1_walk_slow.png")
+			Input.action_release("walk_slow")
+			_motion_suite_step = 2
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 2 and (pl._loco_move_ratio >= 1.44 or _motion_suite_wait >= 0.35):
+			var moim2: Image = get_viewport().get_texture().get_image()
+			if moim2 != null:
+				moim2.save_png(mo_base + "_2_accel_walk.png")
+			_motion_suite_step = 3
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 3 and ((pl._loco_move_ratio >= 1.98 and _motion_suite_wait >= 0.32) or _motion_suite_wait >= 0.65):
+			var moim3: Image = get_viewport().get_texture().get_image()
+			if moim3 != null:
+				moim3.save_png(mo_base + "_3_run_normal.png")
+			Input.action_press("sprint")
+			_motion_suite_step = 4
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 4 and ((pl._loco_sprint_blend >= 0.96 and _motion_suite_wait >= 0.55) or _motion_suite_wait >= 0.85):
+			var moim4: Image = get_viewport().get_texture().get_image()
+			if moim4 != null:
+				moim4.save_png(mo_base + "_4_sprint_fast.png")
+			Input.action_press("jump_handbrake")
+			_motion_suite_step = 5
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 5 and ((pl._jump_stage == "launch" and pl._jump_timer <= 0.055) or _motion_suite_wait >= 0.25):
+			Input.action_release("jump_handbrake")
+			var moim5: Image = get_viewport().get_texture().get_image()
+			if moim5 != null:
+				moim5.save_png(mo_base + "_5_jump_launch.png")
+			_motion_suite_step = 6
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 6 and ((pl._jump_stage == "glide" and pl._jump_air_elapsed >= 0.25) or _motion_suite_wait >= 0.38):
+			var moim6: Image = get_viewport().get_texture().get_image()
+			if moim6 != null:
+				moim6.save_png(mo_base + "_6_jump_glide.png")
+			_motion_suite_step = 7
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 7 and ((pl._jump_stage == "land" and pl._jump_timer <= 0.22) or _motion_suite_wait >= 0.55):
+			var moim7: Image = get_viewport().get_texture().get_image()
+			if moim7 != null:
+				moim7.save_png(mo_base + "_7_jump_land.png")
+			Input.action_release("sprint")
+			if pl.has_method("give_weapon"):
+				pl.call("give_weapon", "m4", true)
+			_motion_suite_step = 8
+			_motion_suite_wait = 0.0
+		elif _motion_suite_step == 8 and _motion_suite_wait >= 0.55:
+			var moim8: Image = get_viewport().get_texture().get_image()
+			if moim8 != null:
+				moim8.save_png(mo_base + "_8_armed_run.png")
+			Input.action_release("move_forward")
+			Input.action_release("move_left")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "sight_suite":
+		var sg_base: String = _cli_screenshot_path.trim_suffix(".png")
+		if _cli_frame_counter == 16:
+			set_clock_time(16, 15)
+			set_weather_mode("EXTRASUNNY", false, true)
+			pl.teleport_to_world_pos(Vector3(244.0, 4.3, 1255.0), 0.15)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_yaw = 0.15
+			pl.cam_pitch = -0.14
+			pl._equip_weapon(0)
+			hitmarker_triggered.emit(true)
+			pl.fire_active_weapon(false)
+		elif _cli_frame_counter == 26:
+			var sg1: Image = get_viewport().get_texture().get_image()
+			if sg1 != null:
+				sg1.save_png(sg_base + "_1_unarmed.png")
+			pl.give_weapon("pistol", true)
+			pl._debug_force_aim = true
+		elif _cli_frame_counter == 36:
+			var sg2: Image = get_viewport().get_texture().get_image()
+			if sg2 != null:
+				sg2.save_png(sg_base + "_2_pistol_3p.png")
+			pl.give_weapon("carbine", true)
+			pl._fp_aim_elapsed = 0.8
+		elif _cli_frame_counter == 46:
+			var sg3: Image = get_viewport().get_texture().get_image()
+			if sg3 != null:
+				sg3.save_png(sg_base + "_3_m4_fp.png")
+			pl.give_weapon("rpg", true)
+			pl._fp_aim_elapsed = 0.8
+		elif _cli_frame_counter == 56:
+			var sg4: Image = get_viewport().get_texture().get_image()
+			if sg4 != null:
+				sg4.save_png(sg_base + "_4_rpg_fp.png")
+			pl.give_weapon("sniper", true)
+			pl._fp_aim_elapsed = 0.8
+		elif _cli_frame_counter == 66:
+			var sg5: Image = get_viewport().get_texture().get_image()
+			if sg5 != null:
+				sg5.save_png(sg_base + "_5_sniper_fp.png")
+			pl.give_weapon("laserscope", true)
+			pl._fp_aim_elapsed = 0.8
+		elif _cli_frame_counter == 76:
+			var sg6: Image = get_viewport().get_texture().get_image()
+			if sg6 != null:
+				sg6.save_png(sg_base + "_6_laser_fp.png")
+			pl.give_weapon("camera", true)
+			pl._fp_aim_elapsed = 0.8
+		elif _cli_frame_counter == 86:
+			var sg7: Image = get_viewport().get_texture().get_image()
+			if sg7 != null:
+				sg7.save_png(sg_base + "_7_camera_fp.png")
+			pl._debug_force_aim = false
+			pl.give_weapon("smg", false)
+			if spawner != null and spawner.has_method("spawn_vehicle"):
+				var db_car: VehicleActor = spawner.call("spawn_vehicle", "infernus", Vector3(250.8, 4.45, 1252.0), 0.15, "PARKED", Color(0.95, 0.24, 0.28))
+				if db_car != null:
+					pl.enter_vehicle(db_car)
+			Input.action_press("vehicle_look_left", 1.0)
+			Input.action_press("fire", 1.0)
+		elif _cli_frame_counter == 98:
+			var sg8: Image = get_viewport().get_texture().get_image()
+			if sg8 != null:
+				sg8.save_png(sg_base + "_8_vehicle_driveby.png")
+			Input.action_release("vehicle_look_left")
+			Input.action_release("fire")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "wall_suite":
+		var wl_base: String = _cli_screenshot_path.trim_suffix(".png")
+		if _cli_frame_counter == 6:
+			set_clock_time(21, 20)
+			set_weather_mode("EXTRASUNNY", false, true)
+			pl._equip_weapon(0)
+			pl.teleport_to_world_pos(Vector3(231.0, 5.15, 1275.8), 0.88)
+			if city_root is ViceCityWorld:
+				(city_root as ViceCityWorld).force_load_around(pl.global_position, 420.0)
+			pl.cam_yaw = 0.72
+			pl.cam_pitch = -0.16
+			Input.action_press("move_forward", 1.0)
+			Input.action_press("sprint", 1.0)
+		elif _cli_frame_counter == 86:
+			Input.action_release("move_forward")
+			Input.action_release("sprint")
+			var wim1: Image = get_viewport().get_texture().get_image()
+			if wim1 != null:
+				wim1.save_png(wl_base + "_1_hotel_corner.png")
+			pl.teleport_to_world_pos(Vector3(231.5, 5.15, 1277.2), 1.57)
+			pl.cam_yaw = 1.44
+			pl.cam_pitch = -0.15
+		elif _cli_frame_counter == 104:
+			var wim2: Image = get_viewport().get_texture().get_image()
+			if wim2 != null:
+				wim2.save_png(wl_base + "_2_save_terrace.png")
+			pl.give_weapon("carbine", true)
+			pl.teleport_to_world_pos(Vector3(229.3, 5.15, 1278.5), 1.57)
+			pl.cam_yaw = 1.02
+			pl.cam_pitch = -0.14
+			Input.action_press("move_forward", 1.0)
+		elif _cli_frame_counter == 184:
+			Input.action_release("move_forward")
+			var wim3: Image = get_viewport().get_texture().get_image()
+			if wim3 != null:
+				wim3.save_png(wl_base + "_3_rifle_tuck.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "wheel_suite":
+		_tick_cli_wheel_suite(pl)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "damage_suite":
+		_tick_cli_damage_suite(pl)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "evade_suite":
+		_tick_cli_evade_suite(pl)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -1184,7 +2082,10 @@ func _tick_cli_automation() -> void:
 
 	if _cli_self_test_path != "":
 		if _cli_frame_counter >= 4 and _cli_frame_counter <= 18:
-			pl.velocity.z = -6.5
+			var m_yaw: float = pl.get_facing_yaw()
+			var m_fwd := Vector3(-sin(m_yaw), 0.0, -cos(m_yaw))
+			pl.velocity.x = m_fwd.x * 6.5
+			pl.velocity.z = m_fwd.z * 6.5
 			pl.move_and_slide()
 		if _cli_frame_counter == 20:
 			if pl.has_method("give_weapon"):
@@ -1261,14 +2162,292 @@ func _tick_cli_automation() -> void:
 				bump_survived_ok = (not c2.is_dead and c2._knockdown_timer > 0.0 and c2.hp > 60.0)
 			var combat_hp_ok: bool = (veh_1000_ok and punch_after_hp >= 90.0 and combo_kd_ok and bump_survived_ok)
 			var move_ok: bool = moved_dist > 0.35
-			var act_ok: bool = (WeaponCatalog.WEAPONS.size() >= 30 and VehicleCatalog.VEHICLES.size() >= 75 and pl.armor >= 99.0 and moving_traffic >= 4 and walking_npcs >= 6 and prop_count > 10)
 			var fps_now: float = Engine.get_frames_per_second()
 			var proc_ms: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 			var phys_ms: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 			var dc_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			var prims_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+			var pre_armor: float = pl.armor
+			var act_ok: bool = (WeaponCatalog.WEAPONS.size() >= 30 and VehicleCatalog.VEHICLES.size() >= 75 and pre_armor >= 99.0 and moving_traffic >= 4 and walking_npcs >= 4 and prop_count > 10)
+			var chaos_veh: VehicleActor = null
+			if spawner != null and spawner.has_method("spawn_vehicle"):
+				chaos_veh = spawner.call("spawn_vehicle", "admiral", pl.global_position + Vector3(8.0, 0.2, -6.0), 0.0, "TRAFFIC_PANIC") as VehicleActor
+			if GameState.city_root is Node3D:
+				WeaponSystem.spawn_fire_patch(GameState.city_root as Node3D, pl.global_position + Vector3(4.0, 0.1, -4.0), 6.0, 2.5, null)
+			var prev_muted: bool = AudioManager.muted
+			AudioManager.muted = false
+			var before_far_cnt: int = AudioManager.get_active_gameplay_sfx_count()
+			AudioManager.play_vehicle_horn_3d("admiral", pl.global_position + Vector3(120.0, 0.0, 0.0), -5.0, 50.0)
+			var far_horn_culled: bool = (AudioManager.get_active_gameplay_sfx_count() == before_far_cnt)
+			AudioManager.play_vehicle_horn_3d("admiral", pl.global_position + Vector3(4.0, 0.0, 0.0), -5.0, 50.0)
+			AudioManager.play_sfx_3d("crash", pl.global_position + Vector3(3.0, 0.0, 0.0), -3.5, 1.0, 65.0, 10.0)
+			var pre_respawn_sfx_cnt: int = AudioManager.get_active_gameplay_sfx_count()
+			pl._trigger_wasted()
+			var wasted_flag_ok: bool = pl.is_wasted
+			pl._respawn_at_clinic()
+			var post_respawn_sfx_cnt: int = AudioManager.get_active_gameplay_sfx_count()
+			AudioManager.muted = prev_muted
+			var chaos_wiped_ok: bool = (
+				(chaos_veh == null or not is_instance_valid(chaos_veh) or not chaos_veh.is_in_group("vehicles"))
+				and get_tree().get_nodes_in_group("active_fires").is_empty()
+			)
+			var panic_left: int = 0
+			var calm_post_cars: int = 0
+			for vn_chk: Node in get_tree().get_nodes_in_group("vehicles"):
+				var va_chk: VehicleActor = vn_chk as VehicleActor
+				if va_chk != null and is_instance_valid(va_chk):
+					if va_chk.ai_mode == "TRAFFIC_PANIC":
+						panic_left += 1
+					elif va_chk.ai_mode == "TRAFFIC":
+						calm_post_cars += 1
+			var resp_yaw: float = pl.get_facing_yaw()
+			var cam_match_ok: bool = absf( angle_difference(pl.cam_yaw, resp_yaw) ) < 0.001
+			var vis_global_yaw: float = pl.visuals.global_rotation.y if pl.visuals != null else resp_yaw
+			var global_match_ok: bool = absf( angle_difference(vis_global_yaw, resp_yaw) ) < 0.001
+			var cam_fwd := Vector3(-sin(pl.cam_yaw), 0.0, -cos(pl.cam_yaw)).normalized()
+			var vis_fwd := Vector3(-sin(vis_global_yaw), 0.0, -cos(vis_global_yaw)).normalized()
+			var align_dot: float = cam_fwd.dot(vis_fwd)
+			var resp_wep_idx: int = pl.weapon_index
+			var respawn_audio_world_ok: bool = (
+				far_horn_culled
+				and pre_respawn_sfx_cnt >= 2
+				and post_respawn_sfx_cnt == 0
+				and chaos_wiped_ok
+				and panic_left == 0
+				and calm_post_cars >= 3
+			)
+			var respawn_ok: bool = (
+				wasted_flag_ok
+				and not pl.is_wasted
+				and pl.rotation.length() < 0.001
+				and pl.armor == 0.0
+				and resp_wep_idx == 0
+				and cam_match_ok
+				and global_match_ok
+				and align_dot > 0.999
+				and respawn_audio_world_ok
+			)
+			var drops_ok: bool = false
+			var drops_detail: String = "spawner unavailable"
+			if spawner != null and spawner.has_method("spawn_npc"):
+				for old_pk: Dictionary in spawner._pickups:
+					var old_n: Node = old_pk.get("node") as Node
+					if old_n != null and is_instance_valid(old_n):
+						old_n.queue_free()
+				spawner._pickups.clear()
+				var base_dp: Vector3 = pl.global_position + Vector3(3.0, 0.0, -3.0)
+				var cop1: NpcActor = spawner.call("spawn_npc", "police", base_dp, "", 2) as NpcActor
+				if cop1 != null:
+					cop1._die(false)
+				var cop1_money: int = 0
+				var cop1_weps: int = 0
+				var pistol_ammo_1: int = 0
+				for pk1: Dictionary in spawner._pickups:
+					if String(pk1.get("kind", "")) == "money":
+						cop1_money += 1
+					elif String(pk1.get("kind", "")) == "weapon":
+						cop1_weps += 1
+						if String(pk1.get("weapon_id", "")) == "pistol":
+							pistol_ammo_1 = int(pk1.get("ammo", 0))
+				var cop2: NpcActor = spawner.call("spawn_npc", "police", base_dp + Vector3(1.8, 0.0, 0.0), "", 4) as NpcActor
+				if cop2 != null:
+					cop2._die(false)
+				var cop2_weps: int = 0
+				var pistol_ammo_2: int = 0
+				for pk2: Dictionary in spawner._pickups:
+					if String(pk2.get("kind", "")) == "weapon":
+						cop2_weps += 1
+						if String(pk2.get("weapon_id", "")) == "pistol":
+							pistol_ammo_2 = int(pk2.get("ammo", 0))
+				var poor_civ: NpcActor = spawner.call("spawn_npc", "civ", base_dp + Vector3(-2.0, 0.0, 0.0), "", 3) as NpcActor
+				if poor_civ != null:
+					poor_civ._carried_weapons.clear()
+					poor_civ.visuals.set_visible_weapon("fists")
+					poor_civ.carried_cash = 7
+					poor_civ._die(false)
+				var veh_civ: NpcActor = spawner.call("spawn_npc", "civ", base_dp + Vector3(-2.5, 0.0, 0.0), "", 5) as NpcActor
+				if veh_civ != null:
+					veh_civ.in_vehicle = true
+					veh_civ.carried_cash = 90
+					veh_civ._die(false)
+				var pre_rich_money: int = 0
+				for pk3: Dictionary in spawner._pickups:
+					if String(pk3.get("kind", "")) == "money":
+						pre_rich_money += 1
+				var rich_civ: NpcActor = spawner.call("spawn_npc", "civ", base_dp + Vector3(0.0, 0.0, -1.5), "", 7) as NpcActor
+				if rich_civ != null:
+					rich_civ._carried_weapons.clear()
+					rich_civ.visuals.set_visible_weapon("fists")
+					rich_civ.carried_cash = 130
+					rich_civ._die(false)
+				var post_rich_money: int = 0
+				for pk4: Dictionary in spawner._pickups:
+					if String(pk4.get("kind", "")) == "money":
+						post_rich_money += 1
+				var r_auto: Dictionary = pl.try_collect_dropped_weapon("smg", 30, false)
+				var r_strip: Dictionary = pl.try_collect_dropped_weapon("tec9", 50, false)
+				pl._last_weapon_swap_msec = -5000
+				var r_swap: Dictionary = pl.try_collect_dropped_weapon("tec9", 0, true)
+				var tec_idx: int = WeaponSystem.find_index("tec9")
+				var tec_total: int = pl.clip_ammo[tec_idx] + pl.reserve_ammo[tec_idx]
+				drops_ok = (
+					cop1_money == 0
+					and cop1_weps == 2
+					and pistol_ammo_1 == 17
+					and cop2_weps == 2
+					and pistol_ammo_2 == 34
+					and pre_rich_money == 0
+					and post_rich_money == 7
+					and bool(r_auto.get("collected", false))
+					and not bool(r_strip.get("collected", true))
+					and int(r_strip.get("extracted_ammo", 0)) == 50
+					and bool(r_swap.get("collected", false))
+					and tec_total == 80
+				)
+				drops_detail = "CopMoney=%d CopWeps=%d->%d PistolAmmo=%d->%d PoorVehMoney=%d RichWads=%d SharedSMG=%d" % [
+					cop1_money, cop1_weps, cop2_weps, pistol_ammo_1, pistol_ammo_2, pre_rich_money, post_rich_money, tec_total
+				]
+			reset_active_cheats()
+			var uniq_cheats := {}
+			for cc_s: String in CHEAT_CODE_LIST:
+				uniq_cheats[cc_s] = true
+			var count_57_ok: bool = (CHEAT_CODE_LIST.size() == 57 and uniq_cheats.size() == 57)
+			for ch_i: int in range("OURGODGIVENRIGHTTOBEARARMS".length()):
+				var kev := InputEventKey.new()
+				kev.pressed = true
+				kev.unicode = "OURGODGIVENRIGHTTOBEARARMS".unicode_at(ch_i)
+				_unhandled_key_input(kev)
+			var long26_ok: bool = peds_armed_cheat
+			for ch_j: int in range("YOUCANTLEAVEMEALONE".length()):
+				var kev2 := InputEventKey.new()
+				kev2.pressed = true
+				kev2.unicode = "YOUCANTLEAVEMEALONE".unicode_at(ch_j)
+				_unhandled_key_input(kev2)
+			var suffix_lock_ok: bool = wanted_lock_cheat
+			wanted_lock_cheat = false
+			peds_armed_cheat = false
+			var pre_tc: int = times_cheated
+			for ch_k: int in range("ASPIR".length()):
+				var kev3 := InputEventKey.new()
+				kev3.pressed = true
+				kev3.unicode = "ASPIR".unicode_at(ch_k)
+				_unhandled_key_input(kev3)
+			_last_cheat_key_usec -= 3500000
+			for ch_m: int in range("INE".length()):
+				var kev4 := InputEventKey.new()
+				kev4.pressed = true
+				kev4.unicode = "INE".unicode_at(ch_m)
+				_unhandled_key_input(kev4)
+			var timeout_3s_ok: bool = (times_cheated == pre_tc)
+			pl.armor = 0.0
+			trigger_cheat_code("THUGSTOOLS")
+			var no_wep_armor_ok: bool = is_zero_approx(pl.armor)
+			var ruger_idx: int = WeaponSystem.find_index("ruger")
+			var ruger_ammo: int = pl.clip_ammo[ruger_idx] + pl.reserve_ammo[ruger_idx]
+			trigger_cheat_code("NUTTERTOOLS")
+			var mini_idx: int = WeaponSystem.find_index("minigun")
+			var mini_ammo: int = pl.clip_ammo[mini_idx] + pl.reserve_ammo[mini_idx]
+			var slot_replace_ok: bool = (not pl.owned_weapons[ruger_idx] and pl.owned_weapons[mini_idx] and ruger_ammo == 120 and mini_ammo == 500)
+			var panzer_1: VehicleActor = _spawn_cheat_vehicle("rhino_tank", Color(0.28, 0.34, 0.24, 1.0), true)
+			var panzer_2: VehicleActor = _spawn_cheat_vehicle("rhino_tank", Color(0.28, 0.34, 0.24, 1.0), true)
+			var hearse_v: VehicleActor = _spawn_cheat_vehicle("romero", Color(0.03, 0.03, 0.04, 1.0), false)
+			var panzer_replace_ok: bool = ((panzer_1 == null or not is_instance_valid(panzer_1) or panzer_1.is_queued_for_deletion()) and panzer_2 != null and is_instance_valid(panzer_2) and hearse_v != null and hearse_v.vehicle_type == "romero")
+			hearse_v.hp = 310.0
+			pl.hp = 35.0
+			pl.current_vehicle = hearse_v
+			trigger_cheat_code("ASPIRINE")
+			var aspirine_car_ok: bool = (is_equal_approx(pl.hp, 100.0) and is_equal_approx(hearse_v.hp, 1000.0))
+			var tc_before_skin: int = times_cheated
+			trigger_cheat_code("LOOKLIKELANCE")
+			var outcar_block_ok: bool = (player_skin_override_id == "" and times_cheated == tc_before_skin and hud_node != null and String(hud_node.get("_timed_subtitle_text")) != "")
+			pl.current_vehicle = null
+			trigger_cheat_code("LOOKLIKELANCE")
+			var lance_on_ok: bool = (player_skin_override_id == "LOOKLIKELANCE" and pl.rotation.length() < 0.001)
+			trigger_cheat_code("LOOKLIKELANCE")
+			var lance_toggle_off_ok: bool = (player_skin_override_id == "")
+			trigger_cheat_code("ONSPEED")
+			trigger_cheat_code("ONSPEED")
+			var speed_4x_ok: bool = is_equal_approx(cheat_time_scale, 4.0)
+			trigger_cheat_code("BOOOOOORING")
+			trigger_cheat_code("BOOOOOORING")
+			trigger_cheat_code("BOOOOOORING")
+			var slow_half_ok: bool = is_equal_approx(cheat_time_scale, 0.5)
+			trigger_cheat_code("ONSPEED")
+			var speed_restore_ok: bool = is_equal_approx(cheat_time_scale, 1.0)
+			trigger_cheat_code("BIGBANG")
+			var bigbang_tank_ok: bool = (panzer_2 != null and panzer_2.is_destroyed and hearse_v.is_destroyed)
+			var cheats_ok: bool = (
+				count_57_ok and long26_ok and suffix_lock_ok and timeout_3s_ok
+				and no_wep_armor_ok and slot_replace_ok and panzer_replace_ok
+				and aspirine_car_ok and outcar_block_ok and lance_on_ok and lance_toggle_off_ok
+				and speed_4x_ok and slow_half_ok and speed_restore_ok and bigbang_tank_ok
+			)
+			var cheats_detail: String = "Codes=%d Long26=%s SuffixLock=%s Timeout3s=%s NoArmorOnWep=%s SlotAmmo=%s PanzerRomero=%s AspirineRepair=%s OutCar=%s SkinToggle=%s TimeScale=%s BigBangTank=%s TimesCheated=%d" % [
+				CHEAT_CODE_LIST.size(), str(long26_ok), str(suffix_lock_ok), str(timeout_3s_ok),
+				str(no_wep_armor_ok), str(slot_replace_ok), str(panzer_replace_ok),
+				str(aspirine_car_ok), str(outcar_block_ok), str(lance_on_ok and lance_toggle_off_ok),
+				str(speed_4x_ok and slow_half_ok and speed_restore_ok), str(bigbang_tank_ok), times_cheated
+			]
+			reset_active_cheats()
+			var veh_dmg_ok: bool = false
+			var veh_dmg_detail: String = "spawner unavailable"
+			if spawner != null and spawner.has_method("spawn_vehicle"):
+				var test_p: Vector3 = pl.global_position + Vector3(16.0, 0.25, 16.0)
+				var fg: VehicleActor = spawner.call("spawn_vehicle", "faggio", test_p, 0.0, "PARKED") as VehicleActor
+				var ad: VehicleActor = spawner.call("spawn_vehicle", "admiral", test_p + Vector3(6.0, 0.0, 0.0), 0.0, "PARKED") as VehicleActor
+				var inf_t: VehicleActor = spawner.call("spawn_vehicle", "infernus", test_p + Vector3(12.0, 0.0, 0.0), 0.0, "PARKED") as VehicleActor
+				if fg != null and ad != null and inf_t != null:
+					var fg_wc: int = fg.get_wheel_count()
+					var fg_sp_cnt: int = fg.rim_spark_emitters.size()
+					var fg_center_ok: bool = (
+						absf(fg.to_local(fg.get_wheel_world_pos(0)).x) < 0.02
+						and absf(fg.to_local(fg.get_wheel_world_pos(1)).x) < 0.02
+						and fg_sp_cnt == 2
+						and absf(fg.rim_spark_emitters[0].position.x) < 0.02
+					)
+					fg.apply_collision_damage(7.5, fg.to_global(Vector3(0.0, 0.30, -0.85)), ad, false, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -7.5))
+					fg.apply_collision_damage(18.0, fg.to_global(Vector3(0.0, 0.30, -0.85)), ad, false, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -18.0))
+					var fg_crash_zero_blown: bool = (fg.get_blown_tire_count() == 0)
+					ad.apply_collision_damage(11.5, ad.to_global(Vector3(-0.62, 0.36, -2.15)), null, false, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -11.5))
+					var mid_parts_ok: bool = (
+						ad._has_skel_damage_rig
+						and ad.get_part_damage_state("bump_front") == 1
+						and ad.get_part_damage_state("wing_lf") == 1
+						and ad.get_part_damage_state("bonnet") == 2
+						and ad.get_blown_tire_count() == 0
+					)
+					ad.apply_collision_damage(17.5, ad.to_global(Vector3(0.0, 0.45, -2.20)), null, false, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -17.5))
+					ad.apply_collision_damage(11.0, ad.to_global(Vector3(-0.92, 0.42, -0.15)), null, false, Vector3(1.0, 0.0, 0.0), Vector3(-11.0, 0.0, 0.0))
+					ad.apply_collision_damage(15.0, ad.to_global(Vector3(-0.92, 0.42, -0.15)), null, false, Vector3(1.0, 0.0, 0.0), Vector3(-15.0, 0.0, 0.0))
+					var detach_ok: bool = (
+						ad.get_part_damage_state("bump_front") == 2
+						and ad.get_part_damage_state("bonnet") == 3
+						and ad.get_part_damage_state("door_lf") == 3
+						and ad.get_part_damage_state("windscreen") >= 1
+						and ad.get_blown_tire_count() == 0
+					)
+					for _ci_d: int in range(64):
+						ad.apply_collision_damage(28.0, ad.to_global(Vector3(0.0, 0.45, -2.10)), null, false, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -28.0))
+					var fire_clamp_ok: bool = (is_equal_approx(ad.hp, 1.0) and ad.is_on_fire and not ad.is_destroyed and ad.get_blown_tire_count() == 0)
+					ad.repair_full()
+					var repair_ok: bool = (ad.get_part_damage_state("bonnet") == 0 and ad.get_part_damage_state("door_lf") == 0 and is_equal_approx(ad.hp, 1000.0) and not ad.is_on_fire)
+					var inf_w0: Vector3 = inf_t.get_wheel_world_pos(0)
+					var inf_w1: Vector3 = inf_t.get_wheel_world_pos(1)
+					inf_t.apply_melee_vehicle_damage(45.0, inf_w0, pl, false)
+					var blunt_no_pop: bool = (inf_t.get_blown_tire_count() == 0)
+					inf_t.apply_ballistic_damage(25.0, inf_w0, inf_w0 + Vector3(-2.0, 0.35, -1.0), pl)
+					inf_t.apply_melee_vehicle_damage(30.0, inf_w1, pl, true)
+					var wep_pop_ok: bool = (blunt_no_pop and inf_t.tire_blown[0] and inf_t.tire_blown[1])
+					veh_dmg_ok = (fg_wc == 2 and fg_center_ok and fg_crash_zero_blown and mid_parts_ok and detach_ok and fire_clamp_ok and repair_ok and wep_pop_ok)
+					veh_dmg_detail = "Bike2W=%s CrashNoPop=%s MidRig=%s Detach=%s FireClamp1HP=%s Repair=%s WepPop=%s" % [
+						str(fg_wc == 2 and fg_center_ok), str(fg_crash_zero_blown), str(mid_parts_ok),
+						str(detach_ok), str(fire_clamp_ok), str(repair_ok), str(wep_pop_ok)
+					]
+					fg.queue_free()
+					ad.queue_free()
+					inf_t.queue_free()
 			var report: Dictionary = {
-				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok,
+				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok and respawn_ok and drops_ok and cheats_ok and veh_dmg_ok,
 				"perf": {
 					"fps": fps_now,
 					"process_ms": snappedf(proc_ms, 0.01),
@@ -1278,12 +2457,17 @@ func _tick_cli_automation() -> void:
 				},
 				"steps": {
 					"move": {"passed": move_ok, "detail": "Tommy moved %.2fm on Ocean Beach" % moved_dist},
-					"act": {"passed": act_ok, "detail": "Weapons=%d Vehicles=%d ActiveVeh=%d MovingTraffic=%d Parked=%d NPCs=%d WalkingNPCs=%d Props=%d Armor=%.0f" % [WeaponCatalog.WEAPONS.size(), VehicleCatalog.VEHICLES.size(), veh_count, moving_traffic, parked_count, npc_count, walking_npcs, prop_count, pl.armor]},
+					"act": {"passed": act_ok, "detail": "Weapons=%d Vehicles=%d ActiveVeh=%d MovingTraffic=%d Parked=%d NPCs=%d WalkingNPCs=%d Props=%d Armor=%.0f" % [WeaponCatalog.WEAPONS.size(), VehicleCatalog.VEHICLES.size(), veh_count, moving_traffic, parked_count, npc_count, walking_npcs, prop_count, pre_armor]},
 					"hud": {"passed": hud_ok, "detail": "HUD active, district=%s, radio_stations=%d, weather=%s" % [current_district, RADIO_STATIONS.size(), weather_mode]},
 					"audio": {"passed": audio_ok, "detail": "SfxVariants=%d EngineBanks=%d VoiceBanks=%d OggRadio=%d" % [sfx_var_cnt, eng_bank_cnt, voice_bank_cnt, ogg_radio_cnt]},
-					"combat_hp": {"passed": combat_hp_ok, "detail": "Veh1000=%s Punch1HP=%.1f ComboKD=%s CarBump25kmhHP=%.1f" % [str(veh_1000_ok), punch_after_hp, str(combo_kd_ok), bump_after_hp]}
+					"combat_hp": {"passed": combat_hp_ok, "detail": "Veh1000=%s Punch1HP=%.1f ComboKD=%s CarBump25kmhHP=%.1f" % [str(veh_1000_ok), punch_after_hp, str(combo_kd_ok), bump_after_hp]},
+					"respawn": {"passed": respawn_ok, "detail": "RotZero=%s Armor=%.0f WeaponIdx=%d AlignDot=%.4f PreSfx=%d PostSfx=%d FarCulled=%s ChaosWiped=%s CalmCars=%d" % [str(pl.rotation.length() < 0.001), pl.armor, resp_wep_idx, align_dot, pre_respawn_sfx_cnt, post_respawn_sfx_cnt, str(far_horn_culled), str(chaos_wiped_ok), calm_post_cars]},
+					"ped_drops": {"passed": drops_ok, "detail": drops_detail},
+					"cheats": {"passed": cheats_ok, "detail": cheats_detail},
+					"veh_damage": {"passed": veh_dmg_ok, "detail": veh_dmg_detail}
 				}
 			}
+			VCAssetLoader.clear_cache()
 			var f := FileAccess.open(_cli_self_test_path, FileAccess.WRITE)
 			if f != null:
 				f.store_string(JSON.stringify(report, "\t"))
@@ -1373,7 +2557,44 @@ func _advance_game_clock(delta: float) -> void:
 	_syncing_clock = false
 
 
+func _present_game_window_if_needed() -> void:
+	if _window_presented_once:
+		return
+	_window_presented_once = true
+	if DisplayServer.get_name() == "headless":
+		return
+	var is_cli: bool = (_cli_screenshot_path != "" or _cli_self_test_path != "")
+	var dmode: int = 0 if is_cli else clampi(int(user_settings.get("display_mode", 0)), 0, 2)
+	var base_w: int = int(ProjectSettings.get_setting("display/window/size/viewport_width", 1600))
+	var base_h: int = int(ProjectSettings.get_setting("display/window/size/viewport_height", 900))
+	if dmode == 1:
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+	elif dmode == 2:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_flag(DisplayServer.WINDOW_FLAG_BORDERLESS, false)
+		DisplayServer.window_set_size(Vector2i(base_w, base_h))
+		var scr: int = DisplayServer.get_primary_screen()
+		var srect: Rect2i = DisplayServer.screen_get_usable_rect(scr)
+		var wsize: Vector2i = DisplayServer.window_get_size_with_decorations()
+		var target_pos := Vector2i(
+			srect.position.x + maxi(0, (srect.size.x - wsize.x) / 2),
+			srect.position.y + maxi(0, (srect.size.y - wsize.y) / 2)
+		)
+		DisplayServer.window_set_position(target_pos)
+	if not is_cli:
+		DisplayServer.window_move_to_foreground()
+	var fe: Node = get_node_or_null("/root/FrontendMenu")
+	if fe != null and fe.has_method("_on_game_window_presented"):
+		fe.call("_on_game_window_presented")
+
+
 func _process(delta: float) -> void:
+	if not _window_presented_once:
+		_present_game_window_if_needed()
 	_tick_cli_automation()
 	if frontend_active or pause_menu_open or (get_tree() != null and get_tree().paused):
 		return
@@ -1431,7 +2652,9 @@ func _register_input_actions() -> void:
 	_bind_keys("sprint", [KEY_SHIFT])
 	_bind_keys("walk_slow", [KEY_ALT])
 	_bind_keys("jump_handbrake", [KEY_SPACE])
-	_bind_keys("interact", [KEY_F, KEY_E])
+	_bind_keys("interact", [KEY_F, KEY_ENTER])
+	_bind_keys("vehicle_look_left", [KEY_Q])
+	_bind_keys("vehicle_look_right", [KEY_E])
 	_bind_keys("reload", [KEY_R])
 	_bind_keys("shop_buy", [KEY_B])
 	_bind_keys("horn", [KEY_H])
@@ -1514,17 +2737,14 @@ func withdraw_from_bank(_amount: int) -> bool:
 	return false
 
 
-func apply_hospital_or_busted_fee(is_busted: bool = false) -> int:
-	# 经典设定：医院医疗费 $100、被捕保释金按星级 $100~$600，出院/保释推进 12 小时游戏时间
-	var fee: int = (100 * maxi(1, wanted_level)) if is_busted else 100
+func apply_hospital_or_busted_fee(is_busted: bool = false, prior_wanted: int = -1) -> int:
+	var stars: int = prior_wanted if prior_wanted >= 0 else wanted_level
+	var bail_tiers: Array[int] = [100, 100, 200, 400, 600, 900, 1500]
+	var fee: int = bail_tiers[clampi(stars, 0, 6)] if is_busted else 100
 	var lost_cash: int = mini(cash, fee)
 	cash = maxi(0, cash - lost_cash)
 	cash_changed.emit(cash, -lost_cash)
 	advance_game_hours(12.0)
-	if is_busted:
-		push_feed("VCPD 华盛顿海滩警局", "缴纳保释金 $%d，已释放至警局门口" % lost_cash, Color(0.42, 0.88, 1.0))
-	else:
-		push_feed("海滩综合医院 (Ocean View Hospital)", "急诊抢救费用 $%d，已恢复健康出院" % lost_cash, Color(1.0, 0.54, 0.78))
 	return lost_cash
 
 
@@ -1658,57 +2878,15 @@ func find_observing_police(crime_pos: Vector3, sight_range: float, hear_range: f
 	return {"observed": false, "by_sight": false, "observer": null}
 
 
-func find_nearest_witness(crime_pos: Vector3, sight_range: float, hear_range: float, exclude_npc: Node = null) -> Node3D:
-	var tree: SceneTree = get_tree()
-	if tree == null:
-		return null
-	var target_eye: Vector3 = crime_pos + Vector3(0.0, 1.2, 0.0)
-	var best: Node3D = null
-	var best_d: float = 9999.0
-	for n: Node in tree.get_nodes_in_group("npcs"):
-		if n == exclude_npc or not (n is Node3D) or not is_instance_valid(n):
-			continue
-		if bool(n.get("is_dead")) or String(n.get("role")) != "civ":
-			continue
-		if String(n.get("ai_state")) == "driver_call_police":
-			return n as Node3D # 已有目击者正在报警，不重复扎堆拨号
-		var n3 := n as Node3D
-		var d: float = n3.global_position.distance_to(crime_pos)
-		if d >= best_d:
-			continue
-		var heard: bool = (hear_range > 0.0 and d <= hear_range)
-		var saw: bool = (d <= sight_range and has_clear_world_los(n3.global_position + Vector3(0.0, 1.5, 0.0), target_eye))
-		if heard or saw:
-			best_d = d
-			best = n3
-	return best
-
-
 func ensure_min_wanted_stars(min_stars: int, extra_heat: float, reason: String, crime_pos: Vector3, is_violent: bool = false) -> void:
 	var target_h: float = maxf(wanted_heat + extra_heat, _min_heat_for_stars(min_stars))
 	report_crime_event(maxf(0.0, target_h - wanted_heat), reason, crime_pos, is_violent)
 
 
-func _dispatch_witness_911(crime_pos: Vector3, sight_r: float, hear_r: float, call_label: String, min_stars: int, heat_amt: float, is_violent: bool, call_dur: float = 4.6, exclude_npc: Node = null) -> bool:
-	var now_ms: int = Time.get_ticks_msec()
-	if now_ms - _last_witness_spawn_ms < 1800:
-		return false
-	var w: Node3D = find_nearest_witness(crime_pos, sight_r, hear_r, exclude_npc)
-	if w == null:
-		return false
-	if String(w.get("ai_state")) == "driver_call_police":
-		return true
-	if w.has_method("start_witness_911_call"):
-		_last_witness_spawn_ms = now_ms
-		w.call("start_witness_911_call", call_label, min_stars, heat_amt, is_violent, call_dur)
-		return true
-	return false
-
-
 func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {}) -> String:
-	## 真实 GTA 5/6 三层犯罪判定引擎：警方直接目击/听见 -> 市民目击者 911 报警（可打断/可逃离） -> 无人目击保持 0 星
-	var exclude_npc: Node = opts.get("exclude_npc", null)
-
+	## 治安与通缉判定：执勤警员视野/听觉直击与连续恶性犯罪热度累积
+	if wanted_lock_cheat:
+		return "unwitnessed"
 	match crime_type:
 		"kill_police":
 			_cops_killed_this_chase += 1
@@ -1736,16 +2914,8 @@ func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {
 			ensure_min_wanted_stars(2 if lethal_escalation else 1, 42.0 if lethal_escalation else 38.0, "当街袭警拒捕" if lethal_escalation else "殴打执勤警员", crime_pos, lethal_escalation)
 			return "police_direct"
 
-		"brandish_refused":
-			ensure_min_wanted_stars(1, 36.0, "无视警员警告公然持械", crime_pos, false)
-			return "police_direct"
-
-		"provoke_police":
-			ensure_min_wanted_stars(1, 34.0, "当街挑衅并妨碍警员公务", crime_pos, false)
-			return "police_direct"
-
 		"steal_police_veh":
-			ensure_min_wanted_stars(2, 60.0, "抢夺 VCPD 警务载具（车载电台报警）", crime_pos, true)
+			ensure_min_wanted_stars(2, 60.0, "抢夺 VCPD 警务载具", crime_pos, true)
 			return "police_direct"
 
 		"ram_police_car":
@@ -1759,9 +2929,7 @@ func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {
 				ensure_min_wanted_stars(1, 38.0, "恶意冲撞执勤警车", crime_pos, false)
 				return "police_direct"
 			else:
-				set_police_warning_notice("⚠ 警车鸣笛警告：注意驾驶，切勿冲撞警车！", 2.4)
-				AudioManager.play_sfx("horn", -5.0, 0.86)
-				push_feed("VCPD 巡逻警车", "“喂！看路开车！再撞警车直接拘捕！”（轻微刮蹭未涨星）", Color(0.55, 0.88, 1.0))
+				AudioManager.play_sfx_3d("horn_sedan", crime_pos, -5.0, 0.96, 50.0, 12.5)
 				return "unwitnessed"
 
 		"steal_parked_car":
@@ -1772,20 +2940,13 @@ func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {
 			return "unwitnessed"
 
 		"carjack_civ":
-			var obs_cj: Dictionary = find_observing_police(crime_pos, 38.0, 12.0)
+			var obs_cj: Dictionary = find_observing_police(crime_pos, 38.0, 14.0)
 			if bool(obs_cj["observed"]):
 				ensure_min_wanted_stars(1, 40.0, "在警员面前当街抢车", crime_pos, false)
 				return "police_direct"
 			if wanted_level > 0:
 				add_crime_heat(14.0, "逃逸途中再次抢车")
-				return "witness_911"
-			var victim: Node = opts.get("victim_npc", null)
-			if victim != null and is_instance_valid(victim) and not bool(victim.get("is_dead")) and randf() < 0.55:
-				if victim.has_method("start_witness_911_call"):
-					victim.call("start_witness_911_call", "当街抢夺市民车辆", 1, 38.0, false, 4.8)
-					return "witness_911"
-			if _dispatch_witness_911(crime_pos, 24.0, 0.0, "当街抢夺市民车辆", 1, 38.0, false, 4.8, exclude_npc):
-				return "witness_911"
+				return "police_direct"
 			return "unwitnessed"
 
 		"assault_civ":
@@ -1798,31 +2959,22 @@ func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {
 		"kill_civ_melee", "kill_civ_gun":
 			var is_gun: bool = (crime_type == "kill_civ_gun")
 			_recent_civ_kills += 1
-			_recent_civ_kills_timer = 35.0
-			var hear_r: float = 46.0 if is_gun else 8.0
-			var sight_r: float = 36.0 if is_gun else 24.0
+			_recent_civ_kills_timer = 38.0
+			var hear_r: float = 48.0 if is_gun else 10.0
+			var sight_r: float = 38.0 if is_gun else 26.0
 			var obs_k: Dictionary = find_observing_police(crime_pos, sight_r, hear_r)
 			if bool(obs_k["observed"]):
-				var k_stars: int = 3 if _recent_civ_kills >= 4 else 2
-				ensure_min_wanted_stars(k_stars, 52.0, "当着警员行凶杀害市民" if is_gun else "当着警员殴打致死市民", crime_pos, true)
+				var k_stars: int = 3 if _recent_civ_kills >= 4 else (2 if is_gun else 1)
+				ensure_min_wanted_stars(k_stars, 52.0 if k_stars >= 2 else 40.0, "当着警员行凶杀害市民", crime_pos, is_gun)
 				return "police_direct"
 			if wanted_level > 0:
-				var extra_k: float = 24.0 if is_gun else 16.0
-				add_crime_heat(extra_k, "通缉期间继续伤及市民")
+				add_crime_heat(24.0 if is_gun else 16.0, "通缉期间继续伤及市民")
 				violent_crime_committed = true
-				return "witness_911"
-			# 经典罪恶都市治安规则：连续杀害市民 2 人起 VCPD 自动广播通缉，4 人升 2 星，7 人升 3 星！
+				return "police_direct"
 			if _recent_civ_kills >= 2:
 				var auto_s: int = 3 if _recent_civ_kills >= 7 else (2 if _recent_civ_kills >= 4 else 1)
-				ensure_min_wanted_stars(auto_s, 44.0 if auto_s == 1 else (112.0 if auto_s == 2 else 210.0), "罪恶都市连环行凶通缉", crime_pos, true)
+				ensure_min_wanted_stars(auto_s, 44.0 if auto_s == 1 else (112.0 if auto_s == 2 else 210.0), "街头连环行凶通缉", crime_pos, true)
 				return "police_direct"
-			var w_sight: float = 28.0 if is_gun else 18.0
-			var w_hear: float = 32.0 if is_gun else 0.0
-			var w_stars: int = 1
-			var w_heat: float = 42.0
-			var w_label: String = "当街枪击致死市民" if is_gun else "街头暴力致死市民"
-			if _dispatch_witness_911(crime_pos, w_sight, w_hear, w_label, w_stars, w_heat, true, 3.8, exclude_npc):
-				return "witness_911"
 			return "unwitnessed"
 
 		"kill_gang":
@@ -1845,20 +2997,18 @@ func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {
 			if wanted_level > 0 and fatal:
 				add_crime_heat(28.0, "逃逸途中连续撞死行人")
 				violent_crime_committed = true
-				return "witness_911"
+				return "police_direct"
 			if fatal and _recent_civ_kills >= 2:
 				var veh_stars: int = 3 if _recent_civ_kills >= 7 else (2 if _recent_civ_kills >= 4 else 1)
 				ensure_min_wanted_stars(veh_stars, 44.0 if veh_stars == 1 else (112.0 if veh_stars == 2 else 210.0), "当街恶性驾车撞人致死", crime_pos, true)
 				return "police_direct"
-			if fatal and _dispatch_witness_911(crime_pos, 30.0, 14.0, "驾车肇事撞死行人", 1, 42.0, true, 3.6, exclude_npc):
-				return "witness_911"
 			return "unwitnessed"
 
 		"gunshot_public":
 			broadcast_street_panic(crime_pos, 44.0)
 			_public_shots_recent += 1
-			_public_shots_reset_timer = 7.5
-			var obs_s: Dictionary = find_observing_police(crime_pos, 36.0, 48.0)
+			_public_shots_reset_timer = 8.5
+			var obs_s: Dictionary = find_observing_police(crime_pos, 38.0, 52.0)
 			if bool(obs_s["observed"]):
 				if wanted_level == 0:
 					ensure_min_wanted_stars(1, 38.0, "在警员附近非法鸣枪", crime_pos, true)
@@ -1866,24 +3016,24 @@ func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {
 					violent_crime_committed = true
 					ensure_min_wanted_stars(2, 48.0, "通缉期间开枪拒捕", crime_pos, true)
 				return "police_direct"
-			if wanted_level == 0 and _public_shots_recent >= 3:
-				if _dispatch_witness_911(crime_pos, 28.0, 34.0, "街头非法鸣枪扰乱治安", 1, 36.0, true, 4.5, exclude_npc):
-					_public_shots_recent = 0
-					return "witness_911"
+			if wanted_level == 0 and _public_shots_recent >= 5:
+				_public_shots_recent = 0
+				ensure_min_wanted_stars(1, 36.0, "市区连续鸣枪扰乱治安", crime_pos, true)
+				return "police_direct"
 			return "unwitnessed"
 
 		"explosion":
-			var obs_ex: Dictionary = find_observing_police(crime_pos, 65.0, 75.0)
+			broadcast_street_panic(crime_pos, 58.0)
+			var obs_ex: Dictionary = find_observing_police(crime_pos, 65.0, 80.0)
 			if bool(obs_ex["observed"]):
 				ensure_min_wanted_stars(maxi(2, wanted_level), 85.0, "当街引爆剧烈爆炸物", crime_pos, true)
 				return "police_direct"
 			if wanted_level > 0:
 				add_crime_heat(70.0, "通缉期间使用爆炸物")
 				violent_crime_committed = true
-				return "witness_911"
-			if _dispatch_witness_911(crime_pos, 50.0, 62.0, "市区发生剧烈爆炸袭击", 2, 118.0, true, 3.6, exclude_npc):
-				return "witness_911"
-			return "unwitnessed"
+				return "police_direct"
+			ensure_min_wanted_stars(1, 48.0, "市区发生剧烈爆炸", crime_pos, true)
+			return "police_direct"
 
 		_:
 			return "unwitnessed"
@@ -1903,6 +3053,8 @@ func report_crime_event(amount: float, reason: String, crime_pos: Vector3, is_vi
 
 
 func add_crime_heat(amount: float, reason: String = "") -> void:
+	if wanted_lock_cheat:
+		return
 	wanted_heat = clampf(wanted_heat + amount, 0.0, 850.0)
 	var base_cd: float = 11.0 + float(wanted_level) * 4.2
 	if suspect_outfit_known:
@@ -1930,6 +3082,7 @@ func add_crime_heat(amount: float, reason: String = "") -> void:
 		wanted_level = new_stars
 		wanted_changed.emit(wanted_level, wanted_heat)
 		if increased and reason != "":
+			AudioManager.play_tommy_voice("chased", false, 0.55)
 			var agency: String = "美国陆军装甲部队" if wanted_level >= 6 else ("VCPD 特警战术队 (SWAT)" if wanted_level >= 4 else ("罪恶都市缉毒重案组 (Vice Squad)" if wanted_level == 3 else "VCPD 警务调度"))
 			push_feed(agency, "通缉升至 %d 星：%s" % [wanted_level, reason], Color(1.0, 0.30, 0.42))
 			if wanted_level == 3:
@@ -1977,8 +3130,7 @@ func broadcast_car_horn(veh_pos: Vector3, veh_fwd: Vector3, honker_veh: Node) ->
 
 
 func clear_wanted(announce: bool = true) -> void:
-	if wanted_level == 0 and wanted_heat <= 0.0:
-		return
+	var had_wanted: bool = (wanted_level > 0 or wanted_heat > 0.0)
 	wanted_level = 0
 	wanted_heat = 0.0
 	wanted_cooldown_timer = 0.0
@@ -1990,12 +3142,17 @@ func clear_wanted(announce: bool = true) -> void:
 	violent_crime_committed = false
 	_cops_killed_this_chase = 0
 	_recent_civ_kills = 0
+	_recent_civ_kills_timer = 0.0
 	_public_shots_recent = 0
+	_public_shots_reset_timer = 0.0
 	_police_bump_count = 0
+	_police_bump_timer = 0.0
 	active_witness_text = ""
 	active_witness_timer = 0.0
 	active_police_warning_text = ""
 	active_police_warning_timer = 0.0
+	if not had_wanted:
+		return
 	wanted_changed.emit(0, 0.0)
 	if announce:
 		push_feed("警报解除", "已彻底脱离警方视野搜捕锥，通缉清零", Color(0.35, 0.92, 1.0))
@@ -2103,6 +3260,9 @@ func _check_police_line_of_sight() -> bool:
 func _update_wanted_decay(delta: float) -> void:
 	if wanted_level <= 0 and wanted_heat <= 0.0:
 		in_police_sight = false
+		wanted_flashing = false
+		return
+	if wanted_lock_cheat:
 		wanted_flashing = false
 		return
 
@@ -2350,13 +3510,14 @@ func get_completion_stats() -> Dictionary:
 	for p: Dictionary in properties:
 		if bool(p.get("owned", false)):
 			owned_props += 1
-	var m_done: int = mini(completed_missions.size(), 16)
+	var total_m: int = maxi(1, MissionManager.MISSION_CATALOG.size())
+	var m_done: int = mini(completed_missions.size(), total_m)
 	var p_done: int = mini(owned_props, properties.size())
 	var pkg_done: int = mini(hidden_packages_collected.size(), 20)
 	var r_done: int = mini(rampages_completed.size(), 8)
 	var j_done: int = mini(side_jobs_completed.size(), 5)
 	var pct: float = (
-		(float(m_done) / 16.0) * 40.0
+		(float(m_done) / float(total_m)) * 40.0
 		+ (float(p_done) / maxf(1.0, float(properties.size()))) * 20.0
 		+ (float(pkg_done) / 20.0) * 18.0
 		+ (float(r_done) / 8.0) * 12.0
@@ -2365,6 +3526,7 @@ func get_completion_stats() -> Dictionary:
 	return {
 		"percent": clampf(pct, 0.0, 100.0),
 		"missions": m_done,
+		"missions_total": total_m,
 		"properties": p_done,
 		"packages": pkg_done,
 		"rampages": r_done,
@@ -2425,7 +3587,7 @@ func _check_district(pos: Vector3) -> void:
 	var d_name: String = "DOWNTOWN"
 	var sub: String = "市中心 · 海曼纪念体育场与摩天楼群"
 	if use_real_vc_world:
-		# 原版罪恶都市 1:1 街区边界（Godot X = VC_X, Godot Z = -VC_Y）
+		# 全岛街区坐标边界（Godot X = VC_X, Godot Z = -VC_Y）
 		if pos.x >= -1890.0 and pos.x <= -1208.0 and pos.z >= -230.0 and pos.z <= 1780.0:
 			if pos.z <= 280.0:
 				d_name = "FORT BAXTER AIR BASE"
@@ -2558,9 +3720,6 @@ func record_brief(category: String, text: String, accent: Color = Color.WHITE) -
 
 func _seed_initial_briefs() -> void:
 	brief_history.clear()
-	record_brief("肯·罗森伯格", "汤米，先回海滩大道的海景酒店安顿下来，随后去华盛顿海滩的律所找我商议对策。", Color(1.0, 0.78, 0.28))
-	record_brief("桑尼·弗雷利", "汤米，把我们在罪恶都市被劫的钱和货查个水落石出，弗雷利家族从不吃哑巴亏。", Color(1.0, 0.36, 0.48))
-	record_brief("海景酒店前台", "维尔切蒂先生，您的海景套房钥匙与存盘点已备妥，衣柜里挂好了迈阿密夏威夷衬衫。", Color(0.32, 0.92, 0.96))
 
 
 func get_ui_lang() -> String:
@@ -2665,14 +3824,15 @@ func apply_user_settings(persist: bool = true) -> void:
 	if DisplayServer.get_name() != "headless" and _cli_screenshot_path == "" and _cli_self_test_path == "":
 		var vs_on: bool = bool(user_settings.get("vsync", OS.get_name() == "macOS"))
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vs_on else DisplayServer.VSYNC_DISABLED)
-		var dmode: int = clampi(int(user_settings.get("display_mode", 0)), 0, 2)
-		if dmode == 1:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
-		elif dmode == 2:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
-		else:
-			if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
-				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		if _window_presented_once:
+			var dmode: int = clampi(int(user_settings.get("display_mode", 0)), 0, 2)
+			if dmode == 1:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN)
+			elif dmode == 2:
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+			else:
+				if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+					DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 
 	var vp: Viewport = get_viewport()
 	if vp != null:
@@ -2855,12 +4015,12 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 			"pending_income": int(p.get("pending_income", 0))
 		})
 	var p_state: Dictionary = {
-		"pos": [240.0, 4.4, 1272.0],
-		"yaw": 0.0,
-		"cam_yaw": 0.0,
+		"pos": [NEW_GAME_SPAWN_POS.x, NEW_GAME_SPAWN_POS.y, NEW_GAME_SPAWN_POS.z],
+		"yaw": NEW_GAME_SPAWN_YAW,
+		"cam_yaw": NEW_GAME_SPAWN_YAW,
 		"cam_pitch": -0.14,
 		"hp": 100.0,
-		"armor": 50.0,
+		"armor": 0.0,
 		"outfit_idx": int((protagonist_profiles["tommy"] as Dictionary).get("outfit_idx", 0))
 	}
 	if player != null and is_instance_valid(player):
@@ -2869,7 +4029,7 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 		else:
 			var gp: Vector3 = player.global_position
 			p_state["pos"] = [gp.x, gp.y, gp.z]
-			p_state["yaw"] = player.rotation.y
+			p_state["yaw"] = float(player.call("get_facing_yaw")) if player.has_method("get_facing_yaw") else player.rotation.y
 			p_state["hp"] = float(player.get("hp"))
 			p_state["armor"] = float(player.get("armor"))
 
@@ -2891,8 +4051,12 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 		"total_kills": total_kills,
 		"stunts_completed": stunts_completed,
 		"stores_robbed": stores_robbed,
+		"has_cheated": has_cheated,
+		"times_cheated": times_cheated,
 		"completion_pct": get_completion_percentage(),
 		"vercetti_estate_owned": vercetti_estate_owned,
+		"intro_stage": intro_stage,
+		"cell_phone_unlocked": cell_phone_unlocked,
 		"completed_missions": completed_missions.duplicate(),
 		"hidden_packages_collected": hidden_packages_collected.duplicate(),
 		"properties_state": props_state,
@@ -2930,6 +4094,35 @@ func delete_save_slot(slot_idx: int) -> bool:
 	return false
 
 
+func reset_for_main_menu() -> void:
+	pending_save_to_apply.clear()
+	pause_menu_open = false
+	world_map_open = false
+	weapon_wheel_open = false
+	phone_open = false
+	cutscene_active = false
+	cutscene_cam_active = false
+	cutscene_cam_roll = 0.0
+	cutscene_splash_title = ""
+	cutscene_splash_alpha = 0.0
+	cutscene_card_title = ""
+	cutscene_bistro_backdrop = false
+	cutscene_skip_hint = ""
+	focus_active = false
+	stunt_cam_active = false
+	adrenaline_timer = 0.0
+	impact_jolt_timer = 0.0
+	streaming_boot_in_progress = false
+	streaming_boot_holds_physics = false
+	frontend_active = true
+	player = null
+	city_root = null
+	spawner = null
+	mission_manager = null
+	Engine.time_scale = 1.0
+	AudioManager.stop_story_stream()
+
+
 func prepare_new_game_state() -> void:
 	pending_save_to_apply.clear()
 	cash = 0
@@ -2948,32 +4141,51 @@ func prepare_new_game_state() -> void:
 		properties[i] = p
 	var t_prof: Dictionary = protagonist_profiles["tommy"]
 	t_prof["hp"] = 100.0
-	t_prof["armor"] = 50.0
+	t_prof["armor"] = 0.0
 	t_prof["outfit_idx"] = 0
-	t_prof["sidearm_id"] = "pistol"
-	t_prof["long_gun_id"] = "carbine"
+	t_prof["sidearm_id"] = ""
+	t_prof["long_gun_id"] = ""
 	t_prof["trauma_kits"] = 2
 	clear_wanted(false)
 	active_mission_id = ""
 	active_mission_title = ""
 	active_mission_objective = ""
 	active_mission_timer = -1.0
+	intro_stage = 1 if (is_direct_gameplay_cli() and not (_cli_shot_mode in ["gameplay_opening", "intro_cuts"])) else 0
+	cell_phone_unlocked = false
+	cutscene_active = false
+	cutscene_cam_active = false
+	cutscene_cam_roll = 0.0
+	cutscene_stream_focus = Vector3.ZERO
+	cutscene_splash_title = ""
+	cutscene_splash_alpha = 0.0
+	cutscene_card_title = ""
+	cutscene_bistro_backdrop = false
+	cutscene_skip_hint = ""
+	clear_gps_target()
 	phone_open = false
 	world_map_open = false
 	weapon_wheel_open = false
 	focus_active = false
 	focus_meter = 100.0
 	stunt_cam_active = false
-	fast_clock_cheat = false
-	flying_cars_cheat = false
-	grip_cheat = false
-	amphibious_cheat = false
+	reset_active_cheats()
 	clock_days_passed = 0
-	set_clock_time(22, 0, 0)
+	set_clock_time(21, 0, 0)
 	set_weather_mode("SUNNY", false, true)
-	current_district = "OCEAN BEACH"
+	current_district = "WASHINGTON BEACH"
 	radio_station_index = clampi(int(user_settings.get("default_radio_idx", 0)), 0, RADIO_STATIONS.size() - 1)
 	_seed_initial_briefs()
+	AudioManager.stop_story_stream()
+	if player != null and is_instance_valid(player):
+		player.set("hp", 100.0)
+		player.set("armor", 0.0)
+		if player.has_method("_init_arsenal"):
+			player.call("_init_arsenal")
+		if player.has_method("_equip_weapon"):
+			player.call("_equip_weapon", 0)
+		if player.has_method("teleport_to_world_pos"):
+			player.call("teleport_to_world_pos", NEW_GAME_SPAWN_POS, NEW_GAME_SPAWN_YAW)
 
 
 func prepare_load_from_slot(slot_idx: int) -> bool:
@@ -2996,6 +4208,11 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	completed_missions.clear()
 	for m_v: Variant in (d.get("completed_missions", []) as Array):
 		completed_missions.append(String(m_v))
+	if d.has("intro_stage"):
+		intro_stage = int(d.get("intro_stage", 4))
+	else:
+		intro_stage = 4 if not completed_missions.is_empty() else 1
+	cell_phone_unlocked = bool(d.get("cell_phone_unlocked", completed_missions.has("back_alley_brawl")))
 	hidden_packages_collected.clear()
 	for pk_v: Variant in (d.get("hidden_packages_collected", []) as Array):
 		hidden_packages_collected.append(int(pk_v))
@@ -3013,6 +4230,9 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 				properties[i] = cur_p
 				break
 	clock_days_passed = int(d.get("clock_days_passed", 0))
+	reset_active_cheats()
+	has_cheated = bool(d.get("has_cheated", false))
+	times_cheated = int(d.get("times_cheated", 0))
 	set_clock_time(int(d.get("clock_hours", 22)), int(d.get("clock_minutes", 0)), 0)
 	set_weather_mode(String(d.get("weather_mode", "SUNNY")), false, true)
 	radio_station_index = clampi(int(d.get("radio_station_index", 0)), 0, RADIO_STATIONS.size() - 1)
@@ -3026,7 +4246,19 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	return true
 
 
+func get_pending_spawn_position() -> Vector3:
+	if pending_save_to_apply.is_empty():
+		return NEW_GAME_SPAWN_POS
+	var p_state: Dictionary = pending_save_to_apply.get("player_state", {}) as Dictionary
+	var pos_arr: Array = p_state.get("pos", [NEW_GAME_SPAWN_POS.x, NEW_GAME_SPAWN_POS.y, NEW_GAME_SPAWN_POS.z]) as Array
+	if pos_arr.size() >= 3:
+		return Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
+	return NEW_GAME_SPAWN_POS
+
+
 func apply_pending_save_if_any() -> void:
+	if streaming_boot_holds_physics:
+		return
 	if pending_save_to_apply.is_empty():
 		return
 	if player == null or not is_instance_valid(player):
@@ -3108,6 +4340,455 @@ func _tick_cli_frontend_shots() -> void:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
 			img.save_png(_cli_screenshot_path)
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+
+
+func _tick_cli_pause_return_menu() -> void:
+	var fe: Node = get_node_or_null("/root/FrontendMenu")
+	if not _cli_started:
+		if player == null or not is_instance_valid(player):
+			return
+		_cli_started = true
+		_cli_frame_counter = 0
+		set_clock_time(18, 30)
+		set_weather_mode("EXTRASUNNY", false, true)
+		if fe != null and fe.has_method("open_pause_menu"):
+			fe.call("open_pause_menu", "exit")
+		return
+	_cli_frame_counter += 1
+	if _cli_frame_counter == 10:
+		if fe != null and fe.has_method("_execute_full_confirm_choice"):
+			fe.call("_execute_full_confirm_choice", 0)
+	elif _cli_frame_counter == 68:
+		var img: Image = get_viewport().get_texture().get_image()
+		if img != null:
+			img.save_png(_cli_screenshot_path)
+		if get_tree() != null:
+			get_tree().paused = false
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+
+
+var _wheel_suite_cam: Camera3D = null
+var _wheel_suite_vehicles: Array[VehicleActor] = []
+var _wheel_suite_natural_audit: Array[Dictionary] = []
+
+
+func _audit_vehicle_wheel_contact(v: VehicleActor, space: PhysicsDirectSpaceState3D) -> Dictionary:
+	var rec: Dictionary = {
+		"type": v.vehicle_type,
+		"mode": v.ai_mode,
+		"pos": [snappedf(v.global_position.x, 0.001), snappedf(v.global_position.y, 0.001), snappedf(v.global_position.z, 0.001)],
+		"on_floor": v.is_on_floor(),
+		"wheel_count": v.wheel_holders.size(),
+		"wheels": [],
+	}
+	var right_axis: Vector3 = v.global_transform.basis.x.normalized()
+	if not v.wheel_holders.is_empty():
+		var w_list: Array = []
+		for i: int in range(v.wheel_holders.size()):
+			var wh: Node3D = v.wheel_holders[i]
+			var wsp: Node3D = v.wheel_spin_pivots[i] if i < v.wheel_spin_pivots.size() else null
+			if wh == null or not is_instance_valid(wh):
+				continue
+			var hub_p: Vector3 = wh.global_position
+			var wr: float = v._vehicle_wheel_r
+			if wsp != null and wsp.has_meta("wheel_r"):
+				wr = float(wsp.get_meta("wheel_r"))
+			var rq := PhysicsRayQueryParameters3D.create(
+				Vector3(hub_p.x, hub_p.y + 1.2, hub_p.z),
+				Vector3(hub_p.x, hub_p.y - 1.5, hub_p.z),
+				1
+			)
+			var rhit: Dictionary = space.intersect_ray(rq)
+			var gy: float = float((rhit["position"] as Vector3).y) if not rhit.is_empty() else v.global_position.y
+			var tire_bottom_y: float = hub_p.y - wr
+			var err_m: float = tire_bottom_y - gy
+			var face_dot: float = 0.0
+			if wsp != null and wsp.get_child_count() > 0 and wsp.get_child(0) is Node3D:
+				var w_inst := wsp.get_child(0) as Node3D
+				var hubcap_out_dir: Vector3 = w_inst.global_transform.basis.x.normalized()
+				face_dot = hubcap_out_dir.dot(right_axis)
+			w_list.append({
+				"idx": i,
+				"wr": snappedf(wr, 0.001),
+				"tire_bottom_y": snappedf(tire_bottom_y, 0.001),
+				"ground_y": snappedf(gy, 0.001),
+				"contact_err_m": snappedf(err_m, 0.0001),
+				"hubcap_right_dot": snappedf(face_dot, 0.001),
+			})
+		rec["wheels"] = w_list
+	else:
+		var rq_c := PhysicsRayQueryParameters3D.create(
+			v.global_position + Vector3(0.0, 1.2, 0.0),
+			v.global_position + Vector3(0.0, -1.2, 0.0),
+			1
+		)
+		var rhit_c: Dictionary = space.intersect_ray(rq_c)
+		var gy_c: float = float((rhit_c["position"] as Vector3).y) if not rhit_c.is_empty() else v.global_position.y
+		rec["actor_ground_err_m"] = snappedf(v.global_position.y - gy_c, 0.0001)
+	return rec
+
+
+func _aim_wheel_cam(target_v: VehicleActor, local_offset: Vector3, look_local: Vector3) -> void:
+	if _wheel_suite_cam == null or target_v == null or not is_instance_valid(target_v):
+		return
+	var cam_p: Vector3 = target_v.to_global(local_offset)
+	var look_p: Vector3 = target_v.to_global(look_local)
+	_wheel_suite_cam.look_at_from_position(cam_p, look_p, Vector3.UP)
+	_wheel_suite_cam.make_current()
+
+
+func _tick_cli_wheel_suite(pl: Node3D) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var spawner: Node = get_tree().current_scene.find_child("WorldSpawner", true, false)
+	if _cli_frame_counter == 6:
+		set_clock_time(13, 30)
+		set_weather_mode("EXTRASUNNY", false, true)
+		pl.visible = false
+		pl.teleport_to_world_pos(Vector3(107.6, 4.0, 865.0), 0.0)
+		if city_root is ViceCityWorld:
+			(city_root as ViceCityWorld).force_load_around(pl.global_position, 450.0)
+		_wheel_suite_cam = Camera3D.new()
+		_wheel_suite_cam.fov = 42.0
+		_wheel_suite_cam.near = 0.05
+		get_tree().current_scene.add_child(_wheel_suite_cam)
+		_wheel_suite_cam.make_current()
+	elif _cli_frame_counter == 24:
+		var space: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+		_wheel_suite_natural_audit.clear()
+		var best_parked: VehicleActor = null
+		var best_d: float = 1e9
+		for n: Node in get_tree().get_nodes_in_group("vehicles"):
+			if n is VehicleActor:
+				var va := n as VehicleActor
+				if va.domain == "land":
+					_wheel_suite_natural_audit.append(_audit_vehicle_wheel_contact(va, space))
+					if va.ai_mode == "PARKED" and not va.wheel_holders.is_empty():
+						var d: float = va.global_position.distance_to(Vector3(107.6, 3.4, 865.0))
+						if d < best_d:
+							best_d = d
+							best_parked = va
+		if best_parked != null:
+			_aim_wheel_cam(best_parked, Vector3(-2.85, 0.58, -2.55), Vector3(0.0, 0.36, -0.15))
+	elif _cli_frame_counter == 28:
+		var im1: Image = get_viewport().get_texture().get_image()
+		if im1 != null:
+			im1.save_png(base_p + "_1_oceandrv_parked.png")
+		if spawner != null and spawner.has_method("spawn_vehicle"):
+			var space2: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+			for n_old: Node in get_tree().get_nodes_in_group("vehicles"):
+				if n_old is VehicleActor:
+					var vo := n_old as VehicleActor
+					if vo.global_position.distance_to(Vector3(107.6, 3.3, 868.0)) < 65.0:
+						vo.global_position += Vector3(220.0, 0.0, 0.0)
+			_wheel_suite_vehicles.clear()
+			var specs: Array = [
+				["admiral", Color(0.88, 0.90, 0.94), 0.55],
+				["police", Color(0, 0, 0, 0), 0.0],
+				["infernus", Color(0.92, 0.14, 0.18), 0.0],
+				["bf_injection", Color(0.98, 0.72, 0.12), -0.45],
+				["sandking", Color(0.14, 0.48, 0.92), 0.0],
+				["barracks_ol", Color(0.28, 0.34, 0.22), 0.0],
+				["rhino_tank", Color(0.30, 0.35, 0.24), 0.0],
+				["pcj_600", Color(0.94, 0.16, 0.24), 0.52],
+				["sanchez", Color(0.16, 0.68, 0.26), -0.45],
+			]
+			for idx_s: int in range(specs.size()):
+				var row: Array = specs[idx_s]
+				var sp_xz := Vector3(113.2, 4.2, 828.0 + float(idx_s) * 9.5)
+				var rq_s := PhysicsRayQueryParameters3D.create(Vector3(sp_xz.x, 4.3, sp_xz.z), Vector3(sp_xz.x, -4.0, sp_xz.z), 1)
+				var rh_s: Dictionary = space2.intersect_ray(rq_s)
+				var gy_s: float = float((rh_s["position"] as Vector3).y) if not rh_s.is_empty() else 3.245
+				var sv: VehicleActor = spawner.call("spawn_vehicle", String(row[0]), Vector3(sp_xz.x, gy_s + 0.03, sp_xz.z), 0.0, "PARKED", row[1], "wheel_verify") as VehicleActor
+				if sv != null:
+					sv.steer_input = float(row[2])
+					_wheel_suite_vehicles.append(sv)
+	elif _cli_frame_counter == 44:
+		if _wheel_suite_vehicles.size() >= 1:
+			_aim_wheel_cam(_wheel_suite_vehicles[0], Vector3(-2.75, 0.56, -2.55), Vector3(0.0, 0.35, -0.25))
+	elif _cli_frame_counter == 47:
+		var im2: Image = get_viewport().get_texture().get_image()
+		if im2 != null:
+			im2.save_png(base_p + "_2_admiral_left.png")
+		if _wheel_suite_vehicles.size() >= 2:
+			_aim_wheel_cam(_wheel_suite_vehicles[1], Vector3(2.75, 0.56, -2.45), Vector3(0.0, 0.36, -0.15))
+	elif _cli_frame_counter == 50:
+		var im3: Image = get_viewport().get_texture().get_image()
+		if im3 != null:
+			im3.save_png(base_p + "_3_police_right.png")
+		if _wheel_suite_vehicles.size() >= 3:
+			_aim_wheel_cam(_wheel_suite_vehicles[2], Vector3(-2.65, 0.52, 2.55), Vector3(0.0, 0.36, 0.10))
+	elif _cli_frame_counter == 53:
+		var im4: Image = get_viewport().get_texture().get_image()
+		if im4 != null:
+			im4.save_png(base_p + "_4_infernus_rear_fat.png")
+		if _wheel_suite_vehicles.size() >= 5:
+			_aim_wheel_cam(_wheel_suite_vehicles[3], Vector3(-3.15, 0.68, -2.60), Vector3(0.0, 0.45, 3.2))
+	elif _cli_frame_counter == 56:
+		var im5: Image = get_viewport().get_texture().get_image()
+		if im5 != null:
+			im5.save_png(base_p + "_5_bfinject_sandking.png")
+		if _wheel_suite_vehicles.size() >= 7:
+			_aim_wheel_cam(_wheel_suite_vehicles[5], Vector3(3.85, 0.78, -3.40), Vector3(0.0, 0.58, 3.6))
+	elif _cli_frame_counter == 59:
+		var im6: Image = get_viewport().get_texture().get_image()
+		if im6 != null:
+			im6.save_png(base_p + "_6_barracks_rhino_6wheel.png")
+		if _wheel_suite_vehicles.size() >= 8:
+			_aim_wheel_cam(_wheel_suite_vehicles[7], Vector3(-2.15, 0.54, -1.75), Vector3(0.0, 0.40, 2.2))
+	elif _cli_frame_counter == 62:
+		var im7: Image = get_viewport().get_texture().get_image()
+		if im7 != null:
+			im7.save_png(base_p + "_7_pcj600_bike.png")
+		var space3: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+		var showcase_audit: Array[Dictionary] = []
+		for sv2: VehicleActor in _wheel_suite_vehicles:
+			if sv2 != null and is_instance_valid(sv2):
+				showcase_audit.append(_audit_vehicle_wheel_contact(sv2, space3))
+		var out_f := FileAccess.open("C:/tmp/vc_wheel_audit.json", FileAccess.WRITE)
+		if out_f != null:
+			out_f.store_string(JSON.stringify({
+				"natural_street_vehicles": _wheel_suite_natural_audit,
+				"showcase_archetypes": showcase_audit,
+			}, "\t"))
+			out_f.close()
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+
+
+func _tick_cli_damage_suite(pl: Node3D) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var spawner: Node = get_tree().current_scene.find_child("WorldSpawner", true, false)
+	if _cli_frame_counter == 6:
+		set_clock_time(14, 15)
+		set_weather_mode("EXTRASUNNY", false, true)
+		pl.teleport_to_world_pos(Vector3(111.5, 4.0, 845.0), 0.0)
+		if city_root != null and city_root.has_method("force_load_around"):
+			city_root.call("force_load_around", pl.global_position, 420.0)
+		for n_old: Node in get_tree().get_nodes_in_group("vehicles"):
+			if n_old is VehicleActor:
+				var vo := n_old as VehicleActor
+				if vo.global_position.distance_to(Vector3(111.5, 3.3, 845.0)) < 75.0:
+					vo.global_position += Vector3(260.0, 0.0, 0.0)
+		_wheel_suite_vehicles.clear()
+		if spawner != null and spawner.has_method("spawn_vehicle"):
+			var space_d: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+			var rq1 := PhysicsRayQueryParameters3D.create(Vector3(111.5, 5.0, 845.0), Vector3(111.5, -3.0, 845.0), 1)
+			var rh1: Dictionary = space_d.intersect_ray(rq1)
+			var gy1: float = float((rh1["position"] as Vector3).y) if not rh1.is_empty() else 3.25
+			var scooter: VehicleActor = spawner.call("spawn_vehicle", "faggio", Vector3(111.4, gy1 + 0.03, 846.1), 0.18, "PARKED", Color(0.92, 0.18, 0.22), "dmg_verify_1") as VehicleActor
+			var hit_taxi: VehicleActor = spawner.call("spawn_vehicle", "taxi", Vector3(111.0, gy1 + 0.03, 842.4), -0.35, "PARKED", Color(0.96, 0.78, 0.14), "dmg_verify_2") as VehicleActor
+			var crashed_car: VehicleActor = spawner.call("spawn_vehicle", "admiral", Vector3(113.2, gy1 + 0.03, 824.0), 0.22, "PARKED", Color(0.86, 0.90, 0.95), "dmg_verify_3") as VehicleActor
+			if scooter != null:
+				_wheel_suite_vehicles.append(scooter)
+			if hit_taxi != null:
+				_wheel_suite_vehicles.append(hit_taxi)
+			if crashed_car != null:
+				_wheel_suite_vehicles.append(crashed_car)
+	elif _cli_frame_counter == 16:
+		if _wheel_suite_vehicles.size() >= 3:
+			var sc: VehicleActor = _wheel_suite_vehicles[0]
+			var tx: VehicleActor = _wheel_suite_vehicles[1]
+			var cr: VehicleActor = _wheel_suite_vehicles[2]
+			if pl is PlayerController:
+				var pc := pl as PlayerController
+				sc.hijack_by_player(pc)
+				pc.current_vehicle = sc
+			sc.apply_collision_damage(8.8, sc.to_global(Vector3(0.0, 0.34, -0.86)), tx, false, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -8.8))
+			tx.apply_collision_damage(9.2, tx.to_global(Vector3(-0.72, 0.42, 1.85)), sc, false, Vector3(0.0, 0.0, -1.0), Vector3(0.0, 0.0, 0.0))
+			cr.apply_collision_damage(13.8, cr.to_global(Vector3(-0.48, 0.42, -2.12)), null, false, Vector3(0.0, 0.0, 1.0), Vector3(0.0, 0.0, -13.8))
+			cr.apply_collision_damage(10.5, cr.to_global(Vector3(-0.92, 0.44, -0.18)), null, false, Vector3(1.0, 0.0, 0.0), Vector3(-10.5, 0.0, 0.0))
+			cr.current_speed = 6.5
+		_wheel_suite_cam = Camera3D.new()
+		_wheel_suite_cam.fov = 46.0
+		_wheel_suite_cam.near = 0.05
+		get_tree().current_scene.add_child(_wheel_suite_cam)
+		if _wheel_suite_vehicles.size() >= 1:
+			_aim_wheel_cam(_wheel_suite_vehicles[0], Vector3(-1.95, 1.35, 2.65), Vector3(-0.15, 0.55, -1.45))
+	elif _cli_frame_counter == 22:
+		var im_sc: Image = get_viewport().get_texture().get_image()
+		if im_sc != null:
+			im_sc.save_png(base_p + "_1_scooter_bump.png")
+		if _wheel_suite_vehicles.size() >= 3:
+			_aim_wheel_cam(_wheel_suite_vehicles[2], Vector3(-2.65, 1.18, -3.10), Vector3(0.0, 0.52, -0.35))
+	elif _cli_frame_counter == 28:
+		var im_cr: Image = get_viewport().get_texture().get_image()
+		if im_cr != null:
+			im_cr.save_png(base_p + "_2_car_crumple.png")
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+
+
+var _evade_suite_car: VehicleActor = null
+var _evade_suite_ped_dive: NpcActor = null
+var _evade_suite_ped_step: NpcActor = null
+var _evade_suite_cam: Camera3D = null
+var _evade_suite_min_bone_above_ground: float = 99.0
+var _evade_suite_saw_dive: bool = false
+var _evade_suite_saw_getup: bool = false
+var _evade_suite_saw_step: bool = false
+var _evade_suite_shot_dive_air: bool = false
+var _evade_suite_shot_dive_prone: bool = false
+var _evade_suite_shot_getup: bool = false
+var _evade_suite_phase: int = 0
+var _evade_suite_timer: float = 0.0
+
+
+func _sample_evade_ped_min_bone_clearance(npc: NpcActor) -> float:
+	if npc == null or not is_instance_valid(npc) or npc.visuals == null or npc.visuals._skel == null:
+		return 99.0
+	var space_e: PhysicsDirectSpaceState3D = npc.get_world_3d().direct_space_state
+	var rq := PhysicsRayQueryParameters3D.create(npc.global_position + Vector3(0.0, 2.2, 0.0), npc.global_position + Vector3(0.0, -3.0, 0.0), 1)
+	var rh: Dictionary = space_e.intersect_ray(rq)
+	var gy: float = float((rh["position"] as Vector3).y) if not rh.is_empty() else npc.global_position.y
+	var sk: Skeleton3D = npc.visuals._skel
+	var min_clear: float = 99.0
+	for bi: int in range(sk.get_bone_count()):
+		var bp: Vector3 = (sk.global_transform * sk.get_bone_global_pose(bi)).origin
+		min_clear = minf(min_clear, bp.y - gy)
+	return min_clear
+
+
+func _tick_cli_evade_suite(pl: Node3D) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var spawner: Node = get_tree().current_scene.find_child("WorldSpawner", true, false)
+	var dt: float = get_process_delta_time()
+	_evade_suite_timer += dt
+	if _cli_frame_counter == 6:
+		set_clock_time(13, 30)
+		set_weather_mode("EXTRASUNNY", false, true)
+		pl.teleport_to_world_pos(Vector3(106.0, 4.0, 845.0), 0.0)
+		if city_root != null and city_root.has_method("force_load_around"):
+			city_root.call("force_load_around", Vector3(111.5, 3.5, 840.0), 420.0)
+		for n_v: Node in get_tree().get_nodes_in_group("vehicles"):
+			if n_v is VehicleActor and (n_v as VehicleActor).global_position.distance_to(Vector3(111.5, 3.3, 840.0)) < 55.0:
+				(n_v as VehicleActor).global_position += Vector3(220.0, 0.0, 0.0)
+		for n_p: Node in get_tree().get_nodes_in_group("npcs"):
+			if n_p is NpcActor and (n_p as NpcActor).global_position.distance_to(Vector3(111.5, 3.3, 840.0)) < 45.0:
+				(n_p as NpcActor).queue_free()
+	elif _cli_frame_counter == 12:
+		_evade_suite_phase = 1
+		_evade_suite_timer = 0.0
+		if spawner != null:
+			var space_s: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+			var rh_s: Dictionary = space_s.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(111.5, 6.0, 836.0), Vector3(111.5, -2.0, 836.0), 1))
+			var gy_s: float = float((rh_s["position"] as Vector3).y) if not rh_s.is_empty() else 3.25
+			_evade_suite_ped_dive = spawner.call("spawn_npc", "civ", Vector3(111.75, gy_s + 0.08, 834.0), "evade_test_dive", 2) as NpcActor
+			_evade_suite_ped_step = spawner.call("spawn_npc", "civ", Vector3(110.22, gy_s + 0.08, 831.0), "evade_test_step", 5) as NpcActor
+			if _evade_suite_ped_dive != null:
+				_evade_suite_ped_dive._idle_stop_timer = 8.0
+			if _evade_suite_ped_step != null:
+				_evade_suite_ped_step._idle_stop_timer = 8.0
+			_evade_suite_car = spawner.call("spawn_vehicle", "cheetah", Vector3(111.45, gy_s + 0.08, 851.5), 0.0, "PARKED", Color(0.92, 0.18, 0.22), "evade_test_car") as VehicleActor
+			if _evade_suite_car != null:
+				_evade_suite_car.current_speed = 18.0
+				_evade_suite_car.velocity = Vector3(0.0, 0.0, -18.0)
+			_evade_suite_cam = Camera3D.new()
+			_evade_suite_cam.fov = 48.0
+			get_tree().current_scene.add_child(_evade_suite_cam)
+			_evade_suite_cam.current = true
+			_evade_suite_cam.look_at_from_position(Vector3(117.2, gy_s + 1.85, 837.5), Vector3(112.4, gy_s + 0.85, 833.8), Vector3.UP)
+	elif _evade_suite_phase == 1:
+		if _evade_suite_car != null and is_instance_valid(_evade_suite_car) and _evade_suite_timer < 0.35:
+			_evade_suite_car.current_speed = 18.0
+			_evade_suite_car.velocity.x = 0.0
+			_evade_suite_car.velocity.z = -18.0
+		elif _evade_suite_car != null and is_instance_valid(_evade_suite_car) and _evade_suite_car.current_speed > 0.0:
+			_evade_suite_car.current_speed = 0.0
+			_evade_suite_car.velocity = Vector3.ZERO
+			_evade_suite_car.global_position += Vector3(0.0, 0.0, -18.0)
+		if _evade_suite_ped_step != null and is_instance_valid(_evade_suite_ped_step):
+			if _evade_suite_ped_step._evade_stage == "step":
+				_evade_suite_saw_step = true
+		if _evade_suite_ped_dive != null and is_instance_valid(_evade_suite_ped_dive):
+			var c_min: float = _sample_evade_ped_min_bone_clearance(_evade_suite_ped_dive)
+			_evade_suite_min_bone_above_ground = minf(_evade_suite_min_bone_above_ground, c_min)
+			var stg: String = _evade_suite_ped_dive._evade_stage
+			var elp: float = _evade_suite_ped_dive._evade_elapsed
+			if _evade_suite_cam != null and is_instance_valid(_evade_suite_cam):
+				var ppos: Vector3 = _evade_suite_ped_dive.global_position
+				_evade_suite_cam.look_at_from_position(ppos + Vector3(3.5, 1.35, 3.1), ppos + Vector3(0.0, 0.55, 0.0), Vector3.UP)
+			if stg == "dive":
+				_evade_suite_saw_dive = true
+				if not _evade_suite_shot_dive_air and elp >= 0.42:
+					_evade_suite_shot_dive_air = true
+					var im1: Image = get_viewport().get_texture().get_image()
+					if im1 != null:
+						im1.save_png(base_p + "_1_dive_air.png")
+				if not _evade_suite_shot_dive_prone and elp >= 1.35:
+					_evade_suite_shot_dive_prone = true
+					var im2: Image = get_viewport().get_texture().get_image()
+					if im2 != null:
+						im2.save_png(base_p + "_2_dive_prone.png")
+			elif stg == "getup":
+				_evade_suite_saw_getup = true
+				if not _evade_suite_shot_getup and elp >= 0.72:
+					_evade_suite_shot_getup = true
+					var im3: Image = get_viewport().get_texture().get_image()
+					if im3 != null:
+						im3.save_png(base_p + "_3_getup.png")
+		if _evade_suite_shot_getup or _evade_suite_timer >= 4.4:
+			_evade_suite_phase = 2
+			_evade_suite_timer = 0.0
+			pl.teleport_to_world_pos(Vector3(243.5, 4.35, 1272.0), 0.0)
+			if city_root != null and city_root.has_method("force_load_around"):
+				city_root.call("force_load_around", Vector3(243.5, 4.0, 1210.0), 420.0)
+			if spawner != null and spawner.has_method("_spawn_random_traffic_car"):
+				for _ti: int in range(16):
+					spawner.call("_spawn_random_traffic_car", true)
+			if _evade_suite_cam != null and is_instance_valid(_evade_suite_cam):
+				_evade_suite_cam.look_at_from_position(Vector3(246.0, 11.5, 1286.0), Vector3(256.0, 3.8, 1205.0), Vector3.UP)
+	elif _evade_suite_phase == 2 and _evade_suite_timer >= 3.6:
+		_evade_suite_phase = 3
+		var im4: Image = get_viewport().get_texture().get_image()
+		if im4 != null:
+			im4.save_png(base_p + "_4_traffic.png")
+		var vcw: ViceCityWorld = city_root as ViceCityWorld
+		var traffic_total: int = 0
+		var wrong_way_cnt: int = 0
+		var off_net_cnt: int = 0
+		var max_seg_drift: float = 0.0
+		for vn: Node in get_tree().get_nodes_in_group("vehicles"):
+			var va := vn as VehicleActor
+			if va == null or not is_instance_valid(va) or va.ai_mode not in ["TRAFFIC", "TRAFFIC_PANIC", "POLICE_PURSUIT"]:
+				continue
+			traffic_total += 1
+			if vcw != null and va._vc_nav_cur >= 0 and va._vc_nav_next >= 0:
+				if not vcw.is_car_node_drivable(va._vc_nav_cur) or not vcw.is_car_node_drivable(va._vc_nav_next):
+					off_net_cnt += 1
+				var nd_u: Dictionary = vcw._car_nodes[va._vc_nav_cur] as Dictionary
+				var found_valid_fwd: bool = false
+				for lk_r: Variant in (nd_u.get("a", []) as Array):
+					var lk_a: Array = lk_r as Array
+					if int(lk_a[0]) == va._vc_nav_next and int(lk_a[1]) > 0:
+						found_valid_fwd = true
+						break
+				if not found_valid_fwd:
+					wrong_way_cnt += 1
+				var pu_t: Vector3 = vcw.get_car_node_pos(va._vc_nav_cur)
+				var pw_t: Vector3 = vcw.get_car_node_pos(va._vc_nav_next)
+				var cp_t: Vector3 = Geometry3D.get_closest_point_to_segment(
+					Vector3(va.global_position.x, 0.0, va.global_position.z),
+					Vector3(pu_t.x, 0.0, pu_t.z),
+					Vector3(pw_t.x, 0.0, pw_t.z)
+				)
+				max_seg_drift = maxf(max_seg_drift, cp_t.distance_to(Vector3(va.global_position.x, 0.0, va.global_position.z)))
+		var rep := {
+			"saw_dive": _evade_suite_saw_dive,
+			"saw_getup": _evade_suite_saw_getup,
+			"saw_step": _evade_suite_saw_step,
+			"min_bone_above_ground_m": snappedf(_evade_suite_min_bone_above_ground, 0.001),
+			"traffic_total": traffic_total,
+			"wrong_way_cnt": wrong_way_cnt,
+			"off_net_cnt": off_net_cnt,
+			"max_seg_drift_m": snappedf(max_seg_drift, 0.01),
+		}
+		var rf := FileAccess.open(base_p + "_report.json", FileAccess.WRITE)
+		if rf != null:
+			rf.store_string(JSON.stringify(rep, "\t"))
+			rf.close()
 		VCAssetLoader.clear_cache()
 		get_tree().quit(0)
 

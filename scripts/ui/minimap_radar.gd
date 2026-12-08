@@ -1,7 +1,7 @@
 extends Control
 class_name MinimapRadar
-## 《侠盗猎车手：罪恶都市 (1986)》1:1 经典圆形雷达：
-## 高清全岛矢量路网底图 + 原版粉红外环 + 正北 [N] 圆形徽标 + 原版水滴光标与地标/任务图标
+## 罪恶都市圆形小地图与导航雷达系统：
+## 高清全岛矢量路网底图 + 粉红外环 + 正北 [N] 圆形徽标 + 水滴光标与地标/任务图标
 
 const RADAR_MAP_PATH: String = "res://assets/vc/hud/vc_radar_map.png"
 const RADAR_BOUNDS_PATH: String = "res://assets/vc/hud/vc_radar_bounds.json"
@@ -94,6 +94,7 @@ func _load_radar_assets() -> void:
 		"P": "T_hud_radar_phil_BC.png",
 		"V": "T_hud_tommy_BC.png",
 		"M": "T_hud_club_BC.png",
+		"PR": "T_hud_printworks_BC.png",
 		"save": "T_hud_radar_save_BC.png",
 		"spray": "T_hud_spray_BC.png",
 		"gun": "T_hud_gun_BC.png",
@@ -178,7 +179,7 @@ class _RadarMapCanvas extends Control:
 		var ring_rad: float = owner_radar.get_ring_radius()
 		var anchor: Vector2 = disc_center + Vector2(0.0, ring_rad * MinimapRadar.ANCHOR_OFFSET_FRAC)
 
-		# 1. 原版罪恶都市海湾底色
+		# 1. 罪恶都市海湾底色
 		draw_rect(Rect2(Vector2.ZERO, rect_sz), Color(108.0 / 255.0, 137.0 / 255.0, 171.0 / 255.0, 1.0), true)
 
 		if GameState.player == null or not is_instance_valid(GameState.player):
@@ -189,7 +190,7 @@ class _RadarMapCanvas extends Control:
 		var yaw: float = pl.get_camera_yaw()
 		var scale_cur: float = owner_radar._cur_scale
 
-		# 2. 原版 1:1 高清 4096x4096 罪恶都市全岛矢量地图（微透视俯仰 + 零畸变等比例坐标）
+		# 2. 高清 4096x4096 罪恶都市全岛矢量地图（微透视俯仰 + 零畸变等比例坐标）
 		if owner_radar._map_tex != null:
 			var msz: Vector2 = owner_radar._map_tex.get_size()
 			var px_x: float = (owner_radar._map_ax * p_pos.x + owner_radar._map_bx) * msz.x
@@ -248,7 +249,7 @@ class _RadarOverlayCanvas extends Control:
 		var anchor: Vector2 = disc_center + Vector2(0.0, rad * MinimapRadar.ANCHOR_OFFSET_FRAC)
 		var pulse: float = owner_radar._pulse
 
-		# 1. 原版罪恶都市纯净柔粉外圆环
+		# 1. 罪恶都市柔粉外圆环
 		var ring_col: Color = Color(0.955, 0.575, 0.855, 1.0)
 		if GameState.wanted_level > 0:
 			ring_col = Color(1.0, 0.24, 0.34, 1.0) if sin(pulse * 2.4) > 0.0 else Color(0.28, 0.66, 1.0, 1.0)
@@ -276,7 +277,7 @@ class _RadarOverlayCanvas extends Control:
 					draw_rect(Rect2(ep - Vector2(4.5, 4.5), Vector2(9.0, 9.0)), Color.BLACK, true)
 					draw_rect(Rect2(ep - Vector2(3.4, 3.4), Vector2(6.8, 6.8)), Color(0.96, 0.18, 0.22), true)
 
-		# 3. 视野内原版商铺/安全屋图标
+		# 3. 视野内商铺与安全屋图标
 		for shop: Dictionary in GameState.shop_markers:
 			var sid: String = String(shop["id"])
 			var sp_raw: Vector2 = owner_radar.world_to_radar(shop["pos"], p_pos, yaw, anchor)
@@ -289,38 +290,39 @@ class _RadarOverlayCanvas extends Control:
 			elif sid.begins_with("ammu_nation") and owner_radar._blip_tex.has("gun"):
 				draw_texture_rect(owner_radar._blip_tex["gun"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
 
-		# 4. 视野内当前已解锁剧情联络人图标（每位联络人仅显示当前推进章节点，严格对齐原版节奏）
-		var seen_letters: Dictionary = {}
-		for m: Dictionary in MissionManager.MISSION_CATALOG:
-			var mid: String = String(m.get("id", ""))
-			if GameState.completed_missions.has(mid):
-				continue
-			var ltr: String = String(m.get("letter", "V"))
-			if seen_letters.has(ltr):
-				continue
-			if ltr == "D" and not GameState.completed_missions.has("the_party"):
-				continue
-			if ltr == "V" and not GameState.completed_missions.has("rub_out"):
-				continue
-			seen_letters[ltr] = true
-			var m_raw: Vector2 = owner_radar.world_to_radar(m["start_pos"], p_pos, yaw, anchor)
-			if (m_raw - disc_center).length() <= rad - 2.0 and owner_radar._blip_tex.has(ltr):
-				draw_texture_rect(owner_radar._blip_tex[ltr], Rect2(m_raw - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
+		# 4. 当前已解锁剧情联络人图标（自由漫游时显示于盘内或贴合雷达外环边缘）
+		if GameState.active_mission_id == "":
+			var seen_contacts: Dictionary = {}
+			for m: Dictionary in MissionManager.MISSION_CATALOG:
+				var mid: String = String(m.get("id", ""))
+				if not MissionManager.is_mission_unlocked(mid):
+					continue
+				var ltr: String = String(m.get("letter", "L"))
+				var spos: Vector3 = m.get("start_pos", Vector3.ZERO)
+				var dedup_key: String = "%s_%d_%d" % [ltr, int(roundf(spos.x * 0.2)), int(roundf(spos.z * 0.2))]
+				if seen_contacts.has(dedup_key):
+					continue
+				seen_contacts[dedup_key] = true
+				var m_raw: Vector2 = owner_radar.world_to_radar(spos, p_pos, yaw, anchor)
+				var m_pt: Vector2 = m_raw if (m_raw - disc_center).length() <= rad - 2.0 else owner_radar.clamp_ray_to_circle(m_raw, anchor, disc_center, rad + 1.0)
+				if owner_radar._blip_tex.has(ltr):
+					draw_texture_rect(owner_radar._blip_tex[ltr], Rect2(m_pt - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
 
-		# 5. 原版洋红/黄色方块边缘目标标记（仅自定义导航点在盘内画靶心，剧情联络人仅在盘外边缘画原版色块）
+		# 5. 目标点与自定义路径点标记
 		if GameState.has_gps_target:
 			var gp_raw: Vector2 = owner_radar.world_to_radar(GameState.gps_target_pos, p_pos, yaw, anchor)
 			var in_disc: bool = (gp_raw - disc_center).length() <= rad - 2.0
-			var gp: Vector2 = owner_radar.clamp_ray_to_circle(gp_raw, anchor, disc_center, rad + 1.0)
-			var is_custom_wp: bool = (GameState.active_mission_id == "" and not GameState.gps_target_label.begins_with("["))
+			var gp: Vector2 = gp_raw if in_disc else owner_radar.clamp_ray_to_circle(gp_raw, anchor, disc_center, rad + 1.0)
+			var is_story_obj: bool = (GameState.active_mission_id != "" or GameState.intro_stage in [1, 2])
+			var is_custom_wp: bool = (not is_story_obj and not GameState.gps_target_label.begins_with("["))
 			if is_custom_wp and owner_radar._waypoint_tex != null and in_disc:
 				draw_texture_rect(owner_radar._waypoint_tex, Rect2(gp - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
-			elif not in_disc or GameState.active_mission_id != "":
-				var sq_col: Color = Color(1.0, 0.0, 0.90) if GameState.active_mission_id == "" else GameState.gps_target_color
+			elif is_story_obj or not in_disc:
+				var sq_col: Color = GameState.gps_target_color if is_story_obj else Color(1.0, 0.0, 0.90)
 				draw_rect(Rect2(gp - Vector2(5.5, 5.5), Vector2(11.0, 11.0)), Color.BLACK, true)
 				draw_rect(Rect2(gp - Vector2(4.3, 4.3), Vector2(8.6, 8.6)), sq_col, true)
 
-		# 6. 原版正北黑底白字 [N] 圆形徽标
+		# 6. 正北黑底白字 [N] 圆形徽标
 		var north_world: Vector3 = p_pos + Vector3(0.0, 0.0, -4000.0)
 		var n_pos: Vector2 = owner_radar.clamp_ray_to_circle(owner_radar.world_to_radar(north_world, p_pos, yaw, anchor), anchor, disc_center, rad + 1.0)
 		if owner_radar._north_tex != null:
@@ -331,8 +333,8 @@ class _RadarOverlayCanvas extends Control:
 			if f != null:
 				draw_string(f, n_pos + Vector2(-4.2, 4.2), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color.WHITE)
 
-		# 7. 原版中心白色立体水滴玩家光标
-		var ply_yaw: float = pl.current_vehicle.rotation.y if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.rotation.y
+		# 7. 中心白色立体水滴玩家光标
+		var ply_yaw: float = pl.get_facing_yaw()
 		var rel_ang: float = yaw - ply_yaw
 		if owner_radar._centre_tex != null:
 			draw_set_transform(anchor, rel_ang, Vector2.ONE)

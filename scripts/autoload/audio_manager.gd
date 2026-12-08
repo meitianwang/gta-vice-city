@@ -1,5 +1,5 @@
 extends Node
-## 1986 罪恶都市原版全真音频总线：载具分车型双通道怠速/轰油门声浪、分枪械开火与上膛音、拳脚钝器利刃格斗音效、汤米与全城人物语音及 9 大车载电台
+## 1986 罪恶都市音频总线：载具分车型双通道怠速/轰油门声浪、分枪械开火与上膛音、拳脚钝器利刃格斗音效、汤米与全城人物语音及 9 大车载电台
 
 const MIX_RATE: int = 22050
 const VC_AUDIO_DIR: String = "res://assets/vc/audio/"
@@ -9,8 +9,11 @@ var _sfx_variants: Dictionary = {} # key -> Array[AudioStream]
 var _engine_banks: Dictionary = {} # archetype -> {"idle": AudioStream, "rev": AudioStream, "accel": AudioStream}
 var _voice_banks: Dictionary = {} # group_key -> Array[AudioStream]
 var _pool: Array[AudioStreamPlayer] = []
+var _pool_base_db: Array[float] = []
+var _pool_is_ui: Array[bool] = []
 var _pool_idx: int = 0
 var _voice_pool: Array[AudioStreamPlayer] = []
+var _voice_pool_base_db: Array[float] = []
 var _voice_pool_idx: int = 0
 var _tommy_voice_player: AudioStreamPlayer = null
 var _tommy_voice_cd: float = 0.0
@@ -27,7 +30,14 @@ var _rain_player: AudioStreamPlayer = null
 var _radio_player: AudioStreamPlayer = null
 var _menu_radio_player: AudioStreamPlayer = null
 var _thunder_player: AudioStreamPlayer = null
+var _story_player: AudioStreamPlayer = null
+var _story_streams: Dictionary = {}
+var _active_story_key: String = ""
 var _radio_streams: Dictionary = {}
+var _ui_sfx_variants: Dictionary = {}
+var _default_loops: Dictionary = {}
+var _banks_ready: bool = false
+var _bank_task_id: int = -1
 var _active_radio_id: String = ""
 var _menu_radio_id: String = ""
 var _gameplay_audio_paused: bool = false
@@ -83,83 +93,158 @@ func _register_voice_group(group_key: String, rel_paths: Array) -> void:
 		_voice_banks[group_key] = arr
 
 
+func _preload_ui_sfx() -> void:
+	var ui_map: Dictionary = {
+		"ui_click": ["sfx/ui_select.ogg", "sfx/ui_highlight.ogg"],
+		"ui_highlight": ["sfx/ui_highlight.ogg"],
+		"ui_select": ["sfx/ui_select.ogg"],
+		"ui_back": ["sfx/ui_back.ogg"],
+		"ui_error": ["sfx/ui_error.ogg"],
+		"hud_help": ["sfx/info_pickup.ogg"]
+	}
+	for k: String in ui_map.keys():
+		var arr: Array[AudioStream] = []
+		for rp_raw: Variant in (ui_map[k] as Array):
+			var st: AudioStream = _load_vc_ogg(String(rp_raw), false)
+			if st != null:
+				arr.append(st)
+		if not arr.is_empty():
+			_ui_sfx_variants[k] = arr
+
+
+func _build_default_loops() -> void:
+	var def_rev: AudioStream = _load_vc_ogg("vehicles/porsche_rev.ogg", true)
+	_default_loops["engine_rev"] = def_rev if def_rev != null else _generate_engine_loop()
+	var def_idle: AudioStream = _load_vc_ogg("vehicles/porsche_idle.ogg", true)
+	_default_loops["engine_idle"] = def_idle if def_idle != null else _generate_engine_loop()
+	_default_loops["road_noise"] = _load_vc_ogg("vehicles/road_noise.ogg", true)
+	var h_main: AudioStream = _load_vc_ogg("vehicles/heli_main.ogg", true)
+	_default_loops["heli_main"] = h_main if h_main != null else _generate_heli_rotor_loop()
+	_default_loops["heli_tail"] = _load_vc_ogg("vehicles/heli_tail.ogg", true)
+	var ph_rear: AudioStream = _load_vc_ogg("vehicles/heli_rear.ogg", true)
+	_default_loops["police_heli"] = ph_rear if ph_rear != null else _generate_heli_rotor_loop()
+	var sr_st: AudioStream = _load_vc_ogg("vehicles/siren_slow.ogg", true)
+	_default_loops["siren"] = sr_st if sr_st != null else _generate_siren_loop()
+	var rain_st: AudioStream = _load_vc_ogg("sfx/rain_loop.ogg", true)
+	_default_loops["rain"] = rain_st if rain_st != null else _generate_rain_loop()
+
+
+func _load_all_banks_worker() -> void:
+	_build_sfx_bank()
+	_build_engine_banks()
+	_build_voice_banks()
+	_build_default_loops()
+	_build_radio_streams()
+
+
+func _apply_default_loop_streams() -> void:
+	if _engine_player != null and _engine_player.stream == null:
+		_engine_player.stream = _default_loops.get("engine_rev") as AudioStream
+	if _engine_idle_player != null and _engine_idle_player.stream == null:
+		_engine_idle_player.stream = _default_loops.get("engine_idle") as AudioStream
+	if _road_noise_player != null and _road_noise_player.stream == null:
+		_road_noise_player.stream = _default_loops.get("road_noise") as AudioStream
+	if _heli_player != null and _heli_player.stream == null:
+		_heli_player.stream = _default_loops.get("heli_main") as AudioStream
+	if _heli_tail_player != null and _heli_tail_player.stream == null:
+		_heli_tail_player.stream = _default_loops.get("heli_tail") as AudioStream
+	if _police_heli_player != null and _police_heli_player.stream == null:
+		_police_heli_player.stream = _default_loops.get("police_heli") as AudioStream
+	if _siren_player != null and _siren_player.stream == null:
+		_siren_player.stream = _default_loops.get("siren") as AudioStream
+	if _rain_player != null and _rain_player.stream == null:
+		_rain_player.stream = _default_loops.get("rain") as AudioStream
+
+
+func poll_banks_ready() -> bool:
+	if _banks_ready:
+		return true
+	if _bank_task_id < 0:
+		_bank_task_id = WorkerThreadPool.add_task(_load_all_banks_worker)
+		return false
+	if not WorkerThreadPool.is_task_completed(_bank_task_id):
+		return false
+	WorkerThreadPool.wait_for_task_completion(_bank_task_id)
+	_bank_task_id = -1
+	_apply_default_loop_streams()
+	_banks_ready = true
+	return true
+
+
+func ensure_banks_ready() -> void:
+	if _banks_ready:
+		return
+	if _bank_task_id >= 0:
+		WorkerThreadPool.wait_for_task_completion(_bank_task_id)
+		_bank_task_id = -1
+	else:
+		_load_all_banks_worker()
+	_apply_default_loop_streams()
+	_banks_ready = true
+
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if DisplayServer.get_name() == "headless":
 		muted = true
-	_build_sfx_bank()
-	_build_engine_banks()
-	_build_voice_banks()
 	for i: int in range(20):
 		var p := AudioStreamPlayer.new()
 		p.volume_db = -6.0
 		add_child(p)
 		_pool.append(p)
+		_pool_base_db.append(-6.0)
+		_pool_is_ui.append(false)
 	for j: int in range(8):
 		var vp := AudioStreamPlayer.new()
 		vp.volume_db = -4.5
 		add_child(vp)
 		_voice_pool.append(vp)
+		_voice_pool_base_db.append(-4.5)
 
 	_tommy_voice_player = AudioStreamPlayer.new()
 	_tommy_voice_player.volume_db = -2.5
 	add_child(_tommy_voice_player)
 
 	_engine_player = AudioStreamPlayer.new()
-	var def_rev: AudioStream = _load_vc_ogg("vehicles/porsche_rev.ogg", true)
-	_engine_player.stream = def_rev if def_rev != null else _generate_engine_loop()
 	_engine_player.volume_db = -14.0
 	add_child(_engine_player)
 
 	_engine_idle_player = AudioStreamPlayer.new()
-	var def_idle: AudioStream = _load_vc_ogg("vehicles/porsche_idle.ogg", true)
-	_engine_idle_player.stream = def_idle if def_idle != null else _generate_engine_loop()
 	_engine_idle_player.volume_db = -15.0
 	add_child(_engine_idle_player)
 
 	_road_noise_player = AudioStreamPlayer.new()
-	var rn_st: AudioStream = _load_vc_ogg("vehicles/road_noise.ogg", true)
-	if rn_st != null:
-		_road_noise_player.stream = rn_st
 	_road_noise_player.volume_db = -26.0
 	add_child(_road_noise_player)
 
 	_heli_player = AudioStreamPlayer.new()
-	var h_main: AudioStream = _load_vc_ogg("vehicles/heli_main.ogg", true)
-	_heli_player.stream = h_main if h_main != null else _generate_heli_rotor_loop()
 	_heli_player.volume_db = -11.5
 	add_child(_heli_player)
 
 	_heli_tail_player = AudioStreamPlayer.new()
-	var h_tail: AudioStream = _load_vc_ogg("vehicles/heli_tail.ogg", true)
-	if h_tail != null:
-		_heli_tail_player.stream = h_tail
 	_heli_tail_player.volume_db = -16.5
 	add_child(_heli_tail_player)
 
 	_police_heli_player = AudioStreamPlayer.new()
-	var ph_rear: AudioStream = _load_vc_ogg("vehicles/heli_rear.ogg", true)
-	_police_heli_player.stream = ph_rear if ph_rear != null else _generate_heli_rotor_loop()
 	_police_heli_player.volume_db = -22.0
 	_police_heli_player.pitch_scale = 0.94
 	add_child(_police_heli_player)
 
 	_siren_player = AudioStreamPlayer.new()
-	var sr_st: AudioStream = _load_vc_ogg("vehicles/siren_slow.ogg", true)
-	_siren_player.stream = sr_st if sr_st != null else _generate_siren_loop()
 	_siren_player.volume_db = -12.5
 	add_child(_siren_player)
 
 	_rain_player = AudioStreamPlayer.new()
-	var rain_st: AudioStream = _load_vc_ogg("sfx/rain_loop.ogg", true)
-	_rain_player.stream = rain_st if rain_st != null else _generate_rain_loop()
 	_rain_player.volume_db = -28.0
 	add_child(_rain_player)
 
-	_build_radio_streams()
 	_radio_player = AudioStreamPlayer.new()
 	_radio_player.volume_db = -9.5
 	add_child(_radio_player)
+
+	_story_player = AudioStreamPlayer.new()
+	_story_player.volume_db = -1.6
+	add_child(_story_player)
 
 	_menu_radio_player = AudioStreamPlayer.new()
 	_menu_radio_player.volume_db = -11.5
@@ -169,8 +254,30 @@ func _ready() -> void:
 	_thunder_player.volume_db = -3.0
 	add_child(_thunder_player)
 
+	_preload_ui_sfx()
+	if GameState.is_direct_gameplay_cli():
+		ensure_banks_ready()
+	else:
+		_bank_task_id = WorkerThreadPool.add_task(_load_all_banks_worker, false, "VCAudioBanks")
+
+
+func _exit_tree() -> void:
+	if _bank_task_id >= 0:
+		WorkerThreadPool.wait_for_task_completion(_bank_task_id)
+		_bank_task_id = -1
+	_ui_sfx_variants.clear()
+	_default_loops.clear()
+	_sfx_bank.clear()
+	_sfx_variants.clear()
+	_engine_banks.clear()
+	_voice_banks.clear()
+	_radio_streams.clear()
+	_story_streams.clear()
+
 
 func _process(delta: float) -> void:
+	if not _banks_ready and _bank_task_id >= 0 and WorkerThreadPool.is_task_completed(_bank_task_id):
+		ensure_banks_ready()
 	if _screech_cooldown > 0.0:
 		_screech_cooldown -= delta
 	if _rim_grind_cooldown > 0.0:
@@ -185,13 +292,63 @@ func _process(delta: float) -> void:
 		_ped_voice_cd -= delta
 	if _radio_tune_duck > 0.0:
 		_radio_tune_duck = maxf(0.0, _radio_tune_duck - delta * 5.2)
+	var fade_a: float = _get_gameplay_blackout_alpha()
+	var fade_db: float = -34.0 * fade_a
+	var player_wasted: bool = (GameState.player != null and is_instance_valid(GameState.player) and bool(GameState.player.get("is_wasted")))
+	for idx_p: int in range(_pool.size()):
+		var sp: AudioStreamPlayer = _pool[idx_p]
+		if sp != null and sp.playing and not _pool_is_ui[idx_p]:
+			if player_wasted and fade_a >= 0.97:
+				sp.stop()
+			else:
+				sp.volume_db = _pool_base_db[idx_p] + fade_db
+	for idx_v: int in range(_voice_pool.size()):
+		var vp_a: AudioStreamPlayer = _voice_pool[idx_v]
+		if vp_a != null and vp_a.playing:
+			if player_wasted and fade_a >= 0.97:
+				vp_a.stop()
+			else:
+				vp_a.volume_db = _voice_pool_base_db[idx_v] + fade_db
+
+
+func _is_ui_sfx_key(key: String) -> bool:
+	return _ui_sfx_variants.has(key) or key in [
+		"ui_click", "ui_highlight", "ui_select", "ui_back", "ui_error",
+		"hud_help", "radio_tune", "mission_start", "mission_pass"
+	]
+
+
+func _get_gameplay_blackout_alpha() -> float:
+	if GameState.player != null and is_instance_valid(GameState.player) and GameState.player.has_method("get_screen_blackout_alpha"):
+		return clampf(float(GameState.player.call("get_screen_blackout_alpha")), 0.0, 1.0)
+	return 0.0
+
+
+func _get_listener_pos(fallback: Vector3) -> Vector3:
+	if GameState.player != null and is_instance_valid(GameState.player):
+		var cam: Camera3D = GameState.player.get("camera") as Camera3D
+		if cam != null and is_instance_valid(cam):
+			return cam.global_position
+		return GameState.player.global_position
+	return fallback
 
 
 func play_sfx(key: String, volume_db: float = -6.0, pitch: float = 1.0) -> void:
 	if muted or sfx_volume <= 0.005:
 		return
+	var is_ui: bool = _is_ui_sfx_key(key)
+	var fade_a: float = 0.0 if is_ui else _get_gameplay_blackout_alpha()
+	if not is_ui and fade_a >= 0.94:
+		return
 	var stream_to_play: AudioStream = null
-	if _sfx_variants.has(key):
+	if not _banks_ready:
+		if _ui_sfx_variants.has(key):
+			var ui_arr: Array = _ui_sfx_variants[key] as Array
+			if not ui_arr.is_empty():
+				stream_to_play = ui_arr[randi() % ui_arr.size()] as AudioStream
+		if stream_to_play == null:
+			return
+	elif _sfx_variants.has(key):
 		var vars_arr: Array = _sfx_variants[key] as Array
 		if not vars_arr.is_empty():
 			stream_to_play = vars_arr[randi() % vars_arr.size()] as AudioStream
@@ -199,30 +356,37 @@ func play_sfx(key: String, volume_db: float = -6.0, pitch: float = 1.0) -> void:
 		stream_to_play = _sfx_bank[key] as AudioStream
 	if stream_to_play == null:
 		return
-	var p: AudioStreamPlayer = _pool[_pool_idx]
+	var slot_i: int = _pool_idx
+	var p: AudioStreamPlayer = _pool[slot_i]
 	_pool_idx = (_pool_idx + 1) % _pool.size()
+	var base_db: float = volume_db + _vol_offset_db(sfx_volume)
+	_pool_base_db[slot_i] = base_db
+	_pool_is_ui[slot_i] = is_ui
 	p.stream = stream_to_play
-	p.volume_db = volume_db + _vol_offset_db(sfx_volume)
+	p.volume_db = base_db - 34.0 * fade_a
 	p.pitch_scale = maxf(0.25, pitch)
 	p.play()
 
 
-func play_sfx_3d(key: String, source_pos: Vector3, base_vol_db: float = -4.5, pitch: float = 1.0, max_dist: float = 68.0) -> void:
-	if muted:
+func play_sfx_3d(key: String, source_pos: Vector3, base_vol_db: float = -4.5, pitch: float = 1.0, max_dist: float = 68.0, full_dist: float = 8.0) -> void:
+	if muted or sfx_volume <= 0.005:
 		return
-	var listener_pos: Vector3 = source_pos
-	if GameState.player != null and is_instance_valid(GameState.player):
-		var cam: Camera3D = GameState.player.get("camera") as Camera3D
-		listener_pos = cam.global_position if (cam != null and is_instance_valid(cam)) else GameState.player.global_position
+	if _get_gameplay_blackout_alpha() >= 0.94:
+		return
+	var listener_pos: Vector3 = _get_listener_pos(source_pos)
 	var d: float = listener_pos.distance_to(source_pos)
 	if d > max_dist:
 		return
-	var atten_db: float = -22.0 * clampf(d / maxf(1.0, max_dist), 0.0, 1.0)
+	var inner_d: float = clampf(full_dist, 0.0, maxf(0.5, max_dist - 0.5))
+	var atten_db: float = 0.0
+	if d > inner_d:
+		var t: float = clampf((d - inner_d) / maxf(1.0, max_dist - inner_d), 0.0, 1.0)
+		atten_db = -28.0 * t
 	play_sfx(key, base_vol_db + atten_db, pitch)
 
 
 func play_tommy_voice(event_key: String, force: bool = false, chance: float = 1.0) -> void:
-	if muted or dialogue_volume <= 0.005 or _tommy_voice_player == null:
+	if muted or not _banks_ready or dialogue_volume <= 0.005 or _tommy_voice_player == null:
 		return
 	if not force and (_tommy_voice_cd > 0.0 or _tommy_voice_player.playing or randf() > chance):
 		return
@@ -240,55 +404,68 @@ func play_tommy_voice(event_key: String, force: bool = false, chance: float = 1.
 
 
 func play_npc_voice(role: String, faction: String, is_female: bool, event_key: String, pos: Vector3, force: bool = false) -> void:
-	if muted:
+	if muted or not _banks_ready:
+		return
+	var fade_a: float = _get_gameplay_blackout_alpha()
+	if fade_a >= 0.94:
 		return
 	if not force and _ped_voice_cd > 0.0:
 		return
-	var listener_pos: Vector3 = pos
-	if GameState.player != null and is_instance_valid(GameState.player):
-		var cam: Camera3D = GameState.player.get("camera") as Camera3D
-		listener_pos = cam.global_position if (cam != null and is_instance_valid(cam)) else GameState.player.global_position
+	var listener_pos: Vector3 = _get_listener_pos(pos)
 	var dist: float = listener_pos.distance_to(pos)
 	if dist > 48.0:
 		return
 	var group_key: String = ""
+	var ped_prefix: String = "ped_f_" if is_female else "ped_m_"
 	if role in ["police", "swat"]:
 		if event_key in ["chase", "arrest", "fight", "heli"]:
 			group_key = "cop_" + event_key
+		elif event_key in ["taunt", "argue"]:
+			group_key = "cop_fight"
 		else:
 			group_key = "ped_m_" + event_key
-	elif role == "gang" and event_key in ["fight", "chase", "taunt"]:
-		if faction == "cubans":
+	elif role == "gang" and event_key in ["fight", "chase", "taunt", "argue"]:
+		if faction in ["cubans", "diaz_cartel"]:
 			group_key = "gang_cuban"
 		elif faction == "haitians":
 			group_key = "gang_haitian"
-		elif faction == "bikers":
+		elif faction in ["bikers", "forelli"]:
 			group_key = "gang_biker"
 		else:
 			group_key = "gang_shark"
 	else:
-		group_key = ("ped_f_" if is_female else "ped_m_") + event_key
+		group_key = ped_prefix + event_key
 	if not _voice_banks.has(group_key):
-		group_key = ("ped_f_" if is_female else "ped_m_") + ("grunt" if event_key in ["pain", "hit"] else "panic")
+		if event_key in ["pain", "hit"]:
+			group_key = ped_prefix + "grunt"
+		elif event_key == "fight" and not is_female:
+			group_key = "ped_m_crash" if (randi() % 2 == 0 and _voice_banks.has("ped_m_crash")) else "ped_m_bump"
+		elif event_key in ["fight", "taunt", "argue", "horn_react"]:
+			group_key = ped_prefix + "bump"
+		else:
+			group_key = ped_prefix + "panic"
 	if not _voice_banks.has(group_key):
 		return
 	var clips: Array = _voice_banks[group_key] as Array
 	if clips.is_empty():
 		return
-	var vp: AudioStreamPlayer = _voice_pool[_voice_pool_idx]
+	var v_slot: int = _voice_pool_idx
+	var vp: AudioStreamPlayer = _voice_pool[v_slot]
 	_voice_pool_idx = (_voice_pool_idx + 1) % _voice_pool.size()
 	vp.stream = clips[randi() % clips.size()] as AudioStream
 	vp.pitch_scale = randf_range(0.95, 1.06)
 	if dialogue_volume <= 0.005:
 		return
-	vp.volume_db = -3.2 - 19.0 * clampf(dist / 48.0, 0.0, 1.0) + _vol_offset_db(dialogue_volume)
+	var v_base_db: float = -3.2 - 19.0 * clampf(dist / 48.0, 0.0, 1.0) + _vol_offset_db(dialogue_volume)
+	_voice_pool_base_db[v_slot] = v_base_db
+	vp.volume_db = v_base_db - 34.0 * fade_a
 	vp.play()
 	if not force:
-		_ped_voice_cd = 0.28
+		_ped_voice_cd = 0.12
 
 
 func play_footstep(surface: String = "concrete", is_sprinting: bool = false) -> void:
-	if muted or _footstep_cooldown > 0.0:
+	if muted or not _banks_ready or _footstep_cooldown > 0.0:
 		return
 	_footstep_cooldown = 0.26 if is_sprinting else 0.38
 	var key: String = "step_" + surface
@@ -297,28 +474,44 @@ func play_footstep(surface: String = "concrete", is_sprinting: bool = false) -> 
 	play_sfx(key, -13.5 if is_sprinting else -16.5, randf_range(0.94, 1.08))
 
 
-func play_vehicle_horn(vehicle_type: String, vol_db: float = -5.0) -> void:
+static func _resolve_horn_sfx_key(vehicle_type: String) -> String:
 	var arch: String = _resolve_engine_archetype(vehicle_type, "land")
-	var horn_key: String = "horn_sedan"
 	if arch in ["porsche", "spider", "cobra"]:
-		horn_key = "horn_sport"
-	elif arch == "truck":
-		horn_key = "horn_truck"
-	elif arch == "pathfinder":
-		horn_key = "horn_pickup"
-	elif arch in ["cadillac", "hotrod"]:
-		horn_key = "horn_classic"
-	play_sfx(horn_key, vol_db, randf_range(0.96, 1.05))
+		return "horn_sport"
+	if arch == "truck":
+		return "horn_truck"
+	if arch == "pathfinder":
+		return "horn_pickup"
+	if arch in ["cadillac", "hotrod"]:
+		return "horn_classic"
+	return "horn_sedan"
+
+
+static func _resolve_door_sfx_key(vehicle_type: String, is_open: bool) -> String:
+	var arch: String = _resolve_engine_archetype(vehicle_type, "land")
+	if arch == "truck":
+		return "car_door_truck_open" if is_open else "car_door_truck_close"
+	if arch in ["cadillac", "hotrod", "pontiac"]:
+		return "car_door_old_open" if is_open else "car_door_old_close"
+	return "car_door_open" if is_open else "car_door_close"
+
+
+func play_vehicle_horn(vehicle_type: String, vol_db: float = -5.0) -> void:
+	play_sfx(_resolve_horn_sfx_key(vehicle_type), vol_db, randf_range(0.96, 1.05))
+
+
+func play_vehicle_horn_3d(vehicle_type: String, source_pos: Vector3, vol_db: float = -5.0, max_dist: float = 50.0) -> void:
+	play_sfx_3d(_resolve_horn_sfx_key(vehicle_type), source_pos, vol_db, randf_range(0.96, 1.05), max_dist, 12.5)
 
 
 func play_vehicle_door(vehicle_type: String, is_open: bool = true) -> void:
 	var arch: String = _resolve_engine_archetype(vehicle_type, "land")
-	if arch == "truck":
-		play_sfx("car_door_truck_open" if is_open else "car_door_truck_close", -4.0, randf_range(0.96, 1.04))
-	elif arch in ["cadillac", "hotrod", "pontiac"]:
-		play_sfx("car_door_old_open" if is_open else "car_door_old_close", -4.2, randf_range(0.96, 1.04))
-	else:
-		play_sfx("car_door_open" if is_open else "car_door_close", -4.2, randf_range(0.96, 1.04))
+	play_sfx(_resolve_door_sfx_key(vehicle_type, is_open), -4.0 if arch == "truck" else -4.2, randf_range(0.96, 1.04))
+
+
+func play_vehicle_door_3d(vehicle_type: String, source_pos: Vector3, is_open: bool = true, max_dist: float = 28.0) -> void:
+	var arch: String = _resolve_engine_archetype(vehicle_type, "land")
+	play_sfx_3d(_resolve_door_sfx_key(vehicle_type, is_open), source_pos, -4.0 if arch == "truck" else -4.2, randf_range(0.96, 1.04), max_dist, 6.5)
 
 
 func play_tire_screech() -> void:
@@ -328,6 +521,13 @@ func play_tire_screech() -> void:
 	play_sfx("screech", -11.0, randf_range(0.92, 1.1))
 
 
+func play_tire_screech_3d(source_pos: Vector3, max_dist: float = 44.0) -> void:
+	if _screech_cooldown > 0.0 or _get_listener_pos(source_pos).distance_to(source_pos) > max_dist:
+		return
+	_screech_cooldown = 0.24
+	play_sfx_3d("screech", source_pos, -11.0, randf_range(0.92, 1.1), max_dist, 9.0)
+
+
 func play_water_splash(vol_db: float = -10.5) -> void:
 	if _splash_cooldown > 0.0:
 		return
@@ -335,8 +535,15 @@ func play_water_splash(vol_db: float = -10.5) -> void:
 	play_sfx("water_splash", vol_db, randf_range(0.88, 1.15))
 
 
+func play_water_splash_3d(source_pos: Vector3, vol_db: float = -10.5, max_dist: float = 44.0) -> void:
+	if _splash_cooldown > 0.0 or _get_listener_pos(source_pos).distance_to(source_pos) > max_dist:
+		return
+	_splash_cooldown = 0.22
+	play_sfx_3d("water_splash", source_pos, vol_db, randf_range(0.88, 1.15), max_dist, 8.0)
+
+
 func update_rain_ambience(intensity: float) -> void:
-	if muted or _rain_player == null:
+	if muted or not _banks_ready or _rain_player == null:
 		return
 	if intensity > 0.03:
 		if not _rain_player.playing:
@@ -354,6 +561,8 @@ func trigger_radio_tune_sfx(turning_off: bool = false) -> void:
 func update_radio_playback(in_vehicle: bool, station_id: String) -> void:
 	if _gameplay_audio_paused:
 		return
+	if not _banks_ready:
+		ensure_banks_ready()
 	if not in_vehicle or station_id == "" or station_id == "off" or music_volume <= 0.005 or not _radio_streams.has(station_id):
 		_active_radio_id = ""
 		if _radio_player != null and _radio_player.playing:
@@ -371,8 +580,55 @@ func update_radio_playback(in_vehicle: bool, station_id: String) -> void:
 
 	if _radio_player != null and not muted:
 		var duck_db: float = -12.0 * _radio_tune_duck
+		if _story_player != null and _story_player.playing:
+			duck_db = minf(duck_db, -13.5)
 		_radio_player.volume_db = -9.5 + duck_db + _vol_offset_db(music_volume)
 		_radio_player.pitch_scale = lerpf(0.74, 1.0, clampf(Engine.time_scale, 0.25, 1.0))
+
+
+func play_story_stream(stream_key: String, from_sec: float = 0.0) -> float:
+	if stream_key == "":
+		return 0.0
+	var stream_obj: AudioStreamOggVorbis = _story_streams.get(stream_key) as AudioStreamOggVorbis
+	if stream_obj == null:
+		var res_p: String = VC_AUDIO_DIR + "story/" + stream_key + ".ogg"
+		var abs_p: String = ProjectSettings.globalize_path(res_p)
+		if FileAccess.file_exists(abs_p):
+			stream_obj = AudioStreamOggVorbis.load_from_file(abs_p)
+		elif FileAccess.file_exists(res_p):
+			stream_obj = AudioStreamOggVorbis.load_from_file(res_p)
+		if stream_obj != null:
+			stream_obj.loop = false
+			_story_streams[stream_key] = stream_obj
+	if stream_obj == null:
+		return 0.0
+	var dur: float = stream_obj.get_length()
+	_active_story_key = stream_key
+	if _story_player != null and not muted and dialogue_volume > 0.005:
+		_story_player.stream_paused = false
+		_story_player.stream = stream_obj
+		_story_player.volume_db = -1.5 + _vol_offset_db(dialogue_volume)
+		_story_player.pitch_scale = 1.0
+		_story_player.play(maxf(0.0, from_sec))
+	return dur
+
+
+func stop_story_stream() -> void:
+	_active_story_key = ""
+	if _story_player != null:
+		_story_player.stream_paused = false
+		if _story_player.playing:
+			_story_player.stop()
+
+
+func is_story_stream_playing() -> bool:
+	return _story_player != null and _story_player.playing
+
+
+func get_story_stream_position() -> float:
+	if _story_player != null and (_story_player.playing or _story_player.stream_paused):
+		return _story_player.get_playback_position()
+	return 0.0
 
 
 func set_gameplay_audio_paused(paused: bool) -> void:
@@ -380,7 +636,7 @@ func set_gameplay_audio_paused(paused: bool) -> void:
 	var loops: Array[AudioStreamPlayer] = [
 		_engine_player, _engine_idle_player, _road_noise_player,
 		_heli_player, _heli_tail_player, _police_heli_player,
-		_siren_player, _rain_player, _radio_player, _thunder_player
+		_siren_player, _rain_player, _radio_player, _thunder_player, _story_player
 	]
 	for pl: AudioStreamPlayer in loops:
 		if pl != null:
@@ -389,11 +645,69 @@ func set_gameplay_audio_paused(paused: bool) -> void:
 		stop_menu_radio_preview()
 
 
+func _stop_all_oneshot_and_voice_pools(include_ui: bool = false) -> void:
+	for idx_p: int in range(_pool.size()):
+		var sp: AudioStreamPlayer = _pool[idx_p]
+		if sp != null and (include_ui or not _pool_is_ui[idx_p]):
+			sp.stream_paused = false
+			if sp.playing:
+				sp.stop()
+	for vp: AudioStreamPlayer in _voice_pool:
+		if vp != null:
+			vp.stream_paused = false
+			if vp.playing:
+				vp.stop()
+	if _tommy_voice_player != null:
+		_tommy_voice_player.stream_paused = false
+		if _tommy_voice_player.playing:
+			_tommy_voice_player.stop()
+	_screech_cooldown = 0.0
+	_rim_grind_cooldown = 0.0
+	_splash_cooldown = 0.0
+	_footstep_cooldown = 0.0
+	_tommy_voice_cd = 0.0
+	_ped_voice_cd = 0.0
+	_radio_tune_duck = 0.0
+
+
+func flush_world_audio_for_respawn() -> void:
+	_active_story_key = ""
+	_active_radio_id = ""
+	_stop_all_vehicle_loops()
+	_stop_all_oneshot_and_voice_pools(false)
+	var transient_loops: Array[AudioStreamPlayer] = [
+		_police_heli_player, _siren_player, _radio_player, _thunder_player, _story_player
+	]
+	for pl: AudioStreamPlayer in transient_loops:
+		if pl != null:
+			pl.stream_paused = false
+			if pl.playing:
+				pl.stop()
+
+
+func get_active_gameplay_sfx_count() -> int:
+	var cnt: int = 0
+	for idx_p: int in range(_pool.size()):
+		if _pool[idx_p] != null and _pool[idx_p].playing and not _pool_is_ui[idx_p]:
+			cnt += 1
+	for vp: AudioStreamPlayer in _voice_pool:
+		if vp != null and vp.playing:
+			cnt += 1
+	if _tommy_voice_player != null and _tommy_voice_player.playing:
+		cnt += 1
+	for lp: AudioStreamPlayer in [_engine_player, _engine_idle_player, _road_noise_player, _heli_player, _heli_tail_player, _police_heli_player, _siren_player]:
+		if lp != null and lp.playing:
+			cnt += 1
+	return cnt
+
+
 func stop_all_gameplay_audio() -> void:
 	_gameplay_audio_paused = false
+	_active_story_key = ""
 	_stop_all_vehicle_loops()
+	_stop_all_oneshot_and_voice_pools(true)
 	var loops: Array[AudioStreamPlayer] = [
-		_police_heli_player, _siren_player, _rain_player, _radio_player, _thunder_player
+		_police_heli_player, _siren_player, _rain_player, _radio_player, _thunder_player, _story_player
 	]
 	for pl: AudioStreamPlayer in loops:
 		if pl != null:
@@ -407,6 +721,8 @@ func stop_all_gameplay_audio() -> void:
 func preview_menu_radio(station_id: String) -> void:
 	if _menu_radio_player == null:
 		return
+	if not _banks_ready:
+		ensure_banks_ready()
 	if muted or music_volume <= 0.005 or station_id == "" or station_id == "off" or not _radio_streams.has(station_id):
 		stop_menu_radio_preview()
 		return
@@ -438,7 +754,7 @@ func get_active_radio_id() -> String:
 func play_thunder(close_strike: bool = true, pitch: float = 1.0) -> void:
 	thunder_play_count += 1
 	last_thunder_type = "thunder_crack" if close_strike else "thunder_roll"
-	if muted or _thunder_player == null:
+	if muted or not _banks_ready or _thunder_player == null:
 		return
 	var key: String = last_thunder_type
 	if not _sfx_bank.has(key):
@@ -490,7 +806,7 @@ func _stop_all_vehicle_loops() -> void:
 
 
 func update_vehicle_engine(active: bool, rpm_norm: float, throttle_load: float = 0.0, speed_ratio: float = 0.0, domain: String = "land", vehicle_type: String = "") -> void:
-	if muted or _engine_player == null or _heli_player == null:
+	if muted or not _banks_ready or _engine_player == null or _heli_player == null:
 		return
 	if not active:
 		_stop_all_vehicle_loops()
@@ -550,7 +866,7 @@ func update_vehicle_engine(active: bool, rpm_norm: float, throttle_load: float =
 	var load_amt: float = clampf(throttle_load, 0.0, 1.0)
 	var rev_blend: float = clampf((clamped_rpm - 0.24) * 1.35 + load_amt * 0.45, 0.0, 1.0)
 
-	# 原版双通道动态混合：低转收油以厚重真实怠速声为主，踩下油门拉高转速平滑推起高亢原版引擎轰鸣！
+	# 双通道动态混合：低转收油以厚重怠速声为主，踩下油门拉高转速平滑推起高亢引擎轰鸣
 	var rev_pitch_min: float = 0.72 if domain == "water" else (0.78 if arch == "truck" else 0.74)
 	var rev_pitch_span: float = 0.56 if domain == "water" else (0.64 if arch in ["porsche", "spider", "sportbike"] else 0.54)
 	var target_rev_pitch: float = (rev_pitch_min + clamped_rpm * rev_pitch_span + speed_ratio * 0.12 + load_amt * 0.08) * slowmo_mul
@@ -571,14 +887,17 @@ func update_vehicle_engine(active: bool, rpm_norm: float, throttle_load: float =
 			_road_noise_player.stop()
 
 
-func update_police_siren(active: bool) -> void:
-	if muted or _siren_player == null:
+func update_police_siren(active: bool, nearest_dist_m: float = 18.0) -> void:
+	if muted or not _banks_ready or _siren_player == null:
 		return
-	if active:
+	var fade_a: float = _get_gameplay_blackout_alpha()
+	if active and nearest_dist_m < 135.0 and fade_a < 0.96:
 		var want_fast: bool = GameState.wanted_level >= 3
 		var target_key: String = "siren_fast_loop" if want_fast else "siren_slow_loop"
 		if _sfx_bank.has(target_key) and _siren_player.stream != _sfx_bank[target_key]:
 			_siren_player.stream = _sfx_bank[target_key]
+		var prox_s: float = 1.0 - clampf((nearest_dist_m - 16.0) / 119.0, 0.0, 1.0)
+		_siren_player.volume_db = lerpf(-28.0, -11.5, prox_s) + _vol_offset_db(sfx_volume) - 34.0 * fade_a
 		if not _siren_player.playing:
 			_siren_player.play()
 	elif _siren_player.playing:
@@ -586,13 +905,14 @@ func update_police_siren(active: bool) -> void:
 
 
 func update_police_chopper_overhead(active: bool, nearest_dist_m: float = 999.0) -> void:
-	if muted or _police_heli_player == null:
+	if muted or not _banks_ready or _police_heli_player == null:
 		return
-	if active and nearest_dist_m < 155.0:
+	var fade_a: float = _get_gameplay_blackout_alpha()
+	if active and nearest_dist_m < 155.0 and fade_a < 0.96:
 		if not _police_heli_player.playing:
 			_police_heli_player.play()
 		var prox: float = 1.0 - clampf((nearest_dist_m - 20.0) / 130.0, 0.0, 1.0)
-		_police_heli_player.volume_db = lerpf(-26.0, -9.5, prox)
+		_police_heli_player.volume_db = lerpf(-26.0, -9.5, prox) + _vol_offset_db(sfx_volume) - 34.0 * fade_a
 		_police_heli_player.pitch_scale = lerpf(0.88, 1.04, prox)
 	elif _police_heli_player.playing:
 		_police_heli_player.stop()
@@ -686,7 +1006,7 @@ func _build_voice_banks() -> void:
 
 
 func _build_sfx_bank() -> void:
-	# 1. 原版拳击挥拳/命中、球杆/棍棒、铁锤、刀具/武士刀、电锯音效
+	# 1. 拳击挥拳/命中、球杆/棍棒、铁锤、刀具/武士刀、电锯音效
 	_register_variants("melee_swing", ["weapons/swing.ogg"], _synth_burst(0.11, 150.0, 55.0, 0.55, 0.45))
 	_register_variants("melee", ["weapons/swing.ogg"], _synth_burst(0.11, 150.0, 55.0, 0.55, 0.45))
 	_register_variants("fist_hit", ["weapons/fight_1.ogg", "weapons/fight_2.ogg", "weapons/fight_4.ogg", "weapons/fight_5.ogg"], _synth_burst(0.11, 150.0, 55.0, 0.55, 0.45))
@@ -700,7 +1020,7 @@ func _build_sfx_bank() -> void:
 	_register_variants("blade_hit", ["weapons/knife_slash.ogg", "weapons/knife_stab.ogg"], _synth_burst(0.16, 1480.0, 340.0, 0.68, 0.62))
 	_register_variants("chainsaw", ["weapons/chainsaw_rev.ogg"], _synth_burst(0.14, 130.0, 92.0, 0.88, 0.62))
 
-	# 2. 原版全系独立枪械开火音、换弹音、弹着点与爆炸音
+	# 2. 全系独立枪械开火音、换弹音、弹着点与爆炸音
 	_register_variants("pistol", ["weapons/colt45_l.ogg", "weapons/colt45_r.ogg"], _synth_burst(0.16, 420.0, 95.0, 0.78, 0.65))
 	_register_variants("python", ["weapons/python_l.ogg", "weapons/python_r.ogg"], _synth_burst(0.24, 310.0, 62.0, 0.84, 0.88))
 	_register_variants("shotgun", ["weapons/shotgun_l.ogg", "weapons/shotgun_r.ogg"], _synth_burst(0.28, 240.0, 52.0, 0.92, 0.85))
@@ -728,7 +1048,7 @@ func _build_sfx_bank() -> void:
 	_register_variants("bullet_wall", ["weapons/bullet_wall_1.ogg", "weapons/bullet_wall_2.ogg"])
 	_register_variants("shell_drop", ["weapons/shell_1.ogg", "weapons/shell_2.ogg"])
 
-	# 3. 原版载具开关门、启动马达、倒车齿轮、多车型喇叭、漂移尖叫、爆胎、擦碰与猛烈撞击音
+	# 3. 载具开关门、启动马达、倒车齿轮、多车型喇叭、漂移尖叫、爆胎、擦碰与猛烈撞击音
 	_register_variants("car_door", ["vehicles/door_open_new.ogg", "vehicles/door_close_new.ogg"], _synth_burst(0.14, 210.0, 80.0, 0.35, 0.55))
 	_register_variants("car_door_open", ["vehicles/door_open_new.ogg"], _synth_burst(0.14, 210.0, 80.0, 0.35, 0.55))
 	_register_variants("car_door_close", ["vehicles/door_close_new.ogg"], _synth_burst(0.14, 210.0, 80.0, 0.35, 0.55))
@@ -758,7 +1078,7 @@ func _build_sfx_bank() -> void:
 	if sr_fast != null:
 		_sfx_bank["siren_fast_loop"] = sr_fast
 
-	# 4. 原版脚步、落地、拾取钞票/武器、电台旋钮调频、UI 音效与任务过关号角
+	# 4. 脚步、落地、拾取钞票/武器、电台旋钮调频、UI 音效与任务过关号角
 	_register_variants("step_concrete", ["sfx/step_concrete_1.ogg", "sfx/step_concrete_2.ogg", "sfx/step_concrete_3.ogg", "sfx/step_concrete_4.ogg"])
 	_register_variants("step_grass", ["sfx/step_grass_1.ogg", "sfx/step_grass_2.ogg"])
 	_register_variants("step_sand", ["sfx/step_sand_1.ogg", "sfx/step_sand_2.ogg"])
@@ -767,6 +1087,7 @@ func _build_sfx_bank() -> void:
 	_register_variants("ped_hit_car", ["sfx/ped_hit_car_1.ogg", "sfx/ped_hit_car_2.ogg", "sfx/ped_crunch_1.ogg"])
 	_register_variants("impact_flesh", ["weapons/bullet_ped.ogg", "weapons/fight_1.ogg"], _synth_burst(0.10, 260.0, 90.0, 0.68, 0.52))
 	_register_variants("cash", ["sfx/money_pickup.ogg"], _synth_arpeggio([880.0, 1174.66, 1567.98], 0.075, 0.42))
+	_register_variants("weapon_pickup", ["sfx/weapon_pickup.ogg"], _synth_arpeggio([659.25, 880.0, 1318.5], 0.06, 0.36))
 	_register_variants("pickup", ["sfx/weapon_pickup.ogg", "sfx/info_pickup.ogg"], _synth_arpeggio([659.25, 880.0, 1318.5], 0.06, 0.36))
 	_register_variants("mission_start", ["sfx/part_mission_pass.ogg"], _synth_arpeggio([523.25, 659.25, 783.99], 0.11, 0.46))
 	_register_variants("mission_pass", ["sfx/mission_complete_theme.ogg", "sfx/part_mission_pass.ogg"], _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.13, 0.52))
@@ -780,6 +1101,7 @@ func _build_sfx_bank() -> void:
 	_register_variants("ui_error", ["sfx/ui_error.ogg"], _synth_arpeggio([196.0, 155.56], 0.11, 0.44))
 	_register_variants("buzzer_deny", ["sfx/ui_error.ogg"], _synth_arpeggio([196.0, 155.56], 0.11, 0.44))
 	_register_variants("elevator_ding", ["sfx/info_pickup.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.16, 0.40))
+	_register_variants("hud_help", ["sfx/info_pickup.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.12, 0.36))
 	_register_variants("spray_paint", ["sfx/garage_door.ogg"], _synth_burst(0.85, 1450.0, 920.0, 0.96, 0.46))
 	_register_variants("hydrant", ["sfx/hydrant_hit.ogg"], _synth_burst(0.28, 760.0, 340.0, 0.95, 0.42))
 	_register_variants("stunt_land", ["vehicles/crash_panel_1.ogg"], _synth_burst(0.32, 195.0, 48.0, 0.74, 0.86))
@@ -892,6 +1214,13 @@ func play_rim_grind(pitch_mod: float = 1.0) -> void:
 		return
 	_rim_grind_cooldown = 0.13
 	play_sfx("rim_grind", -11.5, clampf(pitch_mod * randf_range(0.92, 1.12), 0.7, 1.45))
+
+
+func play_rim_grind_3d(source_pos: Vector3, pitch_mod: float = 1.0, max_dist: float = 38.0) -> void:
+	if _rim_grind_cooldown > 0.0 or _get_listener_pos(source_pos).distance_to(source_pos) > max_dist:
+		return
+	_rim_grind_cooldown = 0.13
+	play_sfx_3d("rim_grind", source_pos, -11.5, clampf(pitch_mod * randf_range(0.92, 1.12), 0.7, 1.45), max_dist, 8.0)
 
 
 func _synth_chord(freqs: Array[float], duration: float, amp: float) -> AudioStreamWAV:
@@ -1061,6 +1390,12 @@ func _synth_thunder(duration: float, close_strike: bool) -> AudioStreamWAV:
 
 
 func _load_optional_radio_file(station_id: String) -> AudioStream:
+	var abs_ogg: String = ProjectSettings.globalize_path("res://assets/audio/radio/%s.ogg" % station_id)
+	if FileAccess.file_exists(abs_ogg):
+		var ogg_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_ogg)
+		if ogg_st != null:
+			ogg_st.loop = true
+			return ogg_st
 	for ext: String in [".ogg", ".mp3", ".wav"]:
 		var p: String = "res://assets/audio/radio/%s%s" % [station_id, ext]
 		if ResourceLoader.exists(p):
@@ -1069,12 +1404,6 @@ func _load_optional_radio_file(station_id: String) -> AudioStream:
 				if st is AudioStreamOggVorbis:
 					(st as AudioStreamOggVorbis).loop = true
 				return st
-	var abs_ogg: String = ProjectSettings.globalize_path("res://assets/audio/radio/%s.ogg" % station_id)
-	if FileAccess.file_exists(abs_ogg):
-		var ogg_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_ogg)
-		if ogg_st != null:
-			ogg_st.loop = true
-			return ogg_st
 	return null
 
 

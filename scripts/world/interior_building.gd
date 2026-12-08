@@ -101,7 +101,7 @@ func _process(delta: float) -> void:
 		if _cash_bag_mesh != null and is_instance_valid(_cash_bag_mesh) and _cash_bag_mesh.visible:
 			_cash_bag_mesh.rotation.y += delta * 2.8
 			_cash_bag_mesh.position.y = 1.24 + sin(Time.get_ticks_msec() * 0.005) * 0.06
-			# 经典罪恶都市体验：靠近发光钞票袋可直接顺手抓走，也可以按 B 拿取
+			# 靠近发光钞票袋可直接顺手抓走，也可以按 B 拿取
 			if cash_bag_ready and GameState.player != null and is_instance_valid(GameState.player):
 				var pl_grab: PlayerController = GameState.player as PlayerController
 				if pl_grab != null and pl_grab.current_vehicle == null and pl_grab.global_position.distance_to(_cash_bag_mesh.global_position) < 2.05:
@@ -125,7 +125,7 @@ func _process(delta: float) -> void:
 				robbery_cooldown = 18.0
 				if clerk_npc != null and is_instance_valid(clerk_npc) and not clerk_npc.is_dead:
 					clerk_npc.ai_state = "clerk_idle"
-					clerk_npc.say_overhead("人跑了！快打 911 叫 VCPD！！", Color(1.0, 0.42, 0.36), 3.6)
+					clerk_npc._play_voice("panic", true)
 				GameState.push_feed("抢劫中止", "你离开了 %s，店员趁机停止装钱！" % display_title, Color(1.0, 0.72, 0.30))
 				return
 
@@ -141,7 +141,7 @@ func _process(delta: float) -> void:
 				if _cash_bag_mesh != null:
 					_cash_bag_mesh.visible = true
 				if clerk_npc != null and is_instance_valid(clerk_npc) and not clerk_npc.is_dead:
-					clerk_npc.say_overhead("钱全放柜台上了！求你别开枪！！", Color(1.0, 0.86, 0.30), 4.5)
+					clerk_npc._play_voice("panic", true)
 				GameState.stores_robbed += 1
 				if cctv_broken:
 					GameState.ensure_min_wanted_stars(1, 36.0, "%s 抢劫（监控已被提前击毁，仅延时 1 星）" % display_title, global_position, false)
@@ -171,7 +171,7 @@ func on_player_aim_check(player_pos: Vector3, cam_origin: Vector3, cam_fwd: Vect
 		robbery_active = true
 		robbery_progress = 0.06
 		clerk_npc.ai_state = "clerk_hands_up"
-		clerk_npc.say_overhead("别开枪！！我马上把钱全装袋子里！！", Color(1.0, 0.86, 0.30), 5.0)
+		clerk_npc._play_voice("panic", true)
 		AudioManager.play_sfx("shout", -5.0, 1.18)
 		var cam_hint: String = "（墙角监控已被打爆，隐蔽作案！）" if cctv_broken else "（提示：开枪打爆左墙角红灯监控可降低通缉！）"
 		GameState.push_feed("持枪威慑抢劫", "店员高举双手正在往袋子里塞美钞！持续瞄准或鸣枪威慑可加速装钱 %s" % cam_hint, Color(1.0, 0.78, 0.24))
@@ -185,7 +185,7 @@ func on_player_gunshot_near(shot_pos: Vector3) -> void:
 	if robbery_active:
 		robbery_progress = minf(1.0, robbery_progress + 0.36)
 		if clerk_npc != null and is_instance_valid(clerk_npc) and not clerk_npc.is_dead:
-			clerk_npc.say_overhead("别开枪！别开枪！我马上装快点！！", Color(1.0, 0.72, 0.26), 3.2)
+			clerk_npc._play_voice("panic", true)
 		GameState.push_feed("店员吓破胆", "别开枪！别开枪！我把保险柜底下的整捆大钞也塞进去了！！", Color(1.0, 0.84, 0.26))
 
 
@@ -452,7 +452,7 @@ func _build_convenience_store() -> void:
 		open_leaf.rotation_degrees.y = side_z * -18.0
 		open_leaf.material_override = glass_mat
 		body.add_child(open_leaf)
-	# 倾斜经典红白遮阳篷 + 1986 Well Stacked Pizza 原版发光霓虹招牌箱
+	# 倾斜红白遮阳篷 + 1986 Well Stacked Pizza 发光霓虹招牌箱
 	var pizza_awning := _mat(Color(0.84, 0.16, 0.14), 0.64, 0.04)
 	var awning := _mesh_box(body, Vector3(6.62, 3.36, 0.0), Vector3(1.45, 0.14, 12.2), pizza_awning)
 	awning.rotation_degrees.z = -14.0
@@ -583,7 +583,7 @@ func on_cctv_shot() -> void:
 
 
 func _build_safehouse_motel() -> void:
-	# 1986《罪恶都市》标志性南海滩 Art Deco 海景酒店 (Ocean View Hotel)：外立面四层粉白步阶塔身+百叶眉檐窗+原版霓虹招牌，室内大堂+旋转粉红存盘磁带+汤米套房
+	# 1986 南海滩 Art Deco 海景酒店 (Ocean View Hotel)：外立面四层粉白步阶塔身+百叶眉檐窗+霓虹招牌，室内大堂+旋转粉红存盘磁带+汤米套房
 	var body := StaticBody3D.new()
 	body.name = "SafehouseMotelStatic"
 	body.collision_layer = 1
@@ -648,7 +648,7 @@ func _build_safehouse_motel() -> void:
 			entry_palm.position = Vector3(6.55, 0.0, side_z * 2.55)
 			add_child(entry_palm)
 
-	# Art Deco 挑檐雨篷 + 入口正上方发光原版 OCEAN VIEW HOTEL 霓虹大招牌（直接贴合门廊！）
+	# Art Deco 挑檐雨篷 + 入口正上方发光 OCEAN VIEW HOTEL 霓虹大招牌（直接贴合门廊）
 	_mesh_box(body, Vector3(6.55, 3.24, 0.0), Vector3(2.15, 0.24, 4.6), stone_trim)
 	_mesh_box(body, Vector3(7.64, 3.24, 0.0), Vector3(0.08, 0.10, 4.66), cyan_neon)
 	_mesh_box(body, Vector3(7.64, 3.36, 0.0), Vector3(0.08, 0.08, 4.66), neon_pink)
@@ -700,15 +700,8 @@ func _build_safehouse_motel() -> void:
 	_mesh_box(body, Vector3(1.6, 2.25, 5.42), Vector3(3.2, 1.55, 0.14), teak_wood)
 	_mesh_box(body, Vector3(1.6, 2.25, 5.34), Vector3(2.9, 1.25, 0.06), _mat(Color(0.22, 0.16, 0.14), 0.5))
 	# (B) 标志性罪恶都市旋转粉红存盘磁带 (Save Cassette) 悬浮于房间内侧
-	_save_cassette = Node3D.new()
+	_save_cassette = WorldSpawner.build_pickup_prop_visual("pickupsave.glb", Color(1.0, 0.58, 0.98), 1.15, 0.0, 0.45)
 	_save_cassette.position = Vector3(-1.3, 1.32, -1.6)
-	var cas_pink := _mat(Color(1.0, 0.34, 0.78), 0.18, 0.18, Color(1.0, 0.24, 0.72), 2.2)
-	var cas_white := _mat(Color(0.98, 0.95, 0.98), 0.25, 0.05, Color(1.0, 0.85, 0.95), 0.8)
-	_mesh_box(_save_cassette, Vector3.ZERO, Vector3(0.68, 0.44, 0.12), cas_pink)
-	_mesh_box(_save_cassette, Vector3(0.0, 0.06, 0.065), Vector3(0.52, 0.18, 0.02), cas_white)
-	_mesh_box(_save_cassette, Vector3(0.0, 0.06, -0.065), Vector3(0.52, 0.18, 0.02), cas_white)
-	_mesh_box(_save_cassette, Vector3(-0.14, 0.06, 0.078), Vector3(0.10, 0.10, 0.02), frame_dark)
-	_mesh_box(_save_cassette, Vector3(0.14, 0.06, 0.078), Vector3(0.10, 0.10, 0.02), frame_dark)
 	add_child(_save_cassette)
 	# 安全屋三处互动点（存盘磁带 / 衣柜 / 军火架）地面柔光环，一眼看清可互动位置
 	var spot_rings: Array[Array] = [
@@ -787,7 +780,7 @@ func _build_safehouse_motel() -> void:
 	lamp_shade.material_override = _mat(Color(1.0, 0.92, 0.74), 0.45, 0.0, Color(1.0, 0.80, 0.44), 1.65)
 	body.add_child(lamp_shade)
 
-	# 1986 迈阿密晚霞原版海报挂画（裁切自 billboards_atlas.png）
+	# 1986 迈阿密晚霞海报挂画（裁切自 billboards_atlas.png）
 	_mesh_box(body, Vector3(-5.42, 2.25, -3.2), Vector3(0.08, 1.28, 1.98), brass_mat)
 	var art_m := StandardMaterial3D.new()
 	art_m.roughness = 0.34

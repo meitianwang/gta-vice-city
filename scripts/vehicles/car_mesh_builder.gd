@@ -8,16 +8,31 @@ static var _roof_cap_cache: Dictionary = {}
 static var _vc_rigs_cache: Dictionary = {}
 static var _vc_rigs_loaded: bool = false
 static var _veh_underbody_shadow_mat: StandardMaterial3D = null
+static var _transparent_tread_mat: StandardMaterial3D = null
 
 
 static func clear_cache() -> void:
 	_body_mesh_cache.clear()
 	_glass_mesh_cache.clear()
 	_roof_cap_cache.clear()
-	_cleaned_veh_meshes.clear()
+	_prepared_veh_meshes.clear()
+	_detached_part_mesh_cache.clear()
+	_normalized_scratch_tex_cache.clear()
+	_shattered_glass_tex = null
 	_vc_rigs_cache.clear()
 	_vc_rigs_loaded = false
 	_veh_underbody_shadow_mat = null
+	_transparent_tread_mat = null
+
+
+static func get_transparent_tread_mat() -> StandardMaterial3D:
+	if _transparent_tread_mat != null:
+		return _transparent_tread_mat
+	var m := StandardMaterial3D.new()
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+	_transparent_tread_mat = m
+	return m
 
 const VC_VEH_DIR: String = "res://assets/vc/vehicles/"
 const VC_VEH_RIGS_PATH: String = "res://assets/vc/vehicles/vc_vehicle_rigs.json"
@@ -77,6 +92,7 @@ const VC_VEHICLE_FILE_MAP: Dictionary = {
 	"greenwood": "greenwoo.glb",
 	"cuban_hermes": "cuban.glb",
 	"love_fist": "lovefist.glb",
+	"romero": "stretch.glb",
 	"kaufman_cab": "kaufman.glb",
 	"landstalker": "landstal.glb",
 	"mesa_grande": "mesa.glb",
@@ -561,7 +577,7 @@ static func build_vehicle_visuals(
 	var dom: String = String(spec.get("domain", "land"))
 	var is_bike_v: bool = bool(spec.get("is_bike", false))
 
-	# 优先加载 1:1 罪恶都市真实原版载具模型（85 款原版车体/摩托/直升机/快艇 + 原版 3D 轮毂 + 清漆车漆）
+	# 优先加载全套罪恶都市载具模型（85 款车体/摩托/直升机/快艇 + 3D 轮毂 + 清漆车漆）
 	var vc_res: Dictionary = _build_vc_real_vehicle(
 		visual_root, vehicle_type, vcls, dom, is_bike_v, sz,
 		body_paint_mat, tail_light_mat, paint_color, has_underglow,
@@ -2802,89 +2818,498 @@ static func _vc_resolve_vehicle_file(vehicle_type: String) -> String:
 	return vehicle_type + ".glb"
 
 
-static var _cleaned_veh_meshes: Dictionary = {}
+const HIDDEN_PART_BONE_SCALE := Vector3(0.0001, 0.0001, 0.0001)
+const BODY_PART_SLOTS: Dictionary = {
+	"bump_front": ["bump_front"],
+	"bump_rear": ["bump_rear"],
+	"bonnet": ["bonnet"],
+	"boot": ["boot"],
+	"windscreen": ["windscreen"],
+	"wing_lf": ["wing_lf"],
+	"wing_rf": ["wing_rf"],
+	"wing_lr": ["wing_lr"],
+	"wing_rr": ["wing_rr"],
+	"door_lf": ["door_lf", "win_lf"],
+	"door_rf": ["door_rf", "win_rf"],
+	"door_lr": ["door_lr", "win_lr"],
+	"door_rr": ["door_rr", "win_rr"],
+}
+
+static var _prepared_veh_meshes: Dictionary = {}
+static var _detached_part_mesh_cache: Dictionary = {}
+static var _normalized_scratch_tex_cache: Dictionary = {}
+static var _shattered_glass_tex: Texture2D = null
 
 
-static func _vc_strip_damaged_geometry_recursive(node: Node) -> void:
+static func _get_shattered_glass_tex() -> Texture2D:
+	if _shattered_glass_tex != null:
+		return _shattered_glass_tex
+	var sz_i: int = 128
+	var img := Image.create(sz_i, sz_i, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.22, 0.28, 0.34, 0.38))
+	for y: int in range(sz_i):
+		for x: int in range(sz_i):
+			var u: float = float(x) / float(sz_i) - 0.48
+			var v: float = float(y) / float(sz_i) - 0.52
+			var r: float = sqrt(u * u + v * v) + 0.0001
+			var ang: float = atan2(v, u)
+			var web_ray: float = absf(sin(ang * 9.0 + sin(r * 26.0) * 0.35))
+			var web_ring: float = absf(sin(r * 38.0 + sin(ang * 5.0) * 0.45))
+			if web_ray < 0.075 or (web_ring < 0.09 and r < 0.46):
+				img.set_pixel(x, y, Color(0.90, 0.95, 1.0, 0.84))
+			elif ((x * 17 + y * 31) % 23) == 0:
+				img.set_pixel(x, y, Color(0.76, 0.84, 0.92, 0.54))
+	_shattered_glass_tex = ImageTexture.create_from_image(img)
+	return _shattered_glass_tex
+
+
+static func _normalize_scratch_overlay_tex(src_tex: Texture2D) -> Texture2D:
+	if src_tex == null:
+		return null
+	var tid: int = src_tex.get_instance_id()
+	if _normalized_scratch_tex_cache.has(tid):
+		return _normalized_scratch_tex_cache[tid] as Texture2D
+	var img: Image = src_tex.get_image()
+	if img == null or img.is_empty():
+		_normalized_scratch_tex_cache[tid] = src_tex
+		return src_tex
+	var work: Image = img.duplicate() as Image
+	if work.is_compressed():
+		work.decompress()
+	work.convert(Image.FORMAT_RGBA8)
+	var w: int = work.get_width()
+	var h: int = work.get_height()
+	var max_r: float = 0.0
+	var max_g: float = 0.0
+	var max_b: float = 0.0
+	var step_s: int = maxi(1, mini(w, h) / 16)
+	for sy: int in range(0, h, step_s):
+		for sx: int in range(0, w, step_s):
+			var c: Color = work.get_pixel(sx, sy)
+			if c.a > 0.04:
+				max_r = maxf(max_r, c.r)
+				max_g = maxf(max_g, c.g)
+				max_b = maxf(max_b, c.b)
+	if max_r > 0.25 and max_g < 0.05 and max_b < 0.05:
+		for py: int in range(h):
+			for px: int in range(w):
+				var cp: Color = work.get_pixel(px, py)
+				var lum: float = lerpf(0.16, 0.82, cp.r)
+				work.set_pixel(px, py, Color(lum, lum, lum, cp.a * 0.68))
+		var fixed_tex := ImageTexture.create_from_image(work)
+		_normalized_scratch_tex_cache[tid] = fixed_tex
+		return fixed_tex
+	_normalized_scratch_tex_cache[tid] = src_tex
+	return src_tex
+
+
+static func _is_damaged_bone_name(bn_lower: String) -> bool:
+	return bn_lower.ends_with("_dam") or bn_lower.contains("_dam_") or bn_lower.contains("damage")
+
+
+static func _is_intact_bone_name(bn_lower: String) -> bool:
+	return bn_lower.ends_with("_ok") or bn_lower.contains("_ok_")
+
+
+static func _find_bone_case_insensitive(sk: Skeleton3D, target_lower: String) -> int:
+	var direct: int = sk.find_bone(target_lower)
+	if direct >= 0:
+		return direct
+	for bi: int in range(sk.get_bone_count()):
+		if sk.get_bone_name(bi).to_lower() == target_lower:
+			return bi
+	return -1
+
+
+static func _find_first_skinned_mesh_inst(node: Node, sk: Skeleton3D) -> MeshInstance3D:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
-		var sk: Skeleton3D = mi.get_node_or_null(mi.skeleton) as Skeleton3D if mi.skeleton != NodePath() else null
-		if sk == null and mi.get_parent() is Skeleton3D:
-			sk = mi.get_parent() as Skeleton3D
-		if sk != null and mi.mesh is ArrayMesh:
-			var src_mesh := mi.mesh as ArrayMesh
-			var cache_key: int = src_mesh.get_instance_id()
-			if _cleaned_veh_meshes.has(cache_key):
-				mi.mesh = _cleaned_veh_meshes[cache_key] as ArrayMesh
-			else:
-				var dam_bones: Dictionary = {}
-				for bi: int in range(sk.get_bone_count()):
-					var bn: String = sk.get_bone_name(bi).to_lower()
-					if bn.ends_with("_dam") or bn.contains("_dam_") or bn.contains("damage"):
-						dam_bones[bi] = true
-				if not dam_bones.is_empty():
-					var new_mesh := ArrayMesh.new()
-					for si: int in range(src_mesh.get_surface_count()):
-						var arrs: Array = src_mesh.surface_get_arrays(si)
-						var bones_arr: Variant = arrs[Mesh.ARRAY_BONES]
-						var idx_arr: Variant = arrs[Mesh.ARRAY_INDEX]
-						var vtx_arr: Variant = arrs[Mesh.ARRAY_VERTEX]
-						if bones_arr is PackedInt32Array and vtx_arr is PackedVector3Array:
-							var ba := bones_arr as PackedInt32Array
-							var va := vtx_arr as PackedVector3Array
-							var nv: int = va.size()
-							var stride: int = maxi(4, ba.size() / maxi(1, nv))
-							var v_is_dam := PackedByteArray()
-							v_is_dam.resize(nv)
-							var weights_raw: Variant = arrs[Mesh.ARRAY_WEIGHTS]
-							var wa: PackedFloat32Array = weights_raw as PackedFloat32Array if weights_raw is PackedFloat32Array else PackedFloat32Array()
-							for v_i: int in range(nv):
-								var max_w: float = -1.0
-								var dom_b: int = ba[v_i * stride]
-								if wa.size() >= (v_i + 1) * stride:
-									for k: int in range(stride):
-										var w_val: float = wa[v_i * stride + k]
-										if w_val > max_w:
-											max_w = w_val
-											dom_b = ba[v_i * stride + k]
-								v_is_dam[v_i] = 1 if dam_bones.has(dom_b) else 0
-
-							var src_idx: PackedInt32Array = idx_arr as PackedInt32Array if idx_arr is PackedInt32Array else PackedInt32Array()
-							if src_idx.is_empty():
-								src_idx.resize(nv)
-								for q_i: int in range(nv):
-									src_idx[q_i] = q_i
-							var clean_idx := PackedInt32Array()
-							var tri_cnt: int = src_idx.size() / 3
-							for t_i: int in range(tri_cnt):
-								var i0: int = src_idx[t_i * 3]
-								var i1: int = src_idx[t_i * 3 + 1]
-								var i2: int = src_idx[t_i * 3 + 2]
-								if v_is_dam[i0] == 0 and v_is_dam[i1] == 0 and v_is_dam[i2] == 0:
-									clean_idx.append(i0)
-									clean_idx.append(i1)
-									clean_idx.append(i2)
-							if clean_idx.size() >= 3:
-								arrs[Mesh.ARRAY_INDEX] = clean_idx
-								var s_idx: int = new_mesh.get_surface_count()
-								new_mesh.add_surface_from_arrays(src_mesh.surface_get_primitive_type(si), arrs)
-								var smat: Material = src_mesh.surface_get_material(si)
-								if smat != null:
-									new_mesh.surface_set_material(s_idx, smat)
-						else:
-							var s_idx2: int = new_mesh.get_surface_count()
-							new_mesh.add_surface_from_arrays(src_mesh.surface_get_primitive_type(si), arrs)
-							var smat2: Material = src_mesh.surface_get_material(si)
-							if smat2 != null:
-								new_mesh.surface_set_material(s_idx2, smat2)
-					_cleaned_veh_meshes[cache_key] = new_mesh
-					mi.mesh = new_mesh
+		if mi.mesh is ArrayMesh:
+			var bound_sk: Skeleton3D = mi.get_node_or_null(mi.skeleton) as Skeleton3D if mi.skeleton != NodePath() else null
+			if bound_sk == sk or mi.get_parent() == sk:
+				return mi
 	for c: Node in node.get_children():
-		_vc_strip_damaged_geometry_recursive(c)
+		var found: MeshInstance3D = _find_first_skinned_mesh_inst(c, sk)
+		if found != null:
+			return found
+	return null
 
 
-static func _vc_collapse_damaged_bones(node: Node) -> void:
-	_vc_strip_damaged_geometry_recursive(node)
+static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictionary:
+	var cache_key: int = src_mesh.get_instance_id()
+	if _prepared_veh_meshes.has(cache_key):
+		return _prepared_veh_meshes[cache_key] as Dictionary
+
+	var dam_bones: Dictionary = {}
+	for bi: int in range(sk.get_bone_count()):
+		if _is_damaged_bone_name(sk.get_bone_name(bi).to_lower()):
+			dam_bones[bi] = true
+
+	var ok_min := Vector3(1e6, 1e6, 1e6)
+	var ok_max := Vector3(-1e6, -1e6, -1e6)
+	var has_ok_vtx: bool = false
+	var bone_sums: Dictionary = {}
+	var bone_counts: Dictionary = {}
+	var need_rebuild: bool = false
+	var per_surf_clean_idx: Array = []
+	var dam_only_surfs: Dictionary = {}
+	var glass_dam_surfs: Dictionary = {}
+
+	for si: int in range(src_mesh.get_surface_count()):
+		var arrs: Array = src_mesh.surface_get_arrays(si)
+		var bones_arr: Variant = arrs[Mesh.ARRAY_BONES]
+		var idx_arr: Variant = arrs[Mesh.ARRAY_INDEX]
+		var vtx_arr: Variant = arrs[Mesh.ARRAY_VERTEX]
+		if bones_arr is PackedInt32Array and vtx_arr is PackedVector3Array:
+			var ba := bones_arr as PackedInt32Array
+			var va := vtx_arr as PackedVector3Array
+			var nv: int = va.size()
+			var stride: int = maxi(4, ba.size() / maxi(1, nv))
+			var weights_raw: Variant = arrs[Mesh.ARRAY_WEIGHTS]
+			var wa: PackedFloat32Array = weights_raw as PackedFloat32Array if weights_raw is PackedFloat32Array else PackedFloat32Array()
+			var v_dom := PackedInt32Array()
+			v_dom.resize(nv)
+			var v_is_dam := PackedByteArray()
+			v_is_dam.resize(nv)
+			var surf_all_dam: bool = (nv > 0)
+			var surf_all_win: bool = (nv > 0)
+			for v_i: int in range(nv):
+				var max_w: float = -1.0
+				var dom_b: int = ba[v_i * stride]
+				if wa.size() >= (v_i + 1) * stride:
+					for k: int in range(stride):
+						var w_val: float = wa[v_i * stride + k]
+						if w_val > max_w:
+							max_w = w_val
+							dom_b = ba[v_i * stride + k]
+				v_dom[v_i] = dom_b
+				var is_d: bool = dam_bones.has(dom_b)
+				v_is_dam[v_i] = 1 if is_d else 0
+				if not is_d:
+					surf_all_dam = false
+					surf_all_win = false
+				elif surf_all_win and dom_b >= 0 and dom_b < sk.get_bone_count():
+					if not sk.get_bone_name(dom_b).to_lower().begins_with("win"):
+						surf_all_win = false
+				var vp: Vector3 = va[v_i]
+				bone_sums[dom_b] = (bone_sums.get(dom_b, Vector3.ZERO) as Vector3) + vp
+				bone_counts[dom_b] = int(bone_counts.get(dom_b, 0)) + 1
+				if not is_d:
+					has_ok_vtx = true
+					ok_min = Vector3(minf(ok_min.x, vp.x), minf(ok_min.y, vp.y), minf(ok_min.z, vp.z))
+					ok_max = Vector3(maxf(ok_max.x, vp.x), maxf(ok_max.y, vp.y), maxf(ok_max.z, vp.z))
+			if surf_all_win:
+				glass_dam_surfs[si] = true
+			elif surf_all_dam:
+				dam_only_surfs[si] = true
+
+			var src_idx: PackedInt32Array = idx_arr as PackedInt32Array if idx_arr is PackedInt32Array else PackedInt32Array()
+			if src_idx.is_empty():
+				src_idx.resize(nv)
+				for q_i: int in range(nv):
+					src_idx[q_i] = q_i
+			var clean_idx := PackedInt32Array()
+			var tri_cnt: int = src_idx.size() / 3
+			var dropped_any: bool = false
+			for t_i: int in range(tri_cnt):
+				var i0: int = src_idx[t_i * 3]
+				var i1: int = src_idx[t_i * 3 + 1]
+				var i2: int = src_idx[t_i * 3 + 2]
+				var d_sum: int = int(v_is_dam[i0]) + int(v_is_dam[i1]) + int(v_is_dam[i2])
+				if d_sum == 0 or d_sum == 3:
+					clean_idx.append(i0)
+					clean_idx.append(i1)
+					clean_idx.append(i2)
+				else:
+					dropped_any = true
+			if dropped_any:
+				need_rebuild = true
+			per_surf_clean_idx.append(clean_idx)
+		else:
+			per_surf_clean_idx.append(null)
+			if vtx_arr is PackedVector3Array:
+				for vp2: Vector3 in (vtx_arr as PackedVector3Array):
+					has_ok_vtx = true
+					ok_min = Vector3(minf(ok_min.x, vp2.x), minf(ok_min.y, vp2.y), minf(ok_min.z, vp2.z))
+					ok_max = Vector3(maxf(ok_max.x, vp2.x), maxf(ok_max.y, vp2.y), maxf(ok_max.z, vp2.z))
+
+	var final_mesh: ArrayMesh = src_mesh
+	if need_rebuild:
+		var rebuilt := ArrayMesh.new()
+		var remapped_dam_only: Dictionary = {}
+		var remapped_glass_dam: Dictionary = {}
+		for si2: int in range(src_mesh.get_surface_count()):
+			var arrs2: Array = src_mesh.surface_get_arrays(si2)
+			var c_idx: Variant = per_surf_clean_idx[si2]
+			if c_idx is PackedInt32Array:
+				if (c_idx as PackedInt32Array).size() < 3:
+					continue
+				arrs2[Mesh.ARRAY_INDEX] = c_idx
+			var new_si: int = rebuilt.get_surface_count()
+			rebuilt.add_surface_from_arrays(src_mesh.surface_get_primitive_type(si2), arrs2)
+			var smat: Material = src_mesh.surface_get_material(si2)
+			if smat != null:
+				rebuilt.surface_set_material(new_si, smat)
+			if glass_dam_surfs.has(si2):
+				remapped_glass_dam[new_si] = true
+			elif dam_only_surfs.has(si2):
+				remapped_dam_only[new_si] = true
+		final_mesh = rebuilt
+		dam_only_surfs = remapped_dam_only
+		glass_dam_surfs = remapped_glass_dam
+
+	var centroids: Dictionary = {}
+	for b_key: Variant in bone_sums.keys():
+		var cnt: int = maxi(1, int(bone_counts.get(b_key, 1)))
+		centroids[int(b_key)] = (bone_sums[b_key] as Vector3) / float(cnt)
+
+	var out := {
+		"mesh": final_mesh,
+		"has_ok_aabb": has_ok_vtx,
+		"ok_min": ok_min,
+		"ok_max": ok_max,
+		"bone_centroids": centroids,
+		"dam_only_surfs": dam_only_surfs,
+		"glass_dam_surfs": glass_dam_surfs,
+	}
+	_prepared_veh_meshes[cache_key] = out
+	return out
+
+
+static func _vc_prepare_vehicle_damage_rig(vc_node: Node) -> Dictionary:
+	var sk: Skeleton3D = _vc_find_skeleton(vc_node)
+	if sk == null:
+		return {}
+	var sk_mi: MeshInstance3D = _find_first_skinned_mesh_inst(vc_node, sk)
+	if sk_mi == null or not (sk_mi.mesh is ArrayMesh):
+		return {}
+
+	var prep: Dictionary = _vc_prepare_mesh_data(sk_mi.mesh as ArrayMesh, sk)
+	sk_mi.mesh = prep["mesh"] as ArrayMesh
+	sk_mi.set_meta("dam_only_surfs", prep.get("dam_only_surfs", {}))
+	sk_mi.set_meta("glass_dam_surfs", prep.get("glass_dam_surfs", {}))
+	var centroids: Dictionary = prep.get("bone_centroids", {}) as Dictionary
+
+	var parts: Dictionary = {}
+	var has_any_dam_part: bool = false
+	for slot_id: String in BODY_PART_SLOTS.keys():
+		var prefixes: Array = BODY_PART_SLOTS[slot_id] as Array
+		var hinge_idx: int = _find_bone_case_insensitive(sk, slot_id)
+		var ok_list := PackedInt32Array()
+		var dam_list := PackedInt32Array()
+		for bi: int in range(sk.get_bone_count()):
+			var bnl: String = sk.get_bone_name(bi).to_lower()
+			var match_prefix: bool = false
+			for pref_v: Variant in prefixes:
+				var pref: String = String(pref_v)
+				if bnl == pref or bnl.begins_with(pref + "_"):
+					match_prefix = true
+					break
+			if not match_prefix:
+				continue
+			if _is_damaged_bone_name(bnl):
+				dam_list.append(bi)
+				sk.set_bone_pose_scale(bi, HIDDEN_PART_BONE_SCALE)
+			elif _is_intact_bone_name(bnl):
+				ok_list.append(bi)
+				sk.set_bone_pose_scale(bi, Vector3.ONE)
+
+		if ok_list.is_empty() and dam_list.is_empty():
+			continue
+		if not dam_list.is_empty():
+			has_any_dam_part = true
+
+		var hinge_rest_xf: Transform3D = sk.get_bone_rest(hinge_idx) if hinge_idx >= 0 else Transform3D.IDENTITY
+		var hinge_global_xf: Transform3D = sk.get_bone_global_rest(hinge_idx) if hinge_idx >= 0 else Transform3D.IDENTITY
+		var cent_acc := Vector3.ZERO
+		var cent_n: int = 0
+		for ob: int in ok_list:
+			if centroids.has(ob):
+				cent_acc += centroids[ob] as Vector3
+				cent_n += 1
+		if cent_n == 0:
+			for db: int in dam_list:
+				if centroids.has(db):
+					cent_acc += centroids[db] as Vector3
+					cent_n += 1
+		var part_centroid: Vector3 = (cent_acc / float(cent_n)) if cent_n > 0 else hinge_global_xf.origin
+		var dz: float = part_centroid.z - hinge_global_xf.origin.z
+		var lift_sign: float = 1.0 if dz < 0.0 else -1.0
+
+		parts[slot_id] = {
+			"hinge_bone": hinge_idx,
+			"rest_xf": hinge_rest_xf,
+			"hinge_rest_rot": hinge_rest_xf.basis.get_rotation_quaternion(),
+			"hinge_rest_pos": hinge_rest_xf.origin,
+			"hinge_global_pos": hinge_global_xf.origin,
+			"ok_bones": ok_list,
+			"dam_bones": dam_list,
+			"centroid": part_centroid,
+			"lift_sign": lift_sign,
+		}
+
+	for bi_extra: int in range(sk.get_bone_count()):
+		var bnl_extra: String = sk.get_bone_name(bi_extra).to_lower()
+		if _is_damaged_bone_name(bnl_extra):
+			sk.set_bone_pose_scale(bi_extra, HIDDEN_PART_BONE_SCALE)
+
+	return {
+		"skel": sk,
+		"mesh_inst": sk_mi,
+		"parts": parts,
+		"has_dam_parts": has_any_dam_part,
+		"has_ok_aabb": bool(prep.get("has_ok_aabb", false)),
+		"ok_min": prep.get("ok_min", Vector3.ZERO),
+		"ok_max": prep.get("ok_max", Vector3.ZERO),
+	}
+
+
+static func build_detached_part_mesh_instance(skel_mi: MeshInstance3D, target_bones: PackedInt32Array) -> Dictionary:
+	if skel_mi == null or not (skel_mi.mesh is ArrayMesh) or target_bones.is_empty():
+		return {}
+	var src_mesh := skel_mi.mesh as ArrayMesh
+	var bone_set: Dictionary = {}
+	var key_parts: Array[String] = []
+	for b_id: int in target_bones:
+		bone_set[b_id] = true
+		key_parts.append(str(b_id))
+	key_parts.sort()
+	var cache_key: String = "%d:%s" % [src_mesh.get_instance_id(), ",".join(key_parts)]
+
+	var cached: Dictionary = {}
+	if _detached_part_mesh_cache.has(cache_key):
+		cached = _detached_part_mesh_cache[cache_key] as Dictionary
+	else:
+		var part_vtx_sum := Vector3.ZERO
+		var part_vtx_cnt: int = 0
+		var extracted_surfs: Array[Dictionary] = []
+
+		for si: int in range(src_mesh.get_surface_count()):
+			var arrs: Array = src_mesh.surface_get_arrays(si)
+			var bones_arr: Variant = arrs[Mesh.ARRAY_BONES]
+			var vtx_arr: Variant = arrs[Mesh.ARRAY_VERTEX]
+			var idx_arr: Variant = arrs[Mesh.ARRAY_INDEX]
+			if not (bones_arr is PackedInt32Array and vtx_arr is PackedVector3Array):
+				continue
+			var ba := bones_arr as PackedInt32Array
+			var va := vtx_arr as PackedVector3Array
+			var nv: int = va.size()
+			var stride: int = maxi(4, ba.size() / maxi(1, nv))
+			var weights_raw: Variant = arrs[Mesh.ARRAY_WEIGHTS]
+			var wa: PackedFloat32Array = weights_raw as PackedFloat32Array if weights_raw is PackedFloat32Array else PackedFloat32Array()
+			var v_match := PackedByteArray()
+			v_match.resize(nv)
+			var any_match: bool = false
+			for v_i: int in range(nv):
+				var max_w: float = -1.0
+				var dom_b: int = ba[v_i * stride]
+				if wa.size() >= (v_i + 1) * stride:
+					for k: int in range(stride):
+						var w_val: float = wa[v_i * stride + k]
+						if w_val > max_w:
+							max_w = w_val
+							dom_b = ba[v_i * stride + k]
+				if bone_set.has(dom_b):
+					v_match[v_i] = 1
+					any_match = true
+			if not any_match:
+				continue
+
+			var src_idx: PackedInt32Array = idx_arr as PackedInt32Array if idx_arr is PackedInt32Array else PackedInt32Array()
+			if src_idx.is_empty():
+				src_idx.resize(nv)
+				for q_i: int in range(nv):
+					src_idx[q_i] = q_i
+
+			var remap: Dictionary = {}
+			var new_v := PackedVector3Array()
+			var new_n := PackedVector3Array()
+			var new_uv := PackedVector2Array()
+			var new_col := PackedColorArray()
+			var new_idx := PackedInt32Array()
+			var src_n: PackedVector3Array = arrs[Mesh.ARRAY_NORMAL] as PackedVector3Array if arrs[Mesh.ARRAY_NORMAL] is PackedVector3Array else PackedVector3Array()
+			var src_uv: PackedVector2Array = arrs[Mesh.ARRAY_TEX_UV] as PackedVector2Array if arrs[Mesh.ARRAY_TEX_UV] is PackedVector2Array else PackedVector2Array()
+			var src_col: PackedColorArray = arrs[Mesh.ARRAY_COLOR] as PackedColorArray if arrs[Mesh.ARRAY_COLOR] is PackedColorArray else PackedColorArray()
+
+			var tri_cnt: int = src_idx.size() / 3
+			for t_i: int in range(tri_cnt):
+				var i0: int = src_idx[t_i * 3]
+				var i1: int = src_idx[t_i * 3 + 1]
+				var i2: int = src_idx[t_i * 3 + 2]
+				if v_match[i0] == 1 and v_match[i1] == 1 and v_match[i2] == 1:
+					for old_i: int in [i0, i1, i2]:
+						var mapped_i: int = int(remap.get(old_i, -1))
+						if mapped_i < 0:
+							mapped_i = new_v.size()
+							remap[old_i] = mapped_i
+							var p3: Vector3 = va[old_i]
+							new_v.append(p3)
+							part_vtx_sum += p3
+							part_vtx_cnt += 1
+							if src_n.size() == nv:
+								new_n.append(src_n[old_i])
+							if src_uv.size() == nv:
+								new_uv.append(src_uv[old_i])
+							if src_col.size() == nv:
+								new_col.append(src_col[old_i])
+						new_idx.append(mapped_i)
+			if new_idx.size() >= 3:
+				extracted_surfs.append({
+					"orig_si": si,
+					"prim": src_mesh.surface_get_primitive_type(si),
+					"v": new_v,
+					"n": new_n,
+					"uv": new_uv,
+					"col": new_col,
+					"idx": new_idx,
+				})
+
+		if extracted_surfs.is_empty() or part_vtx_cnt <= 0:
+			return {}
+
+		var center: Vector3 = part_vtx_sum / float(part_vtx_cnt)
+		var out_mesh := ArrayMesh.new()
+		var orig_surf_ids := PackedInt32Array()
+		for sd: Dictionary in extracted_surfs:
+			var sv := sd["v"] as PackedVector3Array
+			for vi2: int in range(sv.size()):
+				sv[vi2] -= center
+			var s_arr: Array = []
+			s_arr.resize(Mesh.ARRAY_MAX)
+			s_arr[Mesh.ARRAY_VERTEX] = sv
+			var sn := sd["n"] as PackedVector3Array
+			if sn.size() == sv.size():
+				s_arr[Mesh.ARRAY_NORMAL] = sn
+			var suv := sd["uv"] as PackedVector2Array
+			if suv.size() == sv.size():
+				s_arr[Mesh.ARRAY_TEX_UV] = suv
+			var scol := sd["col"] as PackedColorArray
+			if scol.size() == sv.size():
+				s_arr[Mesh.ARRAY_COLOR] = scol
+			s_arr[Mesh.ARRAY_INDEX] = sd["idx"] as PackedInt32Array
+			out_mesh.add_surface_from_arrays(int(sd["prim"]), s_arr)
+			orig_surf_ids.append(int(sd["orig_si"]))
+
+		cached = {
+			"mesh": out_mesh,
+			"orig_surfs": orig_surf_ids,
+			"centroid": center,
+		}
+		_detached_part_mesh_cache[cache_key] = cached
+
+	var part_mi := MeshInstance3D.new()
+	var d_mesh := cached["mesh"] as ArrayMesh
+	part_mi.mesh = d_mesh
+	part_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	var orig_s := cached["orig_surfs"] as PackedInt32Array
+	for pi_s: int in range(mini(d_mesh.get_surface_count(), orig_s.size())):
+		var act_mat: Material = skel_mi.get_active_material(orig_s[pi_s])
+		if act_mat != null:
+			part_mi.set_surface_override_material(pi_s, act_mat)
+	return {
+		"mesh_inst": part_mi,
+		"centroid": cached["centroid"] as Vector3,
+	}
 
 
 static func _vc_collect_aabb(node: Node, parent_xf: Transform3D, out_minmax: Array) -> void:
@@ -2922,6 +3347,8 @@ static func _vc_style_materials(
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		var dam_only_s: Dictionary = mi.get_meta("dam_only_surfs") as Dictionary if mi.has_meta("dam_only_surfs") else {}
+		var glass_dam_s: Dictionary = mi.get_meta("glass_dam_surfs") as Dictionary if mi.has_meta("glass_dam_surfs") else {}
 		if mi.mesh != null:
 			for i: int in range(mi.mesh.get_surface_count()):
 				var src_mat: Material = mi.get_active_material(i)
@@ -2929,7 +3356,25 @@ static func _vc_style_materials(
 					var dup := src_mat.duplicate() as StandardMaterial3D
 					var mname: String = dup.resource_name.to_upper()
 					var is_p1: bool = mname.begins_with("VC_PAINT_1")
-					if is_p1:
+					if glass_dam_s.has(i):
+						dup.albedo_texture = _get_shattered_glass_tex()
+						dup.albedo_color = Color(0.84, 0.90, 0.96, 0.72)
+						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+						dup.metallic = 0.16
+						dup.roughness = 0.16
+						dup.clearcoat_enabled = true
+						dup.clearcoat = 0.85
+						dup.clearcoat_roughness = 0.12
+					elif dam_only_s.has(i) and dup.albedo_texture != null and not is_p1 and not mname.begins_with("VC_CHROME") and not mname.begins_with("VC_LIGHT"):
+						dup.albedo_texture = _normalize_scratch_overlay_tex(dup.albedo_texture)
+						dup.albedo_color = Color(0.92, 0.92, 0.94, 0.82)
+						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+						dup.roughness = 0.68
+						dup.metallic = 0.22
+						dup.render_priority = 1
+					elif is_p1:
 						dup.albedo_color = paint_color
 						dup.metallic = 0.72
 						dup.roughness = 0.16
@@ -3000,16 +3445,47 @@ static func _vc_style_materials(
 		_vc_style_materials(c, paint_color, paint2_color, out_paint_mats, out_all_mats)
 
 
-static func _vc_mount_real_wheel(parent: Node3D, wheel_glb: String, target_r: float, is_right: bool) -> Node3D:
+static func _vc_find_skeleton(node: Node) -> Skeleton3D:
+	if node is Skeleton3D:
+		return node as Skeleton3D
+	for c: Node in node.get_children():
+		var found: Skeleton3D = _vc_find_skeleton(c)
+		if found != null:
+			return found
+	return null
+
+
+static func _vc_find_first_mesh_inst(node: Node) -> MeshInstance3D:
+	if node is MeshInstance3D:
+		return node as MeshInstance3D
+	for c: Node in node.get_children():
+		var found: MeshInstance3D = _vc_find_first_mesh_inst(c)
+		if found != null:
+			return found
+	return null
+
+
+static func _vc_mount_real_wheel(parent: Node3D, wheel_glb: String, target_r: float, is_right: bool, width_scale: float = 1.0) -> Node3D:
 	var spin_pivot := Node3D.new()
+	spin_pivot.set_meta("wheel_r", target_r)
 	parent.add_child(spin_pivot)
 	var w_inst: Node3D = VCAssetLoader.load_gltf_node(VC_VEH_DIR + wheel_glb, true)
 	if w_inst != null:
-		var sc: float = clampf(target_r / 0.505, 0.52, 1.28)
-		w_inst.scale = Vector3(sc, sc, sc)
-		if is_right:
+		var diam: float = target_r * 2.0
+		w_inst.scale = Vector3(diam * width_scale, diam, diam)
+		if not is_right:
 			w_inst.rotation_degrees.y = 180.0
 		spin_pivot.add_child(w_inst)
+		var w_mi: MeshInstance3D = _vc_find_first_mesh_inst(w_inst)
+		if w_mi != null and w_mi.mesh != null:
+			var tread_idx: int = -1
+			for si: int in range(w_mi.mesh.get_surface_count()):
+				var smat: Material = w_mi.get_active_material(si)
+				if smat != null and smat.resource_name.to_lower().contains("tread"):
+					tread_idx = si
+					break
+			spin_pivot.set_meta("wheel_mi", w_mi)
+			spin_pivot.set_meta("tread_surf_idx", tread_idx)
 	return spin_pivot
 
 
@@ -3035,26 +3511,54 @@ static func _build_vc_real_vehicle(
 	if vc_node == null:
 		return {}
 
-	_vc_collapse_damaged_bones(vc_node)
+	var damage_rig: Dictionary = _vc_prepare_vehicle_damage_rig(vc_node)
 	var paint_mats: Array[StandardMaterial3D] = [body_paint_mat]
 	var all_mats: Array[Dictionary] = []
 	var paint2: Color = Color(0.94, 0.94, 0.96) if (vcls == "police" or vcls == "emergency") else paint_color.lerp(Color(0.92, 0.92, 0.94), 0.35)
 	_vc_style_materials(vc_node, paint_color, paint2, paint_mats, all_mats)
 
 	var mm: Array = [Vector3(1e6, 1e6, 1e6), Vector3(-1e6, -1e6, -1e6)]
-	_vc_collect_aabb(vc_node, Transform3D.IDENTITY, mm)
+	if bool(damage_rig.get("has_dam_parts", false)) and bool(damage_rig.get("has_ok_aabb", false)):
+		var rel_xf := Transform3D.IDENTITY
+		var cur_n: Node = damage_rig.get("mesh_inst", null) as Node
+		while cur_n != null and cur_n != vc_node:
+			if cur_n is Node3D:
+				rel_xf = (cur_n as Node3D).transform * rel_xf
+			cur_n = cur_n.get_parent()
+		var ok_mn: Vector3 = damage_rig["ok_min"] as Vector3
+		var ok_mx: Vector3 = damage_rig["ok_max"] as Vector3
+		for cx_i: int in range(2):
+			for cy_i: int in range(2):
+				for cz_i: int in range(2):
+					var c_pt := Vector3(
+						ok_mn.x if cx_i == 0 else ok_mx.x,
+						ok_mn.y if cy_i == 0 else ok_mx.y,
+						ok_mn.z if cz_i == 0 else ok_mx.z
+					)
+					var w_pt: Vector3 = rel_xf * c_pt
+					var cur_mn: Vector3 = mm[0] as Vector3
+					var cur_mx: Vector3 = mm[1] as Vector3
+					mm[0] = Vector3(minf(cur_mn.x, w_pt.x), minf(cur_mn.y, w_pt.y), minf(cur_mn.z, w_pt.z))
+					mm[1] = Vector3(maxf(cur_mx.x, w_pt.x), maxf(cur_mx.y, w_pt.y), maxf(cur_mx.z, w_pt.z))
+	else:
+		_vc_collect_aabb(vc_node, Transform3D.IDENTITY, mm)
 	var mn: Vector3 = mm[0] as Vector3
 	var mx: Vector3 = mm[1] as Vector3
 	var raw_w: float = maxf(0.5, mx.x - mn.x)
 	var raw_l: float = maxf(1.0, mx.z - mn.z)
 
 	var is_tank: bool = (vehicle_type == "rhino_tank" or vcls == "tank")
-	var need_four_wheels: bool = (dom == "land" and not is_bike_v and not is_tank)
 	var rig: Dictionary = get_vc_vehicle_rig(vehicle_type)
 	var rig_sockets: Dictionary = rig.get("sockets", {}) as Dictionary if rig.has("sockets") else {}
 
 	var wheel_r: float = float(rig.get("wheel_r", 0.35))
 	var wheel_glb: String = String(rig.get("wheel_glb", "sm_wheel_classic.glb"))
+	var front_w_scale: float = float(rig.get("front_width_scale", 1.0))
+	var rear_w_scale: float = float(rig.get("rear_width_scale", 1.0))
+	var rest_susp_offset: float = float(rig.get("rest_susp_offset", 0.0))
+	var susp_low: float = float(rig.get("susp_low", -0.15))
+	var susp_up: float = float(rig.get("susp_up", 0.25))
+	var has_wheels: bool = bool(rig.get("has_wheels", dom == "land" and not is_bike_v))
 	var ground_clear: float = 0.11
 	if rig.is_empty():
 		if vcls in ["super", "sport", "muscle", "convertible"]:
@@ -3069,19 +3573,22 @@ static func _build_vc_real_vehicle(
 			wheel_r = 0.43
 			ground_clear = 0.20
 			wheel_glb = "sm_wheel_truck.glb"
-		elif is_bike_v or is_tank or dom != "land":
+		elif is_bike_v or dom != "land":
 			ground_clear = 0.0
+
+	var min_wheel_sock_y: float = 1e6
+	for wk: String in ["wheel_lf", "wheel_rf", "wheel_lm", "wheel_rm", "wheel_lb", "wheel_rb"]:
+		if rig_sockets.has(wk):
+			min_wheel_sock_y = minf(min_wheel_sock_y, float((rig_sockets[wk] as Array)[1]))
 
 	var y_lift: float = -mn.y + ground_clear
 	if dom == "water":
 		y_lift = -mn.y - 0.24
-	elif need_four_wheels and rig_sockets.has("wheel_lf") and rig_sockets.has("wheel_lb"):
-		var s_lf_y: float = float((rig_sockets["wheel_lf"] as Array)[1])
-		var s_lb_y: float = float((rig_sockets["wheel_lb"] as Array)[1])
-		y_lift = wheel_r - (s_lf_y + s_lb_y) * 0.5
-		if mn.y + y_lift < 0.05:
-			y_lift = -mn.y + 0.05
-	elif dom != "land" or is_bike_v or is_tank:
+	elif has_wheels and min_wheel_sock_y < 1e5:
+		y_lift = wheel_r - (min_wheel_sock_y + rest_susp_offset)
+		if mn.y + y_lift < 0.035:
+			y_lift = -mn.y + 0.035
+	elif dom != "land" or is_bike_v or not has_wheels:
 		y_lift = -mn.y
 
 	vc_node.position = Vector3(0.0, y_lift, 0.0)
@@ -3089,10 +3596,12 @@ static func _build_vc_real_vehicle(
 
 	var fl_pivot: Node3D = null
 	var fr_pivot: Node3D = null
+	var wheel_holders: Array[Node3D] = []
+	var wheel_rest_positions: Array[Vector3] = []
 	var wheel_spin_pivots: Array[Node3D] = []
 	var wheels: Array[MeshInstance3D] = []
 
-	if need_four_wheels:
+	if has_wheels:
 		var p_lf: Vector3
 		var p_rf: Vector3
 		var p_lb: Vector3
@@ -3102,10 +3611,10 @@ static func _build_vc_real_vehicle(
 			var srf: Array = rig_sockets["wheel_rf"] as Array
 			var slb: Array = rig_sockets["wheel_lb"] as Array
 			var srb: Array = rig_sockets["wheel_rb"] as Array
-			p_lf = Vector3(float(slf[0]), maxf(wheel_r, float(slf[1]) + y_lift), float(slf[2]))
-			p_rf = Vector3(float(srf[0]), maxf(wheel_r, float(srf[1]) + y_lift), float(srf[2]))
-			p_lb = Vector3(float(slb[0]), maxf(wheel_r, float(slb[1]) + y_lift), float(slb[2]))
-			p_rb = Vector3(float(srb[0]), maxf(wheel_r, float(srb[1]) + y_lift), float(srb[2]))
+			p_lf = Vector3(float(slf[0]), maxf(wheel_r, float(slf[1]) + rest_susp_offset + y_lift), float(slf[2]))
+			p_rf = Vector3(float(srf[0]), maxf(wheel_r, float(srf[1]) + rest_susp_offset + y_lift), float(srf[2]))
+			p_lb = Vector3(float(slb[0]), maxf(wheel_r, float(slb[1]) + rest_susp_offset + y_lift), float(slb[2]))
+			p_rb = Vector3(float(srb[0]), maxf(wheel_r, float(srb[1]) + rest_susp_offset + y_lift), float(srb[2]))
 		else:
 			var wx: float = clampf(raw_w * 0.355, 0.72, 1.22)
 			var wz_front: float = clampf(mn.z * 0.56, -raw_l * 0.36, -0.85)
@@ -3127,17 +3636,86 @@ static func _build_vc_real_vehicle(
 		var rr_holder := Node3D.new()
 		rr_holder.position = p_rb
 		visual_root.add_child(rr_holder)
-		wheel_spin_pivots.append(_vc_mount_real_wheel(fl_pivot, wheel_glb, wheel_r, false))
-		wheel_spin_pivots.append(_vc_mount_real_wheel(fr_pivot, wheel_glb, wheel_r, true))
-		wheel_spin_pivots.append(_vc_mount_real_wheel(rl_holder, wheel_glb, wheel_r, false))
-		wheel_spin_pivots.append(_vc_mount_real_wheel(rr_holder, wheel_glb, wheel_r, true))
+
+		wheel_holders.append(fl_pivot)
+		wheel_holders.append(fr_pivot)
+		wheel_holders.append(rl_holder)
+		wheel_holders.append(rr_holder)
+		wheel_rest_positions.append(p_lf)
+		wheel_rest_positions.append(p_rf)
+		wheel_rest_positions.append(p_lb)
+		wheel_rest_positions.append(p_rb)
+
+		wheel_spin_pivots.append(_vc_mount_real_wheel(fl_pivot, wheel_glb, wheel_r, false, front_w_scale))
+		wheel_spin_pivots.append(_vc_mount_real_wheel(fr_pivot, wheel_glb, wheel_r, true, front_w_scale))
+		wheel_spin_pivots.append(_vc_mount_real_wheel(rl_holder, wheel_glb, wheel_r, false, rear_w_scale))
+		if p_lb.distance_to(p_rb) > 0.06:
+			wheel_spin_pivots.append(_vc_mount_real_wheel(rr_holder, wheel_glb, wheel_r, true, rear_w_scale))
+		else:
+			var shared_piv := Node3D.new()
+			shared_piv.set_meta("wheel_r", wheel_r)
+			rr_holder.add_child(shared_piv)
+			wheel_spin_pivots.append(shared_piv)
+
+		if rig_sockets.has("wheel_lm") and rig_sockets.has("wheel_rm"):
+			var slm: Array = rig_sockets["wheel_lm"] as Array
+			var srm: Array = rig_sockets["wheel_rm"] as Array
+			var p_lm := Vector3(float(slm[0]), maxf(wheel_r, float(slm[1]) + rest_susp_offset + y_lift), float(slm[2]))
+			var p_rm := Vector3(float(srm[0]), maxf(wheel_r, float(srm[1]) + rest_susp_offset + y_lift), float(srm[2]))
+			var ml_holder := Node3D.new()
+			ml_holder.position = p_lm
+			visual_root.add_child(ml_holder)
+			var mr_holder := Node3D.new()
+			mr_holder.position = p_rm
+			visual_root.add_child(mr_holder)
+			wheel_holders.append(ml_holder)
+			wheel_holders.append(mr_holder)
+			wheel_rest_positions.append(p_lm)
+			wheel_rest_positions.append(p_rm)
+			wheel_spin_pivots.append(_vc_mount_real_wheel(ml_holder, wheel_glb, wheel_r, false, rear_w_scale))
+			wheel_spin_pivots.append(_vc_mount_real_wheel(mr_holder, wheel_glb, wheel_r, true, rear_w_scale))
+
 		for sp_piv: Node3D in wheel_spin_pivots:
 			var anchor := MeshInstance3D.new()
 			anchor.name = "WheelAnchor"
 			sp_piv.add_child(anchor)
 			wheels.append(anchor)
 
-	# 真实前照灯与尾灯光源（优先读取原版骨骼插槽坐标）
+	var vc_skel: Skeleton3D = _vc_find_skeleton(vc_node)
+	var bike_skel: Skeleton3D = null
+	var bike_fork_bone: int = -1
+	var bike_bar_bone: int = -1
+	var bike_wf_bone: int = -1
+	var bike_wr_bone: int = -1
+	var bike_wheel_locals: Array[Vector3] = []
+	if is_bike_v and vc_skel != null:
+		bike_skel = vc_skel
+		bike_fork_bone = vc_skel.find_bone("forks_front")
+		bike_bar_bone = vc_skel.find_bone("handlebars")
+		if bike_bar_bone < 0:
+			for bi_hb: int in range(vc_skel.get_bone_count()):
+				if vc_skel.get_bone_name(bi_hb).to_lower().contains("handlebars"):
+					bike_bar_bone = bi_hb
+					break
+		bike_wf_bone = vc_skel.find_bone("wheel_front")
+		bike_wr_bone = vc_skel.find_bone("wheel_rear")
+	if is_bike_v:
+		var bb: Dictionary = rig.get("bike_bones", {}) as Dictionary if rig.has("bike_bones") else {}
+		if bb.has("wheel_front_pos") and bb.has("wheel_rear_pos"):
+			var wfp: Array = bb["wheel_front_pos"] as Array
+			var wrp: Array = bb["wheel_rear_pos"] as Array
+			bike_wheel_locals.append(Vector3(float(wfp[0]), maxf(wheel_r, float(wfp[1]) + y_lift), float(wfp[2])))
+			bike_wheel_locals.append(Vector3(float(wrp[0]), maxf(wheel_r, float(wrp[1]) + y_lift), float(wrp[2])))
+		else:
+			bike_wheel_locals.append(Vector3(0.0, wheel_r, -sz.z * 0.34))
+			bike_wheel_locals.append(Vector3(0.0, wheel_r, sz.z * 0.34))
+	var tank_skel: Skeleton3D = null
+	var tank_turret_bone: int = -1
+	if is_tank and vc_skel != null:
+		tank_skel = vc_skel
+		tank_turret_bone = vc_skel.find_bone("turret")
+
+	# 前照灯与尾灯光源（优先读取骨骼插槽坐标）
 	var hl_x: float = 0.58
 	var hl_y: float = maxf(0.58, wheel_r + 0.32)
 	var hl_z: float = minf(mn.z, -sz.z * 0.45) - 0.05
@@ -3276,6 +3854,21 @@ static func _build_vc_real_vehicle(
 		"hood_pivot": null,
 		"turret_pivot": turret,
 		"cannon_muzzle": cannon_muzzle,
+		"wheel_holders": wheel_holders,
+		"wheel_rest_positions": wheel_rest_positions,
+		"wheel_r": wheel_r,
+		"susp_low": susp_low,
+		"susp_up": susp_up,
+		"bike_skel": bike_skel,
+		"bike_fork_bone": bike_fork_bone,
+		"bike_bar_bone": bike_bar_bone,
+		"bike_wf_bone": bike_wf_bone,
+		"bike_wr_bone": bike_wr_bone,
+		"bike_wheel_locals": bike_wheel_locals,
+		"tank_skel": tank_skel,
+		"tank_turret_bone": tank_turret_bone,
+		"damage_rig": damage_rig,
+		"vc_root_node": vc_node,
 	}
 
 
@@ -3319,7 +3912,7 @@ static func _attach_class_equipment(
 	var blue_glow := _mat(Color(0.14, 0.42, 1.0), 0.12, 0.0, Color(0.12, 0.44, 1.0), 3.2)
 	var white_mat := _mat(Color(0.96, 0.96, 0.98), 0.22, 0.10)
 	var crimson_mat := _mat(Color(0.86, 0.10, 0.12), 0.20, 0.25)
-	# 1986 罪恶都市特种与经典车型细部特征（仅匹配碳纤维/镀铬精饰，不覆盖已精雕的 GLB 主超跑）
+	# 1986 罪恶都市特种车型细部特征（仅匹配碳纤维/镀铬精饰，不覆盖已精雕的 GLB 主超跑）
 	match vehicle_type:
 		"cheetah":
 			# 法拉利 Testarossa 标志性碳黑侧面风道导流鳍片
@@ -3330,8 +3923,8 @@ static func _attach_class_equipment(
 			# 德罗宁 DMC-12 标志性碳黑后窗阶梯百叶窗
 			for lv_i: int in range(4):
 				_box(visual_root, Vector3(0.0, sz.y * 0.72 - float(lv_i) * 0.06, sz.z * 0.22 + float(lv_i) * 0.12), Vector3(sz.x * 0.66, 0.028, 0.10), dark_mat)
-		"stretch", "love_fist":
-			# 加长礼宾车镀铬腰线与经典车顶侧灯
+		"stretch", "love_fist", "romero":
+			# 加长礼宾车镀铬腰线与车顶侧灯
 			for side_l: float in [-1.0, 1.0]:
 				_box(visual_root, Vector3(side_l * (sz.x * 0.49), 0.56, 0.0), Vector3(0.03, 0.045, sz.z * 0.82), chrome_mat)
 		"voodoo":

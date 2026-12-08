@@ -12,6 +12,10 @@ run/max_fps=120
 run/max_fps.macos=60
 config/features=PackedStringArray("4.3", "Forward Plus")
 config/icon="res://icon.svg"
+boot_splash/bg_color=Color(0, 0, 0, 1)
+boot_splash/show_image=false
+boot_splash/fullsize=false
+boot_splash/use_filter=false
 
 [autoload]
 
@@ -23,6 +27,11 @@ FrontendMenu="*res://scripts/ui/frontend_menu.gd"
 
 window/size/viewport_width=1600
 window/size/viewport_height=900
+window/size/initial_position_type=0
+window/size/initial_position=Vector2i(0, 0)
+window/size/borderless=true
+window/size/window_width_override=1
+window/size/window_height_override=1
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/vsync/vsync_mode=0

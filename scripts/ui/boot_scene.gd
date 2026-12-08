@@ -8,13 +8,17 @@ func _ready() -> void:
 	bg.color = Color(0.0, 0.0, 0.0, 1.0)
 	add_child(bg)
 
+	var fe_boot: Node = get_node_or_null("/root/FrontendMenu")
+	if fe_boot != null and fe_boot.has_method("has_completed_initial_boot") and bool(fe_boot.call("has_completed_initial_boot")):
+		if fe_boot.has_method("ensure_main_menu_after_world_exit"):
+			fe_boot.call("ensure_main_menu_after_world_exit")
+		return
+
 	if GameState.is_direct_gameplay_cli():
-		var fe: Node = get_node_or_null("/root/FrontendMenu")
-		if fe != null and fe.has_method("hide_all"):
-			fe.call("hide_all")
+		if fe_boot != null and fe_boot.has_method("hide_all"):
+			fe_boot.call("hide_all")
 		get_tree().change_scene_to_file.call_deferred("res://scenes/main.tscn")
 		return
 
-	var fe_boot: Node = get_node_or_null("/root/FrontendMenu")
 	if fe_boot != null and fe_boot.has_method("start_post_launch_sequence"):
 		fe_boot.call("start_post_launch_sequence")

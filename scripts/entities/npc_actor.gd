@@ -1,6 +1,6 @@
 extends CharacterBody3D
 class_name NpcActor
-## 1986 罪恶都市街头市民、七大帮派（古巴帮/海地帮/鲨鱼帮/飞车党/迪亚兹/维尔切蒂/福雷利）、店员与 VCPD/SWAT/FBI/美军 AI
+## 罪恶都市街头市民、帮派成员、店员与执法单位 AI
 
 var role: String = "civ" # civ, gang, police, swat, clerk
 var faction: String = "civ"
@@ -10,7 +10,14 @@ var hp: float = 100.0
 var is_dead: bool = false
 
 var visuals: CharacterVisuals = null
-var ai_state: String = "wander" # wander, flee, combat, clerk_idle, clerk_hands_up
+var ai_state: String = "wander" # wander, flee, brawl, driver_argue, combat, clerk_idle, clerk_hands_up
+var ped_stat: Dictionary = {}
+var _seed_val: int = 0
+var _driver_vehicle_type: String = ""
+var _combat_enemy: Node3D = null
+var _provoked_by_player: bool = false
+var _turf_stare_timer: float = 0.0
+
 var _wander_yaw: float = 0.0
 var _state_timer: float = 2.0
 var _fire_timer: float = 0.8
@@ -30,23 +37,18 @@ var _waiting_at_light: bool = false
 var _wait_facing_yaw: float = 0.0
 var _wall_block_timer: float = 0.0
 
-var _speech_label: Label3D = null
-var _speech_timer: float = 0.0
 var _bark_timer: float = 0.0
-var _call_timer: float = 0.0
-var _last_countdown_shown: int = -1
-var _call_crime_reason: String = "肇事逃逸"
-var _call_min_stars: int = 1
-var _call_heat_amount: float = 36.0
-var _call_is_violent: bool = false
-var _hothead_brawler: bool = false
+var _voice_cd: float = 0.0
 var _melee_cd: float = 0.0
+var _pending_melee_timer: float = 0.0
+var _pending_melee_target: Node3D = null
+var _pending_melee_finisher: bool = false
+var _pending_melee_dmg: float = 6.0
+var _pending_melee_reach: float = 1.26
+var _pending_melee_hit_sfx: String = "fist_hit"
+
 var _argue_elapsed: float = 0.0
-var _greet_stage: int = 0
-var _police_warn_timer: float = 0.0
-var _police_warn_shout_cd: float = 0.0
 var _police_arrest_timer: float = 0.0
-var _police_provoke_count: int = 0
 var _last_hit_from_vehicle: bool = false
 var _in_melee_hit: bool = false
 var _force_melee_knockdown: bool = false
@@ -54,8 +56,17 @@ var _knockdown_timer: float = 0.0
 var _veh_hit_cd: float = 0.0
 var _walk_speed_mult: float = 1.0
 var _dodge_timer: float = 0.0
+var _dodge_is_dive: bool = false
 var _dodge_vel: Vector3 = Vector3.ZERO
+var _evade_stage: String = ""
+var _evade_elapsed: float = 0.0
+var _evade_dur: float = 0.0
+var _evade_facing_yaw: float = 0.0
+var _evade_move_dir: Vector3 = Vector3.ZERO
+var _evade_threat_pos: Vector3 = Vector3.ZERO
+var _evade_cd: float = 0.0
 var _bump_cd: float = 0.0
+var _bump_count: int = 0
 var _aim_panic_cd: float = 0.0
 var _horn_react_cd: float = 0.0
 var _npc_mag_ammo: int = 8
@@ -73,7 +84,6 @@ var _flee_origin: Vector3 = Vector3.ZERO
 var _combat_bark_cd: float = 0.0
 var _combat_los_ok: bool = false
 var _combat_los_cd: float = 0.0
-var _combat_flank_dir: Vector3 = Vector3.ZERO
 var _idle_stop_timer: float = 0.0
 var _idle_pause_cd: float = 12.0
 var _roadblock_post: bool = false
@@ -81,7 +91,11 @@ var _roadblock_anchor: Vector3 = Vector3.ZERO
 var _vc_ped_cur: int = -1
 var _vc_ped_next: int = -1
 var _vc_ped_cross: int = 0
-var _vc_ped_stuck_t: float = 0.0
+var _cop_sidearm: String = "pistol"
+var carried_cash: int = 0
+var in_vehicle: bool = false
+var _carried_weapons: Dictionary = {}
+var _cheat_granted_weapon: String = ""
 
 
 func bind_vc_ped_link(cur_id: int, next_id: int, cross_flag: int = 0) -> void:
@@ -91,79 +105,394 @@ func bind_vc_ped_link(cur_id: int, next_id: int, cross_flag: int = 0) -> void:
 
 
 func _play_voice(event_key: String, force: bool = false) -> void:
+	if not force and _voice_cd > 0.0:
+		return
 	var is_fem: bool = visuals != null and is_instance_valid(visuals) and visuals._is_female_rig
 	AudioManager.play_npc_voice(role, faction, is_fem, event_key, global_position, force)
+	_voice_cd = 0.55 if force else randf_range(1.35, 2.45)
 
 
 func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
-	role = npc_role
+	_seed_val = seed_val
 	mission_tag = tag
+	role = npc_role
 	collision_layer = 8
 	collision_mask = 1 | 2 | 4 | 8 | 16
 	add_to_group("npcs")
 	add_to_group("damageable")
-	if role == "gang":
+
+	if npc_role in ["fbi", "army"]:
+		role = "swat"
+		faction = npc_role
+	elif npc_role == "vice_squad":
+		role = "police"
+		faction = "vice_squad"
+	elif npc_role in ["medic", "fireman"]:
+		role = "civ"
+		faction = npc_role
+	elif role == "gang":
 		faction = PedFactionData.pick_district_faction(GameState.current_district, GameState.is_property_owned("vercetti_estate"))
-		if not (faction in ["cubans", "haitians", "sharks", "bikers", "diaz_cartel", "vercetti_gang", "forelli"]):
+		if not PedFactionData.is_gang_faction(faction):
 			faction = "sharks"
-		add_to_group("enemies")
+		if tag != "" and faction == "vercetti_gang":
+			faction = "forelli"
 	elif role == "police":
 		faction = "vice_squad" if GameState.wanted_level == 3 else "police"
-		add_to_group("police_units")
 	elif role == "swat":
 		faction = "army" if GameState.wanted_level >= 6 else ("fbi" if GameState.wanted_level == 5 else "swat")
-		add_to_group("police_units")
 	elif role == "clerk":
 		faction = "civ"
 	else:
 		faction = PedFactionData.pick_district_faction(GameState.current_district, GameState.is_property_owned("vercetti_estate"))
+		if tag == "":
+			if PedFactionData.is_gang_faction(faction):
+				role = "gang"
+			elif faction == "army":
+				role = "swat"
+
+	if role in ["police", "swat"]:
+		add_to_group("police_units")
+	elif role == "gang":
+		if faction == "vercetti_gang" and tag == "":
+			add_to_group("player_allies")
+		else:
+			add_to_group("enemies")
+			if tag != "":
+				_provoked_by_player = true
+
 	var f_spec: Dictionary = PedFactionData.get_faction(faction)
 	max_hp = float(f_spec.get("hp", 100.0)) if role != "clerk" else 100.0
 	hp = max_hp
 
+	safe_margin = 0.02
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.35
-	cap.height = 1.72
+	cap.radius = 0.41
+	cap.height = 1.76
 	cs.shape = cap
-	cs.position = Vector3(0.0, 0.86, 0.0)
+	cs.position = Vector3(0.0, 0.88, 0.0)
 	add_child(cs)
 
 	visuals = CharacterVisuals.new()
 	add_child(visuals)
-	visuals.setup_style(role, seed_val)
+	var style_preset: String = PedFactionData.faction_to_visual_preset(role, faction)
+	visuals.setup_style(style_preset, seed_val)
 	AssetLibrary.apply_visibility_range(visuals, 108.0)
-	if role == "gang":
-		var g_wep: String = "carbine" if (seed_val % 5 == 0) else ("smg" if (seed_val % 2 == 0) else "pistol")
-		visuals.set_visible_weapon(g_wep)
-		_npc_mag_max = 16 if g_wep in ["smg", "carbine"] else 8
-		_npc_mag_ammo = _npc_mag_max
-		ai_state = "combat" if tag != "" else "wander"
-	elif role == "police":
-		var p_wep: String = "shotgun" if (seed_val % 4 == 0 and GameState.wanted_level >= 3) else "pistol"
-		visuals.set_visible_weapon(p_wep)
-		_npc_mag_max = 6 if p_wep == "shotgun" else 9
-		_npc_mag_ammo = _npc_mag_max
-		_tactical_crouch = (absi(seed_val) % 3 == 0)
-		ai_state = "combat" if GameState.wanted_level > 0 else "wander"
-	elif role == "swat":
-		visuals.set_visible_weapon("carbine")
-		_npc_mag_max = 18
-		_npc_mag_ammo = _npc_mag_max
-		_tactical_crouch = (absi(seed_val) % 2 == 0)
-		ai_state = "combat" if GameState.wanted_level > 0 else "wander"
-	elif role == "clerk":
-		visuals.set_visible_weapon("fists")
-		ai_state = "clerk_idle"
+
+	ped_stat = PedFactionData.resolve_ped_stat(role, faction, visuals._is_female_rig, "", seed_val)
+	_init_carried_cash(seed_val)
+	_equip_initial_loadout(seed_val, tag)
 
 	_wander_yaw = randf() * TAU
 	_strafe_sign = 1.0 if (seed_val % 2 == 0) else -1.0
-	_fire_timer = randf_range(0.5, 1.4)
+	_fire_timer = randf_range(0.45, 1.15)
 	_walk_dir = 1.0 if (seed_val % 2 == 0) else -1.0
 	_personal_offset = clampf(float((seed_val % 5) - 2) * 0.22, -0.45, 0.45)
-	_walk_speed_mult = randf_range(0.84, 1.18)
-	_idle_pause_cd = randf_range(7.0, 22.0)
-	_combat_bark_cd = randf_range(0.6, 2.4)
+	_walk_speed_mult = randf_range(0.86, 1.16) * float(f_spec.get("speed_mult", 1.0))
+	_idle_pause_cd = randf_range(8.0, 24.0)
+	_combat_bark_cd = randf_range(0.8, 2.8)
+
+
+func _is_public_service_unit() -> bool:
+	return role in ["police", "swat"] or faction in ["police", "vice_squad", "swat", "fbi", "army", "medic", "fireman"]
+
+
+func _init_carried_cash(seed_val: int) -> void:
+	if _is_public_service_unit():
+		carried_cash = 0
+		return
+	var s: int = absi(seed_val)
+	var amt: int = randi() % 25
+	if amt == 23:
+		amt = 400
+	var is_affluent: bool = (
+		faction == "golfer"
+		or role == "clerk"
+		or (faction == "beach_tourist" and (s % 3 == 0))
+		or (faction in ["diaz_cartel", "forelli"] and (s % 4 == 0))
+		or (role == "civ" and faction == "civ" and (s % 8 == 0))
+	)
+	if is_affluent:
+		amt += 20 + (randi() % 50) * 20
+	carried_cash = amt
+
+
+func _equip_initial_loadout(seed_val: int, tag: String) -> void:
+	if visuals == null:
+		return
+	_carried_weapons.clear()
+	var s: int = absi(seed_val)
+	if role == "gang":
+		var f_weps: Array = PedFactionData.get_faction(faction).get("weapons", ["pistol"])
+		var g_wep: String = "pistol"
+		if tag != "":
+			g_wep = String(f_weps[s % f_weps.size()]) if not f_weps.is_empty() else "pistol"
+			if not CharacterVisuals._is_firearm_weapon(g_wep):
+				g_wep = "pistol"
+		else:
+			if s % 4 == 0:
+				g_wep = "fists"
+			else:
+				g_wep = String(f_weps[s % f_weps.size()]) if not f_weps.is_empty() else "pistol"
+		visuals.set_visible_weapon(g_wep)
+		if g_wep != "fists":
+			_carried_weapons[g_wep] = WeaponCatalog.get_ped_initial_ammo(g_wep)
+		_npc_mag_max = 18 if g_wep in ["smg", "uzi", "tec9", "mp5", "carbine", "ruger"] else 8
+		_npc_mag_ammo = _npc_mag_max
+		ai_state = "combat" if tag != "" else "wander"
+	elif role == "police":
+		if faction == "vice_squad":
+			_cop_sidearm = "uzi" if (s % 2 == 0) else "mp5"
+		else:
+			_cop_sidearm = "shotgun" if (s % 4 == 0 and GameState.wanted_level >= 3) else "pistol"
+			_carried_weapons["nightstick"] = 1
+		_carried_weapons[_cop_sidearm] = WeaponCatalog.get_ped_initial_ammo(_cop_sidearm)
+		var init_cop_wep: String = "nightstick" if (faction == "police" and GameState.wanted_level <= 1) else _cop_sidearm
+		visuals.set_visible_weapon(init_cop_wep)
+		_npc_mag_max = 6 if _cop_sidearm == "shotgun" else (16 if _cop_sidearm in ["uzi", "mp5"] else 9)
+		_npc_mag_ammo = _npc_mag_max
+		_tactical_crouch = (s % 3 == 0)
+		ai_state = "combat" if GameState.wanted_level > 0 else "wander"
+	elif role == "swat":
+		var sw_wep: String = "carbine" if faction in ["fbi", "army"] else ("shotgun" if (s % 4 == 0) else "mp5")
+		visuals.set_visible_weapon(sw_wep)
+		_carried_weapons[sw_wep] = WeaponCatalog.get_ped_initial_ammo(sw_wep)
+		_npc_mag_max = 6 if sw_wep == "shotgun" else 20
+		_npc_mag_ammo = _npc_mag_max
+		_tactical_crouch = (s % 2 == 0)
+		ai_state = "combat" if (GameState.wanted_level > 0 or tag != "") else "wander"
+	elif role == "clerk":
+		visuals.set_visible_weapon("fists")
+		ai_state = "clerk_idle"
+	else:
+		var civ_wep: String = "fists"
+		if faction == "golfer" and (s % 2 == 0):
+			civ_wep = "golf_club"
+		elif faction == "dockworker" and (s % 3 == 0):
+			civ_wep = "hammer"
+		visuals.set_visible_weapon(civ_wep)
+		if civ_wep != "fists":
+			_carried_weapons[civ_wep] = 1
+		ai_state = "wander"
+		sync_cheat_ped_state()
+
+
+func sync_cheat_ped_state() -> void:
+	if is_dead or visuals == null or not is_instance_valid(visuals) or role == "clerk":
+		return
+	if role == "civ":
+		var is_fem: bool = visuals._is_female_rig
+		var want_gun: String = ""
+		if is_fem and GameState.female_peds_armed_cheat:
+			want_gun = "carbine"
+		elif GameState.peds_armed_cheat:
+			var pool: Array[String] = ["pistol", "chromegun", "tec9", "smg", "carbine", "ruger"]
+			want_gun = pool[absi(_seed_val) % pool.size()]
+		if want_gun != "":
+			if _get_active_weapon_id() != want_gun:
+				_cheat_granted_weapon = want_gun
+				_carried_weapons[want_gun] = WeaponCatalog.get_ped_initial_ammo(want_gun)
+				_npc_mag_max = maxi(6, int(WeaponCatalog.get_by_id(want_gun).get("clip_size", 15)))
+				_npc_mag_ammo = _npc_mag_max
+				visuals.set_visible_weapon(want_gun)
+		elif _cheat_granted_weapon != "" and ai_state != "combat":
+			_carried_weapons.erase(_cheat_granted_weapon)
+			_cheat_granted_weapon = ""
+			visuals.set_visible_weapon("fists")
+	if role in ["civ", "gang"] and mission_tag == "":
+		if GameState.peds_attack_player_cheat and GameState.player != null and is_instance_valid(GameState.player):
+			if global_position.distance_to(GameState.player.global_position) < 36.0:
+				_combat_enemy = GameState.player
+				ai_state = "combat" if _has_active_firearm() else "brawl"
+				_state_timer = maxf(_state_timer, 8.0)
+		elif GameState.ped_riot_cheat and ai_state not in ["combat", "brawl"]:
+			ai_state = "combat" if _has_active_firearm() else "brawl"
+			_state_timer = maxf(_state_timer, 10.0)
+
+
+func configure_driver_profile(vehicle_type: String) -> void:
+	_driver_vehicle_type = vehicle_type
+	var vt: String = vehicle_type.to_lower()
+	if visuals != null and is_instance_valid(visuals):
+		var force_male: bool = (
+			vt.find("taxi") >= 0 or vt.find("cabbie") >= 0 or vt.find("kaufman") >= 0
+			or vt.find("zebra") >= 0 or vt.find("truck") >= 0 or vt.find("trash") >= 0
+			or vt.find("flatbed") >= 0 or vt.find("yankee") >= 0 or vt.find("mule") >= 0
+		)
+		if force_male and visuals._is_female_rig:
+			visuals.setup_style("male_civ", _seed_val)
+			visuals.set_visible_weapon("fists")
+		ped_stat = PedFactionData.resolve_ped_stat(role, faction, visuals._is_female_rig, vehicle_type, _seed_val)
+	if not _is_public_service_unit() and (vt.find("taxi") >= 0 or vt.find("cabbie") >= 0 or vt.find("kaufman") >= 0 or vt.find("zebra") >= 0):
+		carried_cash = maxi(carried_cash, 25 + (randi() % 12) * 15)
+
+
+func _is_player_holding_gun(player_ref: CharacterBody3D) -> bool:
+	if player_ref == null or not is_instance_valid(player_ref):
+		return false
+	var w_idx: int = int(player_ref.get("weapon_index"))
+	var w_cfg: Dictionary = WeaponCatalog.get_by_index(w_idx)
+	var cat: String = String(w_cfg.get("category", "melee"))
+	return cat != "melee"
+
+
+func _is_player_aiming_gun(player_ref: CharacterBody3D) -> bool:
+	if not _is_player_holding_gun(player_ref):
+		return false
+	return player_ref.has_method("is_reticle_visible") and bool(player_ref.call("is_reticle_visible"))
+
+
+func _get_active_weapon_id() -> String:
+	return visuals._active_weapon_id if (visuals != null and is_instance_valid(visuals)) else "fists"
+
+
+func _has_active_firearm() -> bool:
+	return CharacterVisuals._is_firearm_weapon(_get_active_weapon_id())
+
+
+func _get_melee_engage_range() -> float:
+	var wid: String = _get_active_weapon_id()
+	if wid in ["baseball_bat", "golf_club", "katana", "machete", "chainsaw"]:
+		return 1.38
+	elif wid in ["nightstick", "hammer", "cleaver", "knife", "screwdriver"]:
+		return 1.22
+	return 1.02
+
+
+func _get_melee_hit_reach() -> float:
+	var wid: String = _get_active_weapon_id()
+	if wid in ["baseball_bat", "golf_club", "katana", "machete", "chainsaw"]:
+		return 1.66
+	elif wid in ["nightstick", "hammer", "cleaver", "knife", "screwdriver"]:
+		return 1.44
+	return 1.26
+
+
+func _get_melee_swing_style(combo_idx: int) -> String:
+	var wid: String = _get_active_weapon_id()
+	match wid:
+		"baseball_bat", "golf_club":
+			return "bat"
+		"nightstick", "hammer":
+			return "club"
+		"knife", "screwdriver":
+			return "stab"
+		"cleaver", "machete":
+			return "chop"
+		"katana":
+			return "katana"
+		"chainsaw":
+			return "chainsaw"
+		_:
+			if combo_idx == 2 and bool(ped_stat.get("can_kick", false)):
+				return "kick"
+			return "jab" if combo_idx == 0 else "hook"
+
+
+func _start_npc_melee_swing(target_node: Node3D) -> void:
+	if visuals == null or not is_instance_valid(visuals) or target_node == null or not is_instance_valid(target_node):
+		return
+	var punch_only: bool = bool(ped_stat.get("punch_only", false)) and _get_active_weapon_id() == "fists"
+	var max_combo: int = 2 if punch_only else 3
+	var swing_idx: int = _npc_melee_combo % max_combo
+	var is_finisher: bool = (not punch_only and swing_idx == 2)
+	var style: String = _get_melee_swing_style(swing_idx)
+	_npc_melee_combo = (_npc_melee_combo + 1) % max_combo
+	_melee_cd = randf_range(0.62, 0.84) if not is_finisher else randf_range(0.92, 1.18)
+	visuals.trigger_melee_swing(swing_idx, style)
+
+	var wid: String = _get_active_weapon_id()
+	var atk_mult: float = float(ped_stat.get("attack_mult", 1.0))
+	var base_dmg: float = 4.6
+	var swing_sfx: String = "melee_swing"
+	_pending_melee_hit_sfx = "fist_hit"
+	if wid in ["baseball_bat", "golf_club"]:
+		base_dmg = 12.0
+		swing_sfx = "bat_swing"
+		_pending_melee_hit_sfx = "bat_hit"
+	elif wid in ["nightstick", "hammer"]:
+		base_dmg = 10.5
+		swing_sfx = "bat_swing"
+		_pending_melee_hit_sfx = "bat_hit"
+	elif wid in ["knife", "screwdriver", "cleaver", "machete", "katana"]:
+		base_dmg = 14.0 if wid != "katana" else 18.0
+		swing_sfx = "knife" if wid in ["knife", "screwdriver", "cleaver"] else "katana"
+		_pending_melee_hit_sfx = "blade_hit"
+	elif wid == "chainsaw":
+		base_dmg = 18.0
+		swing_sfx = "chainsaw"
+		_pending_melee_hit_sfx = "blade_hit"
+	elif is_finisher:
+		base_dmg = 7.2
+
+	AudioManager.play_sfx_3d(swing_sfx, global_position, -7.0, randf_range(0.95, 1.06), 28.0)
+	if randf() < 0.26:
+		_play_voice("fight")
+
+	_pending_melee_target = target_node
+	_pending_melee_finisher = is_finisher
+	_pending_melee_dmg = base_dmg * atk_mult
+	_pending_melee_reach = _get_melee_hit_reach()
+	_pending_melee_timer = 0.19 if (is_finisher or wid in ["baseball_bat", "golf_club", "katana"]) else 0.15
+
+
+func _resolve_pending_melee_hit() -> void:
+	var tgt: Node3D = _pending_melee_target
+	_pending_melee_target = null
+	if is_dead or _knockdown_timer > 0.0 or tgt == null or not is_instance_valid(tgt):
+		return
+	if tgt is NpcActor and (tgt as NpcActor).is_dead:
+		return
+	if tgt == GameState.player and bool(tgt.get("is_wasted")):
+		return
+
+	var p_veh: VehicleActor = null
+	if tgt == GameState.player:
+		p_veh = tgt.get("current_vehicle") as VehicleActor
+
+	var check_pos: Vector3 = p_veh.global_position if (p_veh != null and is_instance_valid(p_veh)) else tgt.global_position
+	var flat_to: Vector3 = check_pos - global_position
+	flat_to.y = 0.0
+	var flat_d: float = flat_to.length()
+	var max_reach: float = _pending_melee_reach + (1.35 if p_veh != null else 0.0)
+	if flat_d > max_reach or absf(check_pos.y - global_position.y) > 1.65:
+		return
+	if flat_d > 0.12 and visuals != null:
+		var facing_f: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
+		if facing_f.dot(flat_to / flat_d) < 0.45:
+			return
+
+	var hit_pt: Vector3 = check_pos + Vector3(0.0, 1.0, 0.0)
+	AudioManager.play_sfx_3d(_pending_melee_hit_sfx, hit_pt, -3.5, randf_range(0.95, 1.06), 34.0)
+	if p_veh is VehicleActor and is_instance_valid(p_veh):
+		(p_veh as VehicleActor).apply_melee_vehicle_damage(_pending_melee_dmg * 2.4, hit_pt, self, false)
+	elif p_veh != null and is_instance_valid(p_veh) and p_veh.has_method("apply_damage"):
+		p_veh.call("apply_damage", _pending_melee_dmg * 2.4, hit_pt, self)
+	elif tgt is NpcActor:
+		(tgt as NpcActor).apply_melee_damage(_pending_melee_dmg, hit_pt, self, _pending_melee_finisher)
+	elif tgt.has_method("apply_damage"):
+		tgt.call("apply_damage", _pending_melee_dmg, hit_pt, self)
+
+
+func _alert_faction_allies(enemy: Node3D, radius: float = 26.0) -> void:
+	if enemy == null or not is_instance_valid(enemy):
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var r_sq: float = radius * radius
+	for n_node: Node in tree.get_nodes_in_group("npcs"):
+		var ally: NpcActor = n_node as NpcActor
+		if ally == null or ally == self or not is_instance_valid(ally) or ally.is_dead:
+			continue
+		if ally.role == "gang" and ally.faction == faction and ally.global_position.distance_squared_to(global_position) <= r_sq:
+			if ally.faction == "vercetti_gang" and enemy == GameState.player:
+				continue
+			ally._combat_enemy = enemy
+			if enemy == GameState.player:
+				ally._provoked_by_player = true
+			ally.ai_state = "combat"
+			ally._state_timer = 12.0
 
 
 func _physics_process(delta: float) -> void:
@@ -178,12 +507,15 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -velocity.y * 0.26
 		else:
 			velocity.y = -0.3
+		_push_prone_npc_from_wall(delta)
 		move_and_slide()
 		if visuals != null and is_instance_valid(visuals):
 			visuals.update_ragdoll(delta, velocity, is_on_floor())
 		return
 
 	_state_timer -= delta
+	if _voice_cd > 0.0:
+		_voice_cd = maxf(0.0, _voice_cd - delta)
 	if _veh_hit_cd > 0.0:
 		_veh_hit_cd = maxf(0.0, _veh_hit_cd - delta)
 	if _bump_cd > 0.0:
@@ -194,13 +526,28 @@ func _physics_process(delta: float) -> void:
 		_horn_react_cd = maxf(0.0, _horn_react_cd - delta)
 	if _dodge_timer > 0.0:
 		_dodge_timer = maxf(0.0, _dodge_timer - delta)
+		if _dodge_timer <= 0.0:
+			_dodge_is_dive = false
+	if _evade_cd > 0.0:
+		_evade_cd = maxf(0.0, _evade_cd - delta)
 	if _ped_cower_timer > 0.0:
 		_ped_cower_timer = maxf(0.0, _ped_cower_timer - delta)
 	if _combat_bark_cd > 0.0:
 		_combat_bark_cd = maxf(0.0, _combat_bark_cd - delta)
 	if _combat_los_cd > 0.0:
 		_combat_los_cd = maxf(0.0, _combat_los_cd - delta)
+	if _pending_melee_timer > 0.0:
+		_pending_melee_timer -= delta
+		if _pending_melee_timer <= 0.0:
+			_resolve_pending_melee_hit()
+
 	if _knockdown_timer > 0.0:
+		if _evade_stage != "":
+			_evade_stage = ""
+			if visuals != null and is_instance_valid(visuals):
+				visuals.set_action_clip_state("", 0.0)
+		_pending_melee_timer = 0.0
+		_pending_melee_target = null
 		_knockdown_timer = maxf(0.0, _knockdown_timer - delta)
 		var kf: bool = is_on_floor()
 		var kdrag: float = 9.2 if kf else 1.4
@@ -212,6 +559,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = -velocity.y * 0.24
 		else:
 			velocity.y = -0.3
+		_push_prone_npc_from_wall(delta)
 		move_and_slide()
 		if visuals != null and is_instance_valid(visuals):
 			var still_kd: bool = visuals.update_knockdown(delta, velocity, is_on_floor())
@@ -220,14 +568,11 @@ func _physics_process(delta: float) -> void:
 		if _knockdown_timer <= 0.0:
 			collision_layer = 8
 		return
+
 	if _leg_cripple_timer > 0.0:
 		_leg_cripple_timer = maxf(0.0, _leg_cripple_timer - delta)
 	if _melee_cd > 0.0:
-		_melee_cd -= delta
-	if _speech_timer > 0.0:
-		_speech_timer -= delta
-		if _speech_timer <= 0.0 and _speech_label != null and is_instance_valid(_speech_label):
-			_speech_label.visible = false
+		_melee_cd = maxf(0.0, _melee_cd - delta)
 
 	var player_ref: CharacterBody3D = GameState.player
 	var dist_to_player: float = 999.0
@@ -245,55 +590,100 @@ func _physics_process(delta: float) -> void:
 		return
 
 	if role in ["police", "swat"]:
+		_sync_police_weapon_for_wanted()
 		if GameState.wanted_level > 0:
 			ai_state = "combat"
-			_police_warn_timer = 0.0
 		else:
-			# 0星通缉时若附近有开火帮派，街头巡警会主动出枪制止火拼（经典罪恶都市警匪街头混战生态）
 			var active_gang_target: Node3D = _pick_combat_target(player_ref)
 			if active_gang_target != null and active_gang_target != player_ref and active_gang_target != GameState.partner_actor:
 				ai_state = "combat"
-				_police_warn_timer = 0.0
 			else:
 				ai_state = "wander"
 				_police_arrest_timer = 0.0
-				_update_patrol_police_observation(delta, player_ref, dist_to_player)
-	elif role == "gang" and dist_to_player < 34.0:
-		ai_state = "combat"
+				_update_patrol_police_observation(player_ref, dist_to_player)
+	elif role == "gang":
+		_update_gang_aggression(delta, player_ref, dist_to_player)
+	if ((Engine.get_physics_frames() + absi(get_instance_id())) % 12) == 0:
+		sync_cheat_ped_state()
 
 	var desired_vel := Vector3.ZERO
 	var aiming_now: bool = false
 	var gesture_now: String = ""
 
-	match ai_state:
+	if _evade_stage == "" and ai_state in ["wander", "flee"] and role in ["civ", "gang", "police"]:
+		_try_trigger_vehicle_evasion(dist_to_player)
+
+	if _evade_stage != "":
+		visuals.set_phone_visible(false)
+		_evade_elapsed += delta
+		if _evade_stage == "dive":
+			var dive_spd: float = maxf(0.0, CharacterVisuals.sample_motion_fwd_speed("evade_dive", _evade_elapsed, delta))
+			desired_vel = _evade_move_dir * dive_spd
+			visuals.set_action_clip_state("evade_dive", clampf(_evade_elapsed / maxf(0.1, _evade_dur), 0.0, 1.0))
+			if _evade_elapsed >= _evade_dur:
+				_evade_stage = "getup"
+				_evade_elapsed = 0.0
+				_evade_dur = CharacterVisuals.get_motion_clip_duration("getup_front", 1.533)
+				_evade_facing_yaw = wrapf(_evade_facing_yaw - PI * 0.5, -PI, PI)
+				visuals.rotation.y = _evade_facing_yaw
+				desired_vel = Vector3.ZERO
+				visuals.set_action_clip_state("getup_front", 0.0)
+		elif _evade_stage == "getup":
+			desired_vel = Vector3.ZERO
+			visuals.set_action_clip_state("getup_front", clampf(_evade_elapsed / maxf(0.1, _evade_dur), 0.0, 1.0))
+			if _evade_elapsed >= _evade_dur:
+				_evade_stage = ""
+				_evade_cd = 1.15
+				visuals.set_action_clip_state("", 0.0)
+				_wander_yaw = _evade_facing_yaw
+				if role == "civ":
+					_flee_origin = _evade_threat_pos
+					_ped_cower_timer = 0.0
+					ai_state = "flee"
+					_state_timer = randf_range(3.0, 5.2)
+		elif _evade_stage == "step":
+			var step_spd: float = absf(CharacterVisuals.sample_motion_fwd_speed("evade_step", _evade_elapsed, delta))
+			desired_vel = _evade_move_dir * step_spd
+			visuals.set_action_clip_state("evade_step", clampf(_evade_elapsed / maxf(0.1, _evade_dur), 0.0, 1.0))
+			if _evade_elapsed >= _evade_dur:
+				_evade_stage = ""
+				_evade_cd = 0.75
+				visuals.set_action_clip_state("", 0.0)
+	else:
+		visuals.set_action_clip_state("", 0.0)
+
+	var active_ai_branch: String = "evading" if _evade_stage != "" else ai_state
+	match active_ai_branch:
+		"evading":
+			pass
 		"flee":
 			visuals.set_phone_visible(false)
 			if _ped_cower_timer > 0.0:
-				# 枪响/爆炸/举枪近距离威慑时先抱头蹲伏惊恐一瞬间，再发足狂奔（经典罪恶都市行人惊慌反应）
 				desired_vel = Vector3.ZERO
-				gesture_now = "hands_up"
+				gesture_now = "cower"
 				if _flee_origin.length_squared() > 0.5:
 					var to_th: Vector3 = _flee_origin - global_position
 					to_th.y = 0.0
 					if to_th.length() > 0.2:
 						visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-to_th.x, -to_th.z), delta * 10.0)
 			else:
+				gesture_now = "panic_flee" if int(ped_stat.get("fear", 55)) >= 45 else ""
 				var ref_threat: Vector3 = _flee_origin if _flee_origin.length_squared() > 0.5 else (player_ref.global_position if (player_ref != null and is_instance_valid(player_ref)) else Vector3.ZERO)
 				if ref_threat.length_squared() > 0.5:
 					var away: Vector3 = global_position - ref_threat
 					away.y = 0.0
 					if away.length() > 0.1:
 						var flee_yaw: float = atan2(-away.x, -away.z)
-						_wander_yaw = lerp_angle(_wander_yaw, flee_yaw, delta * 3.8)
+						_wander_yaw = lerp_angle(_wander_yaw, flee_yaw, delta * 4.2)
 				var flee_dir := Vector3(-sin(_wander_yaw), 0.0, -cos(_wander_yaw))
-				# 遇墙平滑偏转绕行，绝不贴墙原地踏步！
 				var space_f: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 				var fq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 0.9, 0.0), global_position + Vector3(0.0, 0.9, 0.0) + flee_dir * 2.2, 1)
 				if not space_f.intersect_ray(fq).is_empty():
 					_wander_yaw += (1.15 if (get_instance_id() % 2 == 0) else -1.15) * delta * 6.0
 					flee_dir = Vector3(-sin(_wander_yaw), 0.0, -cos(_wander_yaw))
-				desired_vel = flee_dir * (4.45 + float(absi(get_instance_id()) % 5) * 0.14)
-				if _state_timer <= 0.0 and dist_to_player > 38.0:
+				var flee_mult: float = float(ped_stat.get("flee_mult", 1.0))
+				desired_vel = flee_dir * (4.55 + float(absi(get_instance_id()) % 5) * 0.14) * flee_mult
+				if _state_timer <= 0.0 and dist_to_player > 36.0:
 					ai_state = "wander"
 					_flee_origin = Vector3.ZERO
 					_ped_route_ready = false
@@ -306,233 +696,183 @@ func _physics_process(delta: float) -> void:
 				var to_p_arg: Vector3 = player_ref.global_position - global_position
 				to_p_arg.y = 0.0
 				if to_p_arg.length() > 0.15:
-					var face_arg: float = atan2(-to_p_arg.x, -to_p_arg.z)
-					visuals.rotation.y = lerp_angle(visuals.rotation.y, face_arg, delta * 10.0)
+					visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-to_p_arg.x, -to_p_arg.z), delta * 10.0)
 					var dir_arg: Vector3 = to_p_arg.normalized()
-					if dist_to_player > 3.5:
-						desired_vel = dir_arg * 2.85
-					elif dist_to_player < 2.2:
-						desired_vel = -dir_arg * 1.45
-
-				var player_aiming_gun: bool = player_ref.has_method("is_reticle_visible") and bool(player_ref.call("is_reticle_visible"))
-				if player_aiming_gun and dist_to_player < 22.0:
-					say_overhead("卧槽有枪！！别开火我这就走！", Color(1.0, 0.86, 0.32), 3.2)
+					if dist_to_player > 2.8:
+						desired_vel = dir_arg * 2.45
+					elif dist_to_player < 1.8:
+						desired_vel = -dir_arg * 1.25
+				if _is_player_holding_gun(player_ref) and bool(ped_stat.get("gun_panic", true)) and dist_to_player < 18.0:
+					_play_voice("panic", true)
+					_flee_origin = player_ref.global_position
 					ai_state = "flee"
 					_state_timer = 8.0
-				elif _argue_elapsed > 1.0 and dist_to_player > 17.5:
-					say_overhead("撞完车还想跑？！我这就去街角电话亭打 911！", Color(1.0, 0.36, 0.44), 3.6)
-					GameState.push_feed("路怒车主", "“撞了车还想肇事逃逸？！我这就打 911 叫 VCPD！”", Color(1.0, 0.42, 0.48))
-					_begin_police_call(3.2)
-				elif _hothead_brawler and _argue_elapsed > 2.6 and dist_to_player < 12.0:
-					say_overhead("少废话！下来单挑，今天别想走！", Color(1.0, 0.32, 0.28), 3.5)
-					_play_voice("bump", true)
-					ai_state = "driver_brawl"
+				elif int(ped_stat.get("temper", 28)) >= 58 and _argue_elapsed > 1.8 and dist_to_player < 10.0:
+					_play_voice("fight", true)
+					_combat_enemy = player_ref
+					ai_state = "brawl"
 					_state_timer = 11.0
 				elif _bark_timer <= 0.0:
-					_bark_timer = 2.8
-					var argue_lines: Array[String] = [
-						"喂！你会不会开车啊？！新提的车全刮花了！",
-						"长没长眼睛？！看看我保险杠，下来赔钱！（按 H 可安抚）",
-						"你驾照买来的吧？！撞完车想装没事？！",
-						"搞什么鬼！知道在罪恶都市修车多贵吗？！"
-					]
-					var pick_l: String = argue_lines[absi(get_instance_id() + int(_argue_elapsed * 3.0)) % argue_lines.size()]
-					say_overhead(pick_l, Color(1.0, 0.84, 0.26), 2.7)
-					if _argue_elapsed < 0.5:
-						_play_voice("crash", true)
-
-			if _state_timer <= 0.0 and ai_state == "driver_argue":
-				say_overhead("算我倒霉！下次开车给我注意点！", Color(0.92, 0.88, 0.78), 2.8)
+					_bark_timer = 3.2
+					_play_voice("argue")
+			if (_state_timer <= 0.0 or dist_to_player > 16.0) and ai_state == "driver_argue":
 				ai_state = "wander"
 				_ped_route_ready = false
 
-		"driver_brawl":
+		"brawl", "driver_brawl":
 			gesture_now = "melee_guard"
-			if player_ref != null and is_instance_valid(player_ref):
-				var player_gun_out: bool = player_ref.has_method("is_reticle_visible") and bool(player_ref.call("is_reticle_visible"))
-				if player_gun_out and dist_to_player < 20.0:
-					say_overhead("有枪！！好汉饶命！！", Color(1.0, 0.84, 0.30), 2.8)
-					ai_state = "flee"
-					_state_timer = 8.0
-				else:
-					var to_p_b: Vector3 = player_ref.global_position - global_position
-					to_p_b.y = 0.0
-					if to_p_b.length() > 0.15:
-						var face_b: float = atan2(-to_p_b.x, -to_p_b.z)
-						visuals.rotation.y = lerp_angle(visuals.rotation.y, face_b, delta * 12.0)
-						if dist_to_player > 1.85:
-							desired_vel = to_p_b.normalized() * 3.85
-						elif _melee_cd <= 0.0:
-							_melee_cd = 0.72 if _npc_melee_combo < 2 else 1.05
-							visuals.trigger_melee_swing(_npc_melee_combo)
-							var is_finisher: bool = (_npc_melee_combo == 2)
-							_npc_melee_combo = (_npc_melee_combo + 1) % 3
-							AudioManager.play_sfx_3d("fist_hit", global_position, -3.5, randf_range(0.95, 1.06), 34.0)
-							var p_veh: Object = player_ref.get("current_vehicle")
-							if p_veh != null and is_instance_valid(p_veh) and p_veh.has_method("apply_damage"):
-								p_veh.call("apply_damage", 22.0 if is_finisher else 14.0, player_ref.global_position, self)
-							elif player_ref.has_method("apply_damage"):
-								player_ref.call("apply_damage", 6.0 if is_finisher else 3.8, player_ref.global_position, self)
-			if _state_timer <= 0.0 or dist_to_player > 32.0:
+			var brawl_tgt: Node3D = _combat_enemy if (_combat_enemy != null and is_instance_valid(_combat_enemy)) else player_ref
+			if brawl_tgt == null or not is_instance_valid(brawl_tgt) or (brawl_tgt is NpcActor and (brawl_tgt as NpcActor).is_dead) or (brawl_tgt == player_ref and bool(player_ref.get("is_wasted"))):
 				ai_state = "wander"
+				_combat_enemy = null
 				_ped_route_ready = false
-
-		"driver_call_police":
-			gesture_now = "call_police"
-			visuals.set_phone_visible(true)
-			_call_timer -= delta
-			# 若玩家拿枪近距离指着目击者威慑，目击者会吓得挂断 911 电话逃跑（真实 GTA/RDR2 目击者威慑）
-			var intimidated: bool = false
-			if player_ref != null and is_instance_valid(player_ref) and dist_to_player < 13.5:
-				var p_aiming: bool = player_ref.has_method("is_reticle_visible") and bool(player_ref.call("is_reticle_visible")) and int(player_ref.get("weapon_index")) > 0
-				if p_aiming:
-					var cam_p: Camera3D = player_ref.get("camera") as Camera3D
-					if cam_p != null:
-						var cam_f: Vector3 = -cam_p.global_transform.basis.z.normalized()
-						var to_me: Vector3 = (global_position + Vector3(0.0, 1.2, 0.0) - cam_p.global_position).normalized()
-						if cam_f.dot(to_me) > 0.93:
-							visuals.set_phone_visible(false)
-							say_overhead("别开枪！！我马上挂断不报警了！！", Color(1.0, 0.84, 0.30), 3.0)
-							GameState.push_feed("目击者被震慑", "你举枪威慑住了目击者，对方中断了 911 报警逃离现场！", Color(0.45, 1.0, 0.72))
-							ai_state = "flee"
-							_state_timer = 9.0
-							intimidated = true
-			if not intimidated:
-				if player_ref != null and is_instance_valid(player_ref):
-					var to_p_c: Vector3 = player_ref.global_position - global_position
-					to_p_c.y = 0.0
-					if to_p_c.length() > 0.15:
-						visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-to_p_c.x, -to_p_c.z), delta * 9.0)
-						if dist_to_player < 4.0:
-							desired_vel = -to_p_c.normalized() * 1.95
-						elif dist_to_player > 8.5 and dist_to_player < 20.0:
-							desired_vel = to_p_c.normalized() * 1.15
-
-				var secs_left: int = maxi(1, int(ceil(_call_timer)))
-				GameState.set_witness_alert_notice("📱 目击者正在拨打 911 (%ds)：%s · 举枪威慑/阻止可免通缉" % [secs_left, _call_crime_reason], 0.45)
-				if secs_left != _last_countdown_shown and _call_timer > 0.0:
-					_last_countdown_shown = secs_left
-					say_overhead("📱 喂 911 吗？%s！(接通中 %ds)" % [_call_crime_reason, secs_left], Color(1.0, 0.74, 0.24), 1.25)
-
-				if _call_timer <= 0.0:
-					visuals.set_phone_visible(false)
-					AudioManager.play_sfx("phone", -3.8, 1.18)
-					say_overhead("已向 VCPD 上报你的衣着与位置！警车马上到！", Color(1.0, 0.36, 0.46), 3.8)
-					GameState.push_feed("VCPD 911 报警台", "目击者报警已接通（%s），警方已立案调度！" % _call_crime_reason, Color(1.0, 0.35, 0.45))
-					GameState.ensure_min_wanted_stars(_call_min_stars, _call_heat_amount, "目击者 911 报案：" + _call_crime_reason, global_position, _call_is_violent)
-					ai_state = "flee"
-					_state_timer = 7.0
+			elif brawl_tgt == player_ref and bool(ped_stat.get("gun_panic", true)) and _is_player_holding_gun(player_ref) and dist_to_player < 18.0:
+				_play_voice("panic", true)
+				_flee_origin = player_ref.global_position
+				ai_state = "flee"
+				_state_timer = 8.5
+			else:
+				var p_veh_b: VehicleActor = (player_ref.get("current_vehicle") as VehicleActor) if brawl_tgt == player_ref else null
+				var tgt_pos_b: Vector3 = p_veh_b.global_position if (p_veh_b != null and is_instance_valid(p_veh_b)) else brawl_tgt.global_position
+				var to_b: Vector3 = tgt_pos_b - global_position
+				to_b.y = 0.0
+				var dist_b: float = to_b.length()
+				if dist_b > 0.12:
+					var face_b: float = atan2(-to_b.x, -to_b.z)
+					visuals.rotation.y = lerp_angle(visuals.rotation.y, face_b, delta * 12.0)
+					var engage_r: float = _get_melee_engage_range() + (1.15 if p_veh_b != null else 0.0)
+					if dist_b > engage_r:
+						desired_vel = (to_b / dist_b) * (3.95 if dist_b > 2.4 else 2.85)
+					elif dist_b < 0.72 and p_veh_b == null:
+						desired_vel = -(to_b / dist_b) * 1.15
+					elif _melee_cd <= 0.0 and _pending_melee_timer <= 0.0:
+						var facing_b: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
+						if facing_b.dot(to_b / dist_b) >= 0.55:
+							_start_npc_melee_swing(brawl_tgt)
+				if _state_timer <= 0.0 or dist_b > 28.0:
+					ai_state = "wander"
+					_combat_enemy = null
+					_ped_route_ready = false
 
 		"combat":
 			var combat_target: Node3D = _pick_combat_target(player_ref)
 			if combat_target != null and is_instance_valid(combat_target):
 				var is_cop_unit: bool = role in ["police", "swat"]
-				var police_searching: bool = (is_cop_unit and combat_target == player_ref and not GameState.in_police_sight)
-				var goal_pos: Vector3 = GameState.get_police_search_target() if police_searching else combat_target.global_position
-				var dist_t: float = global_position.distance_to(goal_pos)
-				var to_p: Vector3 = goal_pos - global_position
+				var police_searching: bool = is_cop_unit and combat_target == player_ref and GameState.wanted_level > 0 and not GameState.in_police_sight
+				var one_star_baton_cop: bool = (role == "police" and faction == "police" and combat_target == player_ref and GameState.wanted_level == 1)
+				var has_gun_now: bool = _has_active_firearm() and not one_star_baton_cop
+
+				var p_car_c: VehicleActor = (player_ref.get("current_vehicle") as VehicleActor) if combat_target == player_ref else null
+				var target_world_pos: Vector3 = GameState.get_police_search_target() if police_searching else (p_car_c.global_position if (p_car_c != null and is_instance_valid(p_car_c) and not has_gun_now) else combat_target.global_position)
+				var to_p: Vector3 = target_world_pos - global_position
 				var flat_to_p := Vector3(to_p.x, 0.0, to_p.z)
-				var non_lethal_arrest: bool = (is_cop_unit and GameState.wanted_level == 1 and not GameState.violent_crime_committed)
+				var dist_t: float = global_position.distance_to(combat_target.global_position)
 
-				# 缓存真实建筑遮挡视线检测（每 0.22s 刷新一次），禁止警匪对着墙体无脑盲射！
-				if _combat_los_cd <= 0.0:
+				if police_searching:
+					_combat_los_ok = false
+				elif _combat_los_cd <= 0.0:
 					_combat_los_cd = 0.22
-					if police_searching:
-						_combat_los_ok = false
-					else:
-						var my_eye_c: Vector3 = global_position + Vector3(0.0, 1.48, 0.0)
-						var t_eye_c: Vector3 = combat_target.global_position + Vector3(0.0, 1.15, 0.0)
-						_combat_los_ok = (dist_t < 52.0) and GameState.has_clear_world_los(my_eye_c, t_eye_c)
+					var my_eye_c: Vector3 = global_position + Vector3(0.0, 1.48, 0.0)
+					var t_eye_c: Vector3 = combat_target.global_position + Vector3(0.0, 1.15, 0.0)
+					_combat_los_ok = (dist_t < 52.0) and GameState.has_clear_world_los(my_eye_c, t_eye_c)
 
-				if flat_to_p.length() > 0.2:
+				if flat_to_p.length() > 0.12:
 					var face_yaw: float = atan2(-flat_to_p.x, -flat_to_p.z)
-					visuals.rotation.y = lerp_angle(visuals.rotation.y, face_yaw, delta * 10.0)
+					visuals.rotation.y = lerp_angle(visuals.rotation.y, face_yaw, delta * 11.0)
 					var dir_p: Vector3 = flat_to_p.normalized()
 					var right_p := Vector3(-dir_p.z, 0.0, dir_p.x)
+
 					if police_searching:
-						# 脱离视野后：警员收枪快步搜索最后目击点周边，不隔墙开火！
 						aiming_now = false
 						_tactical_crouch = false
 						_police_arrest_timer = 0.0
-						if dist_t > 6.5:
-							desired_vel = dir_p * 3.85 + right_p * _strafe_sign * 0.85
-						else:
-							desired_vel = right_p * _strafe_sign * 1.95
-						if _combat_bark_cd <= 0.0 and dist_to_player < 42.0:
-							_combat_bark_cd = randf_range(5.0, 8.5)
-							var search_barks: Array[String] = [
-								"目标丢失！拉网搜查周边街角！",
-								"总部，嫌犯逃离视野，正在排查最后目击点！",
-								"睁大眼睛！他跑不远！"
-							]
-							say_overhead(search_barks[absi(get_instance_id() + int(Time.get_ticks_msec() / 1000)) % search_barks.size()], Color(0.55, 0.88, 1.0), 2.5)
+						desired_vel = (dir_p * 3.85 + right_p * _strafe_sign * 0.85) if flat_to_p.length() > 6.5 else (right_p * _strafe_sign * 1.95)
+						if _combat_bark_cd <= 0.0 and dist_to_player < 40.0:
+							_combat_bark_cd = randf_range(5.5, 9.0)
 							_play_voice("chase")
-					elif non_lethal_arrest:
-						# 真实 GTA 1星非暴力规则：巡警奔跑逼近口头拘捕，绝不无脑直接枪毙市民！
-						if dist_t > 2.6:
-							desired_vel = dir_p * 4.35
-						else:
-							desired_vel = Vector3.ZERO
+					elif one_star_baton_cop:
+						gesture_now = "melee_guard"
 						aiming_now = false
-						if _bark_timer <= 0.0 and dist_t < 24.0:
-							_bark_timer = 3.2
-							say_overhead("VCPD！立刻停下举手！按 [X] 配合缴罚单！", Color(0.45, 0.88, 1.0), 2.8)
-						# 若玩家在 1 星期间举枪瞄准警员，立即升级为暴力拒捕 2 星！
-						if combat_target == player_ref and int(player_ref.get("weapon_index")) > 0 and player_ref.has_method("is_reticle_visible") and bool(player_ref.call("is_reticle_visible")) and dist_t < 26.0:
+						if _is_player_aiming_gun(player_ref) and dist_t < 24.0 and _combat_los_ok:
 							GameState.evaluate_crime("aim_at_police", player_ref.global_position)
-						elif combat_target == player_ref and player_ref.get("current_vehicle") == null and dist_t < 3.35:
-							_police_arrest_timer += delta
-							GameState.set_police_warning_notice("🚓 巡警正在实施拘捕（按 [X] 缴罚单，逃跑将升级追捕）", 0.5)
-							if _police_arrest_timer >= 2.2 and player_ref.has_method("_surrender_minor_offense"):
-								_police_arrest_timer = 0.0
-								player_ref.call("_surrender_minor_offense")
 						else:
-							_police_arrest_timer = maxf(0.0, _police_arrest_timer - delta * 1.5)
+							var p_knocked: bool = float(player_ref.get("_player_knockdown_timer")) > 0.0
+							var p_foot_spd: float = Vector2(player_ref.velocity.x, player_ref.velocity.z).length()
+							var car_stopped: bool = (p_car_c != null and is_instance_valid(p_car_c) and p_car_c.domain == "land" and absf(p_car_c.current_speed) < 2.2)
+							var can_bust_1s: bool = (
+								(p_car_c == null and p_knocked and dist_t < 1.85)
+								or (p_car_c == null and dist_t < 1.28 and p_foot_spd < 1.65)
+								or (car_stopped and flat_to_p.length() < 2.35)
+							)
+							if can_bust_1s:
+								desired_vel = Vector3.ZERO
+								var prev_a1: float = _police_arrest_timer
+								_police_arrest_timer += delta * (1.8 if p_knocked else 1.0)
+								if prev_a1 <= 0.05 and _police_arrest_timer > 0.05:
+									_play_voice("arrest", true)
+								if _police_arrest_timer >= 1.20 and player_ref.has_method("trigger_busted"):
+									_police_arrest_timer = 0.0
+									player_ref.call("trigger_busted")
+							else:
+								_police_arrest_timer = maxf(0.0, _police_arrest_timer - delta * 1.6)
+								var baton_r: float = _get_melee_engage_range() + (1.15 if p_car_c != null else 0.0)
+								if flat_to_p.length() > baton_r:
+									desired_vel = dir_p * 4.55
+								elif _melee_cd <= 0.0 and _pending_melee_timer <= 0.0:
+									var facing_c: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
+									if facing_c.dot(dir_p) >= 0.55:
+										_start_npc_melee_swing(combat_target)
+								if _combat_bark_cd <= 0.0 and dist_t < 26.0:
+									_combat_bark_cd = randf_range(5.0, 8.5)
+									_play_voice("chase")
+					elif not has_gun_now:
+						gesture_now = "melee_guard"
+						aiming_now = false
+						var melee_r: float = _get_melee_engage_range() + (1.15 if p_car_c != null else 0.0)
+						if flat_to_p.length() > melee_r:
+							desired_vel = dir_p * 4.25
+						elif flat_to_p.length() < 0.72 and p_car_c == null:
+							desired_vel = -dir_p * 1.15
+						elif _melee_cd <= 0.0 and _pending_melee_timer <= 0.0:
+							var facing_m: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
+							if facing_m.dot(dir_p) >= 0.55:
+								_start_npc_melee_swing(combat_target)
+						if _combat_bark_cd <= 0.0 and dist_t < 24.0:
+							_combat_bark_cd = randf_range(5.0, 8.5)
+							_play_voice("fight")
 					else:
-						# 经典罪恶都市被捕 (BUSTED)：警员冲近步行玩家或低速停车的驾驶门时可强行拘捕！
-						var p_car_b: VehicleActor = player_ref.get("current_vehicle") as VehicleActor if combat_target == player_ref else null
-						var can_bust_now: bool = (combat_target == player_ref and is_cop_unit and GameState.wanted_level >= 1 and dist_t < 3.4 and (p_car_b == null or (p_car_b.domain == "land" and absf(p_car_b.current_speed) < 2.8)))
-						if can_bust_now:
-							desired_vel = dir_p * 2.2
+						var car_bust_2s: bool = (
+							combat_target == player_ref and is_cop_unit and GameState.wanted_level >= 2
+							and (
+								(p_car_c != null and is_instance_valid(p_car_c) and p_car_c.domain == "land" and absf(p_car_c.current_speed) < 2.0 and dist_t < 2.35)
+								or (p_car_c == null and float(player_ref.get("_player_knockdown_timer")) > 0.0 and dist_t < 1.80)
+							)
+						)
+						if car_bust_2s:
+							desired_vel = dir_p * 1.8
 							aiming_now = true
 							var prev_arr: float = _police_arrest_timer
 							_police_arrest_timer += delta
 							if prev_arr <= 0.05 and _police_arrest_timer > 0.05:
 								_play_voice("arrest", true)
-							GameState.set_police_warning_notice("🚨 VCPD 警员正在强行拘捕（BUSTED）！快加速或反击挣脱！", 0.5)
-							if _police_arrest_timer >= 1.65 and player_ref.has_method("trigger_busted"):
+							if _police_arrest_timer >= 1.25 and player_ref.has_method("trigger_busted"):
 								_police_arrest_timer = 0.0
 								player_ref.call("trigger_busted")
 						else:
 							_police_arrest_timer = maxf(0.0, _police_arrest_timer - delta * 1.4)
-							# 战场喊话：警员/SWAT/帮派交火时有节奏的战术口令
-							if _combat_bark_cd <= 0.0 and dist_t < 36.0:
+							if _combat_bark_cd <= 0.0 and dist_t < 34.0:
 								_combat_bark_cd = randf_range(5.2, 9.0)
-								if role == "swat":
-									var sw_l: Array[String] = ["SWAT 交叉火力压制！", "别让他躲进掩体！推进！", "注意侧翼包抄！"]
-									say_overhead(sw_l[absi(get_instance_id()) % sw_l.size()], Color(0.45, 0.86, 1.0), 2.3)
-									_play_voice("fight")
-								elif role == "police":
-									var cp_l: Array[String] = ["VCPD！放下武器！", "请求增援，嫌犯拒捕开火！", "压制他！别让他跑了！"]
-									say_overhead(cp_l[absi(get_instance_id()) % cp_l.size()], Color(0.48, 0.88, 1.0), 2.3)
-									_play_voice("fight")
-								elif role == "gang":
-									var gn_l: Array[String] = ["干死这个混蛋！！", "敢闯我们的地盘，打成筛子！", "兄弟们上！别让他活着走！"]
-									say_overhead(gn_l[absi(get_instance_id()) % gn_l.size()], Color(1.0, 0.42, 0.36), 2.3)
-									_play_voice("fight")
+								_play_voice("fight")
 
-							# 路障坚守警员：玩家尚未冲破路障时蹲守警车掩体射击，不傻冲到自己钉刺带前送人头！
 							if _roadblock_post and dist_t > 13.0 and dist_t < 52.0:
 								var to_anchor: Vector3 = _roadblock_anchor - global_position
 								to_anchor.y = 0.0
 								desired_vel = to_anchor.normalized() * 2.6 if to_anchor.length() > 1.2 else Vector3.ZERO
 								_tactical_crouch = true
 							elif not _combat_los_ok:
-								# 视线被墙/车辆挡住时：主动沿侧翼绕出掩体拉枪线，绝不对着墙开火！
 								_tactical_crouch = false
 								desired_vel = dir_p * 3.1 + right_p * _strafe_sign * 2.85
 							elif _npc_reload_timer > 0.0:
-								# 换弹时原地蹲伏/横向撤步躲子弹，不再站桩挨打！
 								_tactical_crouch = true
 								desired_vel = -dir_p * 1.1 + right_p * _strafe_sign * 1.85
 							else:
@@ -542,8 +882,8 @@ func _physics_process(delta: float) -> void:
 									desired_vel = -dir_p * 2.4 + right_p * _strafe_sign * 2.0
 								else:
 									desired_vel = right_p * _strafe_sign * 2.15
-								# 防止同伴扎堆重叠：与邻近同阵营单位保持最小 1.65m 战术散开间距
-								for ally_n: Node in get_tree().get_nodes_in_group("police_units" if is_cop_unit else "enemies"):
+								var ally_grp: String = "police_units" if is_cop_unit else ("player_allies" if is_in_group("player_allies") else "enemies")
+								for ally_n: Node in get_tree().get_nodes_in_group(ally_grp):
 									if ally_n == self or not is_instance_valid(ally_n):
 										continue
 									var ally3: Node3D = ally_n as Node3D
@@ -567,48 +907,64 @@ func _physics_process(delta: float) -> void:
 								_try_shoot_target(delta, combat_target)
 							else:
 								_combat_aim_pitch = 0.0
+			else:
+				ai_state = "wander"
+				_combat_aim_pitch = 0.0
+
 		_:
-			if role == "police" and _police_warn_timer > 0.0 and player_ref != null and is_instance_valid(player_ref):
-				var to_pw: Vector3 = player_ref.global_position - global_position
-				to_pw.y = 0.0
-				if to_pw.length() > 0.15:
-					visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-to_pw.x, -to_pw.z), delta * 10.0)
-				desired_vel = Vector3.ZERO
-			elif role in ["civ", "police"]:
-				# 1. 原版罪恶都市街头实时交互：来车横向扑闪躲车、举枪瞄准吓跑路人、冲刺撞肩吐槽/回击！
-				if role == "civ":
+			if role in ["civ", "police", "gang"]:
+				if role in ["civ", "gang"]:
 					_check_street_interactions(player_ref, dist_to_player)
 				if _dodge_timer > 0.0:
 					desired_vel = _dodge_vel
-				elif role == "civ" and not _crossing_active and _idle_stop_timer > 0.0:
+				elif role in ["civ", "gang"] and not _crossing_active and _idle_stop_timer > 0.0:
 					_idle_stop_timer = maxf(0.0, _idle_stop_timer - delta)
 					desired_vel = Vector3.ZERO
 				else:
-					if role == "civ" and not _crossing_active and not _waiting_at_light and GameState.rain_intensity < 0.35:
-						_idle_pause_cd -= delta
-						if _idle_pause_cd <= 0.0:
-							_idle_pause_cd = randf_range(16.0, 34.0)
-							if randf() < 0.28:
-								_idle_stop_timer = randf_range(2.0, 4.4)
-					desired_vel = _compute_city_pedestrian_velocity()
+					var followed_magnet: bool = false
+					if GameState.fanny_magnet_cheat and role == "civ" and visuals._is_female_rig and not GameState.ped_riot_cheat and not GameState.peds_attack_player_cheat:
+						if player_ref != null and is_instance_valid(player_ref) and dist_to_player < 28.0:
+							followed_magnet = true
+							var to_pl_m: Vector3 = player_ref.global_position - global_position
+							to_pl_m.y = 0.0
+							var d_pl_m: float = to_pl_m.length()
+							if d_pl_m > 0.15:
+								var dir_m: Vector3 = to_pl_m / d_pl_m
+								_wander_yaw = atan2(-dir_m.x, -dir_m.z)
+								visuals.rotation.y = lerp_angle(visuals.rotation.y, _wander_yaw, delta * 8.0)
+								if d_pl_m > 2.4:
+									desired_vel = dir_m * (3.15 if d_pl_m > 6.0 else 1.85)
+								elif d_pl_m < 1.55:
+									desired_vel = -dir_m * 1.1
+								else:
+									desired_vel = Vector3.ZERO
+					if not followed_magnet:
+						if role in ["civ", "gang"] and not _crossing_active and not _waiting_at_light and GameState.rain_intensity < 0.35:
+							_idle_pause_cd -= delta
+							if _idle_pause_cd <= 0.0:
+								_idle_pause_cd = randf_range(16.0, 34.0)
+								if randf() < 0.25:
+									_idle_stop_timer = randf_range(1.8, 4.0)
+						desired_vel = _compute_city_pedestrian_velocity()
 			else:
 				if _state_timer <= 0.0:
 					_state_timer = randf_range(2.5, 5.5)
 					_wander_yaw += randf_range(-1.2, 1.2)
-				if global_position.x > 395.0 or (global_position.x > -118.0 and global_position.x < 152.0 and absf(global_position.z) > 105.0):
-					_wander_yaw += PI * 0.85
 				desired_vel = Vector3(-sin(_wander_yaw), 0.0, -cos(_wander_yaw)) * 1.55
 
-	if _leg_cripple_timer > 0.0:
+	if _leg_cripple_timer > 0.0 and _evade_stage == "":
 		desired_vel *= 0.45
 
 	if desired_vel.length() > 0.1:
 		var step_dir: Vector3 = desired_vel.normalized()
-		var check_ahead: Vector3 = global_position + step_dir * 2.4
+		var check_ahead: Vector3 = global_position + step_dir * (1.5 if _evade_stage != "" else 2.4)
 		if GameState.is_water_xz(check_ahead.x, check_ahead.z):
-			_wander_yaw += PI * 0.85
-			desired_vel = -desired_vel * 0.5
-		elif ((Engine.get_physics_frames() + absi(get_instance_id())) % 6) == 0:
+			if _evade_stage != "":
+				desired_vel = Vector3.ZERO
+			else:
+				_wander_yaw += PI * 0.85
+				desired_vel = -desired_vel * 0.5
+		elif _evade_stage == "" and ((Engine.get_physics_frames() + absi(get_instance_id())) % 6) == 0:
 			var space_n: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 			var gq_n := PhysicsRayQueryParameters3D.create(check_ahead + Vector3(0.0, 2.0, 0.0), check_ahead + Vector3(0.0, -1.2, 0.0), 1)
 			var ghit_n: Dictionary = space_n.intersect_ray(gq_n)
@@ -621,8 +977,14 @@ func _physics_process(delta: float) -> void:
 					_vc_ped_next = prev_id
 
 	var npc_in_water: bool = (global_position.y < -0.95 and GameState.is_water_xz(global_position.x, global_position.z))
-	velocity.x = lerpf(velocity.x, desired_vel.x, clampf(delta * 7.5, 0.0, 1.0))
-	velocity.z = lerpf(velocity.z, desired_vel.z, clampf(delta * 7.5, 0.0, 1.0))
+	if _evade_stage != "":
+		velocity.x = desired_vel.x
+		velocity.z = desired_vel.z
+		if _evade_stage in ["dive", "getup"] and _evade_elapsed > 0.30:
+			_push_prone_npc_from_wall(delta)
+	else:
+		velocity.x = lerpf(velocity.x, desired_vel.x, clampf(delta * 7.5, 0.0, 1.0))
+		velocity.z = lerpf(velocity.z, desired_vel.z, clampf(delta * 7.5, 0.0, 1.0))
 	if npc_in_water:
 		velocity.y = (-1.20 - global_position.y) * 8.0
 		aiming_now = false
@@ -651,7 +1013,7 @@ func _physics_process(delta: float) -> void:
 	_npc_was_on_floor = on_floor_n
 	_npc_prev_vy = velocity.y
 	if get_slide_collision_count() > 0 and ai_state == "wander":
-		if role != "civ":
+		if role not in ["civ", "gang"]:
 			_wander_yaw += PI * 0.65
 		elif not _waiting_at_light:
 			for ci: int in range(get_slide_collision_count()):
@@ -668,15 +1030,20 @@ func _physics_process(delta: float) -> void:
 
 	var spd: float = Vector2(velocity.x, velocity.z).length()
 	var prev_npc_yaw: float = visuals.rotation.y
-	if not aiming_now and ai_state not in ["driver_argue", "driver_call_police", "driver_brawl"]:
+	if _evade_stage != "":
+		visuals.rotation.y = lerp_angle(visuals.rotation.y, _evade_facing_yaw, clampf(delta * 24.0, 0.0, 1.0))
+	elif not aiming_now and ai_state not in ["driver_argue", "brawl", "driver_brawl"] and gesture_now != "melee_guard":
 		if spd > 0.12:
 			visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-velocity.x, -velocity.z), delta * 9.0)
 		elif _waiting_at_light:
 			visuals.rotation.y = lerp_angle(visuals.rotation.y, _wait_facing_yaw, delta * 8.0)
 	var yaw_rate_n: float = wrapf(visuals.rotation.y - prev_npc_yaw, -PI, PI) / maxf(delta, 0.001)
-	var tgt_bank_n: float = 0.0 if aiming_now else clampf(-yaw_rate_n * clampf(spd / 5.5, 0.0, 1.0) * 0.028, -0.12, 0.12)
+	var wall_touch_n: bool = is_on_wall()
+	var tgt_bank_n: float = 0.0 if (aiming_now or wall_touch_n) else clampf(-yaw_rate_n * clampf(spd / 5.5, 0.0, 1.0) * 0.028, -0.12, 0.12)
 	_npc_turn_bank = lerpf(_npc_turn_bank, tgt_bank_n, clampf(delta * 9.0, 0.0, 1.0))
 	var npc_fwd_lean: float = -0.075 if (spd > 4.4 and not aiming_now) else (-0.025 if (spd > 2.2 and not aiming_now) else 0.0)
+	if wall_touch_n:
+		npc_fwd_lean *= 0.25
 	if dist_to_player <= 96.0:
 		var anim_stride: int = 1
 		if ai_state == "wander" and not aiming_now:
@@ -692,16 +1059,160 @@ func _physics_process(delta: float) -> void:
 			var npc_rprog: float = clampf(1.0 - _npc_reload_timer / maxf(0.1, _npc_reload_max), 0.0, 1.0) if npc_reloading else 0.0
 			var crouch_now: bool = _tactical_crouch and aiming_now and spd < 1.8
 			var npc_cover_mode: String = ""
-			if _tactical_crouch and spd < 1.2 and ai_state == "combat":
+			if _tactical_crouch and role in ["police", "swat"] and spd < 1.2 and (aiming_now or npc_reloading):
 				npc_cover_mode = "hug_low" if npc_reloading else ("peek_over" if aiming_now else "")
+			var npc_wall_obs: float = 0.0
+			if dist_to_player <= 22.0 and visuals._active_weapon_id not in ["", "fists", "brass_knuckle"]:
+				var n_orig: Vector3 = global_position + Vector3(0.0, 1.02 if crouch_now else 1.34, 0.0)
+				var n_fwd: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z.normalized()
+				var n_wq := PhysicsRayQueryParameters3D.create(n_orig, n_orig + n_fwd * 0.96, 1)
+				var n_wh: Dictionary = get_world_3d().direct_space_state.intersect_ray(n_wq)
+				if not n_wh.is_empty():
+					npc_wall_obs = clampf((0.96 - n_orig.distance_to(n_wh["position"])) / 0.56, 0.0, 1.0)
+			visuals.set_wall_obstruct(npc_wall_obs)
 			visuals.set_cover_state(npc_cover_mode, 1.0 if (get_instance_id() % 2 == 0) else -1.0)
 			visuals.set_limp_factor(1.0 if _leg_cripple_timer > 0.0 else 0.0)
 			visuals.set_airborne_state(not on_floor_n and not npc_in_water, velocity.y, false)
 			visuals.animate(anim_dt, spd, aiming_now, _combat_aim_pitch if aiming_now else 0.0, _npc_turn_bank, npc_fwd_lean, npc_in_water, gesture_now, crouch_now, npc_cover_mode != "", npc_reloading, npc_rprog)
 
 
+func _push_prone_npc_from_wall(delta: float) -> void:
+	if visuals == null or not is_instance_valid(visuals):
+		return
+	var space_p: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	var orig_p: Vector3 = global_position + Vector3(0.0, 0.36, 0.0)
+	var axis_p: Vector3 = Basis(Vector3.UP, visuals.rotation.y).z.normalized()
+	for sgn: float in [1.0, -1.0]:
+		var dir_p: Vector3 = axis_p * sgn
+		var pq := PhysicsRayQueryParameters3D.create(orig_p, orig_p + dir_p * 0.90, 1)
+		var ph: Dictionary = space_p.intersect_ray(pq)
+		if not ph.is_empty():
+			var pen: float = 0.90 - orig_p.distance_to(ph["position"])
+			if pen > 0.01:
+				velocity -= dir_p * minf(pen * 12.0, 3.2) * clampf(delta * 18.0, 0.15, 1.0)
+
+
+func _sync_police_weapon_for_wanted() -> void:
+	if visuals == null or role != "police" or faction != "police":
+		return
+	var desired_w: String = "nightstick" if GameState.wanted_level <= 1 else _cop_sidearm
+	if GameState.wanted_level == 0:
+		var gang_t: Node3D = _pick_combat_target(GameState.player)
+		if gang_t != null and gang_t != GameState.player:
+			desired_w = _cop_sidearm
+	if visuals._active_weapon_id != desired_w:
+		visuals.set_visible_weapon(desired_w)
+
+
+func _update_gang_aggression(delta: float, player_ref: CharacterBody3D, dist_to_player: float) -> void:
+	if mission_tag != "":
+		if dist_to_player < 42.0:
+			_provoked_by_player = true
+			ai_state = "combat"
+		return
+
+	var rival: Node3D = _find_nearby_rival_gang_or_enemy(21.0)
+	if rival != null:
+		_combat_enemy = rival
+		ai_state = "combat"
+		return
+
+	if faction == "vercetti_gang":
+		if _combat_enemy == player_ref:
+			_combat_enemy = null
+		if _combat_enemy == null or not is_instance_valid(_combat_enemy) or (_combat_enemy is NpcActor and (_combat_enemy as NpcActor).is_dead):
+			if ai_state == "combat":
+				ai_state = "wander"
+		return
+
+	if _provoked_by_player:
+		if player_ref != null and is_instance_valid(player_ref) and not bool(player_ref.get("is_wasted")) and dist_to_player < 46.0:
+			ai_state = "combat"
+		else:
+			_provoked_by_player = false
+			_combat_enemy = null
+			ai_state = "wander"
+		return
+
+	var hostile_turf: bool = faction in ["haitians", "sharks", "forelli"] or (faction == "diaz_cartel" and not GameState.is_property_owned("vercetti_estate"))
+	if hostile_turf and player_ref != null and is_instance_valid(player_ref) and not bool(player_ref.get("is_wasted")) and dist_to_player < 9.5:
+		var on_foot: bool = (player_ref.get("current_vehicle") == null)
+		if on_foot and GameState.has_clear_world_los(global_position + Vector3(0.0, 1.45, 0.0), player_ref.global_position + Vector3(0.0, 1.2, 0.0)):
+			_turf_stare_timer += delta * (2.2 if _is_player_holding_gun(player_ref) else 1.0)
+			if _turf_stare_timer >= 1.65:
+				_turf_stare_timer = 0.0
+				_provoked_by_player = true
+				_combat_enemy = player_ref
+				ai_state = "combat"
+				_play_voice("taunt", true)
+				_alert_faction_allies(player_ref, 22.0)
+				return
+	else:
+		_turf_stare_timer = maxf(0.0, _turf_stare_timer - delta)
+
+
+func _find_nearby_rival_gang_or_enemy(max_r: float) -> Node3D:
+	if ((Engine.get_physics_frames() + absi(get_instance_id())) % 10) != 0 and _combat_enemy != null and is_instance_valid(_combat_enemy):
+		if not (_combat_enemy is NpcActor and (_combat_enemy as NpcActor).is_dead):
+			return _combat_enemy
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return null
+	var best: Node3D = null
+	var best_d: float = max_r
+	for n_node: Node in tree.get_nodes_in_group("npcs"):
+		var other: NpcActor = n_node as NpcActor
+		if other == null or other == self or not is_instance_valid(other) or other.is_dead:
+			continue
+		var is_rival: bool = false
+		if other.role == "gang" and PedFactionData.are_factions_hostile(faction, other.faction):
+			is_rival = true
+		elif faction == "vercetti_gang" and other._provoked_by_player and other.ai_state == "combat":
+			is_rival = true
+		if not is_rival:
+			continue
+		var d: float = global_position.distance_to(other.global_position)
+		if d < best_d and GameState.has_clear_world_los(global_position + Vector3(0.0, 1.45, 0.0), other.global_position + Vector3(0.0, 1.25, 0.0)):
+			best_d = d
+			best = other
+	return best
+
+
 func _pick_combat_target(player_ref: CharacterBody3D) -> Node3D:
-	# 1. 经典罪恶都市警匪生态：街头警员发现附近帮派分子交火时也会自动对峙射击！
+	if _combat_enemy != null and is_instance_valid(_combat_enemy):
+		if _combat_enemy is NpcActor:
+			if not (_combat_enemy as NpcActor).is_dead and global_position.distance_to(_combat_enemy.global_position) < 46.0:
+				return _combat_enemy
+			_combat_enemy = null
+		elif _combat_enemy != player_ref or not bool(player_ref.get("is_wasted")):
+			return _combat_enemy
+
+	if GameState.peds_attack_player_cheat and role in ["civ", "gang"] and player_ref != null and is_instance_valid(player_ref) and not bool(player_ref.get("is_wasted")):
+		if global_position.distance_to(player_ref.global_position) < 40.0:
+			_combat_enemy = player_ref
+			return player_ref
+
+	if GameState.ped_riot_cheat and role in ["civ", "gang"]:
+		var best_riot: Node3D = null
+		var best_rd: float = 30.0
+		for np_raw: Variant in GameState.get_cached_npcs():
+			if not is_instance_valid(np_raw):
+				continue
+			var o_npc: NpcActor = np_raw as NpcActor
+			if o_npc == null or o_npc == self or not is_instance_valid(o_npc) or o_npc.is_dead or o_npc.role == "clerk":
+				continue
+			var rd: float = global_position.distance_to(o_npc.global_position)
+			if rd < best_rd:
+				best_rd = rd
+				best_riot = o_npc
+		if player_ref != null and is_instance_valid(player_ref) and not bool(player_ref.get("is_wasted")):
+			var pd_r: float = global_position.distance_to(player_ref.global_position)
+			if pd_r < best_rd and (absi(get_instance_id()) % 3 == 0):
+				best_riot = player_ref
+		if best_riot != null:
+			_combat_enemy = best_riot
+			return best_riot
+
 	if role in ["police", "swat"] and GameState.wanted_level <= 0:
 		var near_gang: Node3D = null
 		var best_gd: float = 28.0
@@ -711,13 +1222,21 @@ func _pick_combat_target(player_ref: CharacterBody3D) -> Node3D:
 			var g_npc: NpcActor = en_raw as NpcActor
 			if g_npc == null or not is_instance_valid(g_npc) or g_npc.is_dead:
 				continue
-			if g_npc.ai_state == "combat":
+			if g_npc.ai_state == "combat" and g_npc._has_active_firearm():
 				var gd: float = global_position.distance_to(g_npc.global_position)
 				if gd < best_gd:
 					best_gd = gd
 					near_gang = g_npc
 		if near_gang != null:
 			return near_gang
+		return null
+
+	if role == "gang":
+		var rival_t: Node3D = _find_nearby_rival_gang_or_enemy(26.0)
+		if faction == "vercetti_gang":
+			return rival_t
+		if not _provoked_by_player and mission_tag == "":
+			return rival_t
 
 	var partner: CharacterBody3D = GameState.partner_actor
 	if partner != null and is_instance_valid(partner) and partner.visible and GameState.is_partner_active():
@@ -730,185 +1249,92 @@ func _pick_combat_target(player_ref: CharacterBody3D) -> Node3D:
 	return player_ref
 
 
-func _update_patrol_police_observation(delta: float, player_ref: CharacterBody3D, dist_to_player: float) -> void:
-	if _police_warn_shout_cd > 0.0:
-		_police_warn_shout_cd = maxf(0.0, _police_warn_shout_cd - delta)
+func _update_patrol_police_observation(player_ref: CharacterBody3D, dist_to_player: float) -> void:
 	if player_ref == null or not is_instance_valid(player_ref) or bool(player_ref.get("is_wasted")):
-		_police_warn_timer = 0.0
 		return
-	if dist_to_player > 26.0 or player_ref.get("current_vehicle") != null:
-		if _police_warn_timer > 0.8:
-			say_overhead("算你识相，快走吧。", Color(0.55, 0.88, 1.0), 2.2)
-		_police_warn_timer = 0.0
+	if dist_to_player > 20.0 or player_ref.get("current_vehicle") != null:
 		return
-
-	var has_gun: bool = int(player_ref.get("weapon_index")) > 0
-	if not has_gun:
-		if _police_warn_timer > 0.8:
-			say_overhead("很好，保持守法，市民。", Color(0.55, 0.88, 1.0), 2.4)
-		_police_warn_timer = 0.0
+	if not _is_player_aiming_gun(player_ref):
 		return
-
 	var my_eye: Vector3 = global_position + Vector3(0.0, 1.55, 0.0)
 	var p_eye: Vector3 = player_ref.global_position + Vector3(0.0, 1.35, 0.0)
 	if not GameState.has_clear_world_los(my_eye, p_eye):
-		_police_warn_timer = maxf(0.0, _police_warn_timer - delta * 2.0)
 		return
-
-	# 1) 玩家拿枪直接瞄准警员 -> 立刻 2 星致命威胁！
-	var p_aiming: bool = player_ref.has_method("is_reticle_visible") and bool(player_ref.call("is_reticle_visible"))
-	if p_aiming:
-		var cam_p: Camera3D = player_ref.get("camera") as Camera3D
-		if cam_p != null:
-			var cam_f: Vector3 = -cam_p.global_transform.basis.z.normalized()
-			var to_cop: Vector3 = (global_position + Vector3(0.0, 1.15, 0.0) - cam_p.global_position).normalized()
-			if cam_f.dot(to_cop) > 0.91:
-				say_overhead("他拿枪指着我！！请求紧急支援！！", Color(1.0, 0.28, 0.34), 3.4)
-				GameState.evaluate_crime("aim_at_police", player_ref.global_position)
-				_police_warn_timer = 0.0
-				return
-
-	# 2) 在警察面前公然亮枪晃悠（20m内）-> 先给 3.5 秒警告期，拒不收枪则升 1 星
-	if dist_to_player <= 20.0:
-		_police_warn_timer += delta
-		var remain_s: int = maxi(1, int(ceil(3.5 - _police_warn_timer)))
-		GameState.set_police_warning_notice("⚠ 警员警告：立刻按 [1] 收起武器 (%ds 后将实施拘捕)" % remain_s, 0.45)
-		if _police_warn_shout_cd <= 0.0:
-			_police_warn_shout_cd = 2.0
-			say_overhead("VCPD！把武器收起来！数到三！(%ds)" % remain_s, Color(1.0, 0.72, 0.26), 2.0)
-		if _police_warn_timer >= 3.5:
-			_police_warn_timer = 0.0
-			say_overhead("拒绝配合！立刻控制嫌犯！", Color(1.0, 0.32, 0.36), 3.0)
-			GameState.evaluate_crime("brandish_refused", player_ref.global_position)
-	else:
-		_police_warn_timer = maxf(0.0, _police_warn_timer - delta)
+	var cam_p: Camera3D = player_ref.get("camera") as Camera3D
+	if cam_p != null:
+		var cam_f: Vector3 = -cam_p.global_transform.basis.z.normalized()
+		var to_cop: Vector3 = (global_position + Vector3(0.0, 1.15, 0.0) - cam_p.global_position).normalized()
+		if cam_f.dot(to_cop) > 0.92:
+			_play_voice("chase", true)
+			GameState.evaluate_crime("aim_at_police", player_ref.global_position)
 
 
-func interact_dialogue(protagonist_id: String) -> void:
-	if is_dead or role in ["police", "swat"]:
-		if role in ["police", "swat"] and GameState.wanted_level == 0:
-			_police_provoke_count += 1
-			if _police_provoke_count == 1:
-				say_overhead("保持守法，市民。VCPD 正在执勤。", Color(0.55, 0.88, 1.0), 2.8)
-			elif _police_provoke_count == 2:
-				say_overhead("退后！再干扰公务我就以妨碍执法拘捕你！", Color(1.0, 0.72, 0.26), 3.0)
-				GameState.set_police_warning_notice("⚠ 警员警告：切勿继续贴脸挑衅执勤警员", 2.8)
-			else:
-				_police_provoke_count = 0
-				say_overhead("你被捕了！妨碍警务人员执行公务！", Color(1.0, 0.34, 0.38), 3.0)
-				GameState.evaluate_crime("provoke_police", global_position)
-		return
-	var who_name: String = "Tommy" if protagonist_id != "lance" else "Lance"
-	if ai_state == "driver_argue":
-		ai_state = "wander"
-		_ped_route_ready = false
-		say_overhead("行吧行吧，看你态度还行，这次就算了！", Color(0.45, 1.0, 0.72), 3.2)
-		GameState.push_feed(who_name + " 安抚成功", "路怒车主消了气离开，避免了一场 911 报警！", Color(0.38, 1.0, 0.72))
-		AudioManager.play_sfx("ui_click", -5.0, 1.15)
-		return
-	if _greet_stage == 0:
-		_greet_stage = 1
-		var greet_replies: Array[String] = [
-			"嘿！今天 Ocean Drive 的日落绝了，对吧？",
-			"哟兄弟！听说马里布夜总会今晚全是 80 年代复古金曲！",
-			"早啊！小心点，最近 VCPD 查车牌查得很严！"
-		]
-		say_overhead(greet_replies[absi(get_instance_id()) % greet_replies.size()], Color(0.48, 0.96, 1.0), 3.2)
-		GameState.push_feed(who_name + " 街头问候", "与市民友好寒暄（再次按 H 可挑衅激怒）", Color(0.45, 0.94, 1.0))
-	else:
-		_greet_stage = 0
-		if randf() < 0.45 or role == "gang":
-			say_overhead("你找茬是吧？！来啊试试看！", Color(1.0, 0.36, 0.32), 3.0)
-			if role == "gang":
-				ai_state = "combat"
-			else:
-				ai_state = "driver_brawl"
-				_state_timer = 10.0
-		else:
-			say_overhead("神经病啊你！离我远点！", Color(1.0, 0.82, 0.34), 2.8)
-			ai_state = "flee"
-			_state_timer = 6.0
-
-
-func start_carjacked_reaction(eject_dir: Vector3) -> void:
+func start_carjacked_reaction(eject_dir: Vector3, vehicle_type: String = "") -> void:
 	if is_dead:
 		return
+	if vehicle_type != "":
+		configure_driver_profile(vehicle_type)
 	velocity = Vector3(eject_dir.x * 3.8, 2.2, eject_dir.z * 3.8)
-	_knockdown_timer = 1.38
+	_knockdown_timer = 1.35
 	collision_layer = 0
 	if visuals != null and is_instance_valid(visuals):
 		if Vector2(eject_dir.x, eject_dir.z).length() > 0.1:
 			visuals.rotation.y = atan2(eject_dir.x, eject_dir.z)
 		visuals.start_knockdown(velocity, _knockdown_timer, int(get_instance_id()), false)
 	_play_voice("jacked", true)
-	if randf() < 0.28:
-		say_overhead("敢抢老子的车？！给我滚下来！！", Color(1.0, 0.34, 0.32), 3.4)
-		ai_state = "driver_brawl"
-		_state_timer = 9.0
+
+	var player_ref: CharacterBody3D = GameState.player
+	var player_armed: bool = _is_player_holding_gun(player_ref) and bool(ped_stat.get("gun_panic", true))
+	var temper: int = int(ped_stat.get("temper", 28))
+	var is_fem: bool = visuals != null and visuals._is_female_rig
+	if role in ["police", "swat"]:
+		ai_state = "combat"
+	elif role == "gang" and faction != "vercetti_gang":
+		_provoked_by_player = true
+		_combat_enemy = player_ref
+		ai_state = "combat"
+		_alert_faction_allies(player_ref, 24.0)
+	elif not is_fem and not player_armed and temper >= 58 and randf() < clampf(float(temper) / 95.0, 0.35, 0.85):
+		_combat_enemy = player_ref
+		ai_state = "brawl"
+		_state_timer = 10.5
 	else:
-		say_overhead("救命啊！！有人当街抢车！！", Color(1.0, 0.84, 0.30), 3.4)
+		if player_ref != null and is_instance_valid(player_ref):
+			_flee_origin = player_ref.global_position
 		ai_state = "flee"
-		_state_timer = 8.0
+		_state_timer = 8.5
 
 
-func say_overhead(text: String, col: Color = Color(1.0, 0.88, 0.30), duration: float = 3.0) -> void:
-	if _speech_label == null or not is_instance_valid(_speech_label):
-		_speech_label = Label3D.new()
-		_speech_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		_speech_label.shaded = false
-		_speech_label.pixel_size = 0.0044
-		_speech_label.font_size = 42
-		_speech_label.outline_size = 14
-		_speech_label.outline_modulate = Color(0.03, 0.03, 0.07, 0.98)
-		_speech_label.position = Vector3(0.0, 2.26, 0.0)
-		add_child(_speech_label)
-	_speech_label.text = text
-	_speech_label.modulate = col
-	_speech_label.visible = true
-	_speech_timer = duration
-
-
-func start_witness_911_call(reason: String, min_stars: int = 1, heat_amount: float = 38.0, is_violent: bool = false, call_seconds: float = 4.6) -> void:
-	if is_dead or role != "civ":
-		return
-	_call_crime_reason = reason
-	_call_min_stars = min_stars
-	_call_heat_amount = heat_amount
-	_call_is_violent = is_violent
-	_begin_police_call(call_seconds)
-	GameState.push_feed("现场目击者", "有市民目击了「%s」，正在冲向电话亭拨打 911！（威慑或阻止可避免通缉）" % reason, Color(1.0, 0.76, 0.28))
-
-
-func _begin_police_call(call_seconds: float = 3.5) -> void:
-	ai_state = "driver_call_police"
-	_call_timer = call_seconds
-	_last_countdown_shown = -1
-	visuals.set_phone_visible(true)
-	AudioManager.play_sfx("dial_911", -4.8, 1.0)
-
-
-func start_crash_driver_reaction(reaction_kind: String, impact_speed: float, hothead: bool = false) -> void:
+func start_crash_driver_reaction(impact_speed: float, vehicle_type: String = "", from_attack: bool = false) -> void:
 	if is_dead:
 		return
-	if reaction_kind == "call_police":
-		_call_crime_reason = "恶意撞车肇事"
-		_call_min_stars = 1
-		_call_heat_amount = 36.0
-		_call_is_violent = false
-		GameState.push_feed("事故车主", "“喂 911 吗？有人撞了我的车！”（车主正在向 VCPD 报警）", Color(0.42, 0.94, 1.0))
-		_begin_police_call(4.2)
+	if vehicle_type != "":
+		configure_driver_profile(vehicle_type)
+	var player_ref: CharacterBody3D = GameState.player
+	var is_fem: bool = visuals != null and visuals._is_female_rig
+	var temper: int = int(ped_stat.get("temper", 28))
+	if from_attack or (_is_player_holding_gun(player_ref) and bool(ped_stat.get("gun_panic", true))) or is_fem or int(ped_stat.get("fear", 55)) >= 68:
+		_play_voice("panic", true)
+		if player_ref != null and is_instance_valid(player_ref):
+			_flee_origin = player_ref.global_position
+		ai_state = "flee"
+		_state_timer = 8.5
+	elif temper >= 62 and impact_speed > 7.0:
+		_play_voice("fight", true)
+		_combat_enemy = player_ref
+		ai_state = "brawl"
+		_state_timer = 11.0
 	else:
+		_play_voice("crash", true)
 		ai_state = "driver_argue"
-		_state_timer = 9.5
+		_state_timer = 6.5
 		_argue_elapsed = 0.0
-		_bark_timer = 0.0
-		_hothead_brawler = hothead and impact_speed > 7.5
-		GameState.push_feed("路怒车主", "被撞车主下车找你理论！（可徒手走近按 H 赔礼安抚，逃逸将报警）", Color(1.0, 0.78, 0.24))
+		_bark_timer = 2.4
 
 
 func _init_ped_route() -> void:
 	_ped_route_ready = true
-	_walk_speed_mult = lerpf(0.84, 1.24, float(absi(get_instance_id()) % 17) / 16.0)
+	_walk_speed_mult = lerpf(0.84, 1.22, float(absi(get_instance_id()) % 17) / 16.0)
 	if global_position.x >= 313.0:
 		_walk_axis = "beach"
 		_avenue_coord = clampf(global_position.x, 316.0, 386.0)
@@ -965,7 +1391,6 @@ func _compute_vc_real_pedestrian_velocity() -> Vector3:
 	var dir_v: Vector3 = to_nxt / dist_nxt
 	var lat_v := Vector3(-dir_v.z, 0.0, dir_v.x)
 
-	# 准备踏入原版斑马线连接段时：观察路口红绿灯或避让来车
 	if _vc_ped_cross > 0 and dist_nxt > 4.5:
 		var sig: Dictionary = GameState.get_intersection_light(p_nxt.x, p_nxt.z)
 		var cross_ns: bool = absf(dir_v.z) >= absf(dir_v.x)
@@ -1074,84 +1499,168 @@ func _compute_city_pedestrian_velocity() -> Vector3:
 	return Vector3(_walk_dir * (2.65 if GameState.rain_intensity > 0.45 else 1.56 * _walk_speed_mult), 0.0, clampf((sidewalk_z - global_position.z) * 2.6, -1.5, 1.5))
 
 
-func _check_street_interactions(player_ref: CharacterBody3D, dist_to_player: float) -> void:
-	# A. 躲避迎面高速冲来的汽车（原版罪恶都市经典扑闪躲车！）
-	if _dodge_timer <= 0.0 and dist_to_player < 52.0:
-		var tree: SceneTree = get_tree()
-		if tree != null:
-			for v_node: Node in tree.get_nodes_in_group("vehicles"):
-				var vh: VehicleActor = v_node as VehicleActor
-				if vh == null or not is_instance_valid(vh) or vh.is_destroyed or vh.domain != "land":
-					continue
-				if absf(vh.current_speed) < 6.0:
-					continue
-				var rel: Vector3 = global_position - vh.global_position
-				rel.y = 0.0
-				var d_vh: float = rel.length()
-				if d_vh > 13.5 or d_vh < 1.2:
-					continue
-				var v_dir: Vector3 = vh.velocity
-				v_dir.y = 0.0
-				if v_dir.length() < 5.5:
-					continue
-				v_dir = v_dir.normalized()
-				var fwd_proj: float = rel.dot(v_dir)
-				var lat_vec: Vector3 = rel - v_dir * fwd_proj
-				if fwd_proj > 1.0 and lat_vec.length() < 2.65:
-					var side_dir: Vector3 = lat_vec.normalized() if lat_vec.length() > 0.1 else Vector3(-v_dir.z, 0.0, v_dir.x)
-					_dodge_vel = side_dir * 5.2
-					_dodge_timer = 0.85
-					if randf() < 0.55:
-						say_overhead("小心！！看路啊！！", Color(1.0, 0.84, 0.28), 2.2)
-						_play_voice("dodge")
-					return
+func _try_trigger_vehicle_evasion(dist_to_player: float) -> void:
+	if _evade_stage != "" or _evade_cd > 0.0 or _dodge_timer > 0.0 or dist_to_player > 56.0:
+		return
+	var tree: SceneTree = get_tree()
+	if tree == null:
+		return
+	var space_e: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for v_node: Node in tree.get_nodes_in_group("vehicles"):
+		var vh: VehicleActor = v_node as VehicleActor
+		if vh == null or not is_instance_valid(vh) or vh.is_destroyed or vh.domain != "land":
+			continue
+		if absf(global_position.y - vh.global_position.y) > 2.4:
+			continue
+		var v_horiz := Vector3(vh.velocity.x, 0.0, vh.velocity.z)
+		var spd_mps: float = v_horiz.length()
+		if spd_mps <= 5.0:
+			continue
+		var v_dir: Vector3 = v_horiz / spd_mps
+		var is_bike_vh: bool = vh.visual_class in ["motorcycle", "scooter", "moped", "sport_bike", "chopper", "dirt_bike"]
+		var veh_half_len: float = 1.05 if is_bike_vh else 2.35
+		var veh_half_wid: float = 0.48 if is_bike_vh else 1.02
+		var rel: Vector3 = global_position - vh.global_position
+		rel.y = 0.0
+		var center_fwd: float = rel.dot(v_dir)
+		var dist_from_bumper: float = center_fwd - veh_half_len
+		var max_lookahead: float = spd_mps * 1.0 + (2.0 if is_bike_vh else 0.0)
+		if dist_from_bumper <= 0.05 or dist_from_bumper > max_lookahead:
+			continue
+		var veh_fwd_axis: Vector3 = -vh.global_transform.basis.z
+		veh_fwd_axis.y = 0.0
+		var is_reversing: bool = veh_fwd_axis.length_squared() > 0.01 and veh_fwd_axis.normalized().dot(v_dir) < -0.25
+		var right_dir := Vector3(-v_dir.z, 0.0, v_dir.x)
+		var signed_lat: float = rel.dot(right_dir)
+		var lat_dist: float = absf(signed_lat)
+		var corridor_half: float = (veh_half_wid + 0.50) * (1.6 if is_reversing else 1.0)
+		if lat_dist > corridor_half:
+			continue
+		var use_step: bool = false
+		if spd_mps <= 15.0:
+			use_step = (lat_dist > maxf(0.18, veh_half_wid - 0.50))
+		else:
+			use_step = (lat_dist > veh_half_wid + 0.10)
 
+		var side_sign: float = 1.0 if signed_lat >= 0.0 else -1.0
+		if lat_dist < 0.12:
+			side_sign = 1.0 if (absi(get_instance_id()) % 2 == 0) else -1.0
+		var cand_a: Vector3 = right_dir * side_sign
+		var cand_b: Vector3 = -cand_a
+		var orig_e: Vector3 = global_position + Vector3(0.0, 0.65, 0.0)
+		var probe_len: float = 1.65 if use_step else 3.30
+		var hit_a: Dictionary = space_e.intersect_ray(PhysicsRayQueryParameters3D.create(orig_e, orig_e + cand_a * probe_len, 1))
+		var clear_a: float = orig_e.distance_to(hit_a["position"]) if not hit_a.is_empty() else probe_len
+		if GameState.is_water_xz(global_position.x + cand_a.x * 2.2, global_position.z + cand_a.z * 2.2):
+			clear_a = 0.0
+		var escape_dir: Vector3 = cand_a
+		if clear_a < 1.65 and lat_dist < 0.52:
+			var hit_b: Dictionary = space_e.intersect_ray(PhysicsRayQueryParameters3D.create(orig_e, orig_e + cand_b * probe_len, 1))
+			var clear_b: float = orig_e.distance_to(hit_b["position"]) if not hit_b.is_empty() else probe_len
+			if not GameState.is_water_xz(global_position.x + cand_b.x * 2.2, global_position.z + cand_b.z * 2.2) and clear_b > clear_a + 0.65:
+				escape_dir = cand_b
+				clear_a = clear_b
+		if not use_step and clear_a < 1.45:
+			use_step = true
+			escape_dir = (escape_dir * 0.55 + v_dir * 0.45).normalized()
+
+		_evade_threat_pos = vh.global_position
+		_idle_stop_timer = 0.0
+		_waiting_at_light = false
+		_evade_elapsed = 0.0
+		_evade_move_dir = escape_dir
+		if use_step:
+			_evade_stage = "step"
+			_evade_dur = CharacterVisuals.get_motion_clip_duration("evade_step", 1.033)
+			var face_veh: Vector3 = -escape_dir
+			_evade_facing_yaw = atan2(-face_veh.x, -face_veh.z)
+			if visuals != null and is_instance_valid(visuals):
+				visuals.rotation.y = lerp_angle(visuals.rotation.y, _evade_facing_yaw, 0.65)
+				visuals.set_action_clip_state("evade_step", 0.0)
+		else:
+			_evade_stage = "dive"
+			_evade_dur = CharacterVisuals.get_motion_clip_duration("evade_dive", 2.367)
+			_evade_facing_yaw = atan2(-escape_dir.x, -escape_dir.z)
+			if visuals != null and is_instance_valid(visuals):
+				visuals.rotation.y = _evade_facing_yaw
+				visuals.set_action_clip_state("evade_dive", 0.0)
+		if randf() < 0.72:
+			_play_voice("dodge")
+		return
+
+
+func _check_street_interactions(player_ref: CharacterBody3D, dist_to_player: float) -> void:
 	if player_ref == null or not is_instance_valid(player_ref):
 		return
 
-	# B. 汤米拿枪瞄准路人 -> 吓得尖叫逃跑！
-	if _aim_panic_cd <= 0.0 and dist_to_player < 16.0 and int(player_ref.get("weapon_index")) > 0:
-		var p_aim: bool = player_ref.has_method("is_reticle_visible") and bool(player_ref.call("is_reticle_visible"))
-		if p_aim:
-			var cam_p: Camera3D = player_ref.get("camera") as Camera3D
-			if cam_p != null:
-				var cf: Vector3 = -cam_p.global_transform.basis.z.normalized()
-				var to_me: Vector3 = (global_position + Vector3(0.0, 1.15, 0.0) - cam_p.global_position).normalized()
-				if cf.dot(to_me) > 0.94:
-					_aim_panic_cd = 4.0
-					say_overhead("别开枪！！求你别杀我！！", Color(1.0, 0.82, 0.28), 3.0)
+	# B. 被枪口直接瞄准：帮派群体反击，平民惊恐抱头逃散
+	if _aim_panic_cd <= 0.0 and dist_to_player < 17.0 and _is_player_aiming_gun(player_ref):
+		var cam_p: Camera3D = player_ref.get("camera") as Camera3D
+		if cam_p != null:
+			var cf: Vector3 = -cam_p.global_transform.basis.z.normalized()
+			var to_me: Vector3 = (global_position + Vector3(0.0, 1.15, 0.0) - cam_p.global_position).normalized()
+			if cf.dot(to_me) > 0.94 and GameState.has_clear_world_los(global_position + Vector3(0.0, 1.45, 0.0), player_ref.global_position + Vector3(0.0, 1.3, 0.0)):
+				_aim_panic_cd = 4.0
+				if role == "gang":
+					if faction != "vercetti_gang":
+						_provoked_by_player = true
+						_combat_enemy = player_ref
+						ai_state = "combat"
+						_play_voice("fight", true)
+						_alert_faction_allies(player_ref, 26.0)
+				elif not bool(ped_stat.get("gun_panic", true)) and int(ped_stat.get("temper", 28)) >= 75:
+					_combat_enemy = player_ref
+					ai_state = "brawl"
+					_state_timer = 9.0
+					_play_voice("fight", true)
+				else:
 					_play_voice("panic", true)
 					_flee_origin = player_ref.global_position
-					_ped_cower_timer = randf_range(0.45, 0.85)
+					_ped_cower_timer = randf_range(0.38, 0.75)
 					ai_state = "flee"
 					_state_timer = 8.5
-					return
+				return
 
-	# C. 汤米冲刺撞肩交互 -> 路人踉跄回头吐槽（暴脾气会回嘴或挥拳！）
-	if _bump_cd <= 0.0 and dist_to_player < 1.15 and player_ref.get("current_vehicle") == null:
+	# C. 冲刺撞肩：女性或胆小市民绝不会挥拳，仅帮派或极少数硬汉连续被撞才动手
+	if _bump_cd <= 0.0 and dist_to_player < 1.06 and player_ref.get("current_vehicle") == null:
 		var p_spd: float = Vector2(player_ref.velocity.x, player_ref.velocity.z).length()
-		if p_spd > 3.6:
-			_bump_cd = 3.2
+		if p_spd > 3.8:
+			_bump_cd = 3.0
+			_bump_count += 1
 			var push_d: Vector3 = (global_position - player_ref.global_position)
 			push_d.y = 0.0
 			if push_d.length() > 0.05:
-				_dodge_vel = push_d.normalized() * 3.0
-				_dodge_timer = 0.32
-			var bump_lines: Array[String] = [
-				"喂！走路长点眼睛好不好！",
-				"搞什么鬼，撞到我肩膀了！",
-				"急着投胎啊？这是罪恶都市，慢点跑！",
-				"嘿！你差点把我的墨镜撞掉了！"
-			]
-			say_overhead(bump_lines[absi(get_instance_id()) % bump_lines.size()], Color(1.0, 0.86, 0.34), 2.6)
-			_play_voice("bump")
-			if randf() < 0.14:
-				ai_state = "driver_brawl"
-				_state_timer = 7.0
+				_dodge_vel = push_d.normalized() * 2.8
+				_dodge_timer = 0.28
+				_dodge_is_dive = false
+			var is_fem: bool = visuals != null and visuals._is_female_rig
+			var temper: int = int(ped_stat.get("temper", 28))
+			if role == "gang":
+				if faction != "vercetti_gang":
+					_play_voice("taunt")
+					if _bump_count >= 2 or faction in ["haitians", "sharks", "forelli"]:
+						_provoked_by_player = true
+						_combat_enemy = player_ref
+						ai_state = "combat"
+						_alert_faction_allies(player_ref, 20.0)
+			elif is_fem or int(ped_stat.get("fear", 55)) >= 72:
+				_play_voice("bump")
+				if _bump_count >= 2:
+					_flee_origin = player_ref.global_position
+					ai_state = "flee"
+					_state_timer = 6.5
+			else:
+				_play_voice("bump")
+				if temper >= 72 and (_bump_count >= 2 or randf() < 0.22) and not _is_player_holding_gun(player_ref):
+					_combat_enemy = player_ref
+					ai_state = "brawl"
+					_state_timer = 8.0
 
 
 func trigger_street_panic(origin: Vector3) -> void:
 	if is_dead or role in ["police", "swat", "gang", "clerk"]:
+		return
+	if not bool(ped_stat.get("gun_panic", true)):
 		return
 	_flee_origin = origin
 	var away: Vector3 = global_position - origin
@@ -1160,19 +1669,16 @@ func trigger_street_panic(origin: Vector3) -> void:
 	if d_orig > 0.1:
 		_wander_yaw = atan2(-away.x, -away.z) + randf_range(-0.35, 0.35)
 	if ai_state != "flee":
-		# 近处（<16m）突闻枪响/爆炸时先抱头惊愕 0.35~0.75s 再四散逃命，层次感远超全员同帧转身！
-		if d_orig < 16.0:
-			_ped_cower_timer = randf_range(0.32, 0.72)
-		if randf() < 0.38:
-			var panic_lines: Array[String] = ["开枪啦！！快跑啊！！", "救命！！有人火拼！！", "快躲起来！！", "我的妈呀快逃！！"]
-			say_overhead(panic_lines[absi(get_instance_id()) % panic_lines.size()], Color(1.0, 0.72, 0.28), 2.8)
+		if d_orig < 15.0:
+			_ped_cower_timer = randf_range(0.30, 0.68)
+		if randf() < 0.42:
 			_play_voice("panic")
 	ai_state = "flee"
 	_state_timer = maxf(_state_timer, 9.5)
 
 
 func react_to_car_horn(veh_pos: Vector3, veh_fwd: Vector3) -> void:
-	if is_dead or role != "civ" or _horn_react_cd > 0.0:
+	if is_dead or role not in ["civ", "gang"] or _horn_react_cd > 0.0:
 		return
 	_horn_react_cd = 3.0
 	var rel: Vector3 = global_position - veh_pos
@@ -1180,10 +1686,11 @@ func react_to_car_horn(veh_pos: Vector3, veh_fwd: Vector3) -> void:
 	var side_n: Vector3 = Vector3(-veh_fwd.z, 0.0, veh_fwd.x).normalized()
 	if rel.dot(side_n) < 0.0:
 		side_n = -side_n
-	_dodge_vel = side_n * 3.8
-	_dodge_timer = 0.65
-	var horn_lines: Array[String] = ["按什么按！着急投胎啊！", "知道啦！我这就让开！", "喂！有本事你飞过去啊！"]
-	say_overhead(horn_lines[absi(get_instance_id()) % horn_lines.size()], Color(1.0, 0.84, 0.32), 2.5)
+	_dodge_vel = side_n * 3.6
+	_dodge_timer = 0.58
+	_dodge_is_dive = false
+	if randf() < 0.45:
+		_play_voice("bump")
 
 
 func _try_shoot_target(delta: float, target_actor: Node3D) -> void:
@@ -1197,7 +1704,6 @@ func _try_shoot_target(delta: float, target_actor: Node3D) -> void:
 	if _fire_timer > 0.0:
 		return
 
-	# 必须先真正转身面朝目标再扣动扳机（彻底杜绝背身/侧身诡异射出子弹！）
 	var flat_to_t: Vector3 = target_actor.global_position - global_position
 	flat_to_t.y = 0.0
 	if flat_to_t.length() > 0.3:
@@ -1205,7 +1711,6 @@ func _try_shoot_target(delta: float, target_actor: Node3D) -> void:
 		if facing_f.dot(flat_to_t.normalized()) < 0.90:
 			return
 
-	# 绝不隔墙开火：在真正开枪前校验枪口/胸口到目标的真实物理视线，且不射穿前排友军！
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var chest_n: Vector3 = global_position + Vector3(0.0, 1.32, 0.0)
 	var t_aim_chk: Vector3 = target_actor.global_position + Vector3(0.0, 1.05, 0.0)
@@ -1213,23 +1718,31 @@ func _try_shoot_target(delta: float, target_actor: Node3D) -> void:
 		_combat_los_ok = false
 		return
 
-	var wid: String = visuals._active_weapon_id if visuals != null else "pistol"
+	var wid: String = _get_active_weapon_id()
+	if _carried_weapons.has(wid):
+		var rem_rounds: int = int(_carried_weapons[wid])
+		if rem_rounds <= 0:
+			var fallback_melee: String = "nightstick" if _carried_weapons.has("nightstick") else "fists"
+			if visuals != null and is_instance_valid(visuals):
+				visuals.set_visible_weapon(fallback_melee)
+			return
+		_carried_weapons[wid] = maxi(0, rem_rounds - 1)
 	if role == "swat":
 		_fire_timer = randf_range(0.18, 0.34)
-	elif role == "gang":
-		_fire_timer = randf_range(0.38, 0.78) if wid != "smg" else randf_range(0.16, 0.30)
-	elif wid == "shotgun":
+	elif wid in ["smg", "uzi", "tec9", "mp5"]:
+		_fire_timer = randf_range(0.16, 0.30)
+	elif wid in ["carbine", "ruger"]:
+		_fire_timer = randf_range(0.22, 0.40)
+	elif wid in ["shotgun", "chromegun"]:
 		_fire_timer = randf_range(0.95, 1.45)
 	else:
-		_fire_timer = randf_range(0.55, 1.05)
+		_fire_timer = randf_range(0.52, 0.98)
 
 	_npc_mag_ammo -= 1
 	if _npc_mag_ammo <= 0:
-		_npc_reload_max = 1.45 if wid in ["carbine", "shotgun"] else 1.15
+		_npc_reload_max = 1.45 if wid in ["carbine", "ruger", "shotgun", "chromegun"] else 1.15
 		_npc_reload_timer = _npc_reload_max
-		if role in ["police", "swat"] and randf() < 0.55:
-			say_overhead("换弹！掩护我！！", Color(0.52, 0.88, 1.0), 1.8)
-		AudioManager.play_sfx_3d("reload_rifle" if wid in ["carbine", "shotgun"] else "reload_pistol", global_position, -9.5, randf_range(0.95, 1.05), 42.0)
+		AudioManager.play_sfx_3d("reload_rifle" if wid in ["carbine", "ruger", "shotgun", "chromegun"] else "reload_pistol", global_position, -9.5, randf_range(0.95, 1.05), 42.0)
 
 	visuals.trigger_fire_recoil(wid)
 	visuals.snap_combat_aim(_combat_aim_pitch, _leg_cripple_timer > 0.0 or _tactical_crouch, false)
@@ -1239,7 +1752,7 @@ func _try_shoot_target(delta: float, target_actor: Node3D) -> void:
 		var p_car: VehicleActor = target_actor.get("current_vehicle") as VehicleActor
 		if p_car != null and is_instance_valid(p_car) and p_car.domain == "land" and not p_car.is_destroyed and randf() < 0.32:
 			var intact_wheels: Array[int] = []
-			for wi: int in range(4):
+			for wi: int in range(p_car.get_wheel_count()):
 				if not p_car.tire_blown[wi]:
 					intact_wheels.append(wi)
 			if not intact_wheels.is_empty():
@@ -1272,26 +1785,37 @@ func _try_shoot_target(delta: float, target_actor: Node3D) -> void:
 		elif col is VehicleActor:
 			surf_t = "metal"
 		WeaponSystem.spawn_surface_impact(world_p, end_p, hit_n, surf_t)
-		var same_team_ff: bool = (col is NpcActor and ((role in ["police", "swat"] and (col as NpcActor).role in ["police", "swat"]) or (role == "gang" and (col as NpcActor).role == "gang")))
+		var same_team_ff: bool = false
+		if col is NpcActor:
+			var other_n: NpcActor = col as NpcActor
+			if role in ["police", "swat"] and other_n.role in ["police", "swat"]:
+				same_team_ff = true
+			elif role == "gang" and other_n.role == "gang" and other_n.faction == faction:
+				same_team_ff = true
+		elif faction == "vercetti_gang" and col == GameState.player:
+			same_team_ff = true
 		if col != null and not same_team_ff and col.has_method("apply_damage"):
 			var dmg: float = 0.0
 			if col is VehicleActor:
-				dmg = 42.0 if wid == "shotgun" else (28.0 if wid == "carbine" else (18.0 if wid == "smg" else 22.0))
+				dmg = 42.0 if wid in ["shotgun", "chromegun"] else (28.0 if wid in ["carbine", "ruger"] else (18.0 if wid in ["smg", "uzi", "tec9", "mp5"] else 22.0))
+				(col as VehicleActor).apply_ballistic_damage(dmg, end_p, ray_orig_n, self)
 			else:
-				dmg = 15.0 if wid == "shotgun" else (10.5 if role == "swat" else (7.5 if role == "police" else 8.5))
-			col.call("apply_damage", dmg, end_p, self)
+				dmg = 15.0 if wid in ["shotgun", "chromegun"] else (10.5 if role == "swat" else (7.5 if role == "police" else 8.5))
+				col.call("apply_damage", dmg, end_p, self)
 	WeaponSystem.spawn_tracer(world_p, muzzle + shot_dir * 0.08, end_p, Color(1.0, 0.84, 0.44), 205.0)
-	var npc_gun_sfx: String = "shotgun" if wid == "shotgun" else ("m4" if wid == "carbine" else ("uzi" if wid == "smg" else "pistol"))
+	var npc_gun_sfx: String = "shotgun" if wid in ["shotgun", "chromegun"] else ("m4" if wid in ["carbine", "ruger"] else ("mp5" if wid == "mp5" else ("uzi" if wid in ["smg", "uzi", "tec9"] else "pistol")))
 	AudioManager.play_sfx_3d(npc_gun_sfx, global_position, -6.5, randf_range(0.95, 1.06), 72.0)
 
 
 func panic_nearby(origin: Vector3) -> void:
 	if is_dead or role == "clerk":
 		return
-	if role == "civ" and ai_state != "driver_call_police" and global_position.distance_to(origin) < 32.0:
-		ai_state = "flee"
-		_state_timer = 7.0
-	elif role == "gang" and global_position.distance_to(origin) < 38.0:
+	if role == "civ" and bool(ped_stat.get("gun_panic", true)) and global_position.distance_to(origin) < 30.0:
+		if ai_state != "brawl":
+			_flee_origin = origin
+			ai_state = "flee"
+			_state_timer = 7.5
+	elif role == "gang" and mission_tag != "" and global_position.distance_to(origin) < 38.0:
 		ai_state = "combat"
 
 
@@ -1316,16 +1840,15 @@ func apply_vehicle_hit(from_pos: Vector3, veh_vel: Vector3, attacker: Node) -> v
 		dmg = clampf(22.0 + impact_spd * 2.5, 24.0, 56.0)
 		_knockdown_timer = maxf(_knockdown_timer, 1.45)
 	elif impact_spd < 3.8:
-		# 低速蹭碰：侧向推开踉跄，轻伤不倒地
 		_dodge_vel = away * clampf(impact_spd * 1.15, 2.0, 3.8)
 		_dodge_timer = 0.45
+		_dodge_is_dive = false
 		velocity = Vector3(veh_vel.x * 0.42 + away.x * 2.0, 1.1, veh_vel.z * 0.42 + away.z * 2.0)
 		dmg = lerpf(4.0, 11.0, clampf((impact_spd - 1.25) / 2.55, 0.0, 1.0))
 	else:
 		var launch_y: float = clampf(impact_spd * 0.30, 2.0, 7.6)
 		velocity = Vector3(veh_vel.x * 0.78 + away.x * 2.2, launch_y, veh_vel.z * 0.78 + away.z * 2.2)
 		if impact_spd < 11.5:
-			# 市区常规车速撞击：撞翻在地（14~36 HP），爬起后逃跑或叫骂，绝不一碰即死
 			dmg = lerpf(14.0, 36.0, clampf((impact_spd - 3.8) / 7.7, 0.0, 1.0))
 			_knockdown_timer = 1.85
 		elif impact_spd < 22.0:
@@ -1341,7 +1864,7 @@ func apply_vehicle_hit(from_pos: Vector3, veh_vel: Vector3, attacker: Node) -> v
 	if world_fx != null and impact_spd >= 4.2:
 		WeaponSystem.spawn_impact_sparks(world_fx, global_position + Vector3(0.0, 0.95, 0.0), Color(0.88, 0.08, 0.12))
 	AudioManager.play_sfx_3d("ped_hit_car", global_position, -6.5 if impact_spd < 4.0 else -3.5, randf_range(0.94, 1.06), 45.0)
-	if randf() < 0.72:
+	if randf() < 0.75:
 		_play_voice("grunt", true)
 	apply_damage(dmg, global_position + Vector3(0.0, 0.9, 0.0), attacker)
 	_last_hit_from_vehicle = false
@@ -1358,10 +1881,10 @@ func apply_melee_damage(amount: float, hit_pos: Vector3, attacker: Node = null, 
 func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> void:
 	if is_dead:
 		return
-	var was_calling_911: bool = (ai_state == "driver_call_police")
 	visuals.set_phone_visible(false)
+	_pending_melee_timer = 0.0
+	_pending_melee_target = null
 
-	# 部位命中判定：仅远程枪械可触发头部爆头暴击，徒手与冷兵器按真实连招结算
 	var rel_y: float = hit_pos.y - global_position.y
 	var is_headshot: bool = (not _in_melee_hit and not _last_hit_from_vehicle and rel_y >= 1.44 and amount < 180.0)
 	var final_dmg: float = amount * (2.65 if is_headshot else 1.0)
@@ -1370,23 +1893,22 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 
 	hp -= final_dmg
 	if hp > 0.0 and not _last_hit_from_vehicle:
-		_play_voice("grunt")
+		_play_voice("grunt", true)
 
-	# 真实方向性 + 分部位受击硬直踉跄反馈（头部后仰护面 / 腹部弯腰收臂 / 侧肩扭转 / 腿部弯膝失衡！）
 	if visuals != null and is_instance_valid(visuals):
 		var hit_zone: String = "torso"
 		if is_headshot:
 			hit_zone = "head"
 		elif rel_y < 0.78 and not _in_melee_hit:
 			hit_zone = "legs"
-		elif _in_melee_hit or (attacker != null and attacker is Node3D and global_position.distance_to((attacker as Node3D).global_position) < 2.3 and amount < 65.0):
-			hit_zone = "melee"
+		elif _in_melee_hit or (attacker != null and attacker is Node3D and global_position.distance_to((attacker as Node3D).global_position) < 2.2 and amount < 65.0):
+			hit_zone = "gut" if (rel_y < 1.02 and (absi(int(hp * 10.0)) % 3 == 0)) else "melee"
 		else:
 			var local_hit: Vector3 = visuals.global_transform.basis.orthonormalized().transposed() * (hit_pos - global_position)
 			if absf(local_hit.x) > 0.16:
 				hit_zone = "left" if local_hit.x < 0.0 else "right"
-		visuals.trigger_hit_flinch(hit_pos, 1.45 if is_headshot else clampf(0.85 + amount * 0.012, 0.85, 1.35), hit_zone)
-		# 连招终结重击、钝器重挥或爆炸冲击击倒未死 NPC（撑地起身再战或逃跑）
+		var flinch_origin: Vector3 = (attacker as Node3D).global_position if (attacker is Node3D) else hit_pos
+		visuals.trigger_hit_flinch(flinch_origin, 1.45 if is_headshot else clampf(0.85 + amount * 0.012, 0.85, 1.35), hit_zone)
 		if hp > 0.0 and not _last_hit_from_vehicle and _knockdown_timer <= 0.0 and (_force_melee_knockdown or amount >= 68.0):
 			_knockdown_timer = 1.85
 			collision_layer = 0
@@ -1395,36 +1917,64 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 				var pd: Vector3 = global_position - (attacker as Node3D).global_position
 				pd.y = 0.0
 				if pd.length() > 0.05:
-					kd_push = pd.normalized() * 2.8
+					kd_push = pd.normalized() * 2.6
 			visuals.start_knockdown(velocity + kd_push + Vector3(0.0, 2.0, 0.0), _knockdown_timer, int(get_instance_id()), false)
 
-	# 受击物理冲量反馈
 	if attacker is Node3D and velocity.length() < 3.0:
 		var push_dir: Vector3 = (global_position - (attacker as Node3D).global_position)
 		push_dir.y = 0.0
 		if push_dir.length() > 0.05:
 			push_dir = push_dir.normalized()
-			var knock_scale: float = 5.5 if amount > 90.0 else (3.2 if hp <= 0.0 else 1.4)
-			velocity += Vector3(push_dir.x * knock_scale, 2.8 if amount > 90.0 else 1.1, push_dir.z * knock_scale)
+			var knock_scale: float = 5.5 if amount > 90.0 else (3.2 if hp <= 0.0 else 0.95)
+			velocity += Vector3(push_dir.x * knock_scale, 2.8 if amount > 90.0 else (1.1 if hp <= 0.0 else 0.25), push_dir.z * knock_scale)
 
-	if role == "civ":
-		if was_calling_911 and hp > 0.0:
-			say_overhead("别动手！！我不报警了还不行吗！！", Color(1.0, 0.84, 0.30), 2.8)
-			GameState.push_feed("事故车主", "车主受惊中断了 911 报警电话，落荒而逃！", Color(1.0, 0.82, 0.32))
-		ai_state = "flee"
-		_state_timer = 8.0
-	elif role != "clerk":
-		ai_state = "combat"
+	var used_gun: bool = (not _last_hit_from_vehicle) and (not _in_melee_hit) and (
+		(attacker == GameState.player and _is_player_holding_gun(GameState.player))
+		or (attacker is NpcActor and (attacker as NpcActor)._has_active_firearm())
+	)
 
-	for n: Node in get_tree().get_nodes_in_group("npcs"):
-		if n != self and n.has_method("panic_nearby"):
-			n.call("panic_nearby", hit_pos)
+	if hp > 0.0:
+		if role == "civ":
+			var is_fem: bool = visuals != null and visuals._is_female_rig
+			var temper: int = int(ped_stat.get("temper", 28))
+			var panic_from_gun: bool = used_gun and bool(ped_stat.get("gun_panic", true))
+			if is_fem or panic_from_gun or temper < 38:
+				if attacker is Node3D:
+					_flee_origin = (attacker as Node3D).global_position
+				ai_state = "flee"
+				_state_timer = 8.5
+			elif ai_state in ["brawl", "driver_brawl"] or temper >= 54 or (temper >= 44 and randf() < 0.35):
+				if attacker is Node3D:
+					_combat_enemy = attacker as Node3D
+				ai_state = "brawl"
+				_state_timer = 11.0
+			else:
+				if attacker is Node3D:
+					_flee_origin = (attacker as Node3D).global_position
+				ai_state = "flee"
+				_state_timer = 8.5
+		elif role == "gang":
+			if attacker is Node3D and not (faction == "vercetti_gang" and attacker == GameState.player):
+				_combat_enemy = attacker as Node3D
+				if attacker == GameState.player:
+					_provoked_by_player = true
+				ai_state = "combat"
+				_alert_faction_allies(attacker as Node3D, 26.0)
+		elif role != "clerk":
+			if attacker is Node3D:
+				_combat_enemy = attacker as Node3D
+			ai_state = "combat"
+
+	if used_gun or amount >= 65.0:
+		for n: Node in get_tree().get_nodes_in_group("npcs"):
+			if n != self and n.has_method("panic_nearby"):
+				n.call("panic_nearby", hit_pos)
 
 	var killed: bool = hp <= 0.0
-	var from_player_team: bool = (attacker == GameState.player or (attacker != null and attacker.is_in_group("player_allies")))
-	if from_player_team:
-		GameState.notify_hit(killed, is_headshot)
-		var used_gun: bool = (not _last_hit_from_vehicle) and (attacker == GameState.player and int(attacker.get("weapon_index")) > 0)
+	var from_player_team: bool = (attacker == GameState.player or (attacker != null and attacker.is_in_group("player_allies") and role != "civ"))
+	if attacker == GameState.player or (from_player_team and role != "civ"):
+		if attacker == GameState.player:
+			GameState.notify_hit(killed, is_headshot)
 		if role in ["police", "swat"]:
 			if killed:
 				GameState.evaluate_crime("kill_police", global_position, {"exclude_npc": self})
@@ -1434,36 +1984,42 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 				GameState.evaluate_crime("shoot_police", global_position, {"exclude_npc": self})
 			else:
 				GameState.evaluate_crime("assault_police", global_position, {"exclude_npc": self})
-		elif role in ["civ", "clerk"]:
+		elif role in ["civ", "clerk"] and attacker == GameState.player:
 			if _last_hit_from_vehicle:
 				GameState.evaluate_crime("hit_civ_veh", global_position, {"fatal": killed, "exclude_npc": self})
 			elif killed:
 				GameState.evaluate_crime("kill_civ_gun" if used_gun else "kill_civ_melee", global_position, {"exclude_npc": self})
 			else:
 				GameState.evaluate_crime("assault_civ", global_position, {"exclude_npc": self})
-		elif role == "gang" and killed:
+		elif role == "gang" and killed and attacker == GameState.player:
 			GameState.evaluate_crime("kill_gang", global_position, {"exclude_npc": self})
 
 	if killed:
 		_die(is_headshot)
 
 
-func _die(was_headshot: bool = false) -> void:
+func _die(_was_headshot: bool = false) -> void:
 	is_dead = true
+	_pending_melee_timer = 0.0
+	_pending_melee_target = null
 	collision_layer = 0
 	collision_mask = 1
-	visuals.set_phone_visible(false)
-	if was_headshot:
-		say_overhead("★ HEADSHOT", Color(1.0, 0.84, 0.22), 1.0)
-	elif _speech_label != null and is_instance_valid(_speech_label):
-		_speech_label.visible = false
-
-	visuals.start_ragdoll(velocity, get_instance_id())
+	if visuals != null and is_instance_valid(visuals):
+		var active_w: String = visuals._active_weapon_id
+		if active_w != "" and active_w != "fists" and not _carried_weapons.has(active_w):
+			_carried_weapons[active_w] = WeaponCatalog.get_ped_initial_ammo(active_w)
+		visuals.set_phone_visible(false)
+		visuals.set_loadout_visuals("fists", "", "")
+		visuals.start_ragdoll(velocity, get_instance_id())
 	_play_voice("death", true)
 
-	if GameState.spawner != null and GameState.spawner.has_method("spawn_loot_drop"):
-		var cash_amt: int = 320 if role == "clerk" else (240 if role == "gang" else (160 if role in ["police", "swat"] else 55))
-		GameState.spawner.call("spawn_loot_drop", global_position + Vector3(0.0, 0.35, 0.0), cash_amt, role not in ["civ", "clerk"])
+	if not in_vehicle and GameState.spawner != null:
+		if not _carried_weapons.is_empty() and GameState.spawner.has_method("spawn_dead_ped_weapons"):
+			GameState.spawner.call("spawn_dead_ped_weapons", global_position, _carried_weapons.duplicate())
+		_carried_weapons.clear()
+		if not _is_public_service_unit() and carried_cash >= 10 and GameState.spawner.has_method("spawn_dead_ped_money"):
+			GameState.spawner.call("spawn_dead_ped_money", global_position, carried_cash)
+		carried_cash = 0
 
 	var tw: Tween = create_tween()
 	tw.tween_interval(4.8)

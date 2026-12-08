@@ -1,22 +1,27 @@
 extends Control
-## 暂停菜单交互式全岛地图：支持缩放平移、实时街区定位、兴趣点吸附导航、路径点标记与可开关图例
+## 暂停菜单全岛地图组件：支持预览模式与全屏交互模式、缩放平移、街区定位、路径点标记与图例开关
 
 const FrontendWidgets = preload("res://scripts/ui/frontend_widgets.gd")
 
 signal area_changed(area_title: String)
+signal expand_requested()
+
+var is_fullscreen_mode: bool = false
 
 var _bounds_loaded: bool = false
 var _ax: float = 0.00025
 var _bx: float = 0.60
 var _az: float = 0.00025
 var _bz: float = 0.50
-var _zoom: float = 1.08
+var _zoom: float = 1.12
 var _pan_uv: Vector2 = Vector2(0.50, 0.52)
 var _dragging: bool = false
 var _drag_moved: bool = false
+var _press_pos: Vector2 = Vector2.ZERO
 var _hover_uv: Vector2 = Vector2(0.50, 0.52)
 var _has_hover: bool = false
 var _show_legend: bool = true
+var _current_area_text: String = ""
 var _map_rect: Rect2 = Rect2()
 var _map_classic_tex: Texture2D = null
 var _map_neon_tex: Texture2D = null
@@ -29,21 +34,34 @@ func _ready() -> void:
 	clip_contents = true
 	var fv := FontVariation.new()
 	fv.base_font = FrontendWidgets.load_cjk_base_font()
-	fv.variation_embolden = 0.22
+	fv.variation_embolden = 0.24
 	_bold_font = fv
-	_ensure_assets()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_MOUSE_EXIT:
+		if _has_hover:
+			_has_hover = false
+			_emit_current_area()
+			queue_redraw()
+
+
+func set_fullscreen_mode(full: bool) -> void:
+	is_fullscreen_mode = full
+	_emit_current_area()
+	queue_redraw()
 
 
 func reset_view_to_player() -> void:
 	_ensure_assets()
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var gp: Vector3 = GameState.player.global_position
-		_pan_uv = _world_to_uv(gp.x, gp.z)
-		_pan_uv.x = clampf(_pan_uv.x, 0.18, 0.82)
-		_pan_uv.y = clampf(_pan_uv.y, 0.18, 0.82)
+		var p_uv: Vector2 = _world_to_uv(gp.x, gp.z)
+		_pan_uv = Vector2(clampf(p_uv.x, 0.24, 0.54), clampf(p_uv.y, 0.24, 0.50))
 	else:
-		_pan_uv = Vector2(0.56, 0.56)
-	_zoom = 1.12
+		_pan_uv = Vector2(0.46, 0.44)
+	_zoom = 1.24
+	_has_hover = false
 	_emit_current_area()
 	queue_redraw()
 
@@ -82,11 +100,11 @@ func handle_key_navigation(keycode: int) -> bool:
 			AudioManager.play_sfx("ui_highlight", -7.0, 1.05)
 			return true
 		KEY_EQUAL, KEY_KP_ADD:
-			_zoom = clampf(_zoom * 1.18, 1.0, 4.2)
+			_zoom = clampf(_zoom * 1.18, 1.0, 4.5)
 			queue_redraw()
 			return true
 		KEY_MINUS, KEY_KP_SUBTRACT:
-			_zoom = clampf(_zoom / 1.18, 1.0, 4.2)
+			_zoom = clampf(_zoom / 1.18, 1.0, 4.5)
 			queue_redraw()
 			return true
 		KEY_LEFT, KEY_A:
@@ -121,7 +139,6 @@ func _ensure_assets() -> void:
 		return
 	_bounds_loaded = true
 	_map_classic_tex = VCAssetLoader.load_texture("res://assets/vc/hud/vc_radar_map.png")
-	_map_neon_tex = VCAssetLoader.load_texture("res://assets/vc/hud/vc_pause_map_neon.png")
 	var b_abs: String = ProjectSettings.globalize_path("res://assets/vc/hud/vc_radar_bounds.json")
 	if FileAccess.file_exists(b_abs):
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(b_abs))
@@ -147,7 +164,8 @@ func _ensure_assets() -> void:
 		"K": "T_hud_radar_kent_BC.png",
 		"P": "T_hud_radar_phil_BC.png",
 		"V": "T_hud_tommy_BC.png",
-		"M": "T_hud_club_BC.png"
+		"M": "T_hud_club_BC.png",
+		"PR": "T_hud_printworks_BC.png"
 	}
 	for k: String in bmap.keys():
 		var t: Texture2D = VCAssetLoader.load_texture(bdir + String(bmap[k]))
@@ -214,9 +232,15 @@ func _resolve_district_name(wpos: Vector3) -> String:
 
 
 func _emit_current_area() -> void:
-	var focus_uv: Vector2 = _hover_uv if _has_hover else _pan_uv
-	var wpos: Vector3 = _uv_to_world(focus_uv)
-	area_changed.emit(_resolve_district_name(wpos))
+	var wpos: Vector3
+	if _has_hover:
+		wpos = _uv_to_world(_hover_uv)
+	elif not is_fullscreen_mode and GameState.player != null and is_instance_valid(GameState.player):
+		wpos = GameState.player.global_position
+	else:
+		wpos = _uv_to_world(_pan_uv)
+	_current_area_text = _resolve_district_name(wpos)
+	area_changed.emit(_current_area_text)
 
 
 func _place_waypoint_at_uv(uv: Vector2) -> void:
@@ -225,7 +249,7 @@ func _place_waypoint_at_uv(uv: Vector2) -> void:
 	var best_d: float = 55.0
 	for m: Dictionary in MissionManager.MISSION_CATALOG:
 		var mid: String = String(m.get("id", ""))
-		if GameState.completed_missions.has(mid):
+		if not MissionManager.is_mission_unlocked(mid):
 			continue
 		var mp: Vector3 = m.get("start_pos", Vector3.ZERO)
 		var d_m: float = Vector2(mp.x - wpos.x, mp.z - wpos.z).length()
@@ -270,11 +294,18 @@ func _gui_input(event: InputEvent) -> void:
 			if mb.pressed:
 				_dragging = true
 				_drag_moved = false
+				_press_pos = mb.position
 				if mb.double_click:
-					_place_waypoint_at_uv(_screen_to_uv(mb.position))
+					if not is_fullscreen_mode:
+						expand_requested.emit()
+					else:
+						_place_waypoint_at_uv(_screen_to_uv(mb.position))
 					queue_redraw()
 			else:
+				var was_click: bool = _dragging and not _drag_moved and mb.position.distance_to(_press_pos) < 5.0
 				_dragging = false
+				if was_click and not is_fullscreen_mode:
+					expand_requested.emit()
 			accept_event()
 		elif mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
 			if GameState.has_gps_target:
@@ -291,7 +322,7 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if _dragging and _map_rect.size.x > 10.0:
-			if mm.relative.length() > 1.5:
+			if mm.position.distance_to(_press_pos) > 4.0:
 				_drag_moved = true
 			_pan_uv.x = clampf(_pan_uv.x - mm.relative.x / (_map_rect.size.x * _zoom), 0.06, 0.94)
 			_pan_uv.y = clampf(_pan_uv.y - mm.relative.y / (_map_rect.size.y * _zoom), 0.06, 0.94)
@@ -314,13 +345,21 @@ func _draw_blip_icon(key: String, pt: Vector2, icon_sz: float, fallback_col: Col
 
 func _draw() -> void:
 	_ensure_assets()
+	if _current_area_text == "":
+		_emit_current_area()
+
 	var rect_all := Rect2(Vector2.ZERO, size)
 	var use_classic: bool = bool(GameState.user_settings.get("classic_radar", true))
+	if not use_classic and _map_neon_tex == null:
+		_map_neon_tex = VCAssetLoader.load_texture("res://assets/vc/hud/vc_pause_map_neon.png")
 	var ocean_bg: Color = Color(0.431, 0.518, 0.659, 1.0) if use_classic else Color(0.055, 0.145, 0.220, 0.98)
 	draw_rect(rect_all, ocean_bg, true)
 
 	var side: float = minf(size.x, size.y)
-	_map_rect = Rect2(Vector2((size.x - side) * 0.5, (size.y - side) * 0.5), Vector2(side, side))
+	var center_offset_x: float = (size.x - side) * 0.5
+	if is_fullscreen_mode and _show_legend and size.x > side + 180.0:
+		center_offset_x = clampf((size.x + 210.0 - side) * 0.5, 0.0, size.x - side)
+	_map_rect = Rect2(Vector2(center_offset_x, (size.y - side) * 0.5), Vector2(side, side))
 
 	var active_tex: Texture2D = _map_classic_tex if use_classic else (_map_neon_tex if _map_neon_tex != null else _map_classic_tex)
 	if active_tex != null:
@@ -328,7 +367,7 @@ func _draw() -> void:
 		var br: Vector2 = _uv_to_screen(Vector2.ONE)
 		draw_texture_rect(active_tex, Rect2(tl, br - tl), false)
 
-	# 1) 商铺与海景安全屋标记
+	# 1) 商铺与安全屋标记
 	for s: Dictionary in GameState.shop_markers:
 		var sp: Vector3 = s.get("pos", Vector3.ZERO)
 		var sid: String = String(s.get("id", ""))
@@ -351,68 +390,101 @@ func _draw() -> void:
 		var owned: bool = bool(p.get("owned", false))
 		_draw_blip_icon("V" if owned else "property", pt_p, 23.0, Color(1.0, 0.34, 0.78) if owned else Color(0.24, 0.96, 0.54))
 
-	# 3) 剧情任务起点标记
+	# 3) 当前已解锁剧情任务起点标记
+	var seen_pm_contacts: Dictionary = {}
 	for m: Dictionary in MissionManager.MISSION_CATALOG:
 		var mid: String = String(m.get("id", ""))
-		if GameState.completed_missions.has(mid):
+		if not MissionManager.is_mission_unlocked(mid):
 			continue
 		var mp: Vector3 = m.get("start_pos", Vector3.ZERO)
+		var badge: String = String(m.get("letter", m.get("contact_badge", "L")))
+		var pkey: String = "%s_%d_%d" % [badge, int(roundf(mp.x * 0.2)), int(roundf(mp.z * 0.2))]
+		if seen_pm_contacts.has(pkey):
+			continue
+		seen_pm_contacts[pkey] = true
 		var pt_m: Vector2 = _uv_to_screen(_world_to_uv(mp.x, mp.z))
-		var badge: String = String(m.get("contact_badge", "L"))
 		if not _blips.has(badge):
 			badge = "L"
 		_draw_blip_icon(badge, pt_m, 26.0, Color(1.0, 0.84, 0.28))
 
-	# 4) GPS 路径点与导航虚线
+	# 4) GPS 路径点与导航连线
 	if GameState.has_gps_target:
 		var pt_wp: Vector2 = _uv_to_screen(_world_to_uv(GameState.gps_target_pos.x, GameState.gps_target_pos.z))
 		if GameState.player != null and is_instance_valid(GameState.player):
 			var p_uv: Vector2 = _world_to_uv(GameState.player.global_position.x, GameState.player.global_position.z)
 			var pt_pl_line: Vector2 = _uv_to_screen(p_uv)
-			draw_line(pt_pl_line, pt_wp, Color(1.0, 0.22, 0.58, 0.72), 2.5, true)
+			draw_line(pt_pl_line, pt_wp, Color(1.0, 0.22, 0.58, 0.78), 2.5, true)
 		_draw_blip_icon("waypoint", pt_wp, 28.0, Color(1.0, 0.21, 0.52))
 
-	# 5) 玩家当前位置与朝向箭头
+	# 5) 玩家当前位置
 	if GameState.player != null and is_instance_valid(GameState.player):
-		var gp: Vector3 = GameState.player.global_position
+		var pl_m: Node3D = GameState.player
+		var gp: Vector3 = pl_m.global_position
 		var pt_me: Vector2 = _uv_to_screen(_world_to_uv(gp.x, gp.z))
-		draw_circle(pt_me, 14.0, Color(1.0, 0.22, 0.56, 0.28))
-		_draw_blip_icon("centre", pt_me, 24.0, Color(1.0, 1.0, 1.0))
+		var pyaw_m: float = float(pl_m.call("get_facing_yaw")) if pl_m.has_method("get_facing_yaw") else pl_m.rotation.y
+		draw_circle(pt_me, 14.0, Color(1.0, 0.22, 0.56, 0.30))
+		if _blips.has("centre"):
+			draw_set_transform(pt_me, -pyaw_m, Vector2.ONE)
+			draw_texture_rect(_blips["centre"] as Texture2D, Rect2(Vector2(-12.0, -12.0), Vector2(24.0, 24.0)), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			_draw_blip_icon("centre", pt_me, 24.0, Color(1.0, 1.0, 1.0))
 
-	# 6) 中心准星
-	var c_pt: Vector2 = _uv_to_screen(_hover_uv if _has_hover else _pan_uv)
-	draw_arc(c_pt, 10.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.78), 1.6)
-	draw_line(c_pt + Vector2(-15.0, 0.0), c_pt + Vector2(-5.0, 0.0), Color(1.0, 0.24, 0.58, 0.9), 1.8)
-	draw_line(c_pt + Vector2(5.0, 0.0), c_pt + Vector2(15.0, 0.0), Color(1.0, 0.24, 0.58, 0.9), 1.8)
-	draw_line(c_pt + Vector2(0.0, -15.0), c_pt + Vector2(0.0, -5.0), Color(1.0, 0.24, 0.58, 0.9), 1.8)
-	draw_line(c_pt + Vector2(0.0, 5.0), c_pt + Vector2(0.0, 15.0), Color(1.0, 0.24, 0.58, 0.9), 1.8)
+	# 6) 交互准星（全屏或鼠标悬停时显示）
+	if is_fullscreen_mode or _has_hover:
+		var c_pt: Vector2 = _uv_to_screen(_hover_uv if _has_hover else _pan_uv)
+		draw_arc(c_pt, 10.0, 0.0, TAU, 24, Color(1.0, 1.0, 1.0, 0.85), 1.6)
+		draw_line(c_pt + Vector2(-15.0, 0.0), c_pt + Vector2(-5.0, 0.0), FrontendWidgets.COL_PINK, 1.8)
+		draw_line(c_pt + Vector2(5.0, 0.0), c_pt + Vector2(15.0, 0.0), FrontendWidgets.COL_PINK, 1.8)
+		draw_line(c_pt + Vector2(0.0, -15.0), c_pt + Vector2(0.0, -5.0), FrontendWidgets.COL_PINK, 1.8)
+		draw_line(c_pt + Vector2(0.0, 5.0), c_pt + Vector2(0.0, 15.0), FrontendWidgets.COL_PINK, 1.8)
 
 	# 7) 外边框
-	draw_rect(rect_all, Color(0.0, 0.0, 0.0, 0.92), false, 4.0)
-	draw_rect(Rect2(Vector2(2.0, 2.0), size - Vector2(4.0, 4.0)), Color(0.991, 0.212, 0.456, 0.85), false, 2.0)
+	draw_rect(rect_all, Color(1.0, 1.0, 1.0, 0.92), false, 4.0)
+	draw_rect(Rect2(Vector2(4.0, 4.0), size - Vector2(8.0, 8.0)), FrontendWidgets.COL_PINK, false, 2.0)
 
-	# 8) 右下角可开关图例面板
-	if _show_legend and _bold_font != null:
-		var is_en: bool = (GameState.get_ui_lang() == "en")
+	if _bold_font == null:
+		return
+
+	var is_en: bool = (GameState.get_ui_lang() == "en")
+
+	# 8) 底部街区名称浮标
+	var area_rect := Rect2(Vector2(size.x - 356.0, size.y - 48.0), Vector2(340.0, 34.0))
+	draw_rect(Rect2(area_rect.position + Vector2(3.0, 3.0), area_rect.size), FrontendWidgets.COL_TEAL_SHADOW, true)
+	draw_rect(area_rect, Color(1.0, 1.0, 1.0, 0.88), true)
+	draw_rect(Rect2(area_rect.position, Vector2(5.0, area_rect.size.y)), FrontendWidgets.COL_PINK, true)
+	draw_string(_bold_font, area_rect.position + Vector2(14.0, 23.0), _current_area_text, HORIZONTAL_ALIGNMENT_RIGHT, area_rect.size.x - 24.0, 17, FrontendWidgets.COL_TEAL_TEXT)
+
+	# 9) 全屏交互模式下在左侧绘制磨砂白图例栏；预览模式下显示紧凑展开提示
+	if is_fullscreen_mode and _show_legend:
 		var items: Array[Dictionary] = [
 			{"k": "centre", "t": "You Are Here" if is_en else "汤米当前位置"},
-			{"k": "waypoint", "t": "GPS Waypoint" if is_en else "自定义导航路径点"},
-			{"k": "save", "t": "Ocean View Safehouse" if is_en else "安全屋存盘点"},
+			{"k": "waypoint", "t": "Waypoint" if is_en else "自定义导航点"},
+			{"k": "save", "t": "Safehouse" if is_en else "安全屋存盘点"},
 			{"k": "L", "t": "Story Contact" if is_en else "主线联络人任务"},
-			{"k": "property", "t": "Property For Sale" if is_en else "可收购商业资产"},
-			{"k": "V", "t": "Vercetti Asset" if is_en else "维尔切蒂名下产业"},
+			{"k": "property", "t": "Asset For Sale" if is_en else "可收购商业资产"},
+			{"k": "V", "t": "Owned Asset" if is_en else "维尔切蒂名下产业"},
 			{"k": "spray", "t": "Pay 'n' Spray" if is_en else "喷漆改车行"},
 			{"k": "gun", "t": "Ammu-Nation" if is_en else "军火武器店"}
 		]
-		var lw: float = 224.0
-		var lh: float = 36.0 + float(items.size()) * 25.0
-		var lrect := Rect2(Vector2(size.x - lw - 14.0, size.y - lh - 14.0), Vector2(lw, lh))
-		draw_rect(Rect2(lrect.position + Vector2(4.0, 4.0), lrect.size), Color(0.0, 0.26, 0.36, 0.88), true)
-		draw_rect(lrect, Color(0.03, 0.04, 0.06, 0.92), true)
-		draw_rect(Rect2(lrect.position, Vector2(lrect.size.x, 28.0)), Color(0.991, 0.212, 0.456, 0.95), true)
-		draw_string(_bold_font, lrect.position + Vector2(12.0, 20.0), "LEGEND" if is_en else "地图图例 [L]", HORIZONTAL_ALIGNMENT_LEFT, lw - 20.0, 15, Color.WHITE)
+		var lw: float = 228.0
+		var lh: float = 42.0 + float(items.size()) * 29.0
+		var lrect := Rect2(Vector2(16.0, 16.0), Vector2(lw, lh))
+		draw_rect(Rect2(lrect.position + Vector2(5.0, 5.0), lrect.size), FrontendWidgets.COL_TEAL_SHADOW, true)
+		draw_rect(lrect, Color(1.0, 1.0, 1.0, 0.88), true)
+		draw_rect(Rect2(lrect.position, Vector2(lrect.size.x, 32.0)), FrontendWidgets.COL_PINK, true)
+		draw_string(_bold_font, lrect.position + Vector2(14.0, 22.0), "LEGEND [L]" if is_en else "地图图例 [L]", HORIZONTAL_ALIGNMENT_LEFT, lw - 24.0, 16, Color.WHITE)
 		for idx: int in range(items.size()):
-			var row_y: float = lrect.position.y + 44.0 + float(idx) * 25.0
+			var row_y: float = lrect.position.y + 52.0 + float(idx) * 29.0
 			var it: Dictionary = items[idx]
-			_draw_blip_icon(String(it["k"]), Vector2(lrect.position.x + 20.0, row_y - 5.0), 18.0, Color.WHITE)
-			draw_string(_bold_font, Vector2(lrect.position.x + 38.0, row_y), String(it["t"]), HORIZONTAL_ALIGNMENT_LEFT, lw - 46.0, 14, Color(0.93, 0.97, 1.0))
+			if idx % 2 == 1:
+				draw_rect(Rect2(Vector2(lrect.position.x + 4.0, row_y - 18.0), Vector2(lw - 8.0, 26.0)), Color(0.0, 0.34, 0.46, 0.08), true)
+			_draw_blip_icon(String(it["k"]), Vector2(lrect.position.x + 22.0, row_y - 5.0), 19.0, FrontendWidgets.COL_PINK)
+			draw_string(_bold_font, Vector2(lrect.position.x + 42.0, row_y), String(it["t"]), HORIZONTAL_ALIGNMENT_LEFT, lw - 50.0, 15, FrontendWidgets.COL_TEAL_TEXT)
+	elif not is_fullscreen_mode:
+		var tip_txt: String = "Click map to expand  ·  Right-click waypoint" if is_en else "点击地图展开全屏  ·  右键放置导航点"
+		var tw: float = 296.0
+		var trect := Rect2(Vector2(14.0, 14.0), Vector2(tw, 30.0))
+		draw_rect(Rect2(trect.position + Vector2(3.0, 3.0), trect.size), FrontendWidgets.COL_TEAL_SHADOW, true)
+		draw_rect(trect, Color(1.0, 1.0, 1.0, 0.86), true)
+		draw_string(_bold_font, trect.position + Vector2(12.0, 20.0), tip_txt, HORIZONTAL_ALIGNMENT_LEFT, tw - 20.0, 14, FrontendWidgets.COL_TEAL_TEXT)

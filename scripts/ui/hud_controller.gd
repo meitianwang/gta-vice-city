@@ -1,8 +1,7 @@
 extends Control
 class_name HudController
-## 原版《侠盗猎车手：罪恶都市 (1986)》复古霓虹 HUD：
-## 右上角天蓝时钟 + 8位补零绿钞 + 粉红血量/浅蓝防弹衣 + 武器方框 + 6星金橙通缉；
-## 左下角经典圆形雷达 + 汤米徽章；右侧 1986 摩托罗拉大哥大（8大原版主线 / 9大产业帝国 / 14条经典作弊码与地标传送 / 汤米衣柜与20个隐藏包裹）
+## 主界面 HUD 控制器：
+## 右上角时钟、现金、生命与护甲、武器框及通缉星级；左下角圆形雷达与全屏地图覆盖层
 
 var radar: MinimapRadar = null
 var focus_bar: ColorRect = null
@@ -26,6 +25,9 @@ var cash_delta_label: Label = null
 var mission_timer_row: HBoxContainer = null
 var mission_timer_title_label: Label = null
 var mission_timer_val_label: Label = null
+var media_level_row: HBoxContainer = null
+var media_level_title_label: Label = null
+var media_level_val_label: Label = null
 var weapon_icon_rect: TextureRect = null
 var weapon_icon_atlas: AtlasTexture = null
 var weapon_title_label: Label = null
@@ -33,12 +35,23 @@ var weapon_ammo_label: Label = null
 var weapon_slot_labels: Array[Label] = []
 var weapon_card_panel: Control = null
 var _vc_weapon_icons: Dictionary = {}
+var _sight_textures: Dictionary = {}
+var _was_drawing_crosshair: bool = false
+const SIGHT_TEXTURE_PATHS: Dictionary = {
+	"site_m16": "res://assets/vc/hud/icons/T_hud_siteM16_BC.png",
+	"site_sniper": "res://assets/vc/hud/icons/T_hud_sitesniper_BC.png",
+	"site_laser": "res://assets/vc/hud/icons/T_hud_sitelaser_BC.png",
+	"laser_dot": "res://assets/vc/hud/icons/T_hud_laserdot_BC.png",
+	"site_rocket": "res://assets/vc/hud/icons/T_hud_siterocket_BC.png",
+	"site_camera": "res://assets/vc/hud/icons/T_cameraCrosshair_BC.png",
+}
 var world_map_overlay: Control = null
 var world_map_open: bool = false
 var _font_num: Font = null
 var _font_script: Font = null
 var _font_display: Font = null
 var _font_help: Font = null
+var _money_popups: Array[Dictionary] = []
 const VC_WEAPON_ICON_FILES: Dictionary = {
 	"fists": "T_hud_fist_BC.png",
 	"brass_knuckle": "T_hud_Brass-Knuckles_BC.png",
@@ -81,6 +94,8 @@ var prompt_panel: PanelContainer = null
 var prompt_rich_label: RichTextLabel = null
 var subtitle_label: Label = null
 var vehicle_title_label: Label = null
+var wasted_status_label: Label = null
+var respawn_fade_rect: ColorRect = null
 
 var speedo_panel: PanelContainer = null
 var speed_num_label: Label = null
@@ -136,12 +151,19 @@ var stunt_top_bar: ColorRect = null
 var stunt_bot_bar: ColorRect = null
 var stunt_hud_label: Label = null
 var _stunt_bar_blend: float = 0.0
+var radar_container: Control = null
+var mission_title_label: Label = null
+var _mission_title_timer: float = 0.0
+var cutscene_splash_rect: ColorRect = null
+var cutscene_splash_label: Label = null
 
 var _cash_delta_timer: float = 0.0
 var _district_timer: float = 0.0
 var _vehicle_title_timer: float = 0.0
 var _timed_help_text: String = ""
 var _timed_help_timer: float = 0.0
+var _timed_subtitle_text: String = ""
+var _timed_subtitle_timer: float = 0.0
 var _help_box_alpha: float = 0.0
 var _displayed_help_bbcode: String = ""
 var _banner_timer: float = 0.0
@@ -228,6 +250,8 @@ func _connect_signals() -> void:
 	GameState.hidden_package_collected.connect(func(_c: int, _t: int) -> void: _update_phone_live_labels())
 	GameState.screen_fade_requested.connect(_on_screen_fade_requested)
 	GameState.help_message_pushed.connect(_on_help_message_pushed)
+	GameState.subtitle_message_pushed.connect(_on_subtitle_message_pushed)
+	GameState.mission_title_pushed.connect(_on_mission_title_pushed)
 	GameState.vehicle_title_pushed.connect(_on_vehicle_title_pushed)
 
 
@@ -240,6 +264,20 @@ func _on_screen_fade_requested(duration: float, tint: Color) -> void:
 		screen_fade_rect.visible = true
 
 
+func push_money_pickup_popup(world_pos: Vector3, amount: int) -> void:
+	if amount <= 0:
+		return
+	if _money_popups.size() >= 12:
+		_money_popups.remove_at(0)
+	_money_popups.append({
+		"pos": world_pos,
+		"amount": amount,
+		"age": 0.0
+	})
+	if crosshair_node != null:
+		crosshair_node.queue_redraw()
+
+
 func _process(delta: float) -> void:
 	if GameState.frontend_active or GameState.pause_menu_open:
 		visible = false
@@ -249,15 +287,20 @@ func _process(delta: float) -> void:
 		visible = true
 	var real_dt: float = delta / maxf(Engine.time_scale, 0.05)
 	if Input.is_action_just_pressed("mission_menu"):
-		if world_map_open:
-			toggle_world_map(false)
-		_toggle_phone()
+		var pl_swap: PlayerController = GameState.player as PlayerController if (GameState.player != null and is_instance_valid(GameState.player)) else null
+		if pl_swap != null and pl_swap.has_pending_weapon_swap():
+			pl_swap.confirm_pending_weapon_swap()
+		else:
+			if world_map_open:
+				toggle_world_map(false)
+			_toggle_phone()
 	elif Input.is_action_just_pressed("map_toggle"):
 		var fe_map: Node = get_node_or_null("/root/FrontendMenu")
 		if fe_map != null and fe_map.has_method("open_pause_menu"):
-			if GameState.phone_open:
-				_toggle_phone()
-			fe_map.call("open_pause_menu", "map")
+			if not fe_map.has_method("can_accept_gameplay_pause") or bool(fe_map.call("can_accept_gameplay_pause")):
+				if GameState.phone_open:
+					_toggle_phone()
+				fe_map.call("open_pause_menu", "map_direct")
 		else:
 			toggle_world_map(not world_map_open)
 	var esc_down: bool = Input.is_key_pressed(KEY_ESCAPE)
@@ -271,13 +314,14 @@ func _process(delta: float) -> void:
 		else:
 			var fe_esc: Node = get_node_or_null("/root/FrontendMenu")
 			if fe_esc != null and fe_esc.has_method("open_pause_menu"):
-				fe_esc.call("open_pause_menu", "resume")
+				if not fe_esc.has_method("can_accept_gameplay_pause") or bool(fe_esc.call("can_accept_gameplay_pause")):
+					fe_esc.call("open_pause_menu", "resume")
 	_esc_was_down = esc_down
 
 	if _fade_timer > 0.0 and screen_fade_rect != null:
 		_fade_timer = maxf(0.0, _fade_timer - real_dt)
 		var f_ratio: float = _fade_timer / maxf(0.16, _fade_duration)
-		# 先快速暗场再柔滑亮起，还原经典电梯/安全屋转场质感
+		# 先快速暗场再平滑亮起的室内与安全屋过场曲线
 		var alpha_f: float = sin(clampf(f_ratio, 0.0, 1.0) * PI)
 		screen_fade_rect.color = Color(_fade_tint.r, _fade_tint.g, _fade_tint.b, _fade_tint.a * alpha_f)
 		screen_fade_rect.visible = _fade_timer > 0.0
@@ -297,13 +341,30 @@ func _process(delta: float) -> void:
 	if GameState.phone_open:
 		_update_phone_live_labels()
 
-	var show_reticle: bool = false
-	if GameState.player != null and is_instance_valid(GameState.player) and GameState.player.has_method("is_reticle_visible"):
-		show_reticle = bool(GameState.player.call("is_reticle_visible"))
-	var prev_reticle_alpha: float = _reticle_alpha
-	_reticle_alpha = move_toward(_reticle_alpha, 1.0 if show_reticle else 0.0, real_dt * 9.5)
-	if crosshair_node != null and (_reticle_alpha > 0.005 or prev_reticle_alpha > 0.005 or _hitmarker_timer > 0.0 or _headshot_flash_timer > 0.0):
+	var sight_mode: String = ""
+	var shutter_flash: float = 0.0
+	if GameState.player != null and is_instance_valid(GameState.player):
+		if GameState.player.has_method("get_active_sight_mode"):
+			sight_mode = String(GameState.player.call("get_active_sight_mode"))
+		elif GameState.player.has_method("is_reticle_visible") and bool(GameState.player.call("is_reticle_visible")):
+			sight_mode = "ring_sm"
+		if GameState.player.has_method("get_camera_shutter_flash"):
+			shutter_flash = float(GameState.player.call("get_camera_shutter_flash"))
+	var had_money_popups: bool = not _money_popups.is_empty()
+	if had_money_popups:
+		for mp_i: int in range(_money_popups.size() - 1, -1, -1):
+			var mp: Dictionary = _money_popups[mp_i]
+			var age: float = float(mp.get("age", 0.0)) + real_dt
+			if age >= 1.15:
+				_money_popups.remove_at(mp_i)
+			else:
+				mp["age"] = age
+				_money_popups[mp_i] = mp
+	_reticle_alpha = 1.0 if sight_mode != "" else 0.0
+	var drawing_now: bool = (sight_mode != "" or shutter_flash > 0.004 or had_money_popups or not _money_popups.is_empty())
+	if crosshair_node != null and (drawing_now or _was_drawing_crosshair):
 		crosshair_node.queue_redraw()
+	_was_drawing_crosshair = drawing_now
 	if wheel_node != null:
 		wheel_node.visible = GameState.weapon_wheel_open
 		if GameState.weapon_wheel_open:
@@ -329,9 +390,10 @@ func toggle_world_map(open_state: bool) -> void:
 	if open_state:
 		var fe: Node = get_node_or_null("/root/FrontendMenu")
 		if fe != null and fe.has_method("open_pause_menu"):
-			if GameState.phone_open:
-				_toggle_phone()
-			fe.call("open_pause_menu", "map")
+			if not fe.has_method("can_accept_gameplay_pause") or bool(fe.call("can_accept_gameplay_pause")):
+				if GameState.phone_open:
+					_toggle_phone()
+				fe.call("open_pause_menu", "map_direct")
 			return
 	world_map_open = open_state
 	GameState.world_map_open = world_map_open
@@ -353,11 +415,11 @@ func _update_help_overlay() -> void:
 	help_panel.visible = GameState.help_overlay_expanded
 	if GameState.help_overlay_expanded:
 		help_label.text = (
-			"GRAND THEFT AUTO: VICE CITY (1986) 操作与作弊码速查 [按 F1 收起]\n"
-			+ "[1-8 / 滚轮] 切换 8 格经典武器（拳 / .357左轮 / Mac-10 / M4 / SPAS-12 / RPG-7 / 武士刀 / 六管加特林） |  [M] 全屏罪恶都市大地图  |  [Tab] 汤米大哥大\n"
-			+ "[~ / F2] 切换汤米 5 套经典装束  |  [F] 抢车/骑摩托/开坦克/开直升机  |  [V] 第一人称驾驶舱  |  [B] 收购产业/收租/海景酒店存盘\n"
-			+ "[CapsLock] 专注慢动作  |  [C] 潜行蹲伏  |  [Q] 掩体切肩  |  [G] 呼叫 Infernus 超跑  |  [J] 呼叫 Hunter 武装直升机  |  [U / T / F3] 天气/时刻/画质\n"
-			+ "盲打经典作弊码：ASPIRINE · PRECIOUSPROTECTION · NUTTERTOOLS · LEAVEMEALONE · PANZER(坦克) · SEAWAYS(水面飙车) · BIGBANG · GETTHEREFAST"
+			"VICE CITY (1986) 操作与作弊码速查 [按 F1 收起]\n"
+			+ "[1-0 / 滚轮] 切换 10 槽位随身武器  |  [右键] 瞄准 / 开镜（狙击、滚轮变焦）  |  [M] 全屏大地图  |  [Tab] 大哥大终端\n"
+			+ "[F / Enter] 上下车  |  [车内 Q / E] 左右侧视 + 左键冲锋枪探窗射击（Q+E 后视）  |  [V] 切换视角  |  [B] 产业/存盘\n"
+			+ "[~ / F2] 切换汤米装束  |  [C] 蹲伏  |  [G] 呼叫 Infernus 超跑  |  [J] 呼叫 Hunter 直升机  |  [U / T / F3] 天气/时刻/画质\n"
+			+ "盲打作弊码：ASPIRINE · PRECIOUSPROTECTION · NUTTERTOOLS · LEAVEMEALONE · PANZER(坦克) · SEAWAYS(水面行车) · BIGBANG · GETTHEREFAST"
 		)
 
 
@@ -372,8 +434,8 @@ func _build_hud_tree() -> void:
 	help_panel.add_child(help_label)
 	_update_help_overlay()
 
-	# 2. 左下角 1:1 原版《罪恶都市 (1986)》圆形雷达（纯净无多余底栏遮挡）
-	var radar_container := Control.new()
+	# 2. 左下角《罪恶都市 (1986)》圆形雷达
+	radar_container = Control.new()
 	radar_container.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
 	radar_container.position = Vector2(44.0, -244.0)
 	radar_container.size = Vector2(214.0, 214.0)
@@ -610,7 +672,7 @@ func _build_hud_tree() -> void:
 	cash_delta_label.visible = false
 	player_info_root.add_child(cash_delta_label)
 
-	# 右侧限时任务/暴走/副业倒计时条（位于玩家信息框下方，对齐经典 TIME 00:00 计时样式）
+	# 右侧限时任务/暴走/副业倒计时条（TIME 00:00 计时样式）
 	mission_timer_row = HBoxContainer.new()
 	mission_timer_row.position = Vector2(72.0, 138.0)
 	mission_timer_row.size = Vector2(278.0, 34.0)
@@ -628,6 +690,24 @@ func _build_hud_tree() -> void:
 	mission_timer_val_label.text = "00:00"
 	_style_vc_hud_number(mission_timer_val_label, Color(0.380, 0.757, 0.969, 1.0), 28)
 	mission_timer_row.add_child(mission_timer_val_label)
+
+	media_level_row = HBoxContainer.new()
+	media_level_row.position = Vector2(36.0, 174.0)
+	media_level_row.size = Vector2(314.0, 32.0)
+	media_level_row.alignment = BoxContainer.ALIGNMENT_END
+	media_level_row.add_theme_constant_override("separation", 10)
+	media_level_row.visible = false
+	player_info_root.add_child(media_level_row)
+
+	media_level_title_label = Label.new()
+	media_level_title_label.text = "MEDIA"
+	_style_vc_hud_number(media_level_title_label, Color(0.980, 0.620, 0.860, 1.0), 22)
+	media_level_row.add_child(media_level_title_label)
+
+	media_level_val_label = Label.new()
+	media_level_val_label.text = "0"
+	_style_vc_hud_number(media_level_val_label, Color(0.980, 0.620, 0.860, 1.0), 24)
+	media_level_row.add_child(media_level_val_label)
 
 	# 4. Top-center active mission objective bar, top-left translucent help box, and bottom-center borderless subtitle.
 	objective_panel = _make_glass_panel(Color(0.08, 0.04, 0.14, 0.90), Color(1.0, 0.34, 0.78, 0.88))
@@ -696,7 +776,7 @@ func _build_hud_tree() -> void:
 	subtitle_label.visible = false
 	add_child(subtitle_label)
 
-	# 4b. 顶部居中 1986 原版无框车载电台台标与金黄调频字样
+	# 4b. 顶部居中 1986 无框车载电台台标与金黄调频字样
 	radio_panel = PanelContainer.new()
 	radio_panel_style = StyleBoxFlat.new()
 	radio_panel_style.bg_color = Color(0.0, 0.0, 0.0, 0.0)
@@ -756,7 +836,7 @@ func _build_hud_tree() -> void:
 	radio_track_label.visible = false
 	r_vbox.add_child(radio_track_label)
 
-	# 5. 右下角复古霓虹车速表 & 原版罪恶都市粉红大字街区名（严格锁死右边界，绝不截断！）
+	# 5. 右下角复古霓虹车速表 & 罪恶都市粉红大字街区名（锁死右边界不截断）
 	speedo_panel = _make_glass_panel(Color(0.06, 0.04, 0.12, 0.88), Color(1.0, 0.32, 0.78, 0.85))
 	speedo_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
 	speedo_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -832,6 +912,25 @@ func _build_hud_tree() -> void:
 	vehicle_title_label.visible = false
 	add_child(vehicle_title_label)
 
+	mission_title_label = Label.new()
+	mission_title_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	mission_title_label.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	mission_title_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	mission_title_label.offset_left = -580.0
+	mission_title_label.offset_right = -28.0
+	mission_title_label.offset_top = -172.0
+	mission_title_label.offset_bottom = -96.0
+	mission_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	mission_title_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _font_script != null:
+		mission_title_label.add_theme_font_override("font", _font_script)
+	mission_title_label.add_theme_font_size_override("font_size", 50)
+	mission_title_label.add_theme_color_override("font_color", Color(0.95, 0.72, 0.18, 1.0))
+	mission_title_label.add_theme_constant_override("outline_size", 9)
+	mission_title_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
+	mission_title_label.visible = false
+	add_child(mission_title_label)
+
 	# 6. 屏幕中央大横幅 (MISSION PASSED / PROPERTY ACQUIRED / CHEAT ACTIVATED)
 	banner_box = VBoxContainer.new()
 	banner_box.set_anchors_preset(Control.PRESET_CENTER)
@@ -856,10 +955,41 @@ func _build_hud_tree() -> void:
 	banner_sub_label.add_theme_color_override("font_outline_color", Color(0.04, 0.02, 0.09, 0.95))
 	banner_box.add_child(banner_sub_label)
 
-	# 7. 动态中心准星 & 6格武器轮盘
+	wasted_status_label = Label.new()
+	wasted_status_label.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	wasted_status_label.offset_left = -420.0
+	wasted_status_label.offset_top = -132.0
+	wasted_status_label.offset_right = -56.0
+	wasted_status_label.offset_bottom = -42.0
+	wasted_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	wasted_status_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	wasted_status_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _font_num != null:
+		wasted_status_label.add_theme_font_override("font", _font_num)
+	wasted_status_label.add_theme_font_size_override("font_size", 62)
+	wasted_status_label.add_theme_color_override("font_color", Color(0.56, 0.72, 0.88, 1.0))
+	wasted_status_label.add_theme_constant_override("outline_size", 8)
+	wasted_status_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.96))
+	wasted_status_label.add_theme_constant_override("shadow_offset_x", 4)
+	wasted_status_label.add_theme_constant_override("shadow_offset_y", 4)
+	wasted_status_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.92))
+	wasted_status_label.z_index = 46
+	wasted_status_label.visible = false
+	add_child(wasted_status_label)
+
+	respawn_fade_rect = ColorRect.new()
+	respawn_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	respawn_fade_rect.color = Color(0.0, 0.0, 0.0, 0.0)
+	respawn_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	respawn_fade_rect.z_index = 48
+	respawn_fade_rect.visible = false
+	add_child(respawn_fade_rect)
+
+	# 7. 武器准星与瞄具画布
 	crosshair_node = CrosshairCanvas.new()
 	crosshair_node.set_anchors_preset(Control.PRESET_FULL_RECT)
 	crosshair_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crosshair_node.z_index = 45
 	(crosshair_node as CrosshairCanvas).hud_owner = self
 	add_child(crosshair_node)
 
@@ -869,10 +999,10 @@ func _build_hud_tree() -> void:
 	(wheel_node as WeaponWheelCanvas).hud_owner = self
 	add_child(wheel_node)
 
-	# 8. 高架特技飞跃电影黑边
+	# 8. 过场电影宽银幕黑边与黑底地点转场卡
 	stunt_top_bar = ColorRect.new()
 	stunt_top_bar.size = Vector2(1600.0, 38.0)
-	stunt_top_bar.color = Color(0.02, 0.02, 0.05, 0.88)
+	stunt_top_bar.color = Color(0.0, 0.0, 0.0, 1.0)
 	stunt_top_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stunt_top_bar.visible = false
 	add_child(stunt_top_bar)
@@ -880,7 +1010,7 @@ func _build_hud_tree() -> void:
 	stunt_bot_bar = ColorRect.new()
 	stunt_bot_bar.position = Vector2(0.0, 862.0)
 	stunt_bot_bar.size = Vector2(1600.0, 38.0)
-	stunt_bot_bar.color = Color(0.02, 0.02, 0.05, 0.88)
+	stunt_bot_bar.color = Color(0.0, 0.0, 0.0, 1.0)
 	stunt_bot_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stunt_bot_bar.visible = false
 	add_child(stunt_bot_bar)
@@ -892,6 +1022,38 @@ func _build_hud_tree() -> void:
 	stunt_hud_label.add_theme_font_size_override("font_size", 15)
 	stunt_hud_label.add_theme_color_override("font_color", Color(1.0, 0.44, 0.82))
 	stunt_bot_bar.add_child(stunt_hud_label)
+
+	if subtitle_label != null:
+		move_child(subtitle_label, get_child_count() - 1)
+
+	cutscene_splash_rect = ColorRect.new()
+	cutscene_splash_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cutscene_splash_rect.color = Color(0.0, 0.0, 0.0, 1.0)
+	cutscene_splash_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cutscene_splash_rect.z_index = 44
+	cutscene_splash_rect.visible = false
+	add_child(cutscene_splash_rect)
+
+	cutscene_splash_label = Label.new()
+	cutscene_splash_label.anchor_left = 0.03
+	cutscene_splash_label.anchor_right = 0.93
+	cutscene_splash_label.anchor_top = 0.75
+	cutscene_splash_label.anchor_bottom = 0.82
+	cutscene_splash_label.offset_left = 0.0
+	cutscene_splash_label.offset_right = 0.0
+	cutscene_splash_label.offset_top = 0.0
+	cutscene_splash_label.offset_bottom = 0.0
+	cutscene_splash_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	cutscene_splash_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cutscene_splash_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if _font_script != null:
+		cutscene_splash_label.add_theme_font_override("font", _font_script)
+	cutscene_splash_label.add_theme_font_size_override("font_size", 38)
+	cutscene_splash_label.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96, 1.0))
+	cutscene_splash_label.add_theme_constant_override("shadow_offset_x", 2)
+	cutscene_splash_label.add_theme_constant_override("shadow_offset_y", 2)
+	cutscene_splash_label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+	cutscene_splash_rect.add_child(cutscene_splash_label)
 
 	# 9. 右侧弹出式 1986 摩托罗拉大哥大 / 罪恶都市帝国终端
 	_build_vice_city_brick_phone()
@@ -958,7 +1120,7 @@ func _build_vice_city_brick_phone() -> void:
 
 	phone_tab_containers.clear()
 
-	# --- Tab 0: 8大原版罪恶都市主线任务 + 1986 寻呼机 ---
+	# --- Tab 0: 8大罪恶都市主线任务 + 1986 寻呼机 ---
 	var tab_missions_scroll := ScrollContainer.new()
 	tab_missions_scroll.custom_minimum_size = Vector2(374.0, 466.0)
 	pv.add_child(tab_missions_scroll)
@@ -1052,16 +1214,16 @@ func _build_vice_city_brick_phone() -> void:
 	var cheats: Array[Array] = [
 		["ASPIRINE", "♥ 满血修车"],
 		["PRECIOUSPROTECTION", "◆ 满防弹衣"],
-		["NUTTERTOOLS", "★ 全套重火器"],
+		["THUGSTOOLS", "★ 街头火器套"],
+		["PROFESSIONALTOOLS", "★ 职业火器套"],
+		["NUTTERTOOLS", "★ 重装火器套"],
 		["LEAVEMEALONE", "★ 通缉清零"],
 		["YOUWONTTAKEMEALIVE", "★ 通缉 +2星"],
-		["GETTHEREFAST", "▸ 刷出超跑"],
-		["PANZER", "🚓 刷出重装警车"],
-		["BIGBANG", "💥 周边载具全爆"],
-		["ALOVELYDAY", "☀ 阳光明媚"],
-		["CATSANDDOGS", "⛈ 热带雷暴"],
-		["HESOYAM", "💵 满血甲+$2.5万"],
-		["SEAWAYS", "▸ 召唤快艇"]
+		["GETTHEREFAST", "▸ 涡轮军刀跑车"],
+		["PANZER", "▸ 犀牛主战坦克"],
+		["AMERICAHELICOPTER", "▸ 武装直升机"],
+		["BIGBANG", "💥 全场载具引爆"],
+		["SEAWAYS", "▸ 载具水面行驶"],
 	]
 	for ch_item: Array in cheats:
 		var cb := Button.new()
@@ -1246,6 +1408,9 @@ func _refresh_mission_tab() -> void:
 		var mid: String = String(m["id"])
 		var done: bool = GameState.completed_missions.has(mid)
 		var active: bool = (GameState.active_mission_id == mid)
+		var unlocked: bool = MissionManager.is_mission_unlocked(mid)
+		if not done and not active and not unlocked:
+			continue
 		var tag_s: String = " [进行中]" if active else (" ✓" if done else "")
 		var btn := Button.new()
 		btn.text = "[%s] %s (+$%d)%s\n%s" % [String(m.get("letter", "V")), String(m["title"]), int(m["reward"]), tag_s, String(m["desc"]).left(22) + "…"]
@@ -1277,10 +1442,10 @@ func _refresh_empire_tab() -> void:
 	if empire_summary_label != null:
 		var cr: Dictionary = GameState.get_criminal_rating()
 		var cs_p: Dictionary = GameState.get_completion_stats()
-		empire_summary_label.text = "帝国产业 %d/%d · 待领 $%s · 评级：%s (%d)\n100%% 进度：%.1f%%（主线 %d/16 · 暴走 %d/8 · 副业 %d/5 · 包裹 %d/20）" % [
+		empire_summary_label.text = "帝国产业 %d/%d · 待领 $%s · 评级：%s (%d)\n100%% 进度：%.1f%%（主线 %d/%d · 暴走 %d/8 · 副业 %d/5 · 包裹 %d/20）" % [
 			owned_n, GameState.properties.size(), _format_thousands(total_pending),
 			String(cr["title"]), int(cr["score"]),
-			float(cs_p["percent"]), int(cs_p["missions"]), int(cs_p["rampages"]), int(cs_p["side_jobs"]), int(cs_p["packages"])
+			float(cs_p["percent"]), int(cs_p["missions"]), int(cs_p.get("missions_total", MissionManager.MISSION_CATALOG.size())), int(cs_p["rampages"]), int(cs_p["side_jobs"]), int(cs_p["packages"])
 		]
 
 	for p: Dictionary in GameState.properties:
@@ -1309,7 +1474,7 @@ func _refresh_empire_tab() -> void:
 			buy_b.text = "收购"
 			buy_b.pressed.connect(func() -> void:
 				if not GameState.buy_property(pid, false):
-					GameState.push_feed("房产经纪", "现金不足！需要 $%d 才能收购 %s（可先做任务或打作弊码 HESOYAM）。" % [int(p["price"]), p_name], Color(1.0, 0.42, 0.42))
+					GameState.push_feed("房产经纪", "现金不足！需要 $%d 才能收购 %s（可先完成差事积累资金）。" % [int(p["price"]), p_name], Color(1.0, 0.42, 0.42))
 				_refresh_empire_tab()
 			)
 			row.add_child(buy_b)
@@ -1409,6 +1574,8 @@ func _update_top_right(delta: float) -> void:
 	var ui_blocked: bool = GameState.is_ui_blocking_input()
 	if player_info_root != null:
 		player_info_root.visible = not ui_blocked
+	if radar_container != null:
+		radar_container.visible = not ui_blocked
 	if district_box != null and ui_blocked:
 		district_box.visible = false
 	if ui_blocked:
@@ -1451,6 +1618,16 @@ func _update_top_right(delta: float) -> void:
 			mission_timer_val_label.add_theme_color_override("font_color", t_col)
 		else:
 			mission_timer_row.visible = false
+
+	if media_level_row != null:
+		if GameState.show_chase_stat_cheat and GameState.wanted_level >= 2:
+			media_level_row.visible = true
+			media_level_row.position.y = 174.0 if (mission_timer_row != null and mission_timer_row.visible) else 138.0
+			var media_pts: int = int(roundf(GameState.wanted_heat * 2.4)) + GameState.wanted_level * 120 + GameState.total_kills * 18
+			media_level_title_label.text = "MEDIA" if GameState.get_ui_lang() == "en" else "媒体热度"
+			media_level_val_label.text = "%d" % media_pts
+		else:
+			media_level_row.visible = false
 
 	# 5. 粉红心形血量 + 银灰护盾防弹衣 + 33 款经典武器图标盒
 	if GameState.player != null and is_instance_valid(GameState.player):
@@ -1504,6 +1681,26 @@ func _extract_vehicle_script_title(raw_name: String) -> String:
 func _on_help_message_pushed(bbcode_text: String, duration: float) -> void:
 	_timed_help_text = bbcode_text
 	_timed_help_timer = maxf(0.0, duration) if bbcode_text != "" else 0.0
+	if _timed_help_timer > 0.0:
+		_help_box_alpha = 1.0
+
+
+func _on_subtitle_message_pushed(text: String, duration: float) -> void:
+	_timed_subtitle_text = text
+	_timed_subtitle_timer = maxf(0.0, duration) if text != "" else 0.0
+
+
+func _on_mission_title_pushed(title_text: String) -> void:
+	if mission_title_label == null:
+		return
+	if title_text == "":
+		mission_title_label.visible = false
+		_mission_title_timer = 0.0
+		return
+	mission_title_label.text = title_text
+	mission_title_label.visible = true
+	mission_title_label.modulate.a = 1.0
+	_mission_title_timer = 3.8
 
 
 func _on_vehicle_title_pushed(vehicle_name: String) -> void:
@@ -1532,13 +1729,35 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 		_timed_help_timer = maxf(0.0, _timed_help_timer - real_dt)
 		if _timed_help_timer <= 0.0:
 			_timed_help_text = ""
+	if _timed_subtitle_timer > 0.0:
+		_timed_subtitle_timer = maxf(0.0, _timed_subtitle_timer - real_dt)
+		if _timed_subtitle_timer <= 0.0:
+			_timed_subtitle_text = ""
 
 	if GameState.player == null or not is_instance_valid(GameState.player) or GameState.is_ui_blocking_input():
 		prompt_panel.visible = false
 		_help_box_alpha = 0.0
 		if subtitle_label != null:
-			subtitle_label.visible = false
+			var show_cut_sub: bool = (
+				GameState.cutscene_active
+				and not GameState.frontend_active
+				and not GameState.pause_menu_open
+				and GameState.cutscene_splash_alpha < 0.55
+				and bool(GameState.user_settings.get("subtitles", true))
+				and _timed_subtitle_timer > 0.0
+				and _timed_subtitle_text != ""
+			)
+			subtitle_label.visible = show_cut_sub
+			if show_cut_sub:
+				subtitle_label.offset_top = -142.0
+				subtitle_label.offset_bottom = -76.0
+				subtitle_label.text = _timed_subtitle_text
+				subtitle_label.add_theme_color_override("font_color", Color(0.97, 0.97, 0.95, 1.0))
 		return
+
+	if subtitle_label != null:
+		subtitle_label.offset_top = -70.0
+		subtitle_label.offset_bottom = -26.0
 
 	var pl: PlayerController = GameState.player as PlayerController
 	if pl.current_vehicle == null and _timed_help_text.contains("任务。"):
@@ -1551,14 +1770,17 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 	var sub_col := Color(0.96, 0.96, 0.96, 1.0)
 
 	var b_act: Dictionary = pl.get_primary_b_interaction()
-	if not b_act.is_empty() and String(b_act.get("text", "")) != "":
+	if _timed_help_timer > 0.0 and _timed_help_text != "":
+		help_txt = _format_help_bbcode(_timed_help_text)
+	elif not b_act.is_empty() and String(b_act.get("text", "")) != "":
 		help_txt = _format_help_bbcode(String(b_act.get("text", "")))
 	elif pl.current_vehicle == null and not pl.is_on_floor() and not pl.is_parachuting and not pl.is_swimming and pl.global_position.y > 12.0 and pl.velocity.y < -3.0:
 		help_txt = "按 [color=#dbffdb][空格][/color] 展开滑翔伞。"
-	elif _timed_help_timer > 0.0 and _timed_help_text != "":
-		help_txt = _format_help_bbcode(_timed_help_text)
 
-	if pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.is_on_fire:
+	if _timed_subtitle_timer > 0.0 and _timed_subtitle_text != "":
+		sub_txt = _timed_subtitle_text
+		sub_col = Color(0.98, 0.86, 0.94, 1.0)
+	elif pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.is_on_fire:
 		sub_txt = "载具引擎起火即将爆炸，快离开载具！"
 		sub_col = Color(1.0, 0.42, 0.36, 1.0)
 	elif GameState.mission_manager != null and GameState.mission_manager.has_method("get_side_job_hud_hint"):
@@ -1623,7 +1845,7 @@ func _update_speedo_and_toasts(delta: float) -> void:
 				speed_num_label.text = "%03d KM/H  ·  ⛽%d%%" % [kmh, fuel_i]
 				var blown_n: int = veh.get_blown_tire_count()
 				if blown_n > 0:
-					veh_name_label.text = "⚠ 爆胎 %d/4 [%s]  ·  [%s%s]" % [blown_n, veh.get_blown_tires_summary(), gear_str, fp_tag]
+					veh_name_label.text = "⚠ 破胎 %d/%d [%s]  ·  [%s%s]" % [blown_n, maxi(1, veh.get_wheel_count()), veh.get_blown_tires_summary(), gear_str, fp_tag]
 					veh_name_label.add_theme_color_override("font_color", Color(1.0, 0.52, 0.26))
 				else:
 					veh_name_label.text = "%s  ·  [%s%s]" % [veh.display_name, gear_str, fp_tag]
@@ -1668,6 +1890,12 @@ func _update_speedo_and_toasts(delta: float) -> void:
 		if _vehicle_title_timer <= 0.0:
 			vehicle_title_label.visible = false
 
+	if _mission_title_timer > 0.0 and mission_title_label != null:
+		_mission_title_timer -= delta
+		mission_title_label.modulate.a = clampf(_mission_title_timer * 1.15, 0.0, 1.0)
+		if _mission_title_timer <= 0.0:
+			mission_title_label.visible = false
+
 	if _banner_timer > 0.0:
 		_banner_timer -= delta
 		banner_box.modulate.a = clampf(_banner_timer * 1.2, 0.0, 1.0)
@@ -1677,31 +1905,60 @@ func _update_speedo_and_toasts(delta: float) -> void:
 	if _hitmarker_timer > 0.0:
 		_hitmarker_timer -= delta
 
+	if GameState.player != null and is_instance_valid(GameState.player):
+		var pl_hud: PlayerController = GameState.player as PlayerController
+		if wasted_status_label != null:
+			if pl_hud.is_wasted:
+				wasted_status_label.text = "Busted" if pl_hud.is_busted else "Wasted"
+				var elapsed_w: float = maxf(0.0, pl_hud._wasted_duration - pl_hud._wasted_timer)
+				wasted_status_label.modulate.a = clampf(elapsed_w / 0.35, 0.0, 1.0)
+				wasted_status_label.visible = true
+			else:
+				wasted_status_label.visible = false
+		if respawn_fade_rect != null:
+			var fade_a: float = pl_hud.get_screen_blackout_alpha()
+			respawn_fade_rect.visible = (fade_a > 0.004)
+			if respawn_fade_rect.visible:
+				respawn_fade_rect.color = Color(0.0, 0.0, 0.0, fade_a)
+
 
 func _update_stunt_letterbox(real_dt: float) -> void:
 	if stunt_top_bar == null or stunt_bot_bar == null:
 		return
-	var active: bool = GameState.stunt_cam_active
-	_stunt_bar_blend = move_toward(_stunt_bar_blend, 1.0 if active else 0.0, real_dt * 6.5)
+	var cut_on: bool = GameState.cutscene_active and not GameState.frontend_active and not GameState.pause_menu_open
+	var stunt_on: bool = GameState.stunt_cam_active and not cut_on
+	var active: bool = cut_on or stunt_on
+	_stunt_bar_blend = 1.0 if cut_on else move_toward(_stunt_bar_blend, 1.0 if active else 0.0, real_dt * 6.5)
 	var show_bars: bool = _stunt_bar_blend > 0.01
 	stunt_top_bar.visible = show_bars
 	stunt_bot_bar.visible = show_bars
+	if cutscene_splash_rect != null:
+		var sp_a: float = clampf(GameState.cutscene_splash_alpha, 0.0, 1.0) if cut_on else 0.0
+		cutscene_splash_rect.visible = sp_a > 0.004
+		if cutscene_splash_rect.visible:
+			cutscene_splash_rect.modulate.a = sp_a
+			if cutscene_splash_label != null:
+				cutscene_splash_label.text = GameState.cutscene_splash_title
+				cutscene_splash_label.visible = GameState.cutscene_splash_title != ""
 	if help_panel != null:
 		help_panel.modulate.a = clampf(1.0 - _stunt_bar_blend * 1.25, 0.0, 1.0)
 	if show_bars:
 		var vp_sz: Vector2 = get_viewport_rect().size
-		var bar_h: float = 38.0 * _stunt_bar_blend
+		var target_h: float = 64.0 if cut_on else 38.0
+		var bar_h: float = target_h * _stunt_bar_blend
 		stunt_top_bar.position = Vector2(0.0, 0.0)
 		stunt_top_bar.size = Vector2(vp_sz.x, bar_h)
 		stunt_bot_bar.position = Vector2(0.0, vp_sz.y - bar_h)
 		stunt_bot_bar.size = Vector2(vp_sz.x, bar_h)
-		stunt_hud_label.modulate.a = clampf((_stunt_bar_blend - 0.35) / 0.65, 0.0, 1.0)
-		stunt_hud_label.text = "✦ UNIQUE STUNT BONUS · 特技飞跃 %.2fx   |   %s   |   高度 %.1fm · 距离 %.1fm" % [
-			GameState.stunt_time_scale,
-			GameState.stunt_ramp_name if GameState.stunt_ramp_name != "" else "罪恶都市特技跳台",
-			GameState.stunt_air_height,
-			GameState.stunt_air_dist,
-		]
+		stunt_hud_label.visible = stunt_on
+		if stunt_on:
+			stunt_hud_label.modulate.a = clampf((_stunt_bar_blend - 0.35) / 0.65, 0.0, 1.0)
+			stunt_hud_label.text = "✦ UNIQUE STUNT BONUS · 特技飞跃 %.2fx   |   %s   |   高度 %.1fm · 距离 %.1fm" % [
+				GameState.stunt_time_scale,
+				GameState.stunt_ramp_name if GameState.stunt_ramp_name != "" else "罪恶都市特技跳台",
+				GameState.stunt_air_height,
+				GameState.stunt_air_dist,
+			]
 
 
 func _on_cash_changed(_new_cash: int, delta_amt: int) -> void:
@@ -1752,13 +2009,25 @@ func _on_banner_triggered(title: String, subtitle: String, accent: Color) -> voi
 	_banner_timer = 3.8
 
 
-func _on_hitmarker(is_kill: bool) -> void:
-	_hitmarker_timer = 0.18
-	_hitmarker_kill = is_kill
+func get_sight_texture(key: String) -> Texture2D:
+	if _sight_textures.has(key):
+		return _sight_textures[key] as Texture2D
+	var res_path: String = String(SIGHT_TEXTURE_PATHS.get(key, ""))
+	if res_path == "":
+		return null
+	var tex: Texture2D = VCAssetLoader.load_texture(res_path)
+	if tex != null:
+		_sight_textures[key] = tex
+	return tex
+
+
+func _on_hitmarker(_is_kill: bool) -> void:
+	_hitmarker_timer = 0.0
+	_hitmarker_kill = false
 
 
 func _on_headshot() -> void:
-	_headshot_flash_timer = 0.55
+	_headshot_flash_timer = 0.0
 
 
 func _on_radio_changed(_station_idx: int, station_info: Dictionary) -> void:
@@ -1820,93 +2089,101 @@ func _format_thousands(n: int) -> String:
 class CrosshairCanvas extends Control:
 	var hud_owner: HudController = null
 
+	func _draw_mirrored_quadrants(tex: Texture2D, center: Vector2, quad_size: float, tint: Color = Color.WHITE) -> void:
+		if tex == null or quad_size <= 1.0:
+			return
+		var q_rect := Rect2(Vector2(-quad_size, -quad_size), Vector2(quad_size + 0.5, quad_size + 0.5))
+		for sy: float in [1.0, -1.0]:
+			for sx: float in [1.0, -1.0]:
+				draw_set_transform(center, 0.0, Vector2(sx, sy))
+				draw_texture_rect(tex, q_rect, false, tint)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	func _draw_outer_black_mask(center: Vector2, half_extent: float) -> void:
+		var top_h: float = maxf(0.0, center.y - half_extent)
+		var bot_y: float = center.y + half_extent
+		var bot_h: float = maxf(0.0, size.y - bot_y)
+		var left_w: float = maxf(0.0, center.x - half_extent)
+		var right_x: float = center.x + half_extent
+		var right_w: float = maxf(0.0, size.x - right_x)
+		var mid_h: float = half_extent * 2.0
+		if top_h > 0.0:
+			draw_rect(Rect2(0.0, 0.0, size.x, top_h + 0.5), Color.BLACK, true)
+		if bot_h > 0.0:
+			draw_rect(Rect2(0.0, bot_y - 0.5, size.x, bot_h + 0.5), Color.BLACK, true)
+		if left_w > 0.0:
+			draw_rect(Rect2(0.0, center.y - half_extent, left_w + 0.5, mid_h), Color.BLACK, true)
+		if right_w > 0.0:
+			draw_rect(Rect2(right_x - 0.5, center.y - half_extent, right_w + 0.5, mid_h), Color.BLACK, true)
+
 	func _draw() -> void:
 		if hud_owner == null or GameState.is_ui_blocking_input():
 			return
 		var c: Vector2 = size * 0.5
+		var h: float = maxf(1.0, size.y)
+		var pl: PlayerController = GameState.player as PlayerController
 
-		if GameState.focus_active or GameState.adrenaline_timer > 0.0:
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.10, 0.78, 0.96, 0.08), true)
-			draw_rect(Rect2(Vector2(6.0, 6.0), size - Vector2(12.0, 12.0)), Color(1.0, 0.38, 0.80, 0.42), false, 3.0)
+		if pl != null and is_instance_valid(pl):
+			var sight_mode: String = pl.get_active_sight_mode() if pl.has_method("get_active_sight_mode") else ""
+			match sight_mode:
+				"ring_sm", "ring_lg_3p", "ring_fp":
+					var ring_tex: Texture2D = hud_owner.get_sight_texture("site_m16")
+					if ring_tex != null:
+						var pos: Vector2 = c if sight_mode == "ring_fp" else pl.get_reticle_screen_pos(size)
+						var half_u: float = 50.0 if sight_mode == "ring_fp" else (30.0 if sight_mode == "ring_lg_3p" else 20.0)
+						var hs: float = (half_u / 700.0) * h
+						var tint: Color = Color(0.0, 1.0, 0.0, 1.0) if pl.aim_target_locked else Color.WHITE
+						draw_texture_rect(ring_tex, Rect2(pos - Vector2(hs, hs), Vector2(hs * 2.0, hs * 2.0)), false, tint)
+				"rocket":
+					var rkt_tex: Texture2D = hud_owner.get_sight_texture("site_rocket")
+					if rkt_tex != null:
+						var hs_r: float = (62.5 / 700.0) * h
+						var pulse: float = sin(float(Time.get_ticks_msec()) / 1024.0 * TAU)
+						var fade: float = clampf(pl.get_first_person_aim_blend() if pl.has_method("get_first_person_aim_blend") else 1.0, 0.20, 1.0)
+						var rb: float = (95.0 + 35.0 * pulse) / 255.0
+						var g: float = (220.0 + 35.0 * pulse) / 255.0
+						var r_rect := Rect2(c - Vector2(hs_r, hs_r), Vector2(hs_r * 2.0, hs_r * 2.0))
+						draw_texture_rect(rkt_tex, Rect2(r_rect.position + Vector2(1.0, 1.0), r_rect.size), false, Color(0.0, 0.12, 0.04, 0.45 * fade))
+						draw_texture_rect(rkt_tex, r_rect, false, Color(rb, g, rb, 0.96 * fade))
+				"sniper":
+					var sn_tex: Texture2D = hud_owner.get_sight_texture("site_sniper")
+					var q_sn: float = 0.46875 * h
+					_draw_outer_black_mask(c, q_sn)
+					_draw_mirrored_quadrants(sn_tex, c, q_sn)
+				"laserscope":
+					var ls_tex: Texture2D = hud_owner.get_sight_texture("site_laser")
+					var q_ls: float = 0.46875 * h
+					_draw_outer_black_mask(c, q_ls)
+					_draw_mirrored_quadrants(ls_tex, c, q_ls)
+					var dot_tex: Texture2D = hud_owner.get_sight_texture("laser_dot")
+					if dot_tex != null:
+						var hs_d: float = (8.5 / 700.0) * h
+						var red_flicker: float = 0.90 + 0.10 * sin(float(Time.get_ticks_msec()) * 0.045)
+						draw_texture_rect(dot_tex, Rect2(c - Vector2(hs_d, hs_d), Vector2(hs_d * 2.0, hs_d * 2.0)), false, Color(red_flicker, 0.0, 0.0, 0.86))
+				"camera":
+					var cam_tex: Texture2D = hud_owner.get_sight_texture("site_camera")
+					var q_cam: float = (240.0 / 700.0) * h
+					_draw_mirrored_quadrants(cam_tex, c, q_cam)
 
-		var pl_sc: PlayerController = GameState.player as PlayerController
-		if pl_sc != null and pl_sc.is_sniper_scoped:
-			# 1986 罪恶都市狙击镜全屏瞄具遮罩（圆形镜筒 + 密位十字线 + PSG-1 激光瞄准点）
-			var r_scope: float = minf(size.x, size.y) * 0.40
-			draw_rect(Rect2(0.0, 0.0, size.x, maxf(0.0, c.y - r_scope)), Color(0.0, 0.0, 0.0, 0.94), true)
-			draw_rect(Rect2(0.0, c.y + r_scope, size.x, maxf(0.0, size.y - (c.y + r_scope))), Color(0.0, 0.0, 0.0, 0.94), true)
-			draw_rect(Rect2(0.0, c.y - r_scope, maxf(0.0, c.x - r_scope), r_scope * 2.0), Color(0.0, 0.0, 0.0, 0.94), true)
-			draw_rect(Rect2(c.x + r_scope, c.y - r_scope, maxf(0.0, size.x - (c.x + r_scope)), r_scope * 2.0), Color(0.0, 0.0, 0.0, 0.94), true)
-			draw_arc(c, r_scope + 42.0, 0.0, TAU, 64, Color(0.0, 0.0, 0.0, 0.96), 86.0, true)
-			draw_arc(c, r_scope, 0.0, TAU, 64, Color(0.16, 0.92, 0.42, 0.75), 2.5, true)
-			var is_laser: bool = String(WeaponSystem.WEAPONS[pl_sc.weapon_index]["id"]) == "laserscope"
-			var sc_col: Color = Color(0.18, 1.0, 0.44, 0.85) if is_laser else Color(0.06, 0.06, 0.08, 0.92)
-			draw_line(Vector2(c.x - r_scope, c.y), Vector2(c.x + r_scope, c.y), sc_col, 1.6)
-			draw_line(Vector2(c.x, c.y - r_scope), Vector2(c.x, c.y + r_scope), sc_col, 1.6)
-			for t_i: int in [-3, -2, -1, 1, 2, 3]:
-				var off_m: float = float(t_i) * (r_scope * 0.22)
-				draw_line(Vector2(c.x + off_m, c.y - 6.0), Vector2(c.x + off_m, c.y + 6.0), sc_col, 1.4)
-				draw_line(Vector2(c.x - 6.0, c.y + off_m), Vector2(c.x + 6.0, c.y + off_m), sc_col, 1.4)
-			if is_laser:
-				draw_circle(c, 3.2, Color(0.14, 1.0, 0.36, 0.95))
-			var sc_font: Font = ThemeDB.fallback_font
-			if sc_font != null:
-				var zoom_x: float = clampf(54.0 / maxf(pl_sc.sniper_zoom_fov, 10.0), 1.0, 5.0)
-				draw_string(sc_font, c + Vector2(-78.0, r_scope - 24.0), "ZOOM %.1fx  [滚轮调倍]" % zoom_x, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.24, 1.0, 0.52, 0.92))
-			return
+			var flash_a: float = pl.get_camera_shutter_flash() if pl.has_method("get_camera_shutter_flash") else 0.0
+			if flash_a > 0.004:
+				draw_rect(Rect2(Vector2.ZERO, size), Color(1.0, 1.0, 1.0, clampf(flash_a, 0.0, 0.92)), true)
 
-		var alpha: float = hud_owner._reticle_alpha
-		if alpha > 0.01:
-			var pl: PlayerController = GameState.player as PlayerController
-			var locked: bool = pl != null and pl.aim_target_locked
-			var wid: String = String(WeaponSystem.WEAPONS[pl.weapon_index]["id"]) if pl != null else "pistol"
-			var main_col: Color = Color(1.0, 0.24, 0.30, 0.98 * alpha) if locked else Color(0.96, 0.98, 1.0, 0.94 * alpha)
-			var out_col: Color = Color(0.04, 0.04, 0.06, 0.82 * alpha)
-			var bloom: float = (pl._crosshair_bloom if pl != null else 0.0) + (clampf(Vector2(pl.velocity.x, pl.velocity.z).length() * 0.75, 0.0, 4.5) if pl != null else 0.0)
-			var ads_tight: float = 0.68 if Input.is_action_pressed("aim") else 1.0
-
-			# 中心高对比瞄准点（晴天与霓虹夜均清晰锐利）
-			draw_circle(c, 3.0, out_col)
-			draw_circle(c, 1.7, main_col)
-
-			if wid == "shotgun":
-				var r_sg: float = (17.0 + bloom * 1.1) * ads_tight
-				draw_arc(c, r_sg, 0.0, TAU, 32, out_col, 3.2, true)
-				draw_arc(c, r_sg, 0.0, TAU, 32, main_col, 1.6, true)
-			elif wid == "rpg":
-				var r_rp: float = 18.0 * ads_tight
-				for sx: float in [-1.0, 1.0]:
-					draw_line(c + Vector2(sx * r_rp, -10.0), c + Vector2(sx * r_rp, 10.0), out_col, 3.4)
-					draw_line(c + Vector2(sx * r_rp, -10.0), c + Vector2(sx * r_rp, 10.0), main_col, 1.8)
-					draw_line(c + Vector2(sx * (r_rp - 6.0), -10.0), c + Vector2(sx * r_rp, -10.0), main_col, 1.8)
-					draw_line(c + Vector2(sx * (r_rp - 6.0), 10.0), c + Vector2(sx * r_rp, 10.0), main_col, 1.8)
-			else:
-				var gap: float = (6.5 + bloom * 0.95) * ads_tight
-				var tick_len: float = 7.5
-				for dvec: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-					var p0: Vector2 = c + dvec * gap
-					var p1: Vector2 = c + dvec * (gap + tick_len)
-					draw_line(p0, p1, out_col, 3.4)
-					draw_line(p0, p1, main_col, 1.7)
-
-			# 换弹进度环
-			if pl != null and pl.is_reloading:
-				var r_max: float = maxf(0.05, float(WeaponSystem.WEAPONS[pl.weapon_index]["reload_time"]))
-				var r_prog: float = clampf(1.0 - pl.reload_timer / r_max, 0.0, 1.0)
-				draw_arc(c, 21.0, -PI * 0.5, -PI * 0.5 + TAU * r_prog, 28, Color(1.0, 0.78, 0.24, 0.92), 2.4, true)
-
-		if hud_owner._hitmarker_timer > 0.0:
-			var hcol: Color = Color(1.0, 0.22, 0.30) if hud_owner._hitmarker_kill else Color(1.0, 0.88, 0.36)
-			var h_out: Color = Color(0.05, 0.05, 0.06, 0.80)
-			for d4: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]:
-				draw_line(c + d4 * 4.0, c + d4 * 10.5, h_out, 3.8)
-				draw_line(c + d4 * 4.0, c + d4 * 10.5, hcol, 2.2)
-
-		if hud_owner._headshot_flash_timer > 0.0:
-			var font: Font = ThemeDB.fallback_font
-			if font != null:
-				var hs_a: float = clampf(hud_owner._headshot_flash_timer * 2.2, 0.0, 1.0)
-				draw_string(font, c + Vector2(-46.0, -24.0), "★ HEADSHOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.86, 0.22, hs_a))
+		if not hud_owner._money_popups.is_empty():
+			var cam_m: Camera3D = get_viewport().get_camera_3d()
+			var m_font: Font = hud_owner._font_num if hud_owner._font_num != null else ThemeDB.fallback_font
+			if cam_m != null and m_font != null:
+				for mp: Dictionary in hud_owner._money_popups:
+					var wpos: Vector3 = mp.get("pos", Vector3.ZERO)
+					var age: float = float(mp.get("age", 0.0))
+					var draw_pos3d: Vector3 = wpos + Vector3(0.0, age * 0.42, 0.0)
+					if cam_m.global_position.distance_squared_to(draw_pos3d) > 196.0 or cam_m.is_position_behind(draw_pos3d):
+						continue
+					var sp2: Vector2 = cam_m.unproject_position(draw_pos3d)
+					var a_m: float = clampf(1.0 - maxf(0.0, age - 0.65) / 0.50, 0.0, 1.0)
+					var txt_m: String = "$%d" % int(mp.get("amount", 0))
+					draw_string_outline(m_font, sp2 + Vector2(-18.0, 0.0), txt_m, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 5, Color(0.0, 0.0, 0.0, 0.92 * a_m))
+					draw_string(m_font, sp2 + Vector2(-18.0, 0.0), txt_m, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(0.32, 0.88, 0.42, a_m))
 
 
 class WeaponWheelCanvas extends Control:
@@ -2033,6 +2310,7 @@ class WorldMapOverlay extends Control:
 			"P": "T_hud_radar_phil_BC.png",
 			"V": "T_hud_tommy_BC.png",
 			"M": "T_hud_club_BC.png",
+			"PR": "T_hud_printworks_BC.png",
 		}
 		for k: String in bmap.keys():
 			var t: Texture2D = VCAssetLoader.load_texture(bdir + String(bmap[k]))
@@ -2114,7 +2392,8 @@ class WorldMapOverlay extends Control:
 				var snap_col: Color = Color(1.0, 0.0, 0.90)
 				var best_px: float = 16.0
 				for m: Dictionary in MissionManager.MISSION_CATALOG:
-					if GameState.completed_missions.has(String(m.get("id", ""))):
+					var mid_w: String = String(m.get("id", ""))
+					if not MissionManager.is_mission_unlocked(mid_w):
 						continue
 					var mpt: Vector2 = _world_to_screen(float(m["start_pos"].x), float(m["start_pos"].z))
 					var md: float = mb.position.distance_to(mpt)
@@ -2214,17 +2493,15 @@ class WorldMapOverlay extends Control:
 		var seen_letters_m: Dictionary = {}
 		for m: Dictionary in MissionManager.MISSION_CATALOG:
 			var mid_m: String = String(m.get("id", ""))
-			if GameState.completed_missions.has(mid_m):
+			if not MissionManager.is_mission_unlocked(mid_m):
 				continue
-			var ltr: String = String(m.get("letter", "V"))
-			if seen_letters_m.has(ltr):
+			var ltr: String = String(m.get("letter", "L"))
+			var spos_m: Vector3 = m.get("start_pos", Vector3.ZERO)
+			var mkey: String = "%s_%d_%d" % [ltr, int(roundf(spos_m.x * 0.2)), int(roundf(spos_m.z * 0.2))]
+			if seen_letters_m.has(mkey):
 				continue
-			if ltr == "D" and not GameState.completed_missions.has("the_party"):
-				continue
-			if ltr == "V" and not GameState.completed_missions.has("rub_out"):
-				continue
-			seen_letters_m[ltr] = true
-			var mp: Vector2 = _world_to_screen(float(m["start_pos"].x), float(m["start_pos"].z))
+			seen_letters_m[mkey] = true
+			var mp: Vector2 = _world_to_screen(spos_m.x, spos_m.z)
 			if not _map_rect.has_point(mp):
 				continue
 			if _blips.has(ltr):
@@ -2244,7 +2521,7 @@ class WorldMapOverlay extends Control:
 			var pl: PlayerController = GameState.player as PlayerController
 			var tp: Vector2 = _world_to_screen(pl.global_position.x, pl.global_position.z)
 			if _map_rect.has_point(tp):
-				var pyaw: float = pl.current_vehicle.rotation.y if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle)) else pl.rotation.y
+				var pyaw: float = pl.get_facing_yaw()
 				if _blips.has("centre"):
 					draw_set_transform(tp, -pyaw, Vector2.ONE)
 					draw_texture_rect(_blips["centre"], Rect2(Vector2(-9.5, -11.0), Vector2(19.0, 22.0)), false)

@@ -15,6 +15,15 @@ static func clear_cache() -> void:
 	_mat_cache.clear()
 
 
+static func has_tex(path: String) -> bool:
+	return _tex_cache.has(path)
+
+
+static func register_tex(path: String, tex: Texture2D) -> void:
+	if path != "" and tex != null:
+		_tex_cache[path] = tex
+
+
 static func get_tex(path: String) -> Texture2D:
 	if _tex_cache.has(path):
 		return _tex_cache[path] as Texture2D
@@ -121,7 +130,7 @@ static func instantiate_by_height(
 	return wrapper
 
 
-## 实例化载具类 GLB，精确对齐目标长宽高（保持自然比例不压扁，优先按长度/宽度贴合）并底部贴合 y=0
+## 实例化载具类 GLB，匹配目标长宽高（保持自然比例不压扁，优先按长度/宽度贴合）并底部贴合 y=0
 static func instantiate_vehicle_glb(
 	path: String,
 	target_size: Vector3,
