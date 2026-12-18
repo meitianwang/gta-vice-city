@@ -63,6 +63,12 @@ var _evade_elapsed: float = 0.0
 var _evade_dur: float = 0.0
 var _evade_facing_yaw: float = 0.0
 var _evade_move_dir: Vector3 = Vector3.ZERO
+var _burn_timer: float = 0.0
+var _burn_dot_cd: float = 0.0
+var _burn_fx_cd: float = 0.0
+var _burn_attacker: Node = null
+var _burn_light: OmniLight3D = null
+var _custom_visual_preset: String = ""
 var _evade_threat_pos: Vector3 = Vector3.ZERO
 var _evade_cd: float = 0.0
 var _bump_cd: float = 0.0
@@ -127,9 +133,16 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 	elif npc_role == "vice_squad":
 		role = "police"
 		faction = "vice_squad"
-	elif npc_role in ["medic", "fireman"]:
+	elif npc_role in ["medic", "fireman", "skater"]:
 		role = "civ"
 		faction = npc_role
+	elif npc_role == "security":
+		role = "gang"
+		faction = "security"
+	elif npc_role in ["sonny", "cortez", "mercedes", "phil", "hilary", "cam", "umberto", "lance", "ken", "ricardo_diaz", "candy", "jezz", "dick"]:
+		_custom_visual_preset = npc_role
+		role = "gang" if npc_role in ["sonny", "ricardo_diaz", "phil", "cam", "umberto", "lance"] else "civ"
+		faction = "forelli" if npc_role == "sonny" else ("diaz_cartel" if npc_role == "ricardo_diaz" else "civ")
 	elif role == "gang":
 		faction = PedFactionData.pick_district_faction(GameState.current_district, GameState.is_property_owned("vercetti_estate"))
 		if not PedFactionData.is_gang_faction(faction):
@@ -175,7 +188,7 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 
 	visuals = CharacterVisuals.new()
 	add_child(visuals)
-	var style_preset: String = PedFactionData.faction_to_visual_preset(role, faction)
+	var style_preset: String = _custom_visual_preset if _custom_visual_preset != "" else PedFactionData.faction_to_visual_preset(role, faction)
 	visuals.setup_style(style_preset, seed_val)
 	AssetLibrary.apply_visibility_range(visuals, 108.0)
 
@@ -540,6 +553,10 @@ func _physics_process(delta: float) -> void:
 		_pending_melee_timer -= delta
 		if _pending_melee_timer <= 0.0:
 			_resolve_pending_melee_hit()
+	if _burn_timer > 0.0:
+		_tick_burning(delta)
+		if is_dead:
+			return
 
 	if _knockdown_timer > 0.0:
 		if _evade_stage != "":
@@ -1975,6 +1992,11 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 	if attacker == GameState.player or (from_player_team and role != "civ"):
 		if attacker == GameState.player:
 			GameState.notify_hit(killed, is_headshot)
+			if not is_headshot and GameState.player != null and is_instance_valid(GameState.player):
+				var p_wcfg: Dictionary = WeaponCatalog.get_by_index(int(GameState.player.get("weapon_index")))
+				var p_wid: String = String(p_wcfg.get("id", ""))
+				if p_wid in ["chainsaw", "katana", "machete", "cleaver"] and global_position.distance_to(GameState.player.global_position) < 2.6:
+					GameState.headshot_triggered.emit()
 		if role in ["police", "swat"]:
 			if killed:
 				GameState.evaluate_crime("kill_police", global_position, {"exclude_npc": self})
@@ -1998,8 +2020,69 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 		_die(is_headshot)
 
 
+func ignite_fire(attacker: Node = null) -> void:
+	if is_dead:
+		return
+	var first_ignite: bool = (_burn_timer <= 0.05)
+	_burn_timer = maxf(_burn_timer, 3.8)
+	_burn_attacker = attacker
+	if _burn_light == null or not is_instance_valid(_burn_light):
+		_burn_light = OmniLight3D.new()
+		_burn_light.light_color = Color(1.0, 0.52, 0.12)
+		_burn_light.light_energy = 2.4
+		_burn_light.omni_range = 5.5
+		_burn_light.position = Vector3(0.0, 1.05, 0.0)
+		add_child(_burn_light)
+	if first_ignite:
+		_play_voice("panic", true)
+		_wander_yaw = randf() * TAU
+		if attacker is Node3D and is_instance_valid(attacker):
+			_flee_origin = (attacker as Node3D).global_position
+		else:
+			_flee_origin = global_position - Vector3(sin(_wander_yaw), 0.0, cos(_wander_yaw)) * 4.0
+		ai_state = "flee"
+		_state_timer = 5.0
+
+
+func _tick_burning(delta: float) -> void:
+	_burn_timer = maxf(0.0, _burn_timer - delta)
+	if _burn_light != null and is_instance_valid(_burn_light):
+		_burn_light.light_energy = 1.8 + randf() * 1.3
+		if _burn_timer <= 0.0:
+			_burn_light.queue_free()
+			_burn_light = null
+	ai_state = "flee"
+	_state_timer = maxf(_state_timer, 1.5)
+	_burn_fx_cd -= delta
+	if _burn_fx_cd <= 0.0:
+		_burn_fx_cd = 0.11
+		var world_r: Node3D = get_parent() as Node3D
+		if world_r != null:
+			var p0: Vector3 = global_position + Vector3(randf_range(-0.22, 0.22), randf_range(0.65, 1.35), randf_range(-0.22, 0.22))
+			WeaponSystem._spawn_soft_billboard_puff(
+				world_r,
+				p0,
+				p0 + Vector3(randf_range(-0.28, 0.28), randf_range(0.95, 1.65), randf_range(-0.28, 0.28)),
+				0.42,
+				0.92,
+				Color(1.0, 0.62, 0.14, 0.85),
+				Color(0.28, 0.14, 0.08, 0.0),
+				0.42
+			)
+	_burn_dot_cd -= delta
+	if _burn_dot_cd <= 0.0:
+		_burn_dot_cd = 0.44
+		if randf() < 0.45:
+			_play_voice("panic", true)
+		apply_damage(18.0, global_position + Vector3(0.0, 1.0, 0.0), _burn_attacker)
+
+
 func _die(_was_headshot: bool = false) -> void:
 	is_dead = true
+	_burn_timer = 0.0
+	if _burn_light != null and is_instance_valid(_burn_light):
+		_burn_light.queue_free()
+		_burn_light = null
 	_pending_melee_timer = 0.0
 	_pending_melee_target = null
 	collision_layer = 0

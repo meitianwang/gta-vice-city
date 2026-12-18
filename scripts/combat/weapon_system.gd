@@ -874,7 +874,10 @@ static func spawn_flame_stream(world_root: Node3D, start_pos: Vector3, dir: Vect
 	if not hit.is_empty():
 		var col: Object = hit.get("collider")
 		if col != null and col.has_method("apply_damage"):
-			col.call("apply_damage", 24.0, impact_p, shooter)
+			if not (col == GameState.player and GameState.fireproof_player):
+				col.call("apply_damage", 24.0, impact_p, shooter)
+				if col.has_method("ignite_fire"):
+					col.call("ignite_fire", shooter)
 		if randf() < 0.24:
 			spawn_fire_patch(world_root, Vector3(impact_p.x, 0.08, impact_p.z), 4.5, 2.2, shooter)
 	var tree: SceneTree = world_root.get_tree()
@@ -882,9 +885,13 @@ static func spawn_flame_stream(world_root: Node3D, start_pos: Vector3, dir: Vect
 		for n: Node in tree.get_nodes_in_group("damageable"):
 			if n == shooter or not (n is Node3D) or not is_instance_valid(n):
 				continue
+			if n == GameState.player and GameState.fireproof_player:
+				continue
 			var diff: Vector3 = (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0) - start_pos
 			if diff.length() <= dist and diff.normalized().dot(dir_n) > 0.84:
 				n.call("apply_damage", 16.0, (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0), shooter)
+				if n.has_method("ignite_fire"):
+					n.call("ignite_fire", shooter)
 
 
 static func spawn_water_jet(world_root: Node3D, start_pos: Vector3, dir: Vector3, shooter: Node = null) -> void:
@@ -1045,9 +1052,13 @@ class FirePatchNode extends Node3D:
 			if tree != null:
 				for n: Node in tree.get_nodes_in_group("damageable"):
 					if n is Node3D and is_instance_valid(n):
+						if n == GameState.player and GameState.fireproof_player:
+							continue
 						if (n as Node3D).global_position.distance_to(global_position) <= radius:
 							var fire_tick_dmg: float = 38.0 if n is VehicleActor else 12.0
 							n.call("apply_damage", fire_tick_dmg, global_position + Vector3(0.0, 0.6, 0.0), shooter)
+							if n.has_method("ignite_fire"):
+								n.call("ignite_fire", shooter)
 
 
 class TearGasNode extends Node3D:

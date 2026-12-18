@@ -41,6 +41,14 @@ var _timed_nodes_by_chunk: Dictionary = {} # chunk_name -> Array
 var _last_sched_hour_bucket: int = -1
 var _interior_chunks: Dictionary = {} # int_id -> Node3D
 var _gameplay_director: Node3D = null
+var _traffic_stops_by_chunk: Dictionary = {} # chunk_name -> Array[Dictionary]
+var _tl_quad_mesh: QuadMesh = null
+var _tl_mats: Dictionary = {} # "ns_r", "ns_y", "ns_g", "ew_r", "ew_y", "ew_g"
+var _lighthouse_pivot: Node3D = null
+var _lighthouse_spot_a: SpotLight3D = null
+var _lighthouse_spot_b: SpotLight3D = null
+var _lighthouse_cone_mat: StandardMaterial3D = null
+var _ambient_planes: Array[Dictionary] = []
 
 
 static func set_preloaded_bundle(bundle: Dictionary) -> void:
@@ -471,6 +479,7 @@ func set_active_interior(int_id: String) -> void:
 
 
 func _spawn_vc_interactive_props() -> void:
+	_setup_lighthouse_and_ambient_aircraft()
 	if _gameplay_director != null and is_instance_valid(_gameplay_director):
 		return
 	var dir_node: Node3D = WorldGameplayDirectorScript.new()
@@ -478,10 +487,14 @@ func _spawn_vc_interactive_props() -> void:
 		dir_node.call("setup", self)
 	add_child(dir_node)
 	_gameplay_director = dir_node
+	if dir_node.has_method("on_district_chunk_mounted"):
+		for ck: Variant in _loaded_chunks.keys():
+			dir_node.call("on_district_chunk_mounted", String(ck), _loaded_chunks[ck] as Node3D)
 
 
 func _process(delta: float) -> void:
 	_update_world_time_state(GameState.time_of_day, false)
+	_update_traffic_signals_and_sky(delta)
 	if not _boot_complete or GameState.frontend_active:
 		return
 	if not _hlod_pending.is_empty():
@@ -548,6 +561,8 @@ func _exit_tree() -> void:
 	_loaded_chunks.clear()
 	_interior_chunks.clear()
 	_timed_nodes_by_chunk.clear()
+	_traffic_stops_by_chunk.clear()
+	_ambient_planes.clear()
 	_hlod_nodes.clear()
 
 
@@ -731,15 +746,16 @@ func _apply_timed_list_for_hour(arr: Array, cur_h: int) -> void:
 
 
 func _register_chunk_timed_nodes(nm: String, root: Node3D) -> void:
-	if root == null or not root.has_meta("timed_nodes"):
+	if root == null:
 		return
-	var arr_v: Variant = root.get_meta("timed_nodes")
-	if not (arr_v is Array) or (arr_v as Array).is_empty():
-		return
-	var arr: Array = arr_v as Array
-	_timed_nodes_by_chunk[nm] = arr
-	var cur_h: int = posmod(int(floor(GameState.time_of_day)), 24)
-	_apply_timed_list_for_hour(arr, cur_h)
+	_attach_chunk_traffic_signals(nm, root)
+	if root.has_meta("timed_nodes"):
+		var arr_v: Variant = root.get_meta("timed_nodes")
+		if arr_v is Array and not (arr_v as Array).is_empty():
+			var arr: Array = arr_v as Array
+			_timed_nodes_by_chunk[nm] = arr
+			var cur_h: int = posmod(int(floor(GameState.time_of_day)), 24)
+			_apply_timed_list_for_hour(arr, cur_h)
 
 
 func _update_world_time_state(hour: float, force_schedules: bool = false) -> void:
@@ -804,6 +820,7 @@ func _update_chunk_streaming() -> void:
 					old_n.queue_free()
 				_loaded_chunks.erase(nm)
 				_timed_nodes_by_chunk.erase(nm)
+				_traffic_stops_by_chunk.erase(nm)
 				if _hlod_nodes.has(nm):
 					(_hlod_nodes[nm] as Node3D).visible = true
 
@@ -1432,4 +1449,317 @@ func find_safe_surface_pos(pos: Vector3, prefer_road: bool = false) -> Vector3:
 			cand_pts.clear()
 
 	return GameState.NEW_GAME_SPAWN_POS
+
+
+const M_TRAFFIC1_OFFSETS: Dictionary = {
+	"r": [Vector3(-1.430, 2.582, -0.841), Vector3(-7.306, 2.585, -1.734)],
+	"y": [Vector3(-1.021, 2.582, -0.850), Vector3(-6.891, 2.585, -1.714)],
+	"g": [Vector3(-0.617, 2.589, -0.824), Vector3(-6.488, 2.585, -1.708)],
+}
+
+const M_TRAFFIC2_OFFSETS: Dictionary = {
+	"r": [Vector3(1.105, 3.005, 0.385), Vector3(-11.087, 3.030, -0.797)],
+	"y": [Vector3(1.123, 2.530, 0.385), Vector3(-11.065, 2.511, -0.797)],
+	"g": [Vector3(1.151, 2.052, 0.386), Vector3(-11.068, 2.047, -0.797)],
+}
+
+
+func _ensure_traffic_light_resources() -> void:
+	if _tl_quad_mesh != null:
+		return
+	_tl_quad_mesh = QuadMesh.new()
+	_tl_quad_mesh.size = Vector2(0.54, 0.54)
+
+	var sz: int = 32
+	var img := Image.create(sz, sz, false, Image.FORMAT_RGBA8)
+	var half: float = float(sz - 1) * 0.5
+	for py: int in range(sz):
+		for px: int in range(sz):
+			var dx: float = (float(px) - half) / half
+			var dy: float = (float(py) - half) / half
+			var r: float = sqrt(dx * dx + dy * dy)
+			var core: float = clampf(1.0 - r * 2.2, 0.0, 1.0)
+			var halo: float = pow(clampf(1.0 - r, 0.0, 1.0), 2.1)
+			var a: float = clampf(core * 0.95 + halo * 0.65, 0.0, 1.0)
+			img.set_pixel(px, py, Color(1.0, 1.0, 1.0, a))
+	var glow_tex := ImageTexture.create_from_image(img)
+
+	for grp: String in ["ns", "ew"]:
+		for col_k: String in ["r", "y", "g"]:
+			var mat := StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+			mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mat.albedo_texture = glow_tex
+			mat.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+			_tl_mats[grp + "_" + col_k] = mat
+
+
+func _attach_chunk_traffic_signals(nm: String, root: Node3D) -> void:
+	_ensure_traffic_light_resources()
+	var stops: Array[Dictionary] = []
+	for child: Node in root.get_children():
+		if not (child is Node3D):
+			continue
+		var c3 := child as Node3D
+		var low: String = c3.name.to_lower()
+		var is_t1: bool = low.begins_with("mtraffic1_")
+		var is_t2: bool = (not is_t1) and low.begins_with("mtraffic2_")
+		if not is_t1 and not is_t2:
+			continue
+		var z_axis: Vector3 = c3.transform.basis.z
+		var is_ns: bool = (absf(z_axis.z) >= absf(z_axis.x))
+		var grp: String = "ns" if is_ns else "ew"
+		var offs: Dictionary = M_TRAFFIC1_OFFSETS if is_t1 else M_TRAFFIC2_OFFSETS
+		for col_k: String in ["r", "y", "g"]:
+			var mat: StandardMaterial3D = _tl_mats[grp + "_" + col_k] as StandardMaterial3D
+			for lpos: Vector3 in (offs[col_k] as Array):
+				var bulb := MeshInstance3D.new()
+				bulb.mesh = _tl_quad_mesh
+				bulb.material_override = mat
+				bulb.position = lpos
+				bulb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				bulb.visibility_range_end = 185.0
+				c3.add_child(bulb)
+		var arm_mid_local := Vector3(-4.2, 0.0, -1.2) if is_t1 else Vector3(-5.0, 0.0, -0.2)
+		var stop_world: Vector3 = c3.transform * arm_mid_local + Vector3(0.0, WORLD_Y_OFFSET, 0.0)
+		var ctrl_axis := Vector3(z_axis.x, 0.0, z_axis.z).normalized()
+		if ctrl_axis.length_squared() > 0.25:
+			stops.append({"pos": stop_world, "axis": ctrl_axis, "ns": is_ns})
+	if not stops.is_empty():
+		_traffic_stops_by_chunk[nm] = stops
+	if _gameplay_director != null and is_instance_valid(_gameplay_director) and _gameplay_director.has_method("on_district_chunk_mounted"):
+		_gameplay_director.call("on_district_chunk_mounted", nm, root)
+
+
+func _get_signal_phase_states() -> Dictionary:
+	if GameState.green_lights_cheat:
+		return {"ns": 2, "ew": 2} # 2 = green, 1 = amber, 0 = red
+	var cyc: float = maxf(12.0, GameState.TRAFFIC_CYCLE_SEC)
+	var half: float = cyc * 0.5
+	var t: float = fposmod(GameState.traffic_clock, cyc)
+	var ns_state: int = 0
+	var ew_state: int = 0
+	if t < half - 2.6:
+		ns_state = 2
+		ew_state = 0
+	elif t < half - 0.5:
+		ns_state = 1
+		ew_state = 0
+	elif t < half:
+		ns_state = 0
+		ew_state = 0
+	elif t < cyc - 2.6:
+		ns_state = 0
+		ew_state = 2
+	elif t < cyc - 0.5:
+		ns_state = 0
+		ew_state = 1
+	else:
+		ns_state = 0
+		ew_state = 0
+	return {"ns": ns_state, "ew": ew_state}
+
+
+func get_red_light_stop_distance(veh_pos: Vector3, veh_fwd: Vector3) -> float:
+	if GameState.green_lights_cheat or _traffic_stops_by_chunk.is_empty():
+		return -1.0
+	var phases: Dictionary = _get_signal_phase_states()
+	var best_d: float = 999.0
+	for ck: Variant in _traffic_stops_by_chunk.keys():
+		var arr: Array = _traffic_stops_by_chunk[ck] as Array
+		for st: Dictionary in arr:
+			var is_ns: bool = bool(st["ns"])
+			var st_code: int = int(phases["ns" if is_ns else "ew"])
+			if st_code == 2:
+				continue
+			var sp: Vector3 = st["pos"] as Vector3
+			var to_s := Vector3(sp.x - veh_pos.x, 0.0, sp.z - veh_pos.z)
+			if absf(sp.y - veh_pos.y) > 7.5 or to_s.length_squared() > 360.0:
+				continue
+			var axis: Vector3 = st["axis"] as Vector3
+			if absf(veh_fwd.dot(axis)) < 0.72:
+				continue
+			var ahead: float = to_s.dot(veh_fwd)
+			var lat: float = absf(to_s.x * veh_fwd.z - to_s.z * veh_fwd.x)
+			if ahead >= 2.2 and ahead <= 16.5 and lat <= 7.8:
+				if ahead < best_d:
+					best_d = ahead
+	return best_d if best_d < 900.0 else -1.0
+
+
+func _setup_lighthouse_and_ambient_aircraft() -> void:
+	if _lighthouse_pivot != null:
+		return
+	# 1. 大洋海滩灯塔夜间旋转双光束 (474.34, 54.09, 1717.67)
+	_lighthouse_pivot = Node3D.new()
+	_lighthouse_pivot.name = "OceanBeachLighthouseBeam"
+	_lighthouse_pivot.position = Vector3(474.34, 54.09, 1717.67)
+	add_child(_lighthouse_pivot)
+
+	_lighthouse_cone_mat = StandardMaterial3D.new()
+	_lighthouse_cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_lighthouse_cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_lighthouse_cone_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_lighthouse_cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_lighthouse_cone_mat.no_depth_test = false
+	_lighthouse_cone_mat.albedo_color = Color(1.0, 0.94, 0.76, 0.11)
+
+	var cone_mesh := CylinderMesh.new()
+	cone_mesh.top_radius = 0.42
+	cone_mesh.bottom_radius = 11.5
+	cone_mesh.height = 96.0
+	cone_mesh.radial_segments = 14
+	cone_mesh.cap_top = false
+	cone_mesh.cap_bottom = false
+
+	for side_sgn: float in [1.0, -1.0]:
+		var cone_mi := MeshInstance3D.new()
+		cone_mi.mesh = cone_mesh
+		cone_mi.material_override = _lighthouse_cone_mat
+		cone_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cone_mi.rotation.x = side_sgn * PI * 0.5
+		cone_mi.position = Vector3(0.0, -2.4, side_sgn * 48.5)
+		cone_mi.visibility_range_end = 1800.0
+		_lighthouse_pivot.add_child(cone_mi)
+
+	_lighthouse_spot_a = SpotLight3D.new()
+	_lighthouse_spot_a.light_color = Color(1.0, 0.95, 0.80)
+	_lighthouse_spot_a.light_energy = 7.5
+	_lighthouse_spot_a.spot_range = 175.0
+	_lighthouse_spot_a.spot_angle = 18.0
+	_lighthouse_spot_a.shadow_enabled = false
+	_lighthouse_pivot.add_child(_lighthouse_spot_a)
+
+	_lighthouse_spot_b = SpotLight3D.new()
+	_lighthouse_spot_b.light_color = Color(1.0, 0.95, 0.80)
+	_lighthouse_spot_b.light_energy = 7.5
+	_lighthouse_spot_b.spot_range = 175.0
+	_lighthouse_spot_b.spot_angle = 18.0
+	_lighthouse_spot_b.rotation.y = PI
+	_lighthouse_spot_b.shadow_enabled = false
+	_lighthouse_pivot.add_child(_lighthouse_spot_b)
+
+	# 2. 城市上空巡航客机与海滩拖曳横幅轻型飞机 (vc_flight_paths.json)
+	var fp_abs: String = ProjectSettings.globalize_path("res://scripts/data/vc_flight_paths.json")
+	if not FileAccess.file_exists(fp_abs):
+		return
+	var fp_parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(fp_abs))
+	if not (fp_parsed is Dictionary):
+		return
+	var fp_dict: Dictionary = fp_parsed as Dictionary
+	var sky_root := Node3D.new()
+	sky_root.name = "AmbientSkyAircraft"
+	add_child(sky_root)
+
+	var configs: Array[Dictionary] = [
+		{"key": "airtrain_airport", "glb": "res://assets/vc/vehicles/airtrain.glb", "speed": 52.0, "phase": 0.0, "banner": false},
+		{"key": "deaddodo_banner", "glb": "res://assets/vc/vehicles/deaddodo.glb", "speed": 26.0, "phase": 0.35, "banner": true},
+		{"key": "airtrain_city", "glb": "res://assets/vc/vehicles/airtrain.glb", "speed": 56.0, "phase": 0.62, "banner": false},
+	]
+	for cfg: Dictionary in configs:
+		var raw_pts: Variant = fp_dict.get(String(cfg["key"]), [])
+		if not (raw_pts is Array) or (raw_pts as Array).size() < 4:
+			continue
+		var pts := PackedVector3Array()
+		for p_v: Variant in (raw_pts as Array):
+			if p_v is Array and (p_v as Array).size() >= 3:
+				var pa: Array = p_v as Array
+				pts.append(Vector3(float(pa[0]), float(pa[1]), float(pa[2])))
+		if pts.size() < 4:
+			continue
+		var plane_node: Node3D = VCAssetLoader.load_gltf_node(String(cfg["glb"]), true)
+		if plane_node == null:
+			continue
+		var holder := Node3D.new()
+		holder.name = "Sky_" + String(cfg["key"])
+		holder.add_child(plane_node)
+		if bool(cfg["banner"]):
+			var banner_mi := MeshInstance3D.new()
+			var bq := QuadMesh.new()
+			bq.size = Vector2(14.5, 2.2)
+			banner_mi.mesh = bq
+			var bmat := StandardMaterial3D.new()
+			bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			bmat.albedo_color = Color(0.98, 0.30, 0.62)
+			banner_mi.material_override = bmat
+			banner_mi.rotation.y = PI * 0.5
+			banner_mi.position = Vector3(0.0, 0.2, 14.5)
+			banner_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(banner_mi)
+		sky_root.add_child(holder)
+
+		var cum_len := PackedFloat32Array()
+		cum_len.resize(pts.size())
+		cum_len[0] = 0.0
+		var tot_l: float = 0.0
+		for i: int in range(1, pts.size()):
+			tot_l += pts[i - 1].distance_to(pts[i])
+			cum_len[i] = tot_l
+		_ambient_planes.append({
+			"node": holder,
+			"pts": pts,
+			"cum": cum_len,
+			"total_len": maxf(1.0, tot_l),
+			"dist": tot_l * float(cfg["phase"]),
+			"speed": float(cfg["speed"]),
+		})
+
+
+func _update_traffic_signals_and_sky(delta: float) -> void:
+	if not _tl_mats.is_empty():
+		var phases: Dictionary = _get_signal_phase_states()
+		var night_boost: float = lerpf(0.86, 1.0, _compute_night_emission_factor(GameState.time_of_day))
+		for grp: String in ["ns", "ew"]:
+			var st: int = int(phases[grp])
+			(_tl_mats[grp + "_r"] as StandardMaterial3D).albedo_color = Color(1.0, 0.16, 0.12, 0.95 * night_boost) if st == 0 else Color(0.0, 0.0, 0.0, 0.0)
+			(_tl_mats[grp + "_y"] as StandardMaterial3D).albedo_color = Color(1.0, 0.76, 0.12, 0.95 * night_boost) if st == 1 else Color(0.0, 0.0, 0.0, 0.0)
+			(_tl_mats[grp + "_g"] as StandardMaterial3D).albedo_color = Color(0.14, 1.0, 0.36, 0.95 * night_boost) if st == 2 else Color(0.0, 0.0, 0.0, 0.0)
+
+	if _lighthouse_pivot != null:
+		var nf: float = _compute_night_emission_factor(GameState.time_of_day)
+		var beam_on: bool = (nf > 0.08 and GameState.active_interior_id == "")
+		_lighthouse_pivot.visible = beam_on
+		if beam_on:
+			_lighthouse_pivot.rotation.y = fposmod(_lighthouse_pivot.rotation.y + delta * 0.78, TAU)
+			if _lighthouse_cone_mat != null:
+				_lighthouse_cone_mat.albedo_color = Color(1.0, 0.94, 0.76, 0.12 * nf)
+			if _lighthouse_spot_a != null:
+				_lighthouse_spot_a.light_energy = 7.8 * nf
+			if _lighthouse_spot_b != null:
+				_lighthouse_spot_b.light_energy = 7.8 * nf
+
+	var sky_vis: bool = (GameState.active_interior_id == "")
+	for pl_d: Dictionary in _ambient_planes:
+		var holder: Node3D = pl_d["node"] as Node3D
+		if holder == null or not is_instance_valid(holder):
+			continue
+		holder.visible = sky_vis
+		if not sky_vis:
+			continue
+		var tot_l: float = float(pl_d["total_len"])
+		var d_cur: float = fposmod(float(pl_d["dist"]) + float(pl_d["speed"]) * delta, tot_l)
+		pl_d["dist"] = d_cur
+		var pts: PackedVector3Array = pl_d["pts"] as PackedVector3Array
+		var cum: PackedFloat32Array = pl_d["cum"] as PackedFloat32Array
+		var lo: int = 0
+		var hi: int = cum.size() - 1
+		while lo + 1 < hi:
+			var mid: int = (lo + hi) >> 1
+			if cum[mid] <= d_cur:
+				lo = mid
+			else:
+				hi = mid
+		var seg_l: float = maxf(0.01, cum[lo + 1] - cum[lo])
+		var frac: float = clampf((d_cur - cum[lo]) / seg_l, 0.0, 1.0)
+		var p_now: Vector3 = pts[lo].lerp(pts[lo + 1], frac)
+		var p_fwd: Vector3 = pts[(lo + 1) % pts.size()]
+		holder.global_position = p_now
+		var dir: Vector3 = p_fwd - p_now
+		if dir.length_squared() > 0.04:
+			holder.look_at(p_now + dir.normalized(), Vector3.UP)
+
 

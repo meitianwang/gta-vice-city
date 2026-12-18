@@ -22,7 +22,8 @@ const OUTFIT_PICKUPS: Array[Dictionary] = [
 	{"pos": Vector3(405.7, 6.3, 485.6), "int": "int_polhq", "outfit_idx": 5, "req_mission": ""},
 	{"pos": Vector3(465.3, 9.7, 57.4), "int": "int_club", "outfit_idx": 8, "req_prop": "malibu_club"},
 	{"pos": Vector3(414.3, 19.4, -1042.0), "int": "int_mall", "outfit_idx": 9, "req_mission": ""},
-	{"pos": Vector3(-917.4, 5.0, -885.1), "int": "", "outfit_idx": 7, "req_mission": ""},
+	{"pos": Vector3(-738.6, 5.2, -1356.2), "int": "", "outfit_idx": 7, "req_mission": ""},
+	{"pos": Vector3(-917.4, 5.0, -885.1), "int": "", "outfit_idx": 11, "req_mission": ""},
 	{"pos": Vector3(-1200.3, 4.9, 322.9), "int": "", "outfit_idx": 6, "req_mission": ""},
 	{"pos": Vector3(-382.6, 19.3, 585.9), "int": "int_mansion", "outfit_idx": 10, "req_100": true},
 ]
@@ -58,9 +59,27 @@ var _portal_cd: float = 0.0
 var _stored_weapons_snapshot: Array[Dictionary] = []
 
 var _garage_rearm: Dictionary = {}
-var _garage_spawned_cars: Dictionary = {} # garage_id -> VehicleActor
+var _garage_spawned_cars: Dictionary = {} # garage_id -> Array[VehicleActor]
+var _garage_door_bindings: Dictionary = {} # garage_id -> Array[Dictionary]
+var _garage_door_open_state: Dictionary = {} # garage_id -> bool
 var _respray_busy_timer: float = 0.0
 var _respray_target_veh: VehicleActor = null
+var _respray_target_gid: String = ""
+var _respray_was_free: bool = false
+
+var _bridge_barrier_root: Node3D = null
+var _bridge_closed_nodes: Array[Node3D] = []
+var _bridge_open_nodes: Array[Node3D] = []
+var _last_bridges_open: int = -1
+var _bridge_warn_cd: float = 0.0
+
+var _sunshine_board_nodes: Array[Node3D] = []
+var _sunshine_strike_nodes: Array[Node3D] = []
+var _sunshine_prize_cars: Dictionary = {} # idx -> VehicleActor
+var _last_sunshine_sig: String = ""
+
+var _stadium_billboards: Array[Node3D] = []
+var _last_stadium_day_mod: int = -1
 
 var _showcase_active: bool = false
 var _showcase_store: Dictionary = {}
@@ -99,6 +118,8 @@ func _ready() -> void:
 		GameState.interior_buildings.append(self)
 	_init_shared_marker_materials()
 	_build_portal_and_counter_markers()
+	_build_outfit_and_save_pickup_nodes()
+	_setup_world_dynamic_props()
 	_load_breakable_props_table()
 
 
@@ -208,6 +229,11 @@ func _process(delta: float) -> void:
 		_save_cd = maxf(0.0, _save_cd - delta)
 	if _polhq_warn_cd > 0.0:
 		_polhq_warn_cd = maxf(0.0, _polhq_warn_cd - delta)
+	if _bridge_warn_cd > 0.0:
+		_bridge_warn_cd = maxf(0.0, _bridge_warn_cd - delta)
+
+	_tick_world_dynamic_props(delta, pl)
+	_tick_garage_doors(delta, pl)
 
 	if _respray_busy_timer > 0.0:
 		_tick_respray_sequence(delta)
@@ -218,6 +244,7 @@ func _process(delta: float) -> void:
 		return
 
 	_tick_portals_and_special_interiors(delta, pl)
+	_tick_mall_escalators(delta, pl)
 	_tick_counters(delta, pl)
 	_tick_outfit_and_save_pickups(delta, pl)
 	_tick_garages(delta, pl)
@@ -599,52 +626,86 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 		var center: Vector3 = g["center"] as Vector3
 		var armed: bool = bool(_garage_rearm.get(gid, true))
 
-		# 已购置房产藏车库：靠近 52m 时自动生成已存车辆，驶入下车离开后持久化保存车型与车漆
+		# 已购置房产藏车库：靠近 54m 时自动生成已存多辆载具（最多 1..4 辆），驶入下车离开后持久化保存车型、双色车漆与车位
 		if kind == "storage":
 			var prop_id: String = String(g.get("property_id", ""))
 			var owned: bool = (prop_id == "vercetti_estate" and GameState.vercetti_estate_owned) or GameState.is_property_owned(prop_id)
 			if not owned:
 				continue
+			var cap: int = _get_garage_capacity(gid)
 			var d_pl: float = pl.global_position.distance_to(center)
 			if d_pl < 54.0 and GameState.stored_garage_vehicles.has(gid):
-				var cur_v: VehicleActor = _garage_spawned_cars.get(gid, null) as VehicleActor
-				if cur_v == null or not is_instance_valid(cur_v):
-					var sv: Dictionary = GameState.stored_garage_vehicles[gid] as Dictionary
+				var cur_arr: Array = _garage_spawned_cars.get(gid, []) as Array
+				var valid_cnt: int = 0
+				for cv_item: Variant in cur_arr:
+					if cv_item is VehicleActor and is_instance_valid(cv_item) and not (cv_item as VehicleActor).is_destroyed:
+						valid_cnt += 1
+				if valid_cnt == 0:
+					var records: Array = _normalize_stored_garage_records(GameState.stored_garage_vehicles[gid], center)
+					var spawned_list: Array = []
 					if GameState.spawner != null and GameState.spawner.has_method("spawn_vehicle"):
-						var col := Color.from_string(String(sv.get("color", "")), Color(0.92, 0.92, 0.95))
-						var spawned: VehicleActor = GameState.spawner.call(
-							"spawn_vehicle",
-							String(sv.get("type", "infernus")),
-							center + Vector3(0.0, -0.6, 0.0),
-							float(sv.get("yaw", 0.0)),
-							"PARKED",
-							col,
-							"garage_" + gid
-						) as VehicleActor
-						if spawned != null:
-							spawned.repair_full()
-							spawned.repair_all_tires()
-							_garage_spawned_cars[gid] = spawned
-			if not has_land_veh and d_pl > 7.5 and d_pl < 22.0:
+						for ri: int in range(mini(records.size(), cap)):
+							var sv: Dictionary = records[ri] as Dictionary
+							var col := Color.from_string(String(sv.get("color", "")), Color(0.92, 0.92, 0.95))
+							var spos: Vector3 = center + Vector3(0.0, -0.6, 0.0)
+							var p_arr: Variant = sv.get("pos", [])
+							if p_arr is Array and (p_arr as Array).size() >= 3:
+								var pa: Array = p_arr as Array
+								spos = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+							var spawned: VehicleActor = GameState.spawner.call(
+								"spawn_vehicle",
+								String(sv.get("type", "infernus")),
+								spos,
+								float(sv.get("yaw", 0.0)),
+								"PARKED",
+								col,
+								"garage_" + gid
+							) as VehicleActor
+							if spawned != null:
+								var c2_hex: String = String(sv.get("color2", ""))
+								if c2_hex != "":
+									var col2 := Color.from_string(c2_hex, col)
+									spawned.paint_color_2 = col2
+									if spawned.secondary_paint_mat != null:
+										spawned.secondary_paint_mat.albedo_color = col2
+								spawned.repair_full()
+								spawned.repair_all_tires()
+								spawned_list.append(spawned)
+					_garage_spawned_cars[gid] = spawned_list
+			if not has_land_veh and d_pl > 8.5 and d_pl < 24.0:
+				var found_inside: Array[VehicleActor] = []
 				for v_raw: Variant in GameState.get_cached_vehicles():
 					if not (v_raw is VehicleActor) or not is_instance_valid(v_raw):
 						continue
 					var cand := v_raw as VehicleActor
-					if cand.driver_player == null and cand.domain == "land" and not cand.is_destroyed and _is_point_in_garage(cand.global_position, g, -0.2):
-						cand.repair_full()
-						cand.repair_all_tires()
-						_garage_spawned_cars[gid] = cand
-						var prev_sv: Dictionary = GameState.stored_garage_vehicles.get(gid, {}) as Dictionary
-						var new_type: String = cand.vehicle_type
-						var new_hex: String = cand.paint_color.to_html(false)
-						if String(prev_sv.get("type", "")) != new_type or String(prev_sv.get("color", "")) != new_hex:
-							GameState.stored_garage_vehicles[gid] = {
-								"type": new_type,
-								"color": new_hex,
-								"yaw": cand.rotation.y,
-							}
-							GameState.show_help_message("%s 已存入并自动修复您的载具。" % String(g["name"]), 2.8)
-						break
+					if cand.driver_player == null and cand.domain == "land" and not cand.is_destroyed and _is_point_in_garage(cand.global_position, g, -0.15):
+						found_inside.append(cand)
+				if not found_inside.is_empty():
+					if found_inside.size() > cap:
+						found_inside.resize(cap)
+					var new_records: Array = []
+					var new_sig_parts := PackedStringArray()
+					for cand_v: VehicleActor in found_inside:
+						cand_v.repair_full()
+						cand_v.repair_all_tires()
+						var c1_h: String = cand_v.paint_color.to_html(false)
+						var c2_h: String = cand_v.paint_color_2.to_html(false)
+						new_records.append({
+							"type": cand_v.vehicle_type,
+							"color": c1_h,
+							"color2": c2_h,
+							"pos": [snappedf(cand_v.global_position.x, 0.02), snappedf(cand_v.global_position.y, 0.02), snappedf(cand_v.global_position.z, 0.02)],
+							"yaw": snappedf(cand_v.rotation.y, 0.01),
+						})
+						new_sig_parts.append("%s:%s:%s" % [cand_v.vehicle_type, c1_h, c2_h])
+					_garage_spawned_cars[gid] = found_inside
+					var old_records: Array = _normalize_stored_garage_records(GameState.stored_garage_vehicles.get(gid, []), center)
+					var old_sig_parts := PackedStringArray()
+					for or_d: Dictionary in old_records:
+						old_sig_parts.append("%s:%s:%s" % [String(or_d.get("type", "")), String(or_d.get("color", "")), String(or_d.get("color2", ""))])
+					if "|".join(new_sig_parts) != "|".join(old_sig_parts):
+						GameState.stored_garage_vehicles[gid] = new_records
+						GameState.show_help_message("%s 已存入并自动修复您的载具（%d / %d）。" % [String(g["name"]), new_records.size(), cap], 2.8)
 			continue
 
 		if not has_land_veh:
@@ -668,14 +729,21 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				continue
 			if absf(veh.current_speed) > 13.5:
 				continue
-			if GameState.cash < 100:
+			var veh_pristine: bool = (
+				GameState.wanted_level == 0
+				and GameState.wanted_probation_timer <= 0.0
+				and veh.hp >= veh.max_hp - 1.0
+				and veh.front_crumple <= 0.01
+				and not (veh.tire_popped[0] or veh.tire_popped[1] or veh.tire_popped[2] or veh.tire_popped[3])
+			)
+			if not veh_pristine and GameState.cash < 100:
 				_garage_rearm[gid] = false
 				AudioManager.play_sfx("buzzer_deny", -4.5, 1.0)
-				GameState.show_help_message("喷漆翻新与钣金修复需要 $100。", 3.2)
+				GameState.show_help_message("没有免费午餐！喷漆翻新需要 $100。", 3.2)
 				continue
-			if GameState.spend_cash(100):
+			if veh_pristine or GameState.spend_cash(100):
 				_garage_rearm[gid] = false
-				_start_respray_sequence(veh)
+				_start_respray_sequence(veh, gid, veh_pristine)
 				return
 
 		elif kind == "bomb_shop":
@@ -735,18 +803,21 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 					GameState.complete_property_asset("sunshine_autos")
 				else:
 					GameState.show_banner("求购清单达成！", "阳光车行每日分红提升至 $%d" % daily_tiers[completed_lists - 1], Color(0.98, 0.78, 0.24))
-				var prize_types: Array[String] = ["deluxo", "sabre_turbo", "sandking", "hotring_racer"]
+				var prize_types: Array[String] = ["deluxo", "sabre_turbo", "sandking", "hotring"]
 				var prize_t: String = prize_types[completed_lists - 1]
-				if not VehicleCatalog.VEHICLES.has(prize_t):
-					prize_t = "cheetah"
-				if GameState.spawner != null and GameState.spawner.has_method("spawn_vehicle"):
-					GameState.spawner.call("spawn_vehicle", prize_t, Vector3(-1016.5, 6.9, 868.5), 0.0, "PARKED", Color(0.96, 0.22, 0.28), "sunshine_prize")
+				_last_sunshine_sig = ""
+				_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
+				GameState.show_help_message("全新展厅奖品车 %s 已停入阳光车行玻璃展厅！" % String(VehicleCatalog.VEHICLES.get(prize_t, {}).get("name", prize_t)), 4.4)
 			else:
+				_last_sunshine_sig = ""
+				_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
 				GameState.show_help_message("求购车辆交付成功（+$1,500）！本轮进度：%d / 6。" % (GameState.sunshine_import_delivered.size() % 6), 4.0)
 
 
-func _start_respray_sequence(veh: VehicleActor) -> void:
+func _start_respray_sequence(veh: VehicleActor, gid: String = "", free_respray: bool = false) -> void:
 	_respray_target_veh = veh
+	_respray_target_gid = gid
+	_respray_was_free = free_respray
 	_respray_busy_timer = 1.55
 	GameState.pay_n_spray_busy = true
 	veh.current_speed = 0.0
@@ -766,26 +837,29 @@ func _tick_respray_sequence(delta: float) -> void:
 	if _respray_target_veh != null and is_instance_valid(_respray_target_veh):
 		_respray_target_veh.repair_full()
 		_respray_target_veh.repair_all_tires()
-		var palette: Array[Color] = [
-			Color(0.08, 0.78, 0.86), Color(0.96, 0.18, 0.24), Color(0.98, 0.76, 0.16),
-			Color(0.95, 0.96, 0.98), Color(0.18, 0.42, 0.92), Color(0.96, 0.28, 0.66),
-			Color(0.18, 0.82, 0.44), Color(0.14, 0.15, 0.18),
-		]
-		var chosen: Color = palette[randi() % palette.size()]
-		if chosen.is_equal_approx(_respray_target_veh.paint_color):
-			chosen = palette[(randi() + 1) % palette.size()]
-		_respray_target_veh.paint_color = chosen
-		if _respray_target_veh.body_paint_mat != null:
-			_respray_target_veh.body_paint_mat.albedo_color = chosen
+		var old_c1: Color = _respray_target_veh.paint_color
+		var chosen_pair: Array = VehicleCatalog.pick_spawn_colors(_respray_target_veh.vehicle_type)
+		for _try_i: int in range(6):
+			if not (chosen_pair[0] as Color).is_equal_approx(old_c1):
+				break
+			chosen_pair = VehicleCatalog.pick_spawn_colors(_respray_target_veh.vehicle_type)
+		var new_c1: Color = chosen_pair[0] as Color
+		var new_c2: Color = chosen_pair[1] as Color
+		_respray_target_veh.set_paint_color(new_c1, new_c2)
 		GameState.time_of_day += 1.0
 		var had_wanted: bool = (GameState.wanted_level > 0)
 		if had_wanted:
-			GameState.clear_wanted(false)
-			GameState.show_help_message("新引擎与新漆面！警方再也认不出你了！", 3.6)
+			GameState.enter_pay_n_spray_probation()
+			GameState.show_help_message("新引擎与新漆面！警方暂时认不出你了，低调驾驶切勿再惹事！", 4.0)
+		elif _respray_was_free:
+			GameState.show_help_message("车况完好无损，免费为您换上一身新漆面！", 3.2)
 		else:
-			GameState.show_help_message("新引擎与新漆面！载具已完全修复。", 3.2)
-		AudioManager.play_sfx("cash", -3.8, 1.06)
+			GameState.show_help_message("新引擎与新漆面（-$100）！载具已完全翻新。", 3.2)
+		if not _respray_was_free:
+			AudioManager.play_sfx("cash", -3.8, 1.06)
 	_respray_target_veh = null
+	_respray_target_gid = ""
+	_respray_was_free = false
 
 
 func on_player_aim_check(player_pos: Vector3, cam_origin: Vector3, cam_fwd: Vector3) -> void:
@@ -978,3 +1052,370 @@ func _stream_clerks_and_props(pl: PlayerController) -> void:
 						pass
 				old_b.queue_free()
 			_active_prop_cells.erase(e_str)
+
+
+const GARAGE_DOOR_NODE_NAMES: Dictionary = {
+	"pns_viceport": ["dk_paynspraydoor_173"],
+	"bomb_viceport": ["dk_bombdoor_179"],
+	"pns_little_haiti": ["haiwshpnsdoor_64"],
+	"pns_sunshine": ["lh_showdoor03_499"],
+	"import_sunshine": ["lh_showdoor1_498"],
+	"store_sunshine_1": ["hav_garagedoor1_472"],
+	"store_sunshine_2": ["hav_garagedoor02_502"],
+	"store_sunshine_3": ["hav_garagedoor03_503"],
+	"store_sunshine_4": ["hav_garagedoor04_504"],
+	"pns_vice_point": ["nbecpnsdoor_533"],
+	"store_links_view": ["nbtgardoor02_476"],
+	"store_el_swanko": ["nbtgardoor03_502"],
+	"pns_ocean_beach": ["wshpnsdoor_426"],
+	"store_ocean_heights": ["svegrgedoor_184"],
+	"store_hyman_1": ["dt_savedra_99", "dt_savedrb_98"],
+	"store_hyman_2": ["dt_savedrc_407"],
+	"store_hyman_3": ["dt_savedrd_408"],
+	"store_vercetti": ["man_frntstepgd_93"],
+}
+
+const SUNSHINE_PRIZE_BAYS: Array[Dictionary] = [
+	{"type": "deluxo", "pos": Vector3(-1033.2, 6.20, 856.9), "yaw": 3.67},
+	{"type": "sabre_turbo", "pos": Vector3(-1019.0, 6.20, 856.9), "yaw": 3.67},
+	{"type": "sandking", "pos": Vector3(-1033.2, 11.10, 856.9), "yaw": 3.67},
+	{"type": "hotring", "pos": Vector3(-1019.0, 11.10, 856.9), "yaw": 3.67},
+]
+
+
+func _build_outfit_and_save_pickup_nodes() -> void:
+	var pickups_root := Node3D.new()
+	pickups_root.name = "OutfitAndSavePickups"
+	add_child(pickups_root)
+
+	for od: Dictionary in OUTFIT_PICKUPS:
+		var holder := Node3D.new()
+		holder.position = od["pos"] as Vector3
+		holder.visible = false
+		var vis: Node3D = WorldSpawner.build_pickup_prop_visual("clothesp.glb", Color(0.32, 0.92, 1.0), 1.0, 0.0, 0.0)
+		holder.add_child(vis)
+		pickups_root.add_child(holder)
+		_outfit_nodes.append({"data": od, "node": holder})
+
+	for sd: Dictionary in SAVE_CASSETTE_PICKUPS:
+		var holder_s := Node3D.new()
+		holder_s.position = sd["pos"] as Vector3
+		holder_s.visible = false
+		var vis_s: Node3D = WorldSpawner.build_pickup_prop_visual("pickupsave.glb", Color(1.0, 0.50, 0.86), 1.0, 0.0, 0.0)
+		holder_s.add_child(vis_s)
+		pickups_root.add_child(holder_s)
+		_save_nodes.append({"data": sd, "node": holder_s})
+
+
+func _setup_world_dynamic_props() -> void:
+	# 1. 飓风过境跨海封桥路障与海星岛大门
+	_bridge_barrier_root = Node3D.new()
+	_bridge_barrier_root.name = "HurricaneBridgeBarriers"
+	add_child(_bridge_barrier_root)
+
+	var closed_specs: Array[Dictionary] = [
+		{"glb": "res://assets/vc/props/comgate1_closed.glb", "pos": Vector3(-181.169, 6.092, 472.842), "box": Vector3(1.4, 5.2, 27.0)},
+		{"glb": "res://assets/vc/props/comgate2_closed.glb", "pos": Vector3(-715.225, 6.092, 490.016), "box": Vector3(27.5, 5.2, 1.4)},
+		{"glb": "res://assets/vc/props/nt_roadblock_ci.glb", "pos": Vector3(237.114, 21.221, -961.495), "box": Vector3(26.0, 5.5, 34.0)},
+		{"glb": "res://assets/vc/props/wsh_roadblock.glb", "pos": Vector3(-242.671, 10.198, 935.667), "box": Vector3(22.0, 5.5, 19.0)},
+		{"glb": "res://assets/vc/props/nt_roadblock_gf.glb", "pos": Vector3(213.420, 11.168, -245.061), "box": Vector3(17.0, 5.8, 22.0)},
+	]
+	for cs_d: Dictionary in closed_specs:
+		var holder := Node3D.new()
+		holder.position = cs_d["pos"] as Vector3
+		var mdl: Node3D = VCAssetLoader.load_gltf_node(String(cs_d["glb"]), true)
+		if mdl != null:
+			holder.add_child(mdl)
+		var sb := StaticBody3D.new()
+		sb.name = "BarrierCol"
+		sb.collision_layer = 1
+		sb.collision_mask = 0
+		var cshape := CollisionShape3D.new()
+		var box := BoxShape3D.new()
+		box.size = cs_d["box"] as Vector3
+		cshape.shape = box
+		sb.add_child(cshape)
+		holder.add_child(sb)
+		_bridge_barrier_root.add_child(holder)
+		_bridge_closed_nodes.append(holder)
+
+	var open_specs: Array[Dictionary] = [
+		{"glb": "res://assets/vc/props/comgate1_open.glb", "pos": Vector3(-715.042, 6.615, 489.0)},
+		{"glb": "res://assets/vc/props/comgate2_open.glb", "pos": Vector3(-181.402, 6.650, 472.859)},
+	]
+	for os_d: Dictionary in open_specs:
+		var o_holder := Node3D.new()
+		o_holder.position = os_d["pos"] as Vector3
+		var o_mdl: Node3D = VCAssetLoader.load_gltf_node(String(os_d["glb"]), true)
+		if o_mdl != null:
+			o_holder.add_child(o_mdl)
+		_bridge_barrier_root.add_child(o_holder)
+		_bridge_open_nodes.append(o_holder)
+
+	# 2. 阳光车行地下求购清单 3D 黑板与 6 道红色划除横杠
+	var sun_root := Node3D.new()
+	sun_root.name = "SunshineImportChalkboard"
+	add_child(sun_root)
+	for bi: int in range(1, 5):
+		var b_mdl: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/lh_imp_exp0%d.glb" % bi, true)
+		var b_holder := Node3D.new()
+		b_holder.position = Vector3(-981.754, 2.586, 841.278)
+		b_holder.visible = (bi == 1)
+		if b_mdl != null:
+			b_holder.add_child(b_mdl)
+		sun_root.add_child(b_holder)
+		_sunshine_board_nodes.append(b_holder)
+
+	var strike_ys: Array[float] = [2.378, 2.216, 2.062, 1.901, 1.740, 1.585]
+	for sy: float in strike_ys:
+		var st_mdl: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/lh_strikethrough.glb", true)
+		var st_holder := Node3D.new()
+		st_holder.position = Vector3(-981.519, sy, 841.222)
+		st_holder.visible = false
+		if st_mdl != null:
+			st_holder.add_child(st_mdl)
+		sun_root.add_child(st_holder)
+		_sunshine_strike_nodes.append(st_holder)
+
+	# 3. 海曼纪念体育馆每日轮换 3D 赛事广告牌
+	var stad_root := Node3D.new()
+	stad_root.name = "StadiumEventBillboards"
+	add_child(stad_root)
+	for b_fn: String in ["dt_hotring.glb", "dt_bloodring.glb", "dt_dirtring.glb"]:
+		var sb_mdl: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/" + b_fn, true)
+		var sb_holder := Node3D.new()
+		sb_holder.position = Vector3(-1037.08, 30.552, -1340.258)
+		sb_holder.visible = false
+		if sb_mdl != null:
+			sb_holder.add_child(sb_mdl)
+		stad_root.add_child(sb_holder)
+		_stadium_billboards.append(sb_holder)
+
+
+func _tick_world_dynamic_props(_delta: float, pl: PlayerController) -> void:
+	var outdoor: bool = (GameState.active_interior_id == "")
+	if _bridge_barrier_root != null:
+		_bridge_barrier_root.visible = outdoor
+
+	var open_flag: int = 1 if GameState.are_bridges_open() else 0
+	if open_flag != _last_bridges_open:
+		_last_bridges_open = open_flag
+		var is_open: bool = (open_flag == 1)
+		for cn: Node3D in _bridge_closed_nodes:
+			cn.visible = not is_open
+			var sb: StaticBody3D = cn.get_node_or_null("BarrierCol") as StaticBody3D
+			if sb != null:
+				sb.collision_layer = 0 if is_open else 1
+		for on_n: Node3D in _bridge_open_nodes:
+			on_n.visible = is_open
+
+	if open_flag == 0 and outdoor and _bridge_warn_cd <= 0.0:
+		var ppos: Vector3 = pl.global_position
+		for cn2: Node3D in _bridge_closed_nodes:
+			if ppos.distance_squared_to(cn2.global_position) <= 676.0:
+				_bridge_warn_cd = 28.0
+				if AudioManager.has_method("play_bridge_storm_warning"):
+					AudioManager.call("play_bridge_storm_warning")
+				GameState.show_help_message("气象预警：飓风赫敏正在逼近，跨海大桥暂时封闭，待风暴警报解除后恢复通行。", 4.5)
+				break
+
+	var day_mod: int = posmod(GameState.clock_days_passed, 3)
+	if day_mod != _last_stadium_day_mod:
+		_last_stadium_day_mod = day_mod
+		for bi: int in range(_stadium_billboards.size()):
+			_stadium_billboards[bi].visible = (bi == day_mod)
+	for bi2: int in range(_stadium_billboards.size()):
+		if bi2 == day_mod:
+			_stadium_billboards[bi2].visible = outdoor
+
+	_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
+
+
+func _refresh_sunshine_chalkboard_and_prizes(player_pos: Vector3) -> void:
+	var outdoor: bool = (GameState.active_interior_id == "")
+	var total_deliv: int = GameState.sunshine_import_delivered.size()
+	var sig: String = "%d:%s:%d" % [total_deliv, "|".join(GameState.sunshine_import_delivered), 1 if outdoor else 0]
+	if sig != _last_sunshine_sig:
+		_last_sunshine_sig = sig
+		var list_idx: int = clampi(total_deliv / 6, 0, SUNSHINE_IMPORT_LISTS.size() - 1)
+		var all_done: bool = (total_deliv >= SUNSHINE_IMPORT_LISTS.size() * 6)
+		for bi: int in range(_sunshine_board_nodes.size()):
+			_sunshine_board_nodes[bi].visible = outdoor and (bi == list_idx)
+		var cur_list: Array = SUNSHINE_IMPORT_LISTS[list_idx]
+		for si: int in range(_sunshine_strike_nodes.size()):
+			if not outdoor:
+				_sunshine_strike_nodes[si].visible = false
+			elif all_done:
+				_sunshine_strike_nodes[si].visible = true
+			elif si < cur_list.size():
+				var rk: String = "%d:%s" % [list_idx, String(cur_list[si])]
+				_sunshine_strike_nodes[si].visible = GameState.sunshine_import_delivered.has(rk)
+			else:
+				_sunshine_strike_nodes[si].visible = false
+
+	var completed_lists: int = clampi(total_deliv / 6, 0, 4)
+	if outdoor and completed_lists > 0 and player_pos.distance_squared_to(Vector3(-1026.0, 6.5, 857.0)) <= 7225.0:
+		if GameState.spawner != null and GameState.spawner.has_method("spawn_vehicle"):
+			for pi: int in range(completed_lists):
+				var ex_v: VehicleActor = _sunshine_prize_cars.get(pi, null) as VehicleActor
+				if ex_v != null and is_instance_valid(ex_v) and not ex_v.is_destroyed:
+					continue
+				var bay: Dictionary = SUNSHINE_PRIZE_BAYS[pi]
+				var p_type: String = String(bay["type"])
+				if not VehicleCatalog.VEHICLES.has(p_type):
+					continue
+				var cols: Array = VehicleCatalog.pick_spawn_colors(p_type)
+				var sp_car: VehicleActor = GameState.spawner.call(
+					"spawn_vehicle",
+					p_type,
+					bay["pos"] as Vector3,
+					float(bay["yaw"]),
+					"PARKED",
+					cols[0] as Color,
+					"sunshine_prize_%d" % pi
+				) as VehicleActor
+				if sp_car != null:
+					sp_car.paint_color_2 = cols[1] as Color
+					if sp_car.secondary_paint_mat != null:
+						sp_car.secondary_paint_mat.albedo_color = cols[1] as Color
+					sp_car.repair_full()
+					sp_car.repair_all_tires()
+					_sunshine_prize_cars[pi] = sp_car
+
+
+func on_district_chunk_mounted(_chunk_name: String, root: Node3D) -> void:
+	if root == null:
+		return
+	for gid_v: Variant in GARAGE_DOOR_NODE_NAMES.keys():
+		var gid: String = String(gid_v)
+		var names: Array = GARAGE_DOOR_NODE_NAMES[gid] as Array
+		for dname_v: Variant in names:
+			var dname: String = String(dname_v)
+			var nd: Node = root.get_node_or_null(dname)
+			if not (nd is MeshInstance3D):
+				continue
+			var mi := nd as MeshInstance3D
+			if mi.get_node_or_null("GarageDoorCol") == null and mi.mesh != null:
+				var sb := StaticBody3D.new()
+				sb.name = "GarageDoorCol"
+				sb.collision_layer = 1
+				sb.collision_mask = 0
+				var cs := CollisionShape3D.new()
+				cs.shape = mi.mesh.create_trimesh_shape()
+				sb.add_child(cs)
+				mi.add_child(sb)
+			var aabb_h: float = maxf(2.8, mi.get_aabb().size.y * absf(mi.scale.y) * 0.90)
+			var list_arr: Array = _garage_door_bindings.get(gid, []) as Array
+			var exists: bool = false
+			for item_d: Dictionary in list_arr:
+				if item_d.get("node", null) == mi:
+					exists = true
+					break
+			if not exists:
+				list_arr.append({
+					"node": mi,
+					"closed_pos": mi.position,
+					"lift_h": aabb_h,
+				})
+				_garage_door_bindings[gid] = list_arr
+
+
+func _should_garage_door_open(g: Dictionary, pl: PlayerController) -> bool:
+	var gid: String = String(g["id"])
+	var kind: String = String(g["kind"])
+	if _respray_busy_timer > 0.0 and gid == _respray_target_gid:
+		return false
+	var center: Vector3 = g["center"] as Vector3
+	var ppos: Vector3 = pl.global_position
+	var d_pl: float = ppos.distance_to(center)
+	if d_pl > 17.5:
+		return false
+	if _is_point_in_garage(ppos, g, 1.4):
+		return true
+	var veh: VehicleActor = pl.current_vehicle
+	var in_land_veh: bool = (veh != null and is_instance_valid(veh) and veh.domain == "land" and not veh.is_destroyed)
+	if kind == "storage":
+		var prop_id: String = String(g.get("property_id", ""))
+		var owned: bool = (prop_id == "vercetti_estate" and GameState.vercetti_estate_owned) or GameState.is_property_owned(prop_id)
+		return owned and d_pl <= 14.5
+	if kind == "import_export":
+		return GameState.is_property_owned("sunshine_autos") and (in_land_veh or d_pl <= 8.5) and d_pl <= 15.5
+	return in_land_veh and d_pl <= 15.5
+
+
+func _tick_garage_doors(delta: float, pl: PlayerController) -> void:
+	if _garage_door_bindings.is_empty():
+		return
+	for g: Dictionary in WorldGameplayCatalog.GARAGES:
+		var gid: String = String(g["id"])
+		if not _garage_door_bindings.has(gid):
+			continue
+		var entries: Array = _garage_door_bindings[gid] as Array
+		var valid_entries: Array = []
+		for e_d: Dictionary in entries:
+			var mi: MeshInstance3D = e_d.get("node", null) as MeshInstance3D
+			if mi != null and is_instance_valid(mi):
+				valid_entries.append(e_d)
+		if valid_entries.is_empty():
+			_garage_door_bindings.erase(gid)
+			continue
+		_garage_door_bindings[gid] = valid_entries
+
+		var want_open: bool = (GameState.active_interior_id == "") and _should_garage_door_open(g, pl)
+		var prev_open: bool = bool(_garage_door_open_state.get(gid, false))
+		if want_open != prev_open:
+			_garage_door_open_state[gid] = want_open
+			AudioManager.play_sfx_3d("car_door_open" if want_open else "car_door_close", g["center"] as Vector3, -4.5, 0.72 if want_open else 0.66, 26.0)
+
+		for e_d2: Dictionary in valid_entries:
+			var mi2: MeshInstance3D = e_d2["node"] as MeshInstance3D
+			var cpos: Vector3 = e_d2["closed_pos"] as Vector3
+			var lift_h: float = float(e_d2["lift_h"])
+			var target_y: float = cpos.y + (lift_h if want_open else 0.0)
+			mi2.position.y = move_toward(mi2.position.y, target_y, 5.2 * delta)
+			var sb: StaticBody3D = mi2.get_node_or_null("GarageDoorCol") as StaticBody3D
+			if sb != null:
+				sb.collision_layer = 0 if (mi2.position.y >= cpos.y + lift_h * 0.78) else 1
+
+
+func _get_garage_capacity(gid: String) -> int:
+	if gid == "store_hyman_1":
+		return 4
+	if gid in ["store_ocean_heights", "store_el_swanko"]:
+		return 1
+	return 2
+
+
+func _normalize_stored_garage_records(raw_val: Variant, fallback_center: Vector3) -> Array:
+	var out: Array = []
+	if raw_val is Array:
+		for item: Variant in (raw_val as Array):
+			if item is Dictionary:
+				out.append(item)
+	elif raw_val is Dictionary:
+		var d := raw_val as Dictionary
+		if d.has("type"):
+			var copy_d: Dictionary = d.duplicate()
+			if not copy_d.has("pos"):
+				copy_d["pos"] = [fallback_center.x, fallback_center.y - 0.6, fallback_center.z]
+			out.append(copy_d)
+	return out
+
+
+func _tick_mall_escalators(delta: float, pl: PlayerController) -> void:
+	if GameState.active_interior_id != "int_mall":
+		return
+	if pl.current_vehicle != null or pl.is_wasted or pl.is_busted:
+		return
+	var p: Vector3 = pl.global_position
+	if p.x < 405.2 or p.x > 422.8 or p.y < 11.4 or p.y > 18.8:
+		return
+	var escal_zs: Array[float] = [-1029.0, -1052.25, -1108.85, -1139.48, -1199.59]
+	for ez: float in escal_zs:
+		if absf(p.z - ez) <= 5.4:
+			var move_z: float = pl.velocity.z
+			var dir_z: float = 1.0 if move_z >= 0.0 else -1.0
+			if absf(move_z) > 0.15:
+				pl.global_position.z += dir_z * 1.35 * delta
+	return
+

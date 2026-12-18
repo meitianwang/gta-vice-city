@@ -74,6 +74,13 @@ func start_scene(scene_id: String, vcw: ViceCityWorld) -> float:
 	GameState.cutscene_stream_focus = anchor
 
 	_hide_exterior = bool(cfg.get("hide_exterior", false)) or (scene_id == "int_b")
+	if _hide_exterior:
+		var amb_arr: Array = cfg.get("indoor_ambient_color", [0.54, 0.44, 0.38]) as Array
+		var amb_col := Color(float(amb_arr[0]), float(amb_arr[1]), float(amb_arr[2]))
+		var amb_e: float = float(cfg.get("indoor_ambient_energy", 0.58))
+		_set_indoor_environment_isolation(true, amb_col, amb_e)
+	else:
+		_set_indoor_environment_isolation(false)
 	if vcw != null and is_instance_valid(vcw):
 		if not _hide_exterior:
 			vcw.force_load_around(anchor, 440.0)
@@ -108,23 +115,40 @@ func start_scene(scene_id: String, vcw: ViceCityWorld) -> float:
 		var lcfg: Dictionary = lights_arr[li] as Dictionary
 		var lp: Array = lcfg.get("pos", [0.0, 5.0, 0.0]) as Array
 		var lc: Array = lcfg.get("color", [1.0, 0.95, 0.88]) as Array
-		var omni := OmniLight3D.new()
-		omni.position = Vector3(float(lp[0]), float(lp[1]), float(lp[2]))
-		omni.light_color = Color(float(lc[0]), float(lc[1]), float(lc[2]))
-		omni.light_energy = float(lcfg.get("energy", 1.8))
-		omni.omni_range = float(lcfg.get("range", 12.0))
-		omni.omni_attenuation = 1.15
-		omni.shadow_enabled = (li == 0)
-		_stage_root.add_child(omni)
-
-	if scene_id == "int_b":
-		# 套房窗外海洋大道夜间霓虹漫射补光
-		var neon_pink := OmniLight3D.new()
-		neon_pink.position = Vector3(236.5, 15.2, 1266.8)
-		neon_pink.light_color = Color(1.0, 0.36, 0.76)
-		neon_pink.light_energy = 0.55
-		neon_pink.omni_range = 12.0
-		_stage_root.add_child(neon_pink)
+		var lpos := Vector3(float(lp[0]), float(lp[1]), float(lp[2]))
+		var lcol := Color(float(lc[0]), float(lc[1]), float(lc[2]))
+		var ltype: String = String(lcfg.get("type", "omni"))
+		var lshadow: bool = bool(lcfg.get("shadow", li == 0))
+		if ltype == "spot":
+			var spot := SpotLight3D.new()
+			var ld: Array = lcfg.get("dir", [0.0, -1.0, 0.0]) as Array
+			var dvec := Vector3(float(ld[0]), float(ld[1]), float(ld[2]))
+			if dvec.length_squared() < 0.0001:
+				dvec = Vector3.DOWN
+			else:
+				dvec = dvec.normalized()
+			var up_ref: Vector3 = Vector3.FORWARD if absf(dvec.dot(Vector3.UP)) > 0.96 else Vector3.UP
+			spot.light_color = lcol
+			spot.light_energy = float(lcfg.get("energy", 1.8))
+			spot.spot_range = float(lcfg.get("range", 10.0))
+			spot.spot_attenuation = float(lcfg.get("attenuation", 1.1))
+			spot.spot_angle = float(lcfg.get("angle", 75.0))
+			spot.spot_angle_attenuation = float(lcfg.get("angle_attenuation", 0.65))
+			spot.shadow_enabled = lshadow
+			spot.shadow_bias = 0.03
+			spot.shadow_normal_bias = 0.4
+			_stage_root.add_child(spot)
+			spot.look_at_from_position(lpos, lpos + dvec, up_ref)
+		else:
+			var omni := OmniLight3D.new()
+			omni.position = lpos
+			omni.light_color = lcol
+			omni.light_energy = float(lcfg.get("energy", 1.8))
+			omni.omni_range = float(lcfg.get("range", 12.0))
+			omni.omni_attenuation = float(lcfg.get("attenuation", 1.15))
+			omni.shadow_enabled = lshadow
+			omni.shadow_bias = 0.03
+			_stage_root.add_child(omni)
 
 	# 3. 解析镜头贝塞尔曲线
 	var cam_cfg: Dictionary = cfg.get("camera", {}) as Dictionary
@@ -155,6 +179,8 @@ func stop_scene(vcw: ViceCityWorld = null) -> void:
 	_num_frames = 0
 	GameState.cutscene_cam_roll = 0.0
 	GameState.cutscene_stream_focus = Vector3.ZERO
+	_hide_exterior = false
+	_set_indoor_environment_isolation(false)
 	if _stage_root != null and is_instance_valid(_stage_root):
 		_stage_root.queue_free()
 	_stage_root = null
@@ -443,8 +469,29 @@ static func _configure_meshes_for_cutscene(n: Node, expand_cull: bool) -> void:
 			mi.custom_aabb = AABB(Vector3(-4000.0, -500.0, -4000.0), Vector3(8000.0, 1000.0, 8000.0))
 		else:
 			mi.extra_cull_margin = 8.0
+		if mi.mesh != null:
+			var scnt: int = mi.mesh.get_surface_count()
+			for si: int in range(scnt):
+				var mat: Material = mi.mesh.surface_get_material(si)
+				if mat is StandardMaterial3D:
+					var sm := mat as StandardMaterial3D
+					if sm.emission_enabled:
+						if sm.albedo_texture != null and sm.emission_texture != null:
+							sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+							sm.emission_energy_multiplier = 1.15
+						else:
+							sm.emission_energy_multiplier = maxf(sm.emission_energy_multiplier, 1.35)
 	for c: Node in n.get_children():
 		_configure_meshes_for_cutscene(c, expand_cull)
+
+
+func _set_indoor_environment_isolation(enabled: bool, amb_col: Color = Color(0.54, 0.44, 0.38), amb_energy: float = 0.58) -> void:
+	var tree: SceneTree = get_tree()
+	if tree == null or tree.root == null:
+		return
+	var dnc: Node = tree.root.find_child("DayNightController", true, false)
+	if dnc != null and dnc.has_method("set_indoor_cutscene_mode"):
+		dnc.call("set_indoor_cutscene_mode", enabled, amb_col, amb_energy)
 
 
 func _clear_ambient_entities_near(center: Vector3, radius: float) -> void:

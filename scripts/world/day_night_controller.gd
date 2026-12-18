@@ -26,6 +26,9 @@ var _last_applied_flash: float = -1.0
 var _last_applied_weather: String = ""
 var _applied_preset: String = ""
 var _last_vp_width: int = -1
+var _indoor_cutscene_active: bool = false
+var _indoor_fill_color: Color = Color(0.54, 0.44, 0.38)
+var _indoor_fill_energy: float = 0.58
 
 
 func _ready() -> void:
@@ -731,11 +734,22 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	env.volumetric_fog_sky_affect = lerpf(0.06, 0.85 if night_weight > 0.35 else 0.28, rain_amt)
 
 	var amb_col: Color = tc_amb.lerp(Color(0.74, 0.77, 0.84), 0.38).lerp(Color(0.44, 0.44, 0.54), night_weight * 0.45)
-	env.ambient_light_sky_contribution = lerpf(0.66, 0.18, night_weight)
-	env.ambient_light_color = amb_col
-	env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15)
-	env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
-	env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
+	if _indoor_cutscene_active:
+		sun_light.visible = false
+		env.ambient_light_sky_contribution = 0.06
+		env.ambient_light_color = _indoor_fill_color
+		env.ambient_light_energy = _indoor_fill_energy
+		env.fog_density = 0.0
+		env.volumetric_fog_density = 0.0
+		env.tonemap_exposure = 1.04
+		env.glow_intensity = 0.42
+	else:
+		sun_light.visible = true
+		env.ambient_light_sky_contribution = lerpf(0.66, 0.18, night_weight)
+		env.ambient_light_color = amb_col
+		env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15)
+		env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
+		env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
 
 	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
 	if active_cam != null:
@@ -743,3 +757,12 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 
 	GameState.night_factor = GameState.compute_night_factor(hour)
 	GameState.road_wetness = GameState.compute_road_wetness(GameState.night_factor, rain_amt)
+
+
+func set_indoor_cutscene_mode(enabled: bool, fill_color: Color = Color(0.54, 0.44, 0.38), fill_energy: float = 0.58) -> void:
+	_indoor_cutscene_active = enabled
+	_indoor_fill_color = fill_color
+	_indoor_fill_energy = fill_energy
+	if sun_light != null:
+		sun_light.visible = not enabled
+	_apply_time(GameState.time_of_day, 0.016, true)

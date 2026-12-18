@@ -11,10 +11,11 @@ const TOMMY_OUTFITS: Array[Dictionary] = [
 	{"name": "小哈瓦那古巴衫 (Havana)", "shirt": Color(0.96, 0.94, 0.90), "jacket": Color(0.92, 0.90, 0.86), "pants": Color(0.20, 0.22, 0.26), "shoe": Color(0.18, 0.16, 0.16), "accent": Color(0.92, 0.16, 0.18), "has_jacket": false, "hawaiian": false},
 	{"name": "VCPD 罪恶警服 (Cop Uniform)", "shirt": Color(0.68, 0.60, 0.44), "jacket": Color(0.68, 0.60, 0.44), "pants": Color(0.24, 0.22, 0.18), "shoe": Color(0.10, 0.10, 0.12), "accent": Color(0.96, 0.78, 0.22), "has_jacket": false, "hawaiian": false, "is_cop": true},
 	{"name": "马里布迪斯科西装 (Mr. Vercetti)", "shirt": Color(0.14, 0.16, 0.22), "jacket": Color(0.10, 0.56, 0.66), "pants": Color(0.12, 0.14, 0.18), "shoe": Color(0.12, 0.12, 0.14), "accent": Color(1.0, 0.28, 0.74), "has_jacket": true, "hawaiian": false},
-	{"name": "街头黑红运动服 (Tracksuit)", "shirt": Color(0.14, 0.14, 0.16), "jacket": Color(0.16, 0.16, 0.18), "pants": Color(0.14, 0.14, 0.16), "shoe": Color(0.95, 0.95, 0.96), "accent": Color(0.92, 0.18, 0.24), "has_jacket": true, "hawaiian": false},
+	{"name": "街头红运动服 (Red Tracksuit)", "shirt": Color(0.76, 0.14, 0.18), "jacket": Color(0.78, 0.14, 0.18), "pants": Color(0.72, 0.12, 0.16), "shoe": Color(0.95, 0.95, 0.96), "accent": Color(0.96, 0.96, 0.98), "has_jacket": true, "hawaiian": false},
 	{"name": "银行劫案战术服 (The Job)", "shirt": Color(0.24, 0.30, 0.22), "jacket": Color(0.22, 0.28, 0.20), "pants": Color(0.20, 0.24, 0.18), "shoe": Color(0.12, 0.12, 0.14), "accent": Color(0.92, 0.92, 0.94), "has_jacket": true, "hawaiian": false},
-	{"name": "迈阿密休闲皮夹克 (Casual)", "shirt": Color(0.92, 0.92, 0.94), "jacket": Color(0.16, 0.14, 0.16), "pants": Color(0.18, 0.24, 0.38), "shoe": Color(0.14, 0.12, 0.12), "accent": Color(0.98, 0.68, 0.22), "has_jacket": true, "hawaiian": false},
+	{"name": "迈阿密休闲装 (Casual)", "shirt": Color(0.92, 0.92, 0.94), "jacket": Color(0.22, 0.28, 0.38), "pants": Color(0.18, 0.24, 0.38), "shoe": Color(0.92, 0.92, 0.94), "accent": Color(0.98, 0.68, 0.22), "has_jacket": false, "hawaiian": false},
 	{"name": "罪恶传奇纪念衫 (Frankie)", "shirt": Color(0.94, 0.94, 0.96), "jacket": Color(0.94, 0.94, 0.96), "pants": Color(0.18, 0.28, 0.46), "shoe": Color(0.96, 0.96, 0.96), "accent": Color(1.0, 0.22, 0.68), "has_jacket": false, "hawaiian": false},
+	{"name": "街头黑运动服 (Black Tracksuit)", "shirt": Color(0.14, 0.14, 0.16), "jacket": Color(0.16, 0.16, 0.18), "pants": Color(0.14, 0.14, 0.16), "shoe": Color(0.95, 0.95, 0.96), "accent": Color(0.92, 0.92, 0.96), "has_jacket": true, "hawaiian": false},
 ]
 
 const LANCE_OUTFITS: Array[Dictionary] = [
@@ -81,8 +82,8 @@ const CHAR_GLB_WOMAN_HD: String = "res://assets/vc/characters/civ_f3.glb"
 
 const VC_TOMMY_OUTFIT_FILES: Array[String] = [
 	"tommy.glb", "tommy_soiree.glb", "tommy_coveralls.glb", "tommy_golf.glb",
-	"tommy_havana.glb", "tommy_cop.glb", "tommy_vercetti.glb", "tommy_track.glb",
-	"tommy_bank.glb", "tommy.glb", "tommy_frankie.glb"
+	"tommy_havana.glb", "tommy_cop.glb", "tommy_vercetti.glb", "tommy_track_red.glb",
+	"tommy_bank.glb", "tommy_casual.glb", "tommy_frankie.glb", "tommy_track_black.glb"
 ]
 
 const VC_BONE_ALIASES: Dictionary = {
@@ -147,9 +148,11 @@ const VC_WEAPON_FILE_MAP: Dictionary = {
 	"brass_knuckles": "brass_knuckles.glb",
 	"grenade": "grenade.glb",
 	"remote_grenade": "grenade.glb",
-	"detonator": "grenade.glb",
+	"detonator": "detonator.glb",
 	"molotov": "molotov.glb",
 	"teargas": "teargas.glb",
+	"camera": "camera.glb",
+	"cellphone": "cellphone.glb",
 }
 
 var _is_vc_rig: bool = false
@@ -332,39 +335,26 @@ static func _load_char_tex(res_path: String) -> Texture2D:
 
 
 static func _get_hawaiian_shirt_texture() -> Texture2D:
-	if _hawaiian_shirt_tex != null:
-		return _hawaiian_shirt_tex
-	_hawaiian_shirt_tex = _load_char_tex("res://assets/models/characters/tommy_hawaiian_shirt.jpg")
 	return _hawaiian_shirt_tex
 
 
 static func _get_tommy_head_texture() -> Texture2D:
-	if _tommy_head_tex == null:
-		_tommy_head_tex = _load_char_tex("res://assets/models/characters/tommy_head.jpg")
 	return _tommy_head_tex
 
 
 static func _get_tommy_body_texture() -> Texture2D:
-	if _tommy_body_tex == null:
-		_tommy_body_tex = _load_char_tex("res://assets/models/characters/tommy_body.jpg")
 	return _tommy_body_tex
 
 
 static func _get_tommy_jeans_texture() -> Texture2D:
-	if _tommy_jeans_tex == null:
-		_tommy_jeans_tex = _load_char_tex("res://assets/models/characters/tommy_jeans.jpg")
 	return _tommy_jeans_tex
 
 
 static func _get_lance_head_texture() -> Texture2D:
-	if _lance_head_tex == null:
-		_lance_head_tex = _load_char_tex("res://assets/models/characters/lance_head.jpg")
 	return _lance_head_tex
 
 
 static func _get_lance_body_texture() -> Texture2D:
-	if _lance_body_tex == null:
-		_lance_body_tex = _load_char_tex("res://assets/models/characters/lance_body.jpg")
 	return _lance_body_tex
 
 
@@ -658,7 +648,14 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 		_is_vc_rig = true
 		_vc_model_node = vc_node
 		_skel_forward_basis = Basis(Vector3.UP, PI * 0.5)
-		_is_female_rig = vc_char_file.begins_with("civ_f")
+		_is_female_rig = (
+			vc_char_file.begins_with("civ_f")
+			or vc_char_file.begins_with("beach_f")
+			or vc_char_file.begins_with("shopper_f")
+			or vc_char_file.begins_with("night_f")
+			or vc_char_file.begins_with("street_f")
+			or vc_char_file in ["skater_f.glb", "mercedes.glb"]
+		)
 		_model_holder = Node3D.new()
 		_model_holder.name = "VCModelHolder"
 		var h_scale: float = clampf(target_h / 1.84, 0.90, 1.08)
@@ -759,15 +756,17 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 		"haitian":
 			return "haitian.glb" if (s % 2 == 0) else "haitian2.glb"
 		"sharks":
-			return "sharks.glb"
+			return "sharks.glb" if (s % 2 == 0) else "shark2.glb"
 		"bikers":
-			return "bikers.glb"
+			return "bikers.glb" if (s % 2 == 0) else "biker2.glb"
 		"diaz":
-			return "diaz.glb"
+			return "diaz.glb" if (s % 2 == 0) else "guard_pga.glb"
 		"forelli":
 			return "forelli.glb"
 		"vercetti":
-			return "vercetti.glb"
+			return "vercetti.glb" if (s % 3 != 0) else "guard_pga.glb"
+		"security":
+			return "security_a.glb"
 		"medic":
 			return "medic.glb"
 		"fireman":
@@ -776,35 +775,49 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 			return "clerk.glb"
 		"golfer":
 			return "golfer.glb"
+		"skater":
+			return "skater_f.glb" if (s % 2 == 0) else "skater_m.glb"
+		"beach_civ":
+			var bp: Array[String] = ["beach_f1.glb", "beach_m1.glb", "beach_f2.glb", "beach_m2.glb", "beach_f3.glb", "tourist_m1.glb"]
+			return bp[s % bp.size()]
 		"gang":
-			var gangs: Array[String] = ["cuban.glb", "haitian.glb", "sharks.glb", "bikers.glb", "forelli.glb", "diaz.glb"]
+			var gangs: Array[String] = ["cuban.glb", "cuban2.glb", "haitian.glb", "haitian2.glb", "sharks.glb", "shark2.glb", "bikers.glb", "biker2.glb", "forelli.glb", "diaz.glb"]
 			return gangs[s % gangs.size()]
 		"male_civ":
-			var mcivs: Array[String] = ["civ_m1.glb", "civ_m2.glb", "civ_m3.glb", "civ_m4.glb"]
+			var mcivs: Array[String] = ["civ_m1.glb", "civ_m2.glb", "civ_m3.glb", "civ_m4.glb", "street_m1.glb", "tourist_m1.glb"]
 			return mcivs[s % mcivs.size()]
 		"female_civ":
-			var fcivs: Array[String] = ["civ_f1.glb", "civ_f2.glb", "civ_f3.glb", "civ_f4.glb"]
+			var fcivs: Array[String] = ["civ_f1.glb", "civ_f2.glb", "civ_f3.glb", "civ_f4.glb", "shopper_f1.glb", "street_f1.glb", "night_f1.glb", "night_f2.glb"]
 			return fcivs[s % fcivs.size()]
-		"ken":
-			return "clerk.glb"
+		"cortez":
+			return "cortez.glb"
 		"hilary":
-			return "civ_m2.glb"
+			return "hilary.glb"
+		"cam":
+			return "cam.glb"
+		"umberto":
+			return "umberto.glb"
 		"jezz":
 			return "bikers.glb"
 		"dick":
-			return "sharks.glb"
+			return "biker2.glb"
 		"phil":
-			return "army.glb"
+			return "phil.glb"
 		"sonny":
-			return "forelli.glb"
+			return "sonny.glb"
 		"mercedes":
-			return "civ_f1.glb"
+			return "mercedes.glb"
 		"candy":
-			return "civ_f2.glb"
+			return "night_f1.glb"
 		"ricardo_diaz":
 			return "diaz.glb"
 		_:
-			var civs: Array[String] = ["civ_m1.glb", "civ_f1.glb", "civ_m2.glb", "civ_f2.glb", "civ_m3.glb", "civ_f3.glb", "civ_m4.glb", "civ_f4.glb"]
+			var civs: Array[String] = [
+				"civ_m1.glb", "civ_f1.glb", "civ_m2.glb", "civ_f2.glb",
+				"civ_m3.glb", "civ_f3.glb", "civ_m4.glb", "civ_f4.glb",
+				"street_m1.glb", "street_f1.glb", "shopper_f1.glb", "tourist_m1.glb",
+				"night_f1.glb", "night_f2.glb"
+			]
 			return civs[s % civs.size()]
 
 
@@ -1341,7 +1354,7 @@ func _build_weapon_models() -> void:
 		"ruger", "carbine", "rpg", "flamethrower", "m60", "minigun", "sniper", "laserscope",
 		"brass_knuckle", "screwdriver", "golf_club", "nightstick", "knife", "baseball_bat",
 		"hammer", "cleaver", "machete", "katana", "chainsaw",
-		"grenade", "molotov", "teargas", "camera"
+		"grenade", "remote_grenade", "detonator", "molotov", "teargas", "camera"
 	]:
 		var hand_gun: Node3D = _create_detailed_gun(wid, gun_dark, gun_polymer, gun_chrome, wood_grip, olive_tube, copper_mat, optic_lens)
 		weapon_mount.add_child(hand_gun)
@@ -1366,13 +1379,14 @@ func _build_weapon_models() -> void:
 
 	_phone_prop = Node3D.new()
 	_phone_prop.visible = false
-	_box(_phone_prop, Vector3(0.0, 0.03, -0.04), Vector3(0.078, 0.156, 0.010), gun_dark)
-	var screen_mat := StandardMaterial3D.new()
-	screen_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	screen_mat.albedo_color = Color(0.45, 0.92, 1.0)
-	_box(_phone_prop, Vector3(0.0, 0.03, -0.046), Vector3(0.070, 0.144, 0.004), screen_mat)
+	var cell_glb: Node3D = VCAssetLoader.load_gltf_node(VC_WEAPON_DIR + "cellphone.glb", true)
+	if cell_glb != null:
+		cell_glb.rotation_degrees.y = 90.0
+		_phone_prop.add_child(cell_glb)
+	else:
+		_box(_phone_prop, Vector3(0.0, 0.03, -0.04), Vector3(0.062, 0.195, 0.052), gun_dark)
 	if _right_hand_att != null:
-		_phone_prop.position = Vector3(0.0, 0.05, 0.02)
+		_phone_prop.position = Vector3(0.0, 0.04, 0.02)
 		_phone_prop.rotation_degrees = Vector3(82.0, 180.0, 0.0)
 		_right_hand_att.add_child(_phone_prop)
 	else:

@@ -31,9 +31,19 @@ var _radio_player: AudioStreamPlayer = null
 var _menu_radio_player: AudioStreamPlayer = null
 var _thunder_player: AudioStreamPlayer = null
 var _story_player: AudioStreamPlayer = null
+var _ambience_player: AudioStreamPlayer = null
 var _story_streams: Dictionary = {}
+var _ambience_streams: Dictionary = {}
+var _active_ambience_key: String = ""
+var _ambience_fade_db: float = -36.0
 var _active_story_key: String = ""
 var _radio_streams: Dictionary = {}
+var _radio_playlists: Dictionary = {} # station_id -> Array[Dictionary] {"stream": AudioStream, "len": float}
+var _active_radio_seg_idx: int = -1
+var _menu_radio_seg_idx: int = -1
+var _bclosed_stream: AudioStream = null
+var _bclosed_aired_in_car: bool = false
+var _bclosed_active_on_radio: bool = false
 var _ui_sfx_variants: Dictionary = {}
 var _default_loops: Dictionary = {}
 var _banks_ready: bool = false
@@ -135,6 +145,7 @@ func _load_all_banks_worker() -> void:
 	_build_engine_banks()
 	_build_voice_banks()
 	_build_default_loops()
+	_build_ambience_streams()
 	_build_radio_streams()
 
 
@@ -255,6 +266,10 @@ func _ready() -> void:
 	_thunder_player.volume_db = -3.0
 	add_child(_thunder_player)
 
+	_ambience_player = AudioStreamPlayer.new()
+	_ambience_player.volume_db = -36.0
+	add_child(_ambience_player)
+
 	_preload_ui_sfx()
 	if GameState.is_direct_gameplay_cli():
 		ensure_banks_ready()
@@ -273,6 +288,9 @@ func _exit_tree() -> void:
 	_engine_banks.clear()
 	_voice_banks.clear()
 	_radio_streams.clear()
+	_radio_playlists.clear()
+	_ambience_streams.clear()
+	_bclosed_stream = null
 	_story_streams.clear()
 
 
@@ -293,6 +311,7 @@ func _process(delta: float) -> void:
 		_ped_voice_cd -= delta
 	if _radio_tune_duck > 0.0:
 		_radio_tune_duck = maxf(0.0, _radio_tune_duck - delta * 5.2)
+	_update_spatial_ambience(delta)
 	var fade_a: float = _get_gameplay_blackout_alpha()
 	var fade_db: float = -34.0 * fade_a
 	var player_wasted: bool = (GameState.player != null and is_instance_valid(GameState.player) and bool(GameState.player.get("is_wasted")))
@@ -569,18 +588,144 @@ func _get_station_clock_offset(station_id: String, st: AudioStream) -> float:
 	return fmod(float(Time.get_ticks_msec()) * 0.001 + phase_seed, dur)
 
 
+func _resolve_station_clock_entry(station_id: String) -> Dictionary:
+	if _radio_playlists.has(station_id):
+		var plist: Array = _radio_playlists[station_id] as Array
+		var total_dur: float = 0.0
+		for seg_v: Variant in plist:
+			total_dur += float((seg_v as Dictionary)["len"])
+		if total_dur > 1.0 and not plist.is_empty():
+			var phase_seed: float = float(absi(station_id.hash()) % 997) * 1.37
+			var cur_t: float = fposmod(float(Time.get_ticks_msec()) * 0.001 + phase_seed, total_dur)
+			var acc: float = 0.0
+			for i: int in range(plist.size()):
+				var d_seg: Dictionary = plist[i] as Dictionary
+				var seg_len: float = float(d_seg["len"])
+				if cur_t < acc + seg_len or i == plist.size() - 1:
+					return {
+						"stream": d_seg["stream"] as AudioStream,
+						"offset": clampf(cur_t - acc, 0.0, maxf(0.0, seg_len - 0.08)),
+						"seg_idx": i,
+					}
+				acc += seg_len
+	if _radio_streams.has(station_id):
+		var st_fb: AudioStream = _radio_streams[station_id] as AudioStream
+		return {"stream": st_fb, "offset": _get_station_clock_offset(station_id, st_fb), "seg_idx": 0}
+	return {}
+
+
+func has_user_mp3_tracks() -> bool:
+	return _radio_playlists.has("mp3_player") and not (_radio_playlists["mp3_player"] as Array).is_empty()
+
+
+func play_bridge_storm_warning() -> void:
+	if not _banks_ready:
+		ensure_banks_ready()
+	if _bclosed_stream == null or muted or dialogue_volume <= 0.005:
+		return
+	if _radio_player != null and _active_radio_id != "" and _active_radio_id != "off":
+		_bclosed_active_on_radio = true
+		_bclosed_aired_in_car = true
+		_radio_player.stream = _bclosed_stream
+		_radio_player.volume_db = -6.5 + _vol_offset_db(maxf(music_volume, dialogue_volume))
+		_radio_player.pitch_scale = 1.0
+		_radio_player.play(0.0)
+	elif _story_player != null and not _story_player.playing:
+		_story_player.stream = _bclosed_stream
+		_story_player.volume_db = -4.0 + _vol_offset_db(dialogue_volume)
+		_story_player.pitch_scale = 1.0
+		_story_player.play(0.0)
+
+
+func _build_ambience_streams() -> void:
+	_bclosed_stream = _load_vc_ogg("ambience/bclosed.ogg", false)
+	for amb_k: String in ["malibu", "strip", "mallamb", "hotel", "beachamb", "water", "city"]:
+		var st_a: AudioStream = _load_vc_ogg("ambience/" + amb_k + ".ogg", true)
+		if st_a != null:
+			_ambience_streams[amb_k] = st_a
+
+
+func _update_spatial_ambience(delta: float) -> void:
+	if _ambience_player == null or not _banks_ready:
+		return
+	if muted or _gameplay_audio_paused or GameState.frontend_active or GameState.pause_menu_open or GameState.cutscene_active or sfx_volume <= 0.005:
+		if _ambience_player.playing:
+			_ambience_player.stop()
+		_active_ambience_key = ""
+		return
+	var desired_key: String = "city"
+	var base_db: float = -21.5
+	var int_id: String = GameState.active_interior_id
+	var pl_p: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3.ZERO
+	if int_id == "int_club":
+		desired_key = "malibu"
+		base_db = -10.5
+	elif int_id == "int_mall":
+		desired_key = "mallamb"
+		base_db = -14.0
+	elif int_id == "int_hotel":
+		desired_key = "hotel"
+		base_db = -15.0
+	elif int_id != "":
+		desired_key = ""
+	else:
+		if pl_p.distance_squared_to(Vector3(96.5, 3.8, 1466.5)) < 196.0:
+			desired_key = "strip"
+			base_db = -13.0
+		elif GameState.is_water_xz(pl_p.x, pl_p.z) or GameState.is_water_xz(pl_p.x + 18.0, pl_p.z) or GameState.is_water_xz(pl_p.x - 18.0, pl_p.z):
+			desired_key = "water"
+			base_db = -17.5
+		elif pl_p.x > 165.0 and pl_p.z > -1450.0 and pl_p.z < 1850.0:
+			desired_key = "beachamb"
+			base_db = -16.5
+		else:
+			desired_key = "city"
+			base_db = -22.0
+	if _radio_player != null and _radio_player.playing and int_id == "":
+		base_db -= 7.5
+	if _story_player != null and _story_player.playing:
+		base_db -= 10.0
+	if desired_key == "" or not _ambience_streams.has(desired_key):
+		_ambience_fade_db = move_toward(_ambience_fade_db, -42.0, delta * 24.0)
+		_ambience_player.volume_db = _ambience_fade_db
+		if _ambience_fade_db <= -41.5 and _ambience_player.playing:
+			_ambience_player.stop()
+			_active_ambience_key = ""
+		return
+	var target_db: float = base_db + _vol_offset_db(music_volume if desired_key in ["malibu", "strip"] else sfx_volume)
+	if _active_ambience_key != desired_key:
+		_active_ambience_key = desired_key
+		var st_amb: AudioStream = _ambience_streams[desired_key] as AudioStream
+		_ambience_player.stream = st_amb
+		_ambience_fade_db = target_db - 9.0
+		_ambience_player.volume_db = _ambience_fade_db
+		_ambience_player.play(_get_station_clock_offset("amb_" + desired_key, st_amb))
+	else:
+		_ambience_fade_db = move_toward(_ambience_fade_db, target_db, delta * 18.0)
+		_ambience_player.volume_db = _ambience_fade_db
+		if not _ambience_player.playing:
+			_ambience_player.play()
+
+
 func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: String = "") -> void:
 	if _gameplay_audio_paused:
 		return
 	if not _banks_ready:
 		ensure_banks_ready()
+	var is_law_veh: bool = vehicle_type in [
+		"police", "vcpd_cruiser", "enforcer", "swat_van",
+		"fbi_washington", "fbi_rancher", "ambulance", "fire_truck",
+		"barracks_ol", "rhino_tank", "police_maverick", "chopper",
+		"hunter", "predator", "coastguard",
+	]
+	var is_cab_veh: bool = vehicle_type in ["taxi", "cabbie", "kaufman_cab", "zebra", "zebra_cab"]
+	if is_law_veh:
+		station_id = "off"
 	if in_vehicle and not muted and dialogue_volume > 0.005:
-		var is_law_veh: bool = vehicle_type in ["police", "enforcer", "fbi_washington", "fbi_rancher", "barracks_ol", "rhino_tank", "police_maverick", "predator", "vice_cheetah"]
-		var is_cab_veh: bool = vehicle_type in ["taxi", "cabbie", "kaufman_cab", "zebra_cab"]
-		if (is_law_veh or is_cab_veh) and (station_id == "" or station_id == "off" or is_law_veh):
+		if is_law_veh or is_cab_veh:
 			_dispatch_chatter_cd -= get_process_delta_time()
 			if _dispatch_chatter_cd <= 0.0:
-				_dispatch_chatter_cd = randf_range(9.5, 17.0)
+				_dispatch_chatter_cd = randf_range(9.5, 17.5) if is_law_veh else randf_range(16.0, 26.0)
 				if is_law_veh:
 					play_sfx("radio_tune", -16.5, randf_range(1.12, 1.28))
 					if _voice_banks.has("cop"):
@@ -592,21 +737,47 @@ func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: S
 							_tommy_voice_player.play()
 				elif is_cab_veh:
 					play_sfx("phone", -15.5, randf_range(1.22, 1.34))
-	if not in_vehicle or station_id == "" or station_id == "off" or music_volume <= 0.005 or not _radio_streams.has(station_id):
+	if not in_vehicle or station_id == "" or station_id == "off" or music_volume <= 0.005 or (not _radio_streams.has(station_id) and not _radio_playlists.has(station_id)):
 		_active_radio_id = ""
+		_active_radio_seg_idx = -1
+		_bclosed_active_on_radio = false
 		if _radio_player != null and _radio_player.playing:
 			_radio_player.stop()
 		return
 
-	var target_stream: AudioStream = _radio_streams[station_id] as AudioStream
-	if _active_radio_id != station_id:
+	if not _bclosed_aired_in_car and _bclosed_stream != null and not is_law_veh and not is_cab_veh and not GameState.are_bridges_open():
+		_bclosed_aired_in_car = true
+		_bclosed_active_on_radio = true
 		_active_radio_id = station_id
+		if _radio_player != null and not muted:
+			_radio_player.stream = _bclosed_stream
+			_radio_player.volume_db = -6.8 + _vol_offset_db(maxf(music_volume, dialogue_volume))
+			_radio_player.pitch_scale = 1.0
+			_radio_player.play(0.0)
+		return
+
+	if _bclosed_active_on_radio:
+		if _radio_player != null and _radio_player.playing and _active_radio_id == station_id:
+			return
+		_bclosed_active_on_radio = false
+		_active_radio_seg_idx = -1
+
+	var entry: Dictionary = _resolve_station_clock_entry(station_id)
+	if entry.is_empty():
+		return
+	var target_stream: AudioStream = entry["stream"] as AudioStream
+	var target_seg: int = int(entry["seg_idx"])
+	var target_off: float = float(entry["offset"])
+	if _active_radio_id != station_id or _active_radio_seg_idx != target_seg:
+		_active_radio_id = station_id
+		_active_radio_seg_idx = target_seg
 		if _radio_player != null and target_stream != null:
 			_radio_player.stream = target_stream
 			if not muted:
-				_radio_player.play(_get_station_clock_offset(station_id, target_stream))
+				_radio_player.play(target_off)
 	elif _radio_player != null and not muted and not _radio_player.playing and target_stream != null:
-		_radio_player.play(_get_station_clock_offset(station_id, target_stream))
+		_radio_player.stream = target_stream
+		_radio_player.play(target_off)
 
 	if _radio_player != null and not muted:
 		var duck_db: float = -12.0 * _radio_tune_duck
@@ -666,7 +837,7 @@ func set_gameplay_audio_paused(paused: bool) -> void:
 	var loops: Array[AudioStreamPlayer] = [
 		_engine_player, _engine_idle_player, _road_noise_player,
 		_heli_player, _heli_tail_player, _police_heli_player,
-		_siren_player, _rain_player, _radio_player, _thunder_player, _story_player
+		_siren_player, _rain_player, _radio_player, _thunder_player, _story_player, _ambience_player
 	]
 	for pl: AudioStreamPlayer in loops:
 		if pl != null:
@@ -737,7 +908,7 @@ func stop_all_gameplay_audio() -> void:
 	_stop_all_vehicle_loops()
 	_stop_all_oneshot_and_voice_pools(true)
 	var loops: Array[AudioStreamPlayer] = [
-		_police_heli_player, _siren_player, _rain_player, _radio_player, _thunder_player, _story_player
+		_police_heli_player, _siren_player, _rain_player, _radio_player, _thunder_player, _story_player, _ambience_player
 	]
 	for pl: AudioStreamPlayer in loops:
 		if pl != null:
@@ -745,6 +916,9 @@ func stop_all_gameplay_audio() -> void:
 			if pl.playing:
 				pl.stop()
 	_active_radio_id = ""
+	_active_radio_seg_idx = -1
+	_active_ambience_key = ""
+	_bclosed_active_on_radio = false
 	stop_menu_radio_preview()
 
 
@@ -753,23 +927,30 @@ func preview_menu_radio(station_id: String) -> void:
 		return
 	if not _banks_ready:
 		ensure_banks_ready()
-	if muted or music_volume <= 0.005 or station_id == "" or station_id == "off" or not _radio_streams.has(station_id):
+	if muted or music_volume <= 0.005 or station_id == "" or station_id == "off" or (not _radio_streams.has(station_id) and not _radio_playlists.has(station_id)):
 		stop_menu_radio_preview()
 		return
-	if _menu_radio_id != station_id:
+	var entry_m: Dictionary = _resolve_station_clock_entry(station_id)
+	if entry_m.is_empty():
+		stop_menu_radio_preview()
+		return
+	var st_m: AudioStream = entry_m["stream"] as AudioStream
+	var seg_m: int = int(entry_m["seg_idx"])
+	if _menu_radio_id != station_id or _menu_radio_seg_idx != seg_m:
 		_menu_radio_id = station_id
-		var st_m: AudioStream = _radio_streams[station_id] as AudioStream
+		_menu_radio_seg_idx = seg_m
 		_menu_radio_player.stream = st_m
 		_menu_radio_player.volume_db = -11.6 + _vol_offset_db(music_volume * 0.787)
-		_menu_radio_player.play(_get_station_clock_offset(station_id, st_m))
+		_menu_radio_player.play(float(entry_m["offset"]))
 	else:
 		_menu_radio_player.volume_db = -11.6 + _vol_offset_db(music_volume * 0.787)
 		if not _menu_radio_player.playing:
-			_menu_radio_player.play()
+			_menu_radio_player.play(float(entry_m["offset"]))
 
 
 func stop_menu_radio_preview() -> void:
 	_menu_radio_id = ""
+	_menu_radio_seg_idx = -1
 	if _menu_radio_player != null and _menu_radio_player.playing:
 		_menu_radio_player.stop()
 
@@ -1138,6 +1319,7 @@ func _build_sfx_bank() -> void:
 	_register_variants("stunt_land", ["vehicles/crash_panel_1.ogg"], _synth_burst(0.32, 195.0, 48.0, 0.74, 0.86))
 	_register_variants("stunt_slowmo", ["sfx/ui_back.ogg"], _synth_burst(0.58, 148.0, 42.0, 0.36, 0.72))
 	_register_variants("spike_deploy", ["vehicles/tyre_burst.ogg"], _synth_arpeggio([920.0, 1340.0, 1680.0], 0.045, 0.42))
+	_register_variants("skate", ["sfx/skate_1.ogg", "sfx/skate_2.ogg"])
 	_register_variants("shout", ["voice/ped_m/panic_1.ogg", "voice/ped_f/panic_1.ogg", "voice/ped_m/bump_1.ogg"], _synth_chord([245.0, 315.0], 0.18, 0.40))
 	_sfx_bank["thunder_crack"] = _synth_thunder(1.85, true)
 	_sfx_bank["thunder_roll"] = _synth_thunder(2.10, false)
@@ -1420,12 +1602,12 @@ func _synth_thunder(duration: float, close_strike: bool) -> AudioStreamWAV:
 	return _make_wav(bytes, false)
 
 
-func _load_optional_radio_file(station_id: String) -> AudioStream:
+func _load_optional_radio_file(station_id: String, loop_flag: bool = true) -> AudioStream:
 	var abs_ogg: String = ProjectSettings.globalize_path("res://assets/audio/radio/%s.ogg" % station_id)
 	if FileAccess.file_exists(abs_ogg):
 		var ogg_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_ogg)
 		if ogg_st != null:
-			ogg_st.loop = true
+			ogg_st.loop = loop_flag
 			return ogg_st
 	for ext: String in [".ogg", ".mp3", ".wav"]:
 		var p: String = "res://assets/audio/radio/%s%s" % [station_id, ext]
@@ -1433,9 +1615,61 @@ func _load_optional_radio_file(station_id: String) -> AudioStream:
 			var st: AudioStream = load(p) as AudioStream
 			if st != null:
 				if st is AudioStreamOggVorbis:
-					(st as AudioStreamOggVorbis).loop = true
+					(st as AudioStreamOggVorbis).loop = loop_flag
 				return st
 	return null
+
+
+func _load_station_playlist(station_id: String) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for suffix: String in ["", "_2", "_3", "_4", "_5", "_6"]:
+		var st: AudioStream = _load_optional_radio_file(station_id + suffix, false)
+		if st != null and st.get_length() > 1.0:
+			out.append({"stream": st, "len": st.get_length()})
+	if out.size() == 1 and out[0]["stream"] is AudioStreamOggVorbis:
+		(out[0]["stream"] as AudioStreamOggVorbis).loop = true
+	return out
+
+
+func _scan_user_mp3_playlist() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for folder: String in ["user://mp3", "res://mp3"]:
+		var abs_dir: String = ProjectSettings.globalize_path(folder)
+		if not DirAccess.dir_exists_absolute(abs_dir):
+			if folder == "user://mp3":
+				DirAccess.make_dir_recursive_absolute(abs_dir)
+			continue
+		var da: DirAccess = DirAccess.open(abs_dir)
+		if da == null:
+			continue
+		var fnames: PackedStringArray = da.get_files()
+		fnames.sort()
+		for fn: String in fnames:
+			var low: String = fn.to_lower()
+			var full_p: String = abs_dir.path_join(fn)
+			var st_u: AudioStream = null
+			if low.ends_with(".ogg"):
+				var ogg_u: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(full_p)
+				if ogg_u != null:
+					ogg_u.loop = false
+					st_u = ogg_u
+			elif low.ends_with(".mp3"):
+				var raw_b: PackedByteArray = FileAccess.get_file_as_bytes(full_p)
+				if not raw_b.is_empty():
+					var mp3_u := AudioStreamMP3.new()
+					mp3_u.data = raw_b
+					mp3_u.loop = false
+					st_u = mp3_u
+			elif low.ends_with(".wav") and ResourceLoader.exists(folder + "/" + fn):
+				st_u = load(folder + "/" + fn) as AudioStream
+			if st_u != null and st_u.get_length() > 1.0:
+				out.append({"stream": st_u, "len": st_u.get_length()})
+	if out.size() == 1:
+		if out[0]["stream"] is AudioStreamOggVorbis:
+			(out[0]["stream"] as AudioStreamOggVorbis).loop = true
+		elif out[0]["stream"] is AudioStreamMP3:
+			(out[0]["stream"] as AudioStreamMP3).loop = true
+	return out
 
 
 func _build_radio_streams() -> void:
@@ -1548,6 +1782,15 @@ func _build_radio_streams() -> void:
 		],
 		3
 	)
+	for st_id: String in ["flash_fm", "fever_105", "v_rock", "wave_103", "emotion_983", "radio_espantoso", "wildstyle", "k_chat", "vcpr"]:
+		var plist: Array[Dictionary] = _load_station_playlist(st_id)
+		if not plist.is_empty():
+			_radio_playlists[st_id] = plist
+			_radio_streams[st_id] = plist[0]["stream"] as AudioStream
+	var mp3_list: Array[Dictionary] = _scan_user_mp3_playlist()
+	if not mp3_list.is_empty():
+		_radio_playlists["mp3_player"] = mp3_list
+		_radio_streams["mp3_player"] = mp3_list[0]["stream"] as AudioStream
 
 
 func _synth_groove_station(bpm: float, bass_roots: Array[float], lead_notes: Array[float], style: int) -> AudioStreamWAV:

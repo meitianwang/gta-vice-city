@@ -13,8 +13,25 @@ var visual_class: String = "supercar"
 var drive_type: String = "R" # R / F / 4
 var vehicle_mass: float = 1600.0
 var has_siren: bool = false
+var player_siren_active: bool = false
+var _horn_hold_sec: float = 0.0
+var _horn_was_down: bool = false
+var _horn_airhorn_played: bool = false
 var _water_cannon_cd: float = 0.0
 var _wheelie_pitch: float = 0.0
+var _wheelie_timer: float = 0.0
+var _wheelie_dist: float = 0.0
+var _stoppie_timer: float = 0.0
+var _stoppie_dist: float = 0.0
+var _heli_skel: Skeleton3D = null
+var _heli_top_rotor_bone: int = -1
+var _heli_rear_rotor_bone: int = -1
+var _heli_prop_bone: int = -1
+var _heli_top_rotor_rest: Quaternion = Quaternion.IDENTITY
+var _heli_rear_rotor_rest: Quaternion = Quaternion.IDENTITY
+var _heli_prop_rest: Quaternion = Quaternion.IDENTITY
+var _heli_top_angle: float = 0.0
+var _heli_rear_angle: float = 0.0
 var display_name: String = "Infernus 地狱火"
 var ai_mode: String = "TRAFFIC" # PARKED, TRAFFIC, POLICE_PURSUIT, CONVOY, MARINE_CRUISE, PLAYER
 var has_ai_driver: bool = true
@@ -34,7 +51,6 @@ var hp: float = 1000.0
 var collision_damage_mult: float = 0.50
 var is_destroyed: bool = false
 var is_police: bool = false
-var fuel_pct: float = 100.0
 var front_crumple: float = 0.0
 var dmg_front: float = 0.0
 var dmg_rear: float = 0.0
@@ -86,6 +102,8 @@ var _ai_obs_queued_traffic: bool = false
 var _ai_obs_ready: bool = false
 
 var paint_color: Color = Color(1.0, 0.22, 0.62)
+var paint_color_2: Color = Color(0.92, 0.92, 0.95)
+var secondary_paint_mat: StandardMaterial3D = null
 var current_speed: float = 0.0
 var steer_input: float = 0.0
 var current_gear: int = 1
@@ -145,8 +163,6 @@ var _last_throttle_cmd: float = 0.0
 var headlight_spots: Array[SpotLight3D] = []
 var headlight_cones: Array[MeshInstance3D] = []
 var tail_omni: OmniLight3D = null
-var underglow_omni: OmniLight3D = null
-var underglow_mat: StandardMaterial3D = null
 var siren_omni: OmniLight3D = null
 var glass_mesh_inst: Node3D = null
 var glb_paint_mats: Array[StandardMaterial3D] = []
@@ -171,6 +187,13 @@ var _searchlight_aim_world: Vector3 = Vector3.ZERO
 var _heli_orbit_angle: float = 0.0
 var _heli_orbit_dir: float = 1.0
 var _heli_burst_cd: float = 1.5
+var _marine_burst_cd: float = 1.1
+var _heli_rappel_cd: float = 12.0
+var _heli_rappel_timer: float = 0.0
+var _heli_rappel_anchor: Vector3 = Vector3.ZERO
+var _heli_rappel_ground_y: float = 0.0
+var _heli_rappel_ropes: Array[MeshInstance3D] = []
+var _heli_rappellers: Array[Dictionary] = []
 
 var wheel_spray_emitters: Array[CPUParticles3D] = []
 var _puddle_splash_cd: float = 0.0
@@ -307,7 +330,6 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	is_police = (visual_class in ["police", "vice_police", "swat_van", "fbi_suv", "fbi_car", "police_heli", "police_boat", "military_truck", "tank"]) or (mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_HELI", "POLICE_MARINE"])
 	_ai_driver_seed = randi_range(1000, 999999)
 	_ai_driver_role = "police" if is_police else ("gang" if mode == "CONVOY" else "civ")
-	fuel_pct = 100.0
 	front_crumple = 0.0
 	trunk_open = false
 	_carjack_ejected = false
@@ -323,7 +345,11 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	_cop_ram_side = 1.0 if (randi() % 2 == 0) else -1.0
 	preferred_lane_offset = 2.45 if (randi() % 2 == 0) else 7.15
 	_wave_phase = randf() * TAU
-	radio_station_idx = randi() % maxi(1, GameState.RADIO_STATIONS.size())
+	player_siren_active = false
+	if has_no_music_radio():
+		radio_station_idx = 0
+	else:
+		radio_station_idx = 1 + (randi() % maxi(1, GameState.RADIO_STATIONS.size() - 1))
 
 	if color_override.a > 0.01:
 		paint_color = color_override
@@ -481,7 +507,7 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 		body_paint_mat,
 		tail_light_mat,
 		paint_color,
-		bool(cfg["underglow"])
+		false
 	)
 	fl_pivot = built["fl_pivot"]
 	fr_pivot = built["fr_pivot"]
@@ -534,6 +560,17 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	_tank_turret_bone = int(built.get("tank_turret_bone", -1))
 	if _tank_skel != null and _tank_turret_bone >= 0:
 		_tank_turret_rest = _tank_skel.get_bone_rest(_tank_turret_bone).basis.get_rotation_quaternion()
+	_heli_skel = built.get("heli_skel", null) as Skeleton3D
+	_heli_top_rotor_bone = int(built.get("heli_top_rotor_bone", -1))
+	_heli_rear_rotor_bone = int(built.get("heli_rear_rotor_bone", -1))
+	_heli_prop_bone = int(built.get("heli_prop_bone", -1))
+	if _heli_skel != null:
+		if _heli_top_rotor_bone >= 0:
+			_heli_top_rotor_rest = _heli_skel.get_bone_rest(_heli_top_rotor_bone).basis.get_rotation_quaternion()
+		if _heli_rear_rotor_bone >= 0:
+			_heli_rear_rotor_rest = _heli_skel.get_bone_rest(_heli_rear_rotor_bone).basis.get_rotation_quaternion()
+		if _heli_prop_bone >= 0:
+			_heli_prop_rest = _heli_skel.get_bone_rest(_heli_prop_bone).basis.get_rotation_quaternion()
 	_damage_rig = built.get("damage_rig", {}) as Dictionary if built.has("damage_rig") else {}
 	_damage_skel = _damage_rig.get("skel", null) as Skeleton3D
 	_damage_mesh_inst = _damage_rig.get("mesh_inst", null) as MeshInstance3D
@@ -553,8 +590,6 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	head_light_mat = built.get("head_mat", null)
 	blinker_mat = built.get("blinker_mat", null)
 	tail_omni = built.get("tail_omni", null)
-	underglow_omni = built.get("underglow_omni", null)
-	underglow_mat = built.get("underglow_mat", null)
 	siren_omni = built.get("siren_omni", null)
 	glass_mesh_inst = built.get("glass_inst", null)
 	glb_paint_mats.clear()
@@ -724,16 +759,12 @@ func _physics_process(delta: float) -> void:
 	if domain == "water":
 		_process_water_physics(delta)
 		_update_ai_driver_visual(delta)
-		if is_player_driven:
-			_update_cockpit_instruments()
 		if do_lights:
 			_update_vehicle_lights()
 		return
 	if domain == "air":
 		_process_air_physics(delta)
 		_update_ai_driver_visual(delta)
-		if is_player_driven:
-			_update_cockpit_instruments()
 		_update_police_heli_searchlight(delta)
 		if do_lights:
 			_update_vehicle_lights()
@@ -741,8 +772,6 @@ func _physics_process(delta: float) -> void:
 
 	_process_land_physics(delta)
 	_update_ai_driver_visual(delta)
-	if is_player_driven:
-		_update_cockpit_instruments()
 	if do_lights:
 		_update_vehicle_lights()
 
@@ -758,14 +787,13 @@ func _process_water_physics(delta: float) -> void:
 			throttle = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
 			steer = Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 			handbrake = Input.is_action_pressed("jump_handbrake")
-			if Input.is_action_just_pressed("horn"):
-				AudioManager.play_sfx("horn", -4.0, 0.62 if vehicle_type == "luxury_yacht" else 0.85)
+			_handle_player_horn_input(delta)
 	elif ai_mode == "MARINE_CRUISE" and has_ai_driver:
 		var m_cmd: Vector2 = _compute_marine_ai(delta)
 		throttle = m_cmd.x
 		steer = m_cmd.y
 	elif ai_mode == "POLICE_MARINE" and has_ai_driver:
-		var pm_cmd: Vector2 = _compute_police_marine_ai()
+		var pm_cmd: Vector2 = _compute_police_marine_ai(delta)
 		throttle = pm_cmd.x
 		steer = pm_cmd.y
 
@@ -892,6 +920,7 @@ func _process_water_physics(delta: float) -> void:
 		_spawn_puff(wake_base - global_transform.basis.x * 0.55, Color(0.88, 0.98, 1.0, 0.42), 0.72)
 		_spawn_puff(wake_base + global_transform.basis.x * 0.55, Color(0.88, 0.98, 1.0, 0.42), 0.72)
 	_emit_progressive_engine_smoke(delta)
+	_update_siren_strobe(delta)
 
 
 func _process_air_physics(delta: float) -> void:
@@ -1018,8 +1047,19 @@ func _process_air_physics(delta: float) -> void:
 		main_rotor_pivot.rotation.y += rotor_rpm * 34.0 * delta
 	if tail_rotor_pivot != null:
 		tail_rotor_pivot.rotation.x += rotor_rpm * 46.0 * delta
+	if _heli_skel != null and is_instance_valid(_heli_skel):
+		_heli_top_angle = fposmod(_heli_top_angle + rotor_rpm * 34.0 * delta, TAU)
+		_heli_rear_angle = fposmod(_heli_rear_angle + rotor_rpm * 48.0 * delta, TAU)
+		if _heli_top_rotor_bone >= 0:
+			_heli_skel.set_bone_pose_rotation(_heli_top_rotor_bone, _heli_top_rotor_rest * Quaternion(Vector3.UP, _heli_top_angle))
+		if _heli_rear_rotor_bone >= 0:
+			_heli_skel.set_bone_pose_rotation(_heli_rear_rotor_bone, _heli_rear_rotor_rest * Quaternion(Vector3.RIGHT, _heli_rear_angle))
+		if _heli_prop_bone >= 0:
+			_heli_skel.set_bone_pose_rotation(_heli_prop_bone, _heli_prop_rest * Quaternion(Vector3.FORWARD, _heli_rear_angle))
 	if rotor_blur_mat != null:
 		rotor_blur_mat.albedo_color.a = clampf((rotor_rpm - 0.35) * 0.16, 0.0, 0.10)
+	if driver_player != null and is_instance_valid(driver_player) and not GameState.is_ui_blocking_input():
+		_handle_player_horn_input(delta)
 	_emit_progressive_engine_smoke(delta)
 
 
@@ -1091,13 +1131,7 @@ func _process_land_physics(delta: float) -> void:
 			throttle = Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
 			steer = Input.get_action_strength("move_left") - Input.get_action_strength("move_right")
 			handbrake = Input.is_action_pressed("jump_handbrake")
-			if Input.is_action_just_pressed("horn"):
-				AudioManager.play_vehicle_horn(vehicle_type, -4.5)
-				GameState.broadcast_car_horn(global_position, -global_transform.basis.z, self)
-				if GameState.grip_cheat and (is_on_floor() or (GameState.amphibious_cheat and global_position.y <= -0.10)) and _grip_hop_cd <= 0.0:
-					_grip_hop_cd = 0.48
-					floor_snap_length = 0.0
-					velocity.y = 8.8
+			_handle_player_horn_input(delta)
 	elif ai_mode in ["TRAFFIC", "TRAFFIC_PANIC"] and has_ai_driver:
 		if ai_mode == "TRAFFIC_PANIC":
 			_panic_timer = maxf(0.0, _panic_timer - delta)
@@ -1298,10 +1332,32 @@ func _process_land_physics(delta: float) -> void:
 		if Input.is_action_pressed("fire"):
 			fire_water_cannon(get_parent())
 	if is_motorcycle() and driver_player != null and is_instance_valid(driver_player):
-		var want_wheelie: float = -0.26 if (Input.is_action_pressed("crouch_toggle") and v_fwd > 8.0) else (0.14 if (is_braking and v_fwd > 12.0) else 0.0)
+		var want_wheelie: float = -0.32 if (Input.is_action_pressed("crouch_toggle") and v_fwd > 7.5 and is_on_floor()) else (0.22 if (is_braking and v_fwd > 10.5 and is_on_floor()) else 0.0)
 		_wheelie_pitch = lerpf(_wheelie_pitch, want_wheelie, clampf(delta * 6.5, 0.0, 1.0))
 		if visual_root != null:
 			visual_root.rotation.x = _wheelie_pitch
+		if _wheelie_pitch < -0.20 and is_on_floor() and v_fwd > 7.0:
+			_wheelie_timer += delta
+			_wheelie_dist += v_fwd * delta
+		elif _wheelie_timer > 0.0:
+			if _wheelie_timer >= 5.0:
+				var w_sec: int = int(floor(_wheelie_timer))
+				var w_bonus: int = maxi(25, (w_sec / 5) * 25 + int(_wheelie_dist * 0.25))
+				GameState.add_cash(w_bonus)
+				GameState.show_help_message("摩托翘头特技：%d 秒 (%.0f 米)  奖金 $%d" % [w_sec, _wheelie_dist, w_bonus], 4.0)
+			_wheelie_timer = 0.0
+			_wheelie_dist = 0.0
+		if _wheelie_pitch > 0.14 and is_on_floor() and v_fwd > 6.0:
+			_stoppie_timer += delta
+			_stoppie_dist += v_fwd * delta
+		elif _stoppie_timer > 0.0:
+			if _stoppie_timer >= 2.0:
+				var s_sec: int = int(floor(_stoppie_timer))
+				var s_bonus: int = maxi(10, s_sec * 10 + int(_stoppie_dist * 0.35))
+				GameState.add_cash(s_bonus)
+				GameState.show_help_message("前轮滑行特技：%d 秒 (%.0f 米)  奖金 $%d" % [s_sec, _stoppie_dist, s_bonus], 4.0)
+			_stoppie_timer = 0.0
+			_stoppie_dist = 0.0
 	if blown_cnt > 0 and is_on_floor() and abs_fwd > 6.0:
 		# 钢圈直接滑行于柏油路：持续产生侧向甩尾滑移脉冲，急加油或转向时极易横摆失控
 		var slip_kick: float = (
@@ -1504,7 +1560,6 @@ func _submerge_land_vehicle() -> void:
 	if is_stunt_jumping:
 		is_stunt_jumping = false
 		GameState.set_stunt_slowmo(false)
-	set_first_person_interior_mode(false)
 	is_submerged = true
 	has_ai_driver = false
 	_sync_ai_driver_visual()
@@ -2071,22 +2126,7 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 	_update_wheel_water_spray(drifting, absf(_throttle))
 	_update_rim_sparks(delta)
 
-	if vehicle_type == "vcpd_cruiser" and siren_left_mat != null and siren_right_mat != null:
-		var siren_on: bool = (ai_mode == "POLICE_PURSUIT" or ai_mode == "POLICE_ROADBLOCK") or (driver_player != null and GameState.wanted_level > 0)
-		if siren_on:
-			_siren_phase += delta * 11.0
-			var left_bright: bool = sin(_siren_phase) > 0.0
-			siren_left_mat.emission_energy_multiplier = 5.6 if left_bright else 0.4
-			siren_right_mat.emission_energy_multiplier = 0.4 if left_bright else 5.6
-			if siren_omni != null:
-				siren_omni.visible = true
-				siren_omni.light_color = Color(1.0, 0.12, 0.18) if left_bright else Color(0.14, 0.48, 1.0)
-				siren_omni.light_energy = 3.4 if GameState.night_factor > 0.3 else 1.8
-		else:
-			siren_left_mat.emission_energy_multiplier = 0.35
-			siren_right_mat.emission_energy_multiplier = 0.35
-			if siren_omni != null:
-				siren_omni.visible = false
+	_update_siren_strobe(delta)
 
 
 func _disable_all_dynamic_lights() -> void:
@@ -2106,8 +2146,6 @@ func _disable_all_dynamic_lights() -> void:
 			hc.visible = false
 	if tail_omni != null and is_instance_valid(tail_omni):
 		tail_omni.visible = false
-	if underglow_omni != null and is_instance_valid(underglow_omni):
-		underglow_omni.visible = false
 	if siren_omni != null and is_instance_valid(siren_omni):
 		siren_omni.visible = false
 	if searchlight_spot != null and is_instance_valid(searchlight_spot):
@@ -2169,17 +2207,6 @@ func _update_vehicle_lights() -> void:
 		if show_tail:
 			tail_omni.light_energy = (2.85 if is_braking else 0.92 * nf)
 			tail_omni.omni_range = 7.2 if is_braking else 5.0
-
-	if underglow_omni != null and is_instance_valid(underglow_omni):
-		var show_ug: bool = (nf > 0.42) and is_player_veh
-		underglow_omni.visible = show_ug
-		if show_ug:
-			var ug_f: float = clampf((nf - 0.42) / 0.58, 0.0, 1.0)
-			underglow_omni.light_energy = 1.45 * ug_f
-	if underglow_mat != null:
-		var ug_emit: float = clampf((nf - 0.42) / 0.58, 0.0, 1.0)
-		underglow_mat.emission_enabled = ug_emit > 0.02
-		underglow_mat.emission_energy_multiplier = 2.6 * ug_emit
 
 	if blinker_mat != null:
 		if _hazard_timer > 0.0:
@@ -2519,7 +2546,6 @@ func explode_from_cheat(instigator: Node = null) -> void:
 
 func repair_full() -> void:
 	hp = max_hp
-	fuel_pct = 100.0
 	front_crumple = 0.0
 	dmg_front = 0.0
 	dmg_rear = 0.0
@@ -2851,8 +2877,12 @@ func try_puncture_wheel_near(hit_pos: Vector3, seg_start: Vector3 = Vector3.INF,
 	return best_idx
 
 
-func set_paint_color(new_col: Color) -> void:
+func set_paint_color(new_col: Color, new_col_2: Color = Color(-1.0, -1.0, -1.0, -1.0)) -> void:
 	paint_color = new_col
+	if new_col_2.r >= 0.0:
+		paint_color_2 = new_col_2
+		if secondary_paint_mat != null:
+			secondary_paint_mat.albedo_color = new_col_2
 	if body_paint_mat != null:
 		body_paint_mat.albedo_color = new_col
 	for pm: StandardMaterial3D in glb_paint_mats:
@@ -2861,14 +2891,6 @@ func set_paint_color(new_col: Color) -> void:
 	for entry: Dictionary in glb_all_mats:
 		if bool(entry.get("is_paint", false)):
 			entry["base_col"] = Color.WHITE.lerp(new_col, 0.42)
-	var comp_glow: Color = Color(0.05, 0.96, 0.90) if (new_col.r > 0.65 and new_col.b > 0.35) else (
-		Color(1.0, 0.20, 0.72) if new_col.g > 0.65 else Color(0.24, 0.88, 1.0)
-	)
-	if underglow_mat != null:
-		underglow_mat.albedo_color = comp_glow
-		underglow_mat.emission = comp_glow
-	if underglow_omni != null and is_instance_valid(underglow_omni):
-		underglow_omni.light_color = comp_glow
 
 
 func _compute_marine_ai(delta: float) -> Vector2:
@@ -2887,23 +2909,30 @@ func _compute_marine_ai(delta: float) -> Vector2:
 	return Vector2(clampf((target_spd - current_speed) * 0.16, -0.3, 0.52), 0.0)
 
 
-func _compute_police_marine_ai() -> Vector2:
+func _compute_police_marine_ai(delta: float = 0.016) -> Vector2:
 	if GameState.player == null or not is_instance_valid(GameState.player) or GameState.wanted_level <= 0:
 		ai_mode = "MARINE_CRUISE"
 		return Vector2(0.35, 0.0)
-	var to_p: Vector3 = GameState.player.global_position - global_position
+	var p_pos: Vector3 = GameState.player.global_position
+	var to_p: Vector3 = p_pos - global_position
 	to_p.y = 0.0
 	var dist: float = to_p.length()
-	if dist < 12.0:
-		return Vector2(-0.25, 0.0)
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 	var right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
+	_marine_burst_cd -= delta
+	if GameState.wanted_level >= 2 and _marine_burst_cd <= 0.0 and dist < 74.0:
+		var bow_muzzle: Vector3 = global_position + fwd * 2.8 + Vector3(0.0, 1.35, 0.0)
+		if GameState.has_clear_world_los(bow_muzzle, p_pos + Vector3(0.0, 1.0, 0.0)):
+			_marine_burst_cd = randf_range(0.55, 1.05)
+			_fire_police_heli_burst(p_pos + Vector3(0.0, 0.85, 0.0))
+	if dist < 13.0:
+		return Vector2(-0.25, clampf(-right.dot(to_p.normalized() if dist > 0.1 else fwd) * 1.8, -1.0, 1.0))
 	var probe_pt: Vector3 = global_position + fwd * 16.0
 	if not GameState.is_water_xz(probe_pt.x, probe_pt.z):
 		return Vector2(-0.4, 0.85)
 	var dir: Vector3 = to_p.normalized()
 	var steer_cmd: float = clampf(-right.dot(dir) * 2.2, -1.0, 1.0)
-	return Vector2(0.82 if fwd.dot(dir) > -0.15 else -0.45, steer_cmd)
+	return Vector2(0.88 if fwd.dot(dir) > -0.15 else -0.45, steer_cmd)
 
 
 func _compute_vc_real_traffic_ai(delta: float, fwd: Vector3, right: Vector3, space: PhysicsDirectSpaceState3D) -> Vector2:
@@ -2990,20 +3019,19 @@ func _compute_vc_real_traffic_ai(delta: float, fwd: Vector3, right: Vector3, spa
 	var look_center: Vector3 = closest_on_center + seg_dir * minf(rem_on_seg, look_dist)
 	var aim_pt: Vector3 = vc_world.compute_lane_world_pos(look_center, look_center + seg_dir, _vc_nav_lane_idx, _vc_nav_lanes, _vc_nav_median, _vc_nav_opp_lanes)
 
-	# 鸣笛警车逼近时靠右慢行礼让
+	# 鸣笛应急车辆逼近时靠右慢行礼让
 	var yielding_siren: bool = false
-	if not is_police and ai_mode == "TRAFFIC" and GameState.wanted_level > 0:
+	if not is_police and ai_mode == "TRAFFIC":
 		for pv_raw: Variant in GameState.get_cached_vehicles():
 			if not is_instance_valid(pv_raw):
 				continue
 			var pv_c: VehicleActor = pv_raw as VehicleActor
-			if pv_c != null and pv_c != self and is_instance_valid(pv_c) and not pv_c.is_destroyed and pv_c.is_police:
-				if pv_c.ai_mode == "POLICE_PURSUIT" or pv_c.driver_player != null:
-					var d_cop: float = global_position.distance_to(pv_c.global_position)
-					if d_cop < 26.0:
-						yielding_siren = true
-						aim_pt += right * 1.4
-						break
+			if pv_c != null and pv_c != self and is_instance_valid(pv_c) and pv_c.is_siren_active():
+				var d_cop: float = global_position.distance_to(pv_c.global_position)
+				if d_cop < 28.0:
+					yielding_siren = true
+					aim_pt += right * 1.4
+					break
 
 	var aim_vec := Vector3(aim_pt.x - global_position.x, 0.0, aim_pt.z - global_position.z)
 	var steer_cmd: float = 0.0
@@ -3061,6 +3089,10 @@ func _compute_vc_real_traffic_ai(delta: float, fwd: Vector3, right: Vector3, spa
 						_ai_obs_queued_traffic = false
 	var min_obs_dist: float = _ai_obs_dist
 	var hit_wall_close: bool = _ai_wall_close
+	if not panic_mode and not is_police and ai_mode == "TRAFFIC" and vc_world != null and vc_world.has_method("get_red_light_stop_distance"):
+		var rl_dist: float = vc_world.get_red_light_stop_distance(global_position, fwd)
+		if rl_dist >= 0.0 and rl_dist < min_obs_dist:
+			min_obs_dist = rl_dist
 
 	if hit_wall_close:
 		_stuck_timer += delta
@@ -3704,7 +3736,80 @@ func is_ambulance() -> bool:
 
 
 func is_taxi_vehicle() -> bool:
-	return visual_class == "taxi" or vehicle_type in ["taxi", "cabbie", "kaufman_cab"]
+	return visual_class == "taxi" or vehicle_type in ["taxi", "cabbie", "kaufman_cab", "zebra", "zebra_cab"]
+
+
+func has_no_music_radio() -> bool:
+	return vehicle_type in [
+		"police", "vcpd_cruiser", "enforcer", "swat_van",
+		"fbi_rancher", "fbi_washington", "ambulance", "fire_truck",
+		"barracks_ol", "rhino_tank", "police_maverick", "chopper",
+		"hunter", "predator", "coastguard",
+	]
+
+
+func is_siren_active() -> bool:
+	if is_destroyed or is_submerged or not has_siren:
+		return false
+	if ai_mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_HELI", "POLICE_MARINE", "AMBULANCE_DISPATCH", "FIRE_DISPATCH"]:
+		return true
+	return driver_player != null and is_instance_valid(driver_player) and player_siren_active
+
+
+func _handle_player_horn_input(delta: float) -> void:
+	var horn_down: bool = Input.is_action_pressed("horn")
+	var can_taxi_boost: bool = is_taxi_vehicle() and bool(GameState.taxi_boost_unlocked)
+	if has_siren:
+		if horn_down:
+			if not _horn_was_down:
+				_horn_hold_sec = 0.0
+				_horn_airhorn_played = false
+			_horn_hold_sec += delta
+			if _horn_hold_sec >= 0.24 and not _horn_airhorn_played:
+				_horn_airhorn_played = true
+				AudioManager.play_vehicle_horn(vehicle_type, -4.0)
+				GameState.broadcast_car_horn(global_position, -global_transform.basis.z, self)
+		elif _horn_was_down:
+			if _horn_hold_sec < 0.24:
+				player_siren_active = not player_siren_active
+				AudioManager.play_sfx("horn", -8.0, 1.32 if player_siren_active else 0.92)
+				if player_siren_active:
+					GameState.broadcast_car_horn(global_position, -global_transform.basis.z, self)
+			_horn_hold_sec = 0.0
+			_horn_airhorn_played = false
+		_horn_was_down = horn_down
+	else:
+		_horn_was_down = horn_down
+		if Input.is_action_just_pressed("horn"):
+			if domain == "water":
+				AudioManager.play_sfx("horn", -4.0, 0.62 if vehicle_type in ["marquis", "rio"] else 0.85)
+			else:
+				AudioManager.play_vehicle_horn(vehicle_type, -4.5)
+				GameState.broadcast_car_horn(global_position, -global_transform.basis.z, self)
+			if domain == "land" and (GameState.grip_cheat or can_taxi_boost) and (is_on_floor() or (GameState.amphibious_cheat and global_position.y <= -0.10)) and _grip_hop_cd <= 0.0:
+				_grip_hop_cd = 0.48
+				floor_snap_length = 0.0
+				velocity.y = 8.8
+
+
+func _update_siren_strobe(delta: float) -> void:
+	if not has_siren or siren_left_mat == null or siren_right_mat == null:
+		return
+	var siren_on: bool = is_siren_active()
+	if siren_on:
+		_siren_phase += delta * 12.0
+		var left_bright: bool = sin(_siren_phase) > 0.0
+		siren_left_mat.emission_energy_multiplier = 5.8 if left_bright else 0.35
+		siren_right_mat.emission_energy_multiplier = 0.35 if left_bright else 5.8
+		if siren_omni != null:
+			siren_omni.visible = true
+			siren_omni.light_color = siren_left_mat.emission if left_bright else siren_right_mat.emission
+			siren_omni.light_energy = 3.6 if GameState.night_factor > 0.3 else 1.8
+	else:
+		siren_left_mat.emission_energy_multiplier = 0.25
+		siren_right_mat.emission_energy_multiplier = 0.25
+		if siren_omni != null:
+			siren_omni.visible = false
 
 
 func is_pizza_scooter() -> bool:
@@ -3932,7 +4037,7 @@ func _update_ai_driver_visual(delta: float) -> void:
 	_ai_driver_visuals.animate(delta, 0.0, false, 0.0, steer_input, 0.0, false, "sitting_driver")
 
 
-func eject_driver_for_carjack() -> void:
+func eject_driver_for_carjack(door_idx: int = 0) -> void:
 	if not has_ai_driver or _carjack_ejected or domain != "land":
 		return
 	var was_police_veh: bool = is_police
@@ -3943,10 +4048,15 @@ func eject_driver_for_carjack() -> void:
 	velocity.x *= 0.15
 	velocity.z *= 0.15
 	steer_input = 0.0
-	pulse_door_open(0, 0.85)
+	pulse_door_open(door_idx, 0.85)
 	var ejected_npc: Node = null
 	if GameState.spawner != null and GameState.spawner.has_method("spawn_ejected_driver"):
-		var side_pos: Vector3 = _find_safe_exit_pos()
+		var side_sign: float = 1.0 if door_idx == 1 else -1.0
+		var side_pos: Vector3 = global_position + global_transform.basis.x * (side_sign * (get_half_width() + 0.78))
+		var space_ej: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		var hit_ej: Dictionary = space_ej.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 0.8, 0.0), side_pos + Vector3(0.0, 0.8, 0.0), 1))
+		if not hit_ej.is_empty():
+			side_pos = _find_safe_exit_pos()
 		var npc_out: Object = GameState.spawner.call("spawn_ejected_driver", side_pos, was_police_veh, _ai_driver_seed, vehicle_type)
 		if npc_out is NpcActor:
 			ejected_npc = npc_out as NpcActor
@@ -4011,7 +4121,6 @@ func release_player() -> Vector3:
 		is_stunt_jumping = false
 		GameState.set_stunt_slowmo(false)
 	fp_drive_by_side = 0
-	set_first_person_interior_mode(false)
 	driver_player = null
 	ai_mode = "PARKED"
 	if domain == "land" and not is_motorcycle():
@@ -4516,7 +4625,6 @@ func _explode(attacker: Node) -> void:
 		GameState.set_stunt_slowmo(false)
 	fp_drive_by_side = 0
 	var was_police_heli: bool = (vehicle_type == "vcpd_heli" and ai_mode == "POLICE_HELI")
-	set_first_person_interior_mode(false)
 	is_destroyed = true
 	has_ai_driver = false
 	_sync_ai_driver_visual()
@@ -4574,76 +4682,10 @@ func _explode(attacker: Node) -> void:
 		WeaponSystem.spawn_explosion(world_n, global_position + Vector3(0.0, 1.0, 0.0), 12.8, 320.0, attacker)
 
 
-func set_first_person_interior_mode(active: bool) -> void:
-	if not active:
-		fp_drive_by_side = 0
-	if glass_mesh_inst != null and is_instance_valid(glass_mesh_inst):
-		glass_mesh_inst.visible = not active
-	if _damage_fx_root != null and is_instance_valid(_damage_fx_root):
-		_damage_fx_root.visible = (not active) and (dmg_front >= 0.24 or hp < max_hp * 0.78)
-	if cockpit_root != null and is_instance_valid(cockpit_root):
-		cockpit_root.visible = active
-	if driver_hands_node != null and is_instance_valid(driver_hands_node):
-		var show_hands: bool = active and (driver_player != null and is_instance_valid(driver_player))
-		driver_hands_node.visible = show_hands
-		if show_hands:
-			_update_cockpit_instruments()
-
-
 func get_cockpit_eye_world_transform() -> Transform3D:
 	if visual_root != null and is_instance_valid(visual_root):
 		return visual_root.global_transform * Transform3D(Basis.IDENTITY, cockpit_eye_local)
 	return global_transform * Transform3D(Basis.IDENTITY, cockpit_eye_local)
-
-
-func _update_cockpit_instruments() -> void:
-	if steering_wheel_pivot != null and is_instance_valid(steering_wheel_pivot) and not is_motorcycle():
-		var max_sw_deg: float = 58.0 if domain == "land" else 38.0
-		steering_wheel_pivot.rotation.z = steer_input * deg_to_rad(max_sw_deg)
-	if rpm_bar_mesh != null and is_instance_valid(rpm_bar_mesh):
-		var r_scale: float = clampf(engine_rpm, 0.14, 1.0)
-		rpm_bar_mesh.scale.x = r_scale
-		rpm_bar_mesh.position.x = -0.105 * (1.0 - r_scale)
-	if center_screen_mat != null and driver_player != null and is_instance_valid(driver_player):
-		var st_col: Color = GameState.get_current_radio()["color"]
-		center_screen_mat.albedo_color = st_col.darkened(0.15)
-		center_screen_mat.emission = st_col
-
-	# 驾驶员双手与小臂 IK：日常双手握持 9 点与 3 点；单手探窗射击时腾出射击手，保留另一只手稳握方向盘上沿控车！
-	if driver_hands_node != null and is_instance_valid(driver_hands_node) and driver_hands_node.visible and steering_wheel_pivot != null and cockpit_root != null:
-		for arm_idx: int in range(2):
-			var side_sign: float = -1.0 if arm_idx == 0 else 1.0
-			var prefix: String = "Left" if arm_idx == 0 else "Right"
-			var grip_sock: Node3D = steering_wheel_pivot.get_node_or_null(prefix + "GripSocket") as Node3D
-			var hand_n: Node3D = driver_hands_node.get_node_or_null(prefix + "Hand") as Node3D
-			var arm_mi: MeshInstance3D = driver_hands_node.get_node_or_null(prefix + "Forearm") as MeshInstance3D
-			if grip_sock == null or hand_n == null or arm_mi == null:
-				continue
-			var arm_active: bool = true
-			if fp_drive_by_side == -1 and arm_idx == 0:
-				arm_active = false
-			elif fp_drive_by_side == 1 and arm_idx == 1:
-				arm_active = false
-			hand_n.visible = arm_active
-			arm_mi.visible = arm_active
-			if not arm_active:
-				continue
-			var grip_world: Vector3 = grip_sock.global_position
-			if fp_drive_by_side != 0:
-				# 单手控盘时手掌上移至 10:30 / 1:30 发力位，视觉姿态更自然有力
-				grip_world = steering_wheel_pivot.to_global(grip_sock.position + Vector3(-side_sign * 0.018, 0.048, 0.004))
-			var grip_local: Vector3 = cockpit_root.to_local(grip_world)
-			var shoulder_local: Vector3 = cockpit_eye_local + Vector3(side_sign * 0.21, -0.34, 0.09)
-			hand_n.position = grip_local
-			hand_n.basis = cockpit_root.global_transform.basis.inverse() * steering_wheel_pivot.global_transform.basis
-			var diff: Vector3 = grip_local - shoulder_local
-			var dist: float = diff.length()
-			if dist > 0.02:
-				var up_dir: Vector3 = diff / dist
-				var ref_x := Vector3.RIGHT if absf(up_dir.dot(Vector3.RIGHT)) < 0.92 else Vector3.FORWARD
-				var z_dir: Vector3 = ref_x.cross(up_dir).normalized()
-				var x_dir: Vector3 = up_dir.cross(z_dir).normalized()
-				arm_mi.transform = Transform3D(Basis(x_dir, up_dir * dist, z_dir), (shoulder_local + grip_local) * 0.5)
 
 
 func _compute_police_heli_ai(delta: float) -> Vector4:
@@ -4652,7 +4694,13 @@ func _compute_police_heli_ai(delta: float) -> Vector4:
 
 	var p_pos: Vector3 = GameState.player.global_position
 	if ai_mode == "POLICE_HELI" and GameState.wanted_level <= 0:
+		_cleanup_heli_rappel()
 		ai_mode = "POLICE_HELI_RETREAT"
+
+	if _heli_rappel_cd > 0.0:
+		_heli_rappel_cd = maxf(0.0, _heli_rappel_cd - delta)
+	if _heli_rappel_timer > 0.0:
+		return _tick_heli_swat_rappel(delta, p_pos)
 
 	if ai_mode == "POLICE_HELI_RETREAT":
 		var away: Vector3 = global_position - p_pos
@@ -4727,6 +4775,25 @@ func _compute_police_heli_ai(delta: float) -> Vector4:
 	var alt_err: float = target_alt - global_position.y
 	var lift_cmd: float = clampf(alt_err * 0.16, -0.85, 1.0)
 
+	# 4 星及以上通缉：猎鹰警直在玩家低速/步行且下方为干燥街面时悬停投放 4 名特警沿绳索滑降包抄！
+	if (
+		GameState.wanted_level >= 4
+		and vehicle_type in ["police_maverick", "vcpd_heli"]
+		and _heli_rappel_cd <= 0.0
+		and GameState.in_police_sight
+		and p_spd < 9.5
+		and player_dist_flat < 36.0
+		and not GameState.is_water_xz(global_position.x, global_position.z)
+	):
+		var active_pol: int = get_tree().get_nodes_in_group("police_units").size()
+		if active_pol < 14:
+			var ground_hit: Dictionary = space.intersect_ray(PhysicsRayQueryParameters3D.create(global_position - Vector3(0.0, 1.2, 0.0), Vector3(global_position.x, -4.0, global_position.z), 1))
+			if not ground_hit.is_empty():
+				var gy_drop: float = float((ground_hit["position"] as Vector3).y)
+				var drop_h: float = global_position.y - gy_drop
+				if gy_drop > -0.2 and drop_h >= 10.5 and drop_h <= 30.0:
+					_begin_heli_swat_rappel(gy_drop)
+
 	# 3 星及以上通缉：舱门特警射手仅在真正目视锁定且视线无建筑遮挡时向地面目标发射可见曳光压制点射
 	_heli_burst_cd -= delta
 	if GameState.wanted_level >= 3 and GameState.in_police_sight and _heli_burst_cd <= 0.0 and player_dist_flat < 78.0:
@@ -4761,33 +4828,130 @@ func _fire_police_heli_burst(target_world: Vector3) -> void:
 		WeaponSystem.spawn_tracer(world_root, muzzle, end_pt, Color(1.0, 0.88, 0.42))
 
 
+func _begin_heli_swat_rappel(ground_y: float) -> void:
+	_cleanup_heli_rappel()
+	_heli_rappel_cd = 28.0
+	_heli_rappel_timer = 3.2
+	_heli_rappel_ground_y = ground_y
+	_heli_rappel_anchor = Vector3(global_position.x, maxf(ground_y + 15.5, global_position.y), global_position.z)
+	var rope_mat := StandardMaterial3D.new()
+	rope_mat.albedo_color = Color(0.09, 0.09, 0.11)
+	rope_mat.roughness = 0.85
+	for side_s: float in [-1.05, 1.05]:
+		var rope_mi := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.028
+		cyl.bottom_radius = 0.028
+		cyl.height = 1.0
+		cyl.radial_segments = 6
+		rope_mi.mesh = cyl
+		rope_mi.material_override = rope_mat
+		rope_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(rope_mi)
+		_heli_rappel_ropes.append(rope_mi)
+	if GameState.spawner != null and GameState.spawner.has_method("spawn_npc"):
+		for idx_s: int in range(4):
+			var side_i: int = idx_s % 2
+			var delay_t: float = 0.55 * float(idx_s >> 1) + 0.12 * float(side_i)
+			var swat_u: Object = GameState.spawner.call("spawn_npc", "swat", global_position + global_transform.basis.x * (-1.05 if side_i == 0 else 1.05) - Vector3(0.0, 1.2, 0.0))
+			if swat_u is NpcActor:
+				var sn := swat_u as NpcActor
+				sn.collision_layer = 0
+				sn.velocity = Vector3.ZERO
+				sn.ai_state = "combat"
+				if GameState.player != null and is_instance_valid(GameState.player):
+					sn._combat_enemy = GameState.player
+				_heli_rappellers.append({
+					"npc": sn,
+					"side": -1.05 if side_i == 0 else 1.05,
+					"delay": delay_t,
+					"prog": 0.0,
+					"landed": false,
+				})
+
+
+func _tick_heli_swat_rappel(delta: float, p_pos: Vector3) -> Vector4:
+	if is_destroyed:
+		_cleanup_heli_rappel()
+		return Vector4.ZERO
+	_heli_rappel_timer -= delta
+	var skid_y: float = global_position.y - 1.15
+	var rope_len: float = maxf(2.0, skid_y - _heli_rappel_ground_y)
+	for r_i: int in range(_heli_rappel_ropes.size()):
+		var r_mi: MeshInstance3D = _heli_rappel_ropes[r_i]
+		if r_mi != null and is_instance_valid(r_mi):
+			var side_x: float = -1.05 if r_i == 0 else 1.05
+			var top_w: Vector3 = global_position + global_transform.basis.x * side_x - Vector3(0.0, 1.15, 0.0)
+			var bot_w := Vector3(top_w.x, _heli_rappel_ground_y, top_w.z)
+			r_mi.global_position = (top_w + bot_w) * 0.5
+			r_mi.global_rotation = Vector3.ZERO
+			r_mi.scale = Vector3(1.0, rope_len, 1.0)
+	var all_landed: bool = true
+	for entry: Dictionary in _heli_rappellers:
+		if bool(entry["landed"]):
+			continue
+		var sn: NpcActor = entry["npc"] as NpcActor
+		if sn == null or not is_instance_valid(sn) or sn.is_dead:
+			entry["landed"] = true
+			continue
+		all_landed = false
+		var d_rem: float = float(entry["delay"]) - delta
+		entry["delay"] = d_rem
+		var side_x2: float = float(entry["side"])
+		var top_p: Vector3 = global_position + global_transform.basis.x * side_x2 - Vector3(0.0, 1.25, 0.0)
+		if d_rem > 0.0:
+			sn.global_position = top_p
+			sn.velocity = Vector3.ZERO
+			continue
+		var pr: float = clampf(float(entry["prog"]) + delta * 0.58, 0.0, 1.0)
+		entry["prog"] = pr
+		var cur_y: float = lerpf(top_p.y, _heli_rappel_ground_y + 0.12, pr)
+		sn.global_position = Vector3(top_p.x, cur_y, top_p.z)
+		sn.velocity = Vector3.ZERO
+		if pr >= 1.0:
+			entry["landed"] = true
+			sn.collision_layer = 8
+			sn.ai_state = "combat"
+			if GameState.player != null and is_instance_valid(GameState.player):
+				sn._combat_enemy = GameState.player
+	if all_landed or _heli_rappel_timer <= 0.0:
+		_cleanup_heli_rappel()
+	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
+	var right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
+	var to_anchor := Vector3(_heli_rappel_anchor.x - global_position.x, 0.0, _heli_rappel_anchor.z - global_position.z)
+	var to_p := Vector3(p_pos.x - global_position.x, 0.0, p_pos.z - global_position.z)
+	var yaw_cmd: float = clampf(-right.dot(to_p.normalized() if to_p.length() > 1.0 else fwd) * 1.8, -0.7, 0.7)
+	var thr_cmd: float = clampf(to_anchor.dot(fwd) * 0.08, -0.35, 0.35)
+	var str_cmd: float = clampf(to_anchor.dot(right) * 0.08, -0.35, 0.35)
+	var lift_cmd: float = clampf((_heli_rappel_anchor.y - global_position.y) * 0.22, -0.65, 0.85)
+	return Vector4(thr_cmd, yaw_cmd, str_cmd, lift_cmd)
+
+
+func _cleanup_heli_rappel() -> void:
+	_heli_rappel_timer = 0.0
+	for r_mi: MeshInstance3D in _heli_rappel_ropes:
+		if r_mi != null and is_instance_valid(r_mi):
+			r_mi.queue_free()
+	_heli_rappel_ropes.clear()
+	for entry: Dictionary in _heli_rappellers:
+		var sn: NpcActor = entry.get("npc") as NpcActor
+		if sn != null and is_instance_valid(sn) and not sn.is_dead:
+			sn.collision_layer = 8
+	_heli_rappellers.clear()
+
+
 func _update_police_heli_searchlight(delta: float) -> void:
 	if is_destroyed:
 		return
 
 	# 1. 机腹红蓝高频警务爆闪灯
-	if vehicle_type == "vcpd_heli" and siren_left_mat != null and siren_right_mat != null:
-		var strobe_on: bool = (ai_mode == "POLICE_HELI") or (driver_player != null and GameState.wanted_level > 0)
-		if strobe_on:
-			_siren_phase += delta * 13.5
-			var left_hi: bool = sin(_siren_phase) > 0.0
-			siren_left_mat.emission_energy_multiplier = 6.2 if left_hi else 0.35
-			siren_right_mat.emission_energy_multiplier = 0.35 if left_hi else 6.2
-			if siren_omni != null:
-				siren_omni.visible = true
-				siren_omni.light_color = Color(1.0, 0.12, 0.20) if left_hi else Color(0.14, 0.52, 1.0)
-				siren_omni.light_energy = 4.2 if GameState.night_factor > 0.25 else 2.2
-		else:
-			siren_left_mat.emission_energy_multiplier = 0.3
-			siren_right_mat.emission_energy_multiplier = 0.3
-			if siren_omni != null:
-				siren_omni.visible = false
+	_update_siren_strobe(delta)
 
 	# 2. 万向高能体积探照灯光束 + 地面实时追踪圆斑
 	if searchlight_gimbal == null or searchlight_spot == null or searchlight_beam_pivot == null:
 		return
 
-	var beam_should_on: bool = (ai_mode == "POLICE_HELI") or (driver_player != null and vehicle_type == "vcpd_heli")
+	var beam_should_on: bool = (ai_mode == "POLICE_HELI") or (driver_player != null and vehicle_type in ["police_maverick", "chopper", "vcpd_heli"] and (player_siren_active or GameState.night_factor > 0.25))
 	searchlight_active = beam_should_on
 	if not beam_should_on:
 		searchlight_spot.visible = false

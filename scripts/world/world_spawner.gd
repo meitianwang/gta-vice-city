@@ -189,7 +189,7 @@ func _process(delta: float) -> void:
 
 
 func _update_police_siren_audio() -> void:
-	if GameState.wanted_level <= 0 or GameState.player == null or not is_instance_valid(GameState.player):
+	if GameState.player == null or not is_instance_valid(GameState.player):
 		AudioManager.update_police_siren(false, 999.0)
 		return
 	var p_pos: Vector3 = GameState.player.global_position
@@ -197,9 +197,9 @@ func _update_police_siren_audio() -> void:
 	var found: bool = false
 	for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
 		var vh: VehicleActor = v_node as VehicleActor
-		if vh == null or not is_instance_valid(vh) or vh.is_destroyed or not vh.is_police:
+		if vh == null or not is_instance_valid(vh) or vh.is_destroyed:
 			continue
-		if vh.ai_mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK"] or vh.driver_player != null:
+		if vh.is_siren_active():
 			found = true
 			nearest_d = minf(nearest_d, vh.global_position.distance_to(p_pos))
 	AudioManager.update_police_siren(found, nearest_d)
@@ -621,26 +621,29 @@ func _maintain_police_response() -> void:
 				_roadblock_cooldown = 16.0 if stars < 4 else 10.5
 
 	var p_pos: Vector3 = GameState.player.global_position
-	var player_in_water: bool = GameState.is_water_xz(p_pos.x, p_pos.z)
+	var p_veh: VehicleActor = GameState.player.get("current_vehicle") as VehicleActor
+	var player_in_water: bool = GameState.is_water_xz(p_pos.x, p_pos.z) or (p_veh != null and is_instance_valid(p_veh) and p_veh.domain == "sea")
 
-	# 绝不凭空在玩家面前刷出步行警察！所有警力均通过远处视锥外/街角遮挡出动的警车（或海上巡逻艇）赶赴现场下车追捕
+	# 绝不凭空在玩家面前刷出步行警察！所有警力均通过远处视锥外/街角遮挡出动的警车（或海上武装巡逻艇）赶赴现场追捕
 	if player_in_water:
+		if stars < 2:
+			return
 		var active_boats: int = 0
 		for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
 			var vb: VehicleActor = v_node as VehicleActor
 			if vb != null and is_instance_valid(vb) and vb.ai_mode == "POLICE_MARINE" and not vb.is_destroyed:
 				active_boats += 1
-		if active_boats < mini(stars, 2):
-			for _att: int in range(14):
+		if active_boats < mini(stars - 1, 2):
+			for _att: int in range(18):
 				var ang: float = randf() * TAU
-				var dist_w: float = randf_range(145.0, 215.0)
-				var b_cand := Vector3(p_pos.x + cos(ang) * dist_w, -0.28, clampf(p_pos.z + sin(ang) * dist_w, -450.0, 450.0))
+				var dist_w: float = randf_range(125.0, 210.0)
+				var b_cand := Vector3(p_pos.x + cos(ang) * dist_w, -0.24, clampf(p_pos.z + sin(ang) * dist_w, -1950.0, 1950.0))
 				if not GameState.is_water_xz(b_cand.x, b_cand.z):
 					continue
-				if not _is_hidden_from_player_camera(b_cand, 130.0, 205.0):
+				if not _is_hidden_from_player_camera(b_cand, 110.0, 200.0):
 					continue
 				if _is_vehicle_space_free(b_cand, 16.0):
-					var p_boat: VehicleActor = spawn_vehicle("jet_speedboat", b_cand, atan2(-(p_pos.x - b_cand.x), -(p_pos.z - b_cand.z)), "POLICE_MARINE", Color(0.12, 0.20, 0.42))
+					var p_boat: VehicleActor = spawn_vehicle("predator", b_cand, atan2(-(p_pos.x - b_cand.x), -(p_pos.z - b_cand.z)), "POLICE_MARINE")
 					p_boat.has_ai_driver = true
 					break
 		return

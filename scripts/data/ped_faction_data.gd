@@ -19,6 +19,22 @@ const FACTIONS: Dictionary = {
 		"hostile_to": [],
 		"shirt": Color(0.98, 0.56, 0.66), "pants": Color(0.18, 0.74, 0.82), "accent": Color(1.0, 0.86, 0.28),
 	},
+	"skater": {
+		"label": "海滨旱冰滑手",
+		"hp": 100.0, "fear": 72, "temper": 20, "lawfulness": 68,
+		"attack_mult": 0.75, "speed_mult": 1.82,
+		"weapons": ["fists"],
+		"hostile_to": [],
+		"shirt": Color(0.98, 0.42, 0.74), "pants": Color(0.16, 0.78, 0.90), "accent": Color(1.0, 0.88, 0.22),
+	},
+	"security": {
+		"label": "安保警卫",
+		"hp": 115.0, "fear": 20, "temper": 58, "lawfulness": 85,
+		"attack_mult": 1.12, "speed_mult": 1.02,
+		"weapons": ["pistol", "nightstick"],
+		"hostile_to": [],
+		"shirt": Color(0.20, 0.30, 0.48), "pants": Color(0.14, 0.18, 0.28), "accent": Color(0.92, 0.78, 0.22),
+	},
 	"golfer": {
 		"label": "绿叶高尔夫球手",
 		"hp": 100.0, "fear": 45, "temper": 40, "lawfulness": 65,
@@ -151,17 +167,17 @@ const FACTIONS: Dictionary = {
 
 ## 各行政区街头行人与帮派的地域分布（决定每个街区的独特人文风貌）
 const DISTRICT_PED_POOLS: Dictionary = {
-	"Ocean Beach": ["beach_tourist", "beach_tourist", "civ", "civ", "civ"],
-	"Washington Beach": ["civ", "civ", "beach_tourist", "civ"],
-	"Vice Point": ["civ", "beach_tourist", "civ", "sharks"],
-	"Starfish Island": ["civ", "diaz_cartel", "diaz_cartel", "civ"],
+	"Ocean Beach": ["beach_tourist", "beach_tourist", "skater", "civ", "civ"],
+	"Washington Beach": ["civ", "beach_tourist", "skater", "civ"],
+	"Vice Point": ["civ", "beach_tourist", "skater", "civ", "sharks"],
+	"Starfish Island": ["civ", "diaz_cartel", "security", "civ"],
 	"Leaf Links": ["golfer", "golfer", "golfer", "civ"],
 	"Prawn Island": ["sharks", "sharks", "civ"],
-	"Downtown": ["civ", "civ", "bikers", "bikers"],
+	"Downtown": ["civ", "civ", "security", "bikers", "bikers"],
 	"Little Haiti": ["haitians", "haitians", "civ", "civ"],
 	"Little Havana": ["cubans", "cubans", "civ", "civ"],
 	"Viceport": ["dockworker", "dockworker", "civ"],
-	"Escobar International": ["civ", "dockworker", "beach_tourist"],
+	"Escobar International": ["civ", "security", "dockworker", "beach_tourist"],
 	"Fort Baxter Air Base": ["army", "army"],
 }
 
@@ -250,6 +266,12 @@ static func faction_to_visual_preset(role: String, faction_id: String) -> String
 			return "forelli"
 		"golfer":
 			return "golfer"
+		"beach_tourist":
+			return "beach_civ"
+		"skater":
+			return "skater"
+		"security":
+			return "security"
 		"dockworker":
 			return "male_civ"
 		"medic":

@@ -1,6 +1,6 @@
 extends RefCounted
 class_name CarMeshBuilder
-## 1986 罪恶都市写实高精度 3D 载具装配系统（全系陆海空载具 GLB 精模、物理双层清漆车漆、特种警灯/水炮/外卖箱配件与第一人称座舱切换）
+## 1986 罪恶都市写实高精度 3D 载具装配系统（全系陆海空载具 GLB 精模、双层清漆车漆与特种执勤警灯配件）
 
 static var _body_mesh_cache: Dictionary = {}
 static var _glass_mesh_cache: Dictionary = {}
@@ -84,7 +84,11 @@ const VC_VEHICLE_FILE_MAP: Dictionary = {
 	"jet_speedboat": "squalo.glb",
 	"phoenix": "pheonix.glb",
 	"sabre_turbo": "sabretur.glb",
-	"bloodring": "hotring.glb",
+	"hotring_racer": "hotring.glb",
+	"hotring_a": "hotrina.glb",
+	"hotring_b": "hotrinb.glb",
+	"bloodring": "bloodra.glb",
+	"bloodring_b": "bloodrb.glb",
 	"blista_compact": "blistac.glb",
 	"sentinel_xs": "sentxs.glb",
 	"washington": "washing.glb",
@@ -92,13 +96,17 @@ const VC_VEHICLE_FILE_MAP: Dictionary = {
 	"greenwood": "greenwoo.glb",
 	"cuban_hermes": "cuban.glb",
 	"love_fist": "lovefist.glb",
-	"romero": "stretch.glb",
+	"romero": "romero.glb",
+	"perennial": "peren.glb",
 	"kaufman_cab": "kaufman.glb",
+	"zebra_cab": "zebra.glb",
 	"landstalker": "landstal.glb",
 	"mesa_grande": "mesa.glb",
 	"bf_injection": "bfinject.glb",
 	"gang_burrito": "gangbur.glb",
 	"mr_whoopee": "mrwhoop.glb",
+	"top_fun": "topfun.glb",
+	"spand_express": "spand.glb",
 	"securicar": "securica.glb",
 	"trashmaster": "trash.glb",
 	"linerunner": "linerun.glb",
@@ -111,22 +119,18 @@ const VC_VEHICLE_FILE_MAP: Dictionary = {
 	"rhino_tank": "rhino.glb",
 	"pcj_600": "pcj600.glb",
 	"pizza_boy": "pizzaboy.glb",
-	"rio": "marquis.glb",
+	"rc_bandit": "rcbandit.glb",
+	"rc_baron": "rcbaron.glb",
+	"rc_raider": "rcraider.glb",
+	"rc_goblin": "rcgoblin.glb",
+	"rio": "rio.glb",
 	"coastguard": "coastg.glb",
 	"vcn_maverick": "vcnmav.glb",
 	"police_maverick": "polmav.glb",
 	"sea_sparrow": "seaspar.glb",
 }
 
-const GLB_LAND_VEHICLES: Dictionary = {
-	"vipera_gt": {"path": "res://assets/models/vehicles/sports_car.glb", "yaw": 180.0, "y_off": 0.0, "tint": 0.0, "uniform": false},
-	"sabre_muscle": {"path": "res://assets/models/vehicles/ferrari_gt.glb", "yaw": 0.0, "y_off": 0.0, "tint": 1.0, "uniform": true, "g63": true},
-	"ocean_cabrio": {"path": "res://assets/models/vehicles/convertible_car.glb", "yaw": 180.0, "y_off": 0.0, "tint": 0.0, "uniform": false},
-	"vcpd_cruiser": {"path": "res://assets/models/vehicles/police_car.glb", "yaw": 180.0, "y_off": 0.0, "tint": 0.0, "uniform": false},
-	"vice_suv": {"path": "res://assets/models/vehicles/g63_suv.glb", "yaw": 180.0, "y_off": 0.0, "tint": 1.0, "uniform": true, "g63": true},
-	"vice_taxi": {"path": "res://assets/models/vehicles/taxi_cab.glb", "yaw": 180.0, "y_off": 0.0, "tint": 0.0, "uniform": false},
-	"vice_sedan": {"path": "res://assets/models/vehicles/silver_sedan.glb", "yaw": 180.0, "y_off": 0.0, "tint": 0.45, "uniform": false},
-}
+const GLB_LAND_VEHICLES: Dictionary = {}
 
 
 static func _enhance_glb_materials(
@@ -918,7 +922,7 @@ static func _build_marine_visuals(
 
 	# 赛艇与豪华游艇使用高精度写实 GLB 船体
 	if vehicle_type in ["jet_speedboat", "luxury_yacht"]:
-		var glb_path: String = "res://assets/models/marine_air/speedboat.glb" if vehicle_type == "jet_speedboat" else "res://assets/models/marine_air/luxury_yacht.glb"
+		var glb_path: String = ""
 		var glb_boat: Node3D = AssetLibrary.instantiate_vehicle_glb(glb_path, sz, 180.0, false, -0.18)
 		if glb_boat != null:
 			glb_boat.name = "MarineGLBRoot"
@@ -1181,7 +1185,7 @@ static func _build_heli_visuals(
 	var hl: float = sz.z * 0.5
 
 	# 高精度 GLB 警用/民用/武装直升机（保留旋转旋翼、警灯爆闪与夜间探照灯光束系统）
-	var heli_glb_path: String = "res://assets/models/marine_air/civilian_heli.glb" if vehicle_type == "maverick_heli" else "res://assets/models/marine_air/police_heli.glb"
+	var heli_glb_path: String = ""
 	var heli_glb: Node3D = AssetLibrary.instantiate_vehicle_glb(heli_glb_path, sz, 180.0, true, 0.0)
 	if heli_glb != null:
 		heli_glb.name = "HeliGLBRoot"
@@ -2624,7 +2628,7 @@ static func _build_motorcycle_visuals(
 ) -> Dictionary:
 	# 1986《罪恶都市》标志性摩托车：优先加载真平滑曲面雕塑 .glb 资产 (PCJ-600 公路跑摩 / Faggio 意大利踏板车)
 	var is_faggio: bool = (vehicle_type == "faggio")
-	var glb_path: String = "res://assets/models/vehicles/faggio.glb" if is_faggio else "res://assets/models/vehicles/pcj_600.glb"
+	var glb_path: String = ""
 	var wheels: Array[MeshInstance3D] = []
 	var bike_all_mats: Array[Dictionary] = []
 	var front_fork: Node3D = null
@@ -2740,7 +2744,7 @@ static func _build_rhino_tank_visuals(
 	var tank_all_mats: Array[Dictionary] = []
 	var turret: Node3D = null
 	var muzzle_ref: Node3D = null
-	var glb_tank: String = "res://assets/models/vehicles/rhino_tank.glb"
+	var glb_tank: String = ""
 	if ResourceLoader.exists(glb_tank):
 		var packed_t := load(glb_tank) as PackedScene
 		if packed_t != null:
@@ -3342,7 +3346,9 @@ static func _vc_style_materials(
 	paint_color: Color,
 	paint2_color: Color,
 	out_paint_mats: Array[StandardMaterial3D],
-	out_all_mats: Array[Dictionary]
+	out_all_mats: Array[Dictionary],
+	siren_left_mat: StandardMaterial3D = null,
+	siren_right_mat: StandardMaterial3D = null
 ) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
@@ -3402,6 +3408,10 @@ static func _vc_style_materials(
 					elif mname.begins_with("VC_CHROME"):
 						dup.metallic = 0.94
 						dup.roughness = 0.10
+					elif (mname.contains("EMERGENCYLIGHT") or mname.contains("SPECIAL_POLICE")) and siren_left_mat != null and siren_right_mat != null:
+						var use_right: bool = mname.contains("_BLU") or mname.contains("_WHT")
+						mi.set_surface_override_material(i, siren_right_mat if use_right else siren_left_mat)
+						continue
 					elif mname.begins_with("VC_LIGHT"):
 						dup.emission_enabled = true
 						var is_brake_or_tail: bool = mname.contains("BRAKE") or mname.contains("TAIL") or mname.contains("REAR")
@@ -3442,7 +3452,7 @@ static func _vc_style_materials(
 						"is_paint": is_p1,
 					})
 	for c: Node in node.get_children():
-		_vc_style_materials(c, paint_color, paint2_color, out_paint_mats, out_all_mats)
+		_vc_style_materials(c, paint_color, paint2_color, out_paint_mats, out_all_mats, siren_left_mat, siren_right_mat)
 
 
 static func _vc_find_skeleton(node: Node) -> Skeleton3D:
@@ -3511,11 +3521,23 @@ static func _build_vc_real_vehicle(
 	if vc_node == null:
 		return {}
 
+	var has_siren_equip: bool = (
+		vcls in ["police", "emergency", "police_heli", "police_boat"]
+		or vehicle_type in ["police", "vcpd_cruiser", "enforcer", "ambulance", "fire_truck", "vice_cheetah", "fbi_rancher", "fbi_washington", "police_maverick", "chopper", "predator", "coastguard"]
+	)
+	var siren_left_mat: StandardMaterial3D = null
+	var siren_right_mat: StandardMaterial3D = null
+	if has_siren_equip:
+		var use_red_white: bool = vehicle_type in ["ambulance", "fire_truck", "enforcer"]
+		var right_col: Color = Color(0.96, 0.97, 1.0) if use_red_white else Color(0.14, 0.48, 1.0)
+		siren_left_mat = _mat(Color(1.0, 0.12, 0.16), 0.10, 0.0, Color(1.0, 0.10, 0.16), 0.35)
+		siren_right_mat = _mat(right_col, 0.10, 0.0, right_col, 0.35)
+
 	var damage_rig: Dictionary = _vc_prepare_vehicle_damage_rig(vc_node)
 	var paint_mats: Array[StandardMaterial3D] = [body_paint_mat]
 	var all_mats: Array[Dictionary] = []
 	var paint2: Color = Color(0.94, 0.94, 0.96) if (vcls == "police" or vcls == "emergency") else paint_color.lerp(Color(0.92, 0.92, 0.94), 0.35)
-	_vc_style_materials(vc_node, paint_color, paint2, paint_mats, all_mats)
+	_vc_style_materials(vc_node, paint_color, paint2, paint_mats, all_mats, siren_left_mat, siren_right_mat)
 
 	var mm: Array = [Vector3(1e6, 1e6, 1e6), Vector3(-1e6, -1e6, -1e6)]
 	if bool(damage_rig.get("has_dam_parts", false)) and bool(damage_rig.get("has_ok_aabb", false)):
@@ -3763,35 +3785,49 @@ static func _build_vc_real_vehicle(
 		ush_mi.position = Vector3(0.0, 0.038, 0.0)
 		visual_root.add_child(ush_mi)
 
-	# 警用/消防/救护车爆闪警灯光源
-	var siren_left_mat: StandardMaterial3D = null
-	var siren_right_mat: StandardMaterial3D = null
+	# 警用/消防/救护/巡逻艇/警用直升机爆闪灯珠与光源
 	var siren_omni: OmniLight3D = null
-	if vcls in ["police", "emergency"] or vehicle_type in ["police", "vcpd_cruiser", "enforcer", "ambulance", "fire_truck", "vice_cheetah", "fbi_rancher", "fbi_washington"]:
-		siren_left_mat = _mat(Color(1.0, 0.12, 0.16), 0.12, 0.0, Color(1.0, 0.10, 0.16), 3.4)
-		siren_right_mat = _mat(Color(0.14, 0.48, 1.0), 0.12, 0.0, Color(0.12, 0.48, 1.0), 3.4)
+	if has_siren_equip and siren_left_mat != null and siren_right_mat != null:
+		var strobe_pos_l := Vector3(-0.36, mx.y + y_lift + 0.04, -0.14)
+		var strobe_pos_r := Vector3(0.36, mx.y + y_lift + 0.04, -0.14)
+		var strobe_sz := Vector3(0.22, 0.08, 0.12)
+		if vehicle_type in ["vice_cheetah", "fbi_washington", "fbi_rancher"]:
+			if rig_sockets.has("dashlight"):
+				var dl: Array = rig_sockets["dashlight"] as Array
+				var dash_p := Vector3(float(dl[0]), float(dl[1]) + y_lift, float(dl[2]))
+				strobe_pos_l = dash_p + Vector3(-0.08, 0.0, 0.0)
+				strobe_pos_r = dash_p + Vector3(0.08, 0.0, 0.0)
+			else:
+				strobe_pos_l = Vector3(0.24, mx.y + y_lift - 0.24, -0.42)
+				strobe_pos_r = Vector3(0.38, mx.y + y_lift - 0.24, -0.42)
+			strobe_sz = Vector3(0.11, 0.06, 0.08)
+		elif dom == "air":
+			strobe_pos_l = Vector3(-0.32, mn.y + y_lift + 0.14, -0.55)
+			strobe_pos_r = Vector3(0.32, mn.y + y_lift + 0.14, -0.55)
+			strobe_sz = Vector3(0.14, 0.08, 0.14)
+		elif dom == "water":
+			strobe_pos_l = Vector3(-0.28, mx.y + y_lift + 0.05, 0.18)
+			strobe_pos_r = Vector3(0.28, mx.y + y_lift + 0.05, 0.18)
+		elif rig_sockets.has("sirens"):
+			var sr_a: Array = rig_sockets["sirens"] as Array
+			var sx_abs: float = maxf(0.26, absf(float(sr_a[0])))
+			var sy_w: float = float(sr_a[1]) + y_lift
+			var sz_w: float = float(sr_a[2])
+			strobe_pos_l = Vector3(-sx_abs, sy_w, sz_w)
+			strobe_pos_r = Vector3(sx_abs, sy_w, sz_w)
+		var b_l: MeshInstance3D = _box(visual_root, strobe_pos_l, strobe_sz, siren_left_mat)
+		var b_r: MeshInstance3D = _box(visual_root, strobe_pos_r, strobe_sz, siren_right_mat)
+		b_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		b_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		siren_omni = OmniLight3D.new()
 		siren_omni.light_color = Color(0.24, 0.56, 1.0)
 		siren_omni.light_energy = 2.6
-		siren_omni.omni_range = 14.0
-		siren_omni.position = Vector3(0.0, mx.y + y_lift + 0.22, -0.15)
+		siren_omni.omni_range = 15.0
+		siren_omni.position = (strobe_pos_l + strobe_pos_r) * 0.5 + Vector3(0.0, 0.18 if dom != "air" else -0.18, 0.0)
 		siren_omni.visible = false
 		visual_root.add_child(siren_omni)
 
-	# 霓虹底盘灯
-	var underglow_omni: OmniLight3D = null
-	var underglow_mat: StandardMaterial3D = null
-	if has_underglow and dom == "land":
-		underglow_mat = _mat(Color(1.0, 0.24, 0.78), 0.1, 0.0, Color(1.0, 0.22, 0.76), 2.2)
-		underglow_omni = OmniLight3D.new()
-		underglow_omni.light_color = Color(1.0, 0.24, 0.78)
-		underglow_omni.light_energy = 1.6
-		underglow_omni.omni_range = 4.6
-		underglow_omni.position = Vector3(0.0, 0.25, 0.0)
-		underglow_omni.visible = false
-		visual_root.add_child(underglow_omni)
-
-	# 坦克炮塔与直升机旋翼挂点
+	# 坦克炮塔、直升机/飞机骨骼旋翼与警用探照灯挂点
 	var turret: Node3D = null
 	var cannon_muzzle: Marker3D = null
 	if is_tank:
@@ -3804,6 +3840,10 @@ static func _build_vc_real_vehicle(
 
 	var main_rotor: Node3D = null
 	var tail_rotor: Node3D = null
+	var heli_skel: Skeleton3D = null
+	var heli_top_rotor_bone: int = -1
+	var heli_rear_rotor_bone: int = -1
+	var heli_prop_bone: int = -1
 	if dom == "air":
 		main_rotor = Node3D.new()
 		main_rotor.position = Vector3(0.0, mx.y + y_lift - 0.15, 0.0)
@@ -3811,6 +3851,28 @@ static func _build_vc_real_vehicle(
 		tail_rotor = Node3D.new()
 		tail_rotor.position = Vector3(0.25, mx.y + y_lift - 0.65, mx.z * 0.86)
 		visual_root.add_child(tail_rotor)
+		if vc_skel != null:
+			heli_skel = vc_skel
+			heli_top_rotor_bone = vc_skel.find_bone("toprotor")
+			if heli_top_rotor_bone < 0:
+				heli_top_rotor_bone = vc_skel.find_bone("moving_rotor")
+			heli_rear_rotor_bone = vc_skel.find_bone("rearrotor")
+			if heli_rear_rotor_bone < 0:
+				heli_rear_rotor_bone = vc_skel.find_bone("backrotor")
+			heli_prop_bone = vc_skel.find_bone("boat_moving_hi")
+
+	var sl_dict: Dictionary = {
+		"searchlight_gimbal": null,
+		"searchlight_spot": null,
+		"searchlight_beam_pivot": null,
+		"searchlight_beam_mat": null,
+		"searchlight_ground_disc": null,
+		"searchlight_disc_mat": null,
+	}
+	if vehicle_type in ["police_maverick", "chopper", "vcpd_heli"]:
+		sl_dict = _build_heli_searchlight(visual_root, raw_l * 0.5, _dark_carbon, _chrome_mat)
+		if sl_dict["searchlight_gimbal"] != null:
+			(sl_dict["searchlight_gimbal"] as Node3D).position = Vector3(0.0, mn.y + y_lift + 0.16, mn.z * 0.45)
 
 	return {
 		"fl_pivot": fl_pivot,
@@ -3821,6 +3883,10 @@ static func _build_vc_real_vehicle(
 		"siren_right_mat": siren_right_mat,
 		"main_rotor": main_rotor,
 		"tail_rotor": tail_rotor,
+		"heli_skel": heli_skel,
+		"heli_top_rotor_bone": heli_top_rotor_bone,
+		"heli_rear_rotor_bone": heli_rear_rotor_bone,
+		"heli_prop_bone": heli_prop_bone,
 		"rotor_blur_mat": null,
 		"prop_pivots": [] as Array[Node3D],
 		"rudder_pivots": [] as Array[Node3D],
@@ -3829,8 +3895,6 @@ static func _build_vc_real_vehicle(
 		"headlight_spots": headlight_spots,
 		"headlight_cones": [] as Array[MeshInstance3D],
 		"tail_omni": tail_omni,
-		"underglow_omni": underglow_omni,
-		"underglow_mat": underglow_mat,
 		"siren_omni": siren_omni,
 		"glass_inst": null,
 		"glb_paint_mats": paint_mats,
@@ -3841,12 +3905,12 @@ static func _build_vc_real_vehicle(
 		"rpm_bar_mesh": null,
 		"center_screen_mat": null,
 		"cockpit_eye": Vector3(-0.35, maxf(1.05, mx.y + y_lift - 0.34), -0.05),
-		"searchlight_gimbal": null,
-		"searchlight_spot": null,
-		"searchlight_beam_pivot": null,
-		"searchlight_beam_mat": null,
-		"searchlight_ground_disc": null,
-		"searchlight_disc_mat": null,
+		"searchlight_gimbal": sl_dict["searchlight_gimbal"],
+		"searchlight_spot": sl_dict["searchlight_spot"],
+		"searchlight_beam_pivot": sl_dict["searchlight_beam_pivot"],
+		"searchlight_beam_mat": sl_dict["searchlight_beam_mat"],
+		"searchlight_ground_disc": sl_dict["searchlight_ground_disc"],
+		"searchlight_disc_mat": sl_dict["searchlight_disc_mat"],
 		"door_left_pivot": null,
 		"door_right_pivot": null,
 		"trunk_pivot": null,

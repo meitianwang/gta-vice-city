@@ -139,6 +139,7 @@ var _wanted_blink_clock: float = 0.0
 var _reticle_alpha: float = 0.0
 var _radio_popup_timer: float = 0.0
 var screen_fade_rect: ColorRect = null
+var blood_splatter_overlay: BloodSplatterOverlay = null
 var _fade_timer: float = 0.0
 var _fade_duration: float = 0.42
 var _fade_tint: Color = Color(0.03, 0.02, 0.06, 0.92)
@@ -205,6 +206,12 @@ func _connect_signals() -> void:
 	GameState.subtitle_message_pushed.connect(_on_subtitle_message_pushed)
 	GameState.mission_title_pushed.connect(_on_mission_title_pushed)
 	GameState.vehicle_title_pushed.connect(_on_vehicle_title_pushed)
+	GameState.headshot_triggered.connect(trigger_screen_blood_splatter)
+
+
+func trigger_screen_blood_splatter() -> void:
+	if blood_splatter_overlay != null and is_instance_valid(blood_splatter_overlay):
+		blood_splatter_overlay.spawn_droplets()
 
 
 func _on_screen_fade_requested(duration: float, tint: Color) -> void:
@@ -260,6 +267,8 @@ func _process(delta: float) -> void:
 		var alpha_f: float = sin(clampf(f_ratio, 0.0, 1.0) * PI)
 		screen_fade_rect.color = Color(_fade_tint.r, _fade_tint.g, _fade_tint.b, _fade_tint.a * alpha_f)
 		screen_fade_rect.visible = _fade_timer > 0.0
+	if blood_splatter_overlay != null and blood_splatter_overlay.has_active_droplets():
+		blood_splatter_overlay.tick_droplets(real_dt)
 
 	_wanted_flash += real_dt * 7.5
 	_wanted_blink_clock += real_dt
@@ -833,6 +842,12 @@ func _build_hud_tree() -> void:
 	world_map_overlay.visible = false
 	add_child(world_map_overlay)
 
+	blood_splatter_overlay = BloodSplatterOverlay.new()
+	blood_splatter_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	blood_splatter_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	blood_splatter_overlay.visible = false
+	add_child(blood_splatter_overlay)
+
 	screen_fade_rect = ColorRect.new()
 	screen_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	screen_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -869,14 +884,16 @@ func _update_top_right(_delta: float) -> void:
 	cash_label.text = "$%08d" % maxi(0, GameState.cash)
 
 	var stars: int = clampi(GameState.wanted_level, 0, 6)
-	stars_row.visible = (stars > 0)
-	if stars > 0:
-		var blink_dim: bool = GameState.wanted_flashing and (fmod(_wanted_blink_clock, 0.44) >= 0.24)
-		var lit_col := Color(0.36, 0.62, 0.88, 0.45) if blink_dim else Color(0.44, 0.78, 0.99, 1.0)
+	var prob_mode: bool = (stars == 0 and GameState.wanted_probation_timer > 0.0 and GameState.wanted_probation_stars > 0)
+	var disp_stars: int = clampi(GameState.wanted_probation_stars, 0, 6) if prob_mode else stars
+	stars_row.visible = (disp_stars > 0)
+	if disp_stars > 0:
+		var blink_dim: bool = (GameState.wanted_flashing or prob_mode) and (fmod(_wanted_blink_clock, 0.44) >= 0.24)
+		var lit_col := Color(0.36, 0.62, 0.88, 0.14 if prob_mode else 0.45) if blink_dim else Color(0.44, 0.78, 0.99, 0.82 if prob_mode else 1.0)
 		var unlit_col := Color(0.14, 0.24, 0.40, 0.42)
 		for idx_s: int in range(6):
 			var star_rank_from_right: int = 6 - idx_s
-			star_fill_rects[idx_s].modulate = lit_col if (star_rank_from_right <= stars) else unlit_col
+			star_fill_rects[idx_s].modulate = lit_col if (star_rank_from_right <= disp_stars) else unlit_col
 
 	if mission_timer_row != null:
 		var m_sec: float = GameState.active_mission_timer
@@ -1561,3 +1578,64 @@ class WorldMapOverlay extends Control:
 		var f_scr: Font = hud_owner._font_script if (hud_owner != null and hud_owner._font_script != null) else f_lbl
 		draw_string(f_scr, Vector2(_map_rect.position.x, 44.0), "Map", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(0.96, 0.56, 0.86))
 		draw_string(f_sub, Vector2(_map_rect.position.x, _map_rect.end.y + 28.0), "滚轮缩放 · 中键拖拽平移 · 左键设导航/再点清除 · 右键/[M]/[ESC] 返回", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.88, 0.92, 0.98))
+
+
+class BloodSplatterOverlay extends Control:
+	var _drops: Array[Dictionary] = []
+
+	func has_active_droplets() -> bool:
+		return not _drops.is_empty()
+
+	func spawn_droplets() -> void:
+		visible = true
+		var count: int = randi_range(7, 11)
+		for _i: int in range(count):
+			var edge_pick: int = randi() % 4
+			var uv := Vector2(randf(), randf())
+			if edge_pick == 0:
+				uv = Vector2(randf_range(0.04, 0.24), randf_range(0.08, 0.92))
+			elif edge_pick == 1:
+				uv = Vector2(randf_range(0.76, 0.96), randf_range(0.08, 0.92))
+			elif edge_pick == 2:
+				uv = Vector2(randf_range(0.14, 0.86), randf_range(0.05, 0.24))
+			else:
+				uv = Vector2(randf_range(0.14, 0.86), randf_range(0.74, 0.95))
+			_drops.append({
+				"uv": uv,
+				"rad": randf_range(9.0, 24.0),
+				"drip": randf_range(12.0, 34.0),
+				"age": 0.0,
+				"life": randf_range(1.35, 1.95),
+				"sub_x": randf_range(-10.0, 10.0),
+				"sub_y": randf_range(10.0, 22.0),
+			})
+		if _drops.size() > 28:
+			_drops = _drops.slice(_drops.size() - 28)
+		queue_redraw()
+
+	func tick_droplets(dt: float) -> void:
+		var next_arr: Array[Dictionary] = []
+		for d: Dictionary in _drops:
+			var age: float = float(d["age"]) + dt
+			var life: float = float(d["life"])
+			if age < life:
+				d["age"] = age
+				next_arr.append(d)
+		_drops = next_arr
+		visible = not _drops.is_empty()
+		queue_redraw()
+
+	func _draw() -> void:
+		if _drops.is_empty():
+			return
+		var vp: Vector2 = size
+		for d: Dictionary in _drops:
+			var t: float = clampf(float(d["age"]) / maxf(0.1, float(d["life"])), 0.0, 1.0)
+			var alpha: float = (1.0 - t * t) * 0.62
+			var uv: Vector2 = d["uv"] as Vector2
+			var p := Vector2(uv.x * vp.x, uv.y * vp.y + float(d["drip"]) * t)
+			var r: float = float(d["rad"]) * lerpf(1.0, 0.86, t)
+			draw_circle(p, r, Color(0.56, 0.02, 0.04, alpha))
+			draw_circle(p + Vector2(-r * 0.22, -r * 0.22), r * 0.48, Color(0.78, 0.05, 0.08, alpha * 0.55))
+			draw_circle(p + Vector2(float(d["sub_x"]), float(d["sub_y"]) * (0.5 + 0.5 * t)), r * 0.34, Color(0.50, 0.02, 0.04, alpha * 0.82))
+

@@ -145,8 +145,6 @@ const UNIQUE_STUNT_JUMPS: Array[Dictionary] = [
 	{"id": 23, "takeoff": Vector3(7.435, 11.752, 1245.895), "takeoff_ext": Vector3(4.2, 4.7, 4.2), "cam": Vector3(4.15, 13.753, 1274.46), "target": Vector3(11.733, 19.324, 1306.691)},
 	{"id": 24, "takeoff": Vector3(9.103, 14.361, 1326.505), "takeoff_ext": Vector3(4.2, 3.7, 4.2), "cam": Vector3(-6.484, 14.045, 1355.176), "target": Vector3(11.733, 13.324, 1371.335)},
 	{"id": 25, "takeoff": Vector3(-321.028, 4.929, 1379.498), "takeoff_ext": Vector3(5.2, 4.2, 5.2), "cam": Vector3(-311.05, 3.678, 1399.506), "target": Vector3(-320.921, 10.853, 1430.599)},
-	{"id": 25, "takeoff": Vector3(-321.028, 4.929, 1379.498), "takeoff_ext": Vector3(5.2, 4.2, 5.2), "cam": Vector3(-311.05, 3.678, 1399.506), "target": Vector3(-320.921, 10.853, 1430.599)},
-	{"id": 26, "takeoff": Vector3(-321.028, 4.929, 1276.589), "takeoff_ext": Vector3(5.2, 4.2, 5.2), "cam": Vector3(-314.594, 3.42, 1300.281), "target": Vector3(-320.642, 11.635, 1310.957)},
 	{"id": 26, "takeoff": Vector3(-321.028, 4.929, 1276.589), "takeoff_ext": Vector3(5.2, 4.2, 5.2), "cam": Vector3(-314.594, 3.42, 1300.281), "target": Vector3(-320.642, 11.635, 1310.957)},
 	{"id": 27, "takeoff": Vector3(218.05, 6.84, 1152.0), "takeoff_ext": Vector3(3.7, 3.7, 3.2), "cam": Vector3(228.243, 8.412, 1140.774), "target": Vector3(225.923, 14.921, 1101.189)},
 	{"id": 28, "takeoff": Vector3(259.056, 6.84, 945.833), "takeoff_ext": Vector3(3.7, 3.2, 3.2), "cam": Vector3(259.02, 4.096, 963.347), "target": Vector3(246.797, 16.657, 1007.525)},

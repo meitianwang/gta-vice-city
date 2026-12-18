@@ -63,6 +63,7 @@ var _boarding_door_pos: Vector3 = Vector3.ZERO
 var _boarding_side: float = -1.0 # -1 左侧驾驶门, +1 右侧副驾门滑入驾驶位
 var _boarding_duration: float = 0.62
 var _boarding_is_bike: bool = false
+var _boarding_pullout_pending: bool = false
 var _player_knockdown_timer: float = 0.0
 var _was_on_floor: bool = true
 var _prev_vert_vel: float = 0.0
@@ -100,7 +101,6 @@ var night_fill_light: OmniLight3D = null
 var cam_yaw: float = 0.0
 var cam_pitch: float = -0.14
 var cam_mode: int = 0 # 0 = 标准追尾, 1 = 近景追尾, 2 = 远景追尾, 3 = 高空俯视全景
-var _last_fp_vehicle: VehicleActor = null
 var _mouse_look_idle: float = 2.0
 var _shake_strength: float = 0.0
 var _cam_recoil_pitch: float = 0.0
@@ -143,8 +143,10 @@ func _ready() -> void:
 	_init_arsenal()
 	_build_player_nodes()
 	set_facing_yaw(GameState.NEW_GAME_SPAWN_YAW)
+	sync_completion_perks()
 	_equip_weapon(weapon_index)
 	GameState.apply_pending_save_if_any()
+	sync_completion_perks()
 
 	if DisplayServer.get_name() != "headless" and not (GameState.frontend_active or GameState.pause_menu_open or GameState.world_map_open):
 		Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
@@ -405,7 +407,16 @@ func export_save_dict() -> Dictionary:
 	}
 
 
+func sync_completion_perks() -> void:
+	max_hp = 150.0 if GameState.max_hp_bonus_unlocked else 100.0
+	max_armor = 150.0 if GameState.max_armor_bonus_unlocked else 100.0
+	infinite_sprint = GameState.infinite_sprint_unlocked
+	hp = minf(hp, max_hp)
+	armor = minf(armor, max_armor)
+
+
 func apply_save_dict(d: Dictionary) -> void:
+	sync_completion_perks()
 	var pos_arr: Array = d.get("pos", [GameState.NEW_GAME_SPAWN_POS.x, GameState.NEW_GAME_SPAWN_POS.y, GameState.NEW_GAME_SPAWN_POS.z]) as Array
 	if pos_arr.size() >= 3:
 		global_position = Vector3(float(pos_arr[0]), float(pos_arr[1]), float(pos_arr[2]))
@@ -704,19 +715,12 @@ func _physics_process(delta: float) -> void:
 	elif _boarding_vehicle != null:
 		_process_boarding_vehicle(delta)
 	else:
-		if _last_fp_vehicle != null and is_instance_valid(_last_fp_vehicle):
-			_last_fp_vehicle.set_first_person_interior_mode(false)
-			_last_fp_vehicle = null
 		current_vehicle = null
 		AudioManager.update_radio_playback(false, "")
 		_process_on_foot_state(delta)
 
 	_end_focus_physics_step()
 	_update_aim_target_lock()
-
-
-func is_in_first_person_vehicle() -> bool:
-	return false
 
 
 func _handle_hotkeys() -> void:
@@ -770,19 +774,21 @@ func _handle_hotkeys() -> void:
 			GameState.show_help_message("", 0.0)
 			GameState.mission_manager.call("try_toggle_vehicle_side_job", current_vehicle)
 
-	# 驾车时切换车载电台
+	# 驾车时切换车载电台（执法/消防/救护/军用载具仅配备专用调度电台，不播放音乐台）
+	var can_tune_music_radio: bool = current_vehicle != null and not current_vehicle.has_no_music_radio()
 	if Input.is_action_just_pressed("radio_next"):
-		if current_vehicle != null:
+		if can_tune_music_radio:
 			GameState.cycle_radio_station(1, true)
 			current_vehicle.radio_station_idx = GameState.radio_station_index
-	elif Input.is_action_just_pressed("radio_prev") and current_vehicle != null:
+	elif Input.is_action_just_pressed("radio_prev") and can_tune_music_radio:
 		GameState.cycle_radio_station(-1, true)
 		current_vehicle.radio_station_idx = GameState.radio_station_index
 
 	if Input.is_action_just_pressed("reload"):
 		if current_vehicle != null and not Input.is_action_pressed("aim"):
-			GameState.cycle_radio_station(1, true)
-			current_vehicle.radio_station_idx = GameState.radio_station_index
+			if can_tune_music_radio:
+				GameState.cycle_radio_station(1, true)
+				current_vehicle.radio_station_idx = GameState.radio_station_index
 		else:
 			_start_reload()
 
@@ -1293,7 +1299,7 @@ func _process_driving_state(delta: float) -> void:
 	)
 
 	var open_cockpit: bool = current_vehicle.has_method("has_open_cockpit") and bool(current_vehicle.call("has_open_cockpit"))
-	var show_driver: bool = open_cockpit and not is_in_first_person_vehicle()
+	var show_driver: bool = open_cockpit
 	visuals.visible = show_driver
 	if show_driver:
 		var seat_info: Dictionary = current_vehicle.call("get_seat_local_pose", false) if current_vehicle.has_method("get_seat_local_pose") else {"pos": Vector3(-0.42, 0.56, 0.25), "scale": 0.80}
@@ -1342,8 +1348,10 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 		return
 	_boarding_vehicle = veh
 	_boarding_is_bike = veh.has_method("is_motorcycle") and bool(veh.call("is_motorcycle"))
-	_boarding_duration = 0.48 if _boarding_is_bike else 0.62
+	var occupied_car: bool = (not _boarding_is_bike and veh.has_ai_driver)
+	_boarding_duration = 0.48 if _boarding_is_bike else (0.84 if occupied_car else 0.62)
 	_boarding_timer = _boarding_duration
+	_boarding_pullout_pending = occupied_car
 	# 上车过渡期间立即关闭玩家碰撞层，避免胶囊体顶推车身导致“一上车就横向漂移”
 	collision_layer = 0
 	velocity = Vector3.ZERO
@@ -1351,12 +1359,12 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 	_boarding_side = 1.0 if side_dot > 0.25 else -1.0
 	var door_world: Vector3 = veh.global_position + veh.global_transform.basis.x * (_boarding_side * (veh.get_half_width() + 0.55))
 	_boarding_door_pos = Vector3(door_world.x, global_position.y, door_world.z)
-	if not _boarding_is_bike and veh.has_method("pulse_door_open"):
+	if not _boarding_is_bike and not occupied_car and veh.has_method("pulse_door_open"):
 		veh.call("pulse_door_open", 1 if _boarding_side > 0.0 else 0)
-	if veh.has_ai_driver and veh.has_method("eject_driver_for_carjack"):
-		veh.call("eject_driver_for_carjack")
+	if _boarding_is_bike and veh.has_ai_driver and veh.has_method("eject_driver_for_carjack"):
+		veh.call("eject_driver_for_carjack", 1 if _boarding_side > 0.0 else 0)
 		AudioManager.play_tommy_voice("jacking", false, 0.88)
-	if not _boarding_is_bike:
+	if not _boarding_is_bike and not occupied_car:
 		AudioManager.play_vehicle_door(veh.vehicle_type, true)
 
 
@@ -1365,6 +1373,7 @@ func cancel_boarding_vehicle() -> void:
 		return
 	_boarding_vehicle = null
 	_boarding_timer = 0.0
+	_boarding_pullout_pending = false
 	collision_layer = 2
 	if visuals != null and is_instance_valid(visuals):
 		visuals.set_vehicle_transition("", 0.0, -1.0)
@@ -1387,6 +1396,15 @@ func _process_boarding_vehicle(delta: float) -> void:
 			return
 	_boarding_timer -= delta
 	var prog: float = clampf(1.0 - (_boarding_timer / maxf(0.12, _boarding_duration)), 0.0, 1.0)
+	if _boarding_pullout_pending and prog >= 0.26:
+		_boarding_pullout_pending = false
+		var door_idx_p: int = 1 if _boarding_side > 0.0 else 0
+		if _boarding_vehicle.has_method("pulse_door_open"):
+			_boarding_vehicle.call("pulse_door_open", door_idx_p, 0.92)
+		AudioManager.play_vehicle_door(_boarding_vehicle.vehicle_type, true)
+		if _boarding_vehicle.has_ai_driver and _boarding_vehicle.has_method("eject_driver_for_carjack"):
+			_boarding_vehicle.call("eject_driver_for_carjack", door_idx_p)
+			AudioManager.play_tommy_voice("jacking", false, 0.88)
 	var door_off: float = _boarding_vehicle.get_half_width() + (0.34 if _boarding_is_bike else 0.46)
 	var door_world: Vector3 = _boarding_vehicle.global_position + _boarding_vehicle.global_transform.basis.x * (_boarding_side * door_off)
 	var seat_world: Vector3 = _boarding_vehicle.global_position + Vector3(0.0, 0.22, 0.0)
@@ -1454,8 +1472,12 @@ func enter_vehicle(veh: VehicleActor) -> void:
 	cam_yaw = veh.rotation.y
 	if cam_mode == 1:
 		cam_pitch = -0.055
-	GameState.set_radio_station(veh.radio_station_idx, true, true)
-	AudioManager.update_radio_playback(true, String(GameState.get_current_radio()["id"]))
+	if veh.has_no_music_radio():
+		veh.radio_station_idx = 0
+		GameState.set_radio_station(0, false, true)
+	else:
+		GameState.set_radio_station(veh.radio_station_idx, true, true)
+	AudioManager.update_radio_playback(true, String(GameState.get_current_radio()["id"]), veh.vehicle_type)
 	GameState.show_vehicle_title(veh.display_name)
 	if GameState.active_mission_id == "":
 		if veh.is_taxi_vehicle():
@@ -1696,7 +1718,7 @@ func _start_reload() -> void:
 	if clip_ammo[weapon_index] >= max_clip or reserve_ammo[weapon_index] <= 0:
 		return
 	is_reloading = true
-	reload_timer = float(wcfg["reload_time"])
+	reload_timer = float(wcfg["reload_time"]) * (0.28 if GameState.fast_reload_unlocked else 1.0)
 	var r_cat: String = String(wcfg["category"])
 	var r_sfx: String = "reload_rocket" if String(wcfg["id"]) == "rpg" else ("reload_rifle" if r_cat in ["long_gun", "heavy", "sniper"] else "reload_pistol")
 	AudioManager.play_sfx(r_sfx, -5.5, randf_range(0.97, 1.04))
@@ -2767,10 +2789,6 @@ func _update_camera(delta: float) -> void:
 		camera.v_offset = 0.0
 		return
 
-	if _last_fp_vehicle != null and is_instance_valid(_last_fp_vehicle):
-		_last_fp_vehicle.set_first_person_interior_mode(false)
-		_last_fp_vehicle = null
-
 	camera.near = 0.08
 	# 日常视角抬高至头顶上方 1.84m 并微偏右侧，视野通透不怼后脑勺；瞄准时切到右肩外侧 0.78m 彻底避开人物头部
 	var vis_pos: Vector3 = get_visual_focus_pos()
@@ -3088,6 +3106,7 @@ func _respawn_at_clinic() -> void:
 	_turn_bank = 0.0
 	_pivot_brake_timer = 0.0
 	_respawn_fade_timer = 0.95
+	sync_completion_perks()
 	hp = max_hp
 	armor = 0.0
 	stamina = 100.0

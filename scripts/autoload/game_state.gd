@@ -299,6 +299,17 @@ var frontend_active: bool = false
 var pause_menu_open: bool = false
 var pay_n_spray_busy: bool = false
 var amphibious_cheat: bool = false
+var green_lights_cheat: bool = false
+var taxi_fares_completed: int = 0
+var taxi_boost_unlocked: bool = false
+var fireproof_player: bool = false
+var fast_reload_unlocked: bool = false
+var infinite_sprint_unlocked: bool = false
+var max_hp_bonus_unlocked: bool = false
+var max_armor_bonus_unlocked: bool = false
+var bridges_unlocked: bool = false
+var wanted_probation_stars: int = 0
+var wanted_probation_timer: float = 0.0
 
 const SAVE_DIR: String = "user://saves"
 const SETTINGS_PATH: String = "user://vc_settings.cfg"
@@ -450,6 +461,14 @@ const RADIO_STATIONS: Array[Dictionary] = [
 		"genre": "Pressing Issues · Maurice Chavez",
 		"track": "Public Debate Live Broadcast",
 		"color": Color(0.62, 0.84, 1.0)
+	},
+	{
+		"id": "mp3_player",
+		"freq": "TAPE / MP3",
+		"name": "MP3 PLAYER · 自定义曲库",
+		"genre": "User Audio Tape Deck (user://mp3)",
+		"track": "Custom Personal Soundtrack",
+		"color": Color(0.56, 1.0, 0.46)
 	},
 	{
 		"id": "off",
@@ -1792,35 +1811,47 @@ func _tick_cli_automation() -> void:
 			if ic3 != null:
 				ic3.save_png(ic_base + "_3_act1_bistro_closeup.png")
 			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_a", 36.52)
+		elif _cli_frame_counter == 50:
+			var ic3b: Image = get_viewport().get_texture().get_image()
+			if ic3b != null:
+				ic3b.save_png(ic_base + "_3b_act1_bistro_36s.png")
+			if mission_manager != null:
 				mission_manager.call("debug_preview_cutscene", "int_m", 2.6)
-		elif _cli_frame_counter == 58:
+		elif _cli_frame_counter == 64:
 			var ic4: Image = get_viewport().get_texture().get_image()
 			if ic4 != null:
 				ic4.save_png(ic_base + "_4_act2_airport_plane.png")
 			if mission_manager != null:
 				mission_manager.call("debug_preview_cutscene", "int_m", 18.0)
-		elif _cli_frame_counter == 70:
+		elif _cli_frame_counter == 76:
 			var ic5: Image = get_viewport().get_texture().get_image()
 			if ic5 != null:
 				ic5.save_png(ic_base + "_5_act2_airport_tarmac.png")
 			if mission_manager != null:
 				mission_manager.call("debug_preview_cutscene", "int_d", 27.5)
-		elif _cli_frame_counter == 86:
+		elif _cli_frame_counter == 92:
 			var ic6: Image = get_viewport().get_texture().get_image()
 			if ic6 != null:
 				ic6.save_png(ic_base + "_6_act3_docks_deal.png")
 			if mission_manager != null:
 				mission_manager.call("debug_preview_cutscene", "alley_drive", 1.8)
-		elif _cli_frame_counter == 102:
+		elif _cli_frame_counter == 108:
 			var ic7: Image = get_viewport().get_texture().get_image()
 			if ic7 != null:
 				ic7.save_png(ic_base + "_7_act4_alley_arrival.png")
 			if mission_manager != null:
 				mission_manager.call("debug_preview_cutscene", "int_b", 18.8)
-		elif _cli_frame_counter == 118:
+		elif _cli_frame_counter == 124:
 			var ic8: Image = get_viewport().get_texture().get_image()
 			if ic8 != null:
 				ic8.save_png(ic_base + "_8_hotel_call_suite.png")
+			if mission_manager != null:
+				mission_manager.call("debug_preview_cutscene", "int_b", 62.0)
+		elif _cli_frame_counter == 138:
+			var ic9: Image = get_viewport().get_texture().get_image()
+			if ic9 != null:
+				ic9.save_png(ic_base + "_9_hotel_call_bistro.png")
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)
 			return
@@ -2959,8 +2990,26 @@ func find_observing_police(crime_pos: Vector3, sight_range: float, hear_range: f
 	return {"observed": false, "by_sight": false, "observer": null}
 
 
+func are_bridges_open() -> bool:
+	return bridges_unlocked or completed_missions.has("phnom_penh_86") or completed_missions.has("rub_out") or vercetti_estate_owned
+
+
+func enter_pay_n_spray_probation() -> void:
+	var prev_stars: int = wanted_level
+	clear_wanted(false)
+	if prev_stars > 0:
+		wanted_probation_stars = prev_stars
+		wanted_probation_timer = 20.0
+		wanted_flashing = true
+
+
 func ensure_min_wanted_stars(min_stars: int, extra_heat: float, reason: String, crime_pos: Vector3, is_violent: bool = false) -> void:
-	var target_h: float = maxf(wanted_heat + extra_heat, _min_heat_for_stars(min_stars))
+	var eff_stars: int = min_stars
+	if wanted_probation_timer > 0.0 and wanted_probation_stars > 0:
+		eff_stars = maxi(eff_stars, wanted_probation_stars)
+		wanted_probation_stars = 0
+		wanted_probation_timer = 0.0
+	var target_h: float = maxf(wanted_heat + extra_heat, _min_heat_for_stars(eff_stars))
 	report_crime_event(maxf(0.0, target_h - wanted_heat), reason, crime_pos, is_violent)
 
 
@@ -3136,6 +3185,10 @@ func report_crime_event(amount: float, reason: String, crime_pos: Vector3, is_vi
 func add_crime_heat(amount: float, reason: String = "") -> void:
 	if wanted_lock_cheat:
 		return
+	if wanted_probation_timer > 0.0 and wanted_probation_stars > 0:
+		wanted_heat = maxf(wanted_heat, _min_heat_for_stars(wanted_probation_stars))
+		wanted_probation_stars = 0
+		wanted_probation_timer = 0.0
 	wanted_heat = clampf(wanted_heat + amount, 0.0, 850.0)
 	var base_cd: float = 11.0 + float(wanted_level) * 4.2
 	if suspect_outfit_known:
@@ -3207,6 +3260,8 @@ func clear_wanted(announce: bool = true) -> void:
 	wanted_level = 0
 	wanted_heat = 0.0
 	wanted_cooldown_timer = 0.0
+	wanted_probation_stars = 0
+	wanted_probation_timer = 0.0
 	in_police_sight = false
 	wanted_flashing = false
 	suspect_outfit_known = false
@@ -3311,7 +3366,14 @@ func _check_police_line_of_sight() -> bool:
 func _update_wanted_decay(delta: float) -> void:
 	if wanted_level <= 0 and wanted_heat <= 0.0:
 		in_police_sight = false
-		wanted_flashing = false
+		if wanted_probation_timer > 0.0:
+			wanted_probation_timer = maxf(0.0, wanted_probation_timer - delta)
+			wanted_flashing = (wanted_probation_timer > 0.0 and wanted_probation_stars > 0)
+			if wanted_probation_timer <= 0.0:
+				wanted_probation_stars = 0
+				wanted_flashing = false
+		else:
+			wanted_flashing = false
 		return
 	if wanted_lock_cheat:
 		wanted_flashing = false
@@ -3483,7 +3545,11 @@ func set_radio_station(idx: int, notify: bool = true, play_tune_sfx: bool = true
 
 
 func cycle_radio_station(step: int = 1, notify: bool = true) -> void:
-	set_radio_station(radio_station_index + step, notify, true)
+	var count: int = RADIO_STATIONS.size()
+	var next_idx: int = ((radio_station_index + step) % count + count) % count
+	if String(RADIO_STATIONS[next_idx]["id"]) == "mp3_player" and AudioManager.has_method("has_user_mp3_tracks") and not bool(AudioManager.call("has_user_mp3_tracks")):
+		next_idx = ((next_idx + (1 if step >= 0 else -1)) % count + count) % count
+	set_radio_station(next_idx, notify, true)
 
 
 func set_weather_mode(mode_name: String, announce: bool = true, instant: bool = false) -> void:
@@ -4155,6 +4221,14 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 		"side_jobs_completed": side_jobs_completed.duplicate(),
 		"stored_garage_vehicles": stored_garage_vehicles.duplicate(true),
 		"sunshine_import_delivered": sunshine_import_delivered.duplicate(),
+		"taxi_fares_completed": taxi_fares_completed,
+		"taxi_boost_unlocked": taxi_boost_unlocked,
+		"fireproof_player": fireproof_player,
+		"fast_reload_unlocked": fast_reload_unlocked,
+		"infinite_sprint_unlocked": infinite_sprint_unlocked,
+		"max_hp_bonus_unlocked": max_hp_bonus_unlocked,
+		"max_armor_bonus_unlocked": max_armor_bonus_unlocked,
+		"bridges_unlocked": are_bridges_open(),
 		"properties_state": props_state,
 		"radio_station_index": radio_station_index,
 		"player_state": p_state,
@@ -4237,6 +4311,14 @@ func prepare_new_game_state() -> void:
 	side_jobs_completed.clear()
 	stored_garage_vehicles.clear()
 	sunshine_import_delivered.clear()
+	taxi_fares_completed = 0
+	taxi_boost_unlocked = false
+	fireproof_player = false
+	fast_reload_unlocked = false
+	infinite_sprint_unlocked = false
+	max_hp_bonus_unlocked = false
+	max_armor_bonus_unlocked = false
+	bridges_unlocked = false
 	properties = _clone_default_properties()
 	var t_prof: Dictionary = protagonist_profiles["tommy"]
 	t_prof["hp"] = 100.0
@@ -4334,6 +4416,14 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	sunshine_import_delivered.clear()
 	for im_v: Variant in (d.get("sunshine_import_delivered", []) as Array):
 		sunshine_import_delivered.append(String(im_v))
+	taxi_fares_completed = int(d.get("taxi_fares_completed", 0))
+	taxi_boost_unlocked = bool(d.get("taxi_boost_unlocked", taxi_fares_completed >= 100))
+	fireproof_player = bool(d.get("fireproof_player", side_jobs_completed.has("firefighter_12")))
+	fast_reload_unlocked = bool(d.get("fast_reload_unlocked", side_jobs_completed.has("rifle_range_45")))
+	infinite_sprint_unlocked = bool(d.get("infinite_sprint_unlocked", side_jobs_completed.has("paramedic_12")))
+	max_hp_bonus_unlocked = bool(d.get("max_hp_bonus_unlocked", side_jobs_completed.has("pizza_10")))
+	max_armor_bonus_unlocked = bool(d.get("max_armor_bonus_unlocked", side_jobs_completed.has("vigilante_12")))
+	bridges_unlocked = bool(d.get("bridges_unlocked", completed_missions.has("phnom_penh_86")))
 	var saved_props: Array = d.get("properties_state", []) as Array
 	for sp_v: Variant in saved_props:
 		if typeof(sp_v) != TYPE_DICTIONARY:
