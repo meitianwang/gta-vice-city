@@ -17,6 +17,7 @@ static var _s_decal_shader: Shader = null
 static var _s_neon_vcol_shader: Shader = null
 static var _s_neon_tube_night_shader: Shader = null
 static var _s_corona_shader: Shader = null
+static var _s_pool_water_shader: Shader = null
 
 
 static func _ensure_world_shaders() -> void:
@@ -103,6 +104,30 @@ void fragment() {
 """
 
 	_s_decal_shader = Shader.new()
+	_s_pool_water_shader = Shader.new()
+	_s_pool_water_shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx;
+
+uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_albedo = false;
+
+void fragment() {
+	vec2 uv1 = UV * 2.2 + vec2(TIME * 0.035, TIME * 0.024);
+	vec2 uv2 = UV * 3.1 - vec2(TIME * 0.028, -TIME * 0.031);
+	float w1 = sin(uv1.x * 16.0 + uv2.y * 12.0) * 0.5 + 0.5;
+	float w2 = cos(uv2.x * 14.0 - uv1.y * 15.0) * 0.5 + 0.5;
+	float ripple = (w1 + w2) * 0.5;
+	vec3 tex_c = has_albedo ? texture(tex_albedo, uv1).rgb : vec3(0.18, 0.72, 0.82);
+	vec3 aqua = mix(vec3(0.08, 0.62, 0.78), vec3(0.28, 0.88, 0.96), ripple);
+	float fres = pow(1.0 - clamp(abs(dot(NORMAL, normalize(VIEW))), 0.0, 1.0), 2.6);
+	ALBEDO = mix(aqua, tex_c * vec3(0.42, 0.92, 1.0), 0.35) + vec3(0.22, 0.30, 0.36) * fres;
+	ALPHA = clamp(0.64 + fres * 0.22, 0.60, 0.88);
+	METALLIC = 0.08;
+	ROUGHNESS = mix(0.06, 0.16, ripple);
+	SPECULAR = 0.88;
+}
+"""
 	_s_decal_shader.code = """
 shader_type spatial;
 render_mode blend_mix, depth_draw_never, cull_disabled, diffuse_burley, specular_schlick_ggx;
@@ -564,6 +589,18 @@ static func _apply_world_pbr_detail(
 		dmat.set_shader_parameter("roughness_val", clampf(sm.roughness, 0.55, 0.95))
 		dmat.set_shader_parameter("specular_val", clampf(float(ext.get("specular", 0.14)), 0.04, 0.35))
 		return dmat
+
+	# 2.5 高架泳池、庭院喷泉与室内水池半透明动态波纹水面着色器
+	var mname_low: String = mname.to_lower()
+	if mname_low.contains("waterclear") or mname_low.contains("water_pool") or mname_low.contains("spad_water") or mname_low.contains("pool_water_base") or mname_low.contains("waterpattern02"):
+		var wmat := ShaderMaterial.new()
+		wmat.resource_name = mname
+		wmat.shader = _s_pool_water_shader
+		wmat.render_priority = 1
+		wmat.set_shader_parameter("has_albedo", d_tex != null)
+		if d_tex != null:
+			wmat.set_shader_parameter("tex_albedo", d_tex)
+		return wmat
 
 	# 3. 含顶点色渐变光晕的霓虹灯牌与夜景灯光层着色器
 	var use_vcol: bool = bool(ext.get("use_vertex_color", false))

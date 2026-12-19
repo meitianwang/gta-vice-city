@@ -664,7 +664,7 @@ const VEHICLES: Dictionary = {
 	},
 	"pcj_600": {
 		"name": "PCJ-600 公路竞速跑摩", "domain": "land", "visual_class": "sport_bike", "mesh_base": "pcj_600",
-		"mass": 500.0, "max_speed_kmh": 190.0, "max_speed": 53.20, "accel": 13.20, "brake": 22.00,
+		"mass": 500.0, "max_speed_kmh": 188.0, "max_speed": 52.22, "accel": 14.20, "brake": 22.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.04, "roll_factor": 0.240,
 		"traction_bias": 0.48, "susp_force": 0.85, "susp_damp": 0.15, "damage_mult": 0.15,
@@ -673,7 +673,7 @@ const VEHICLES: Dictionary = {
 	},
 	"faggio": {
 		"name": "Faggio 意式复古踏板车", "domain": "land", "visual_class": "scooter", "mesh_base": "faggio",
-		"mass": 350.0, "max_speed_kmh": 190.0, "max_speed": 53.20, "accel": 10.80, "brake": 22.00,
+		"mass": 350.0, "max_speed_kmh": 115.0, "max_speed": 31.94, "accel": 8.20, "brake": 22.00,
 		"gears": 3, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.04, "roll_factor": 0.240,
 		"traction_bias": 0.49, "susp_force": 1.00, "susp_damp": 0.15, "damage_mult": 0.11,
@@ -682,7 +682,7 @@ const VEHICLES: Dictionary = {
 	},
 	"pizza_boy": {
 		"name": "Pizza Boy 披萨外卖踏板车", "domain": "land", "visual_class": "pizza_scooter", "mesh_base": "faggio",
-		"mass": 350.0, "max_speed_kmh": 190.0, "max_speed": 53.20, "accel": 10.80, "brake": 22.00,
+		"mass": 350.0, "max_speed_kmh": 115.0, "max_speed": 31.94, "accel": 8.20, "brake": 22.00,
 		"gears": 3, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.04, "roll_factor": 0.240,
 		"traction_bias": 0.49, "susp_force": 1.00, "susp_damp": 0.15, "damage_mult": 0.11,
@@ -691,7 +691,7 @@ const VEHICLES: Dictionary = {
 	},
 	"sanchez": {
 		"name": "Sanchez 越野泥地摩托", "domain": "land", "visual_class": "dirt_bike", "mesh_base": "pcj_600",
-		"mass": 500.0, "max_speed_kmh": 190.0, "max_speed": 53.20, "accel": 13.20, "brake": 22.00,
+		"mass": 500.0, "max_speed_kmh": 158.0, "max_speed": 43.89, "accel": 12.60, "brake": 22.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.56, "roll_factor": 0.240,
 		"traction_bias": 0.48, "susp_force": 0.85, "susp_damp": 0.15, "damage_mult": 0.15,
@@ -700,7 +700,7 @@ const VEHICLES: Dictionary = {
 	},
 	"freeway": {
 		"name": "Freeway 美式哈雷巡航重机", "domain": "land", "visual_class": "chopper_bike", "mesh_base": "pcj_600",
-		"mass": 800.0, "max_speed_kmh": 190.0, "max_speed": 53.20, "accel": 13.20, "brake": 22.00,
+		"mass": 800.0, "max_speed_kmh": 152.0, "max_speed": 42.22, "accel": 11.40, "brake": 22.00,
 		"gears": 4, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 14.64, "grip": 11.76, "drift_grip": 1.87, "roll_factor": 0.240,
 		"traction_bias": 0.51, "susp_force": 0.65, "susp_damp": 0.20, "damage_mult": 0.24,
@@ -709,7 +709,7 @@ const VEHICLES: Dictionary = {
 	},
 	"angel": {
 		"name": "Angel 飞车党定制哈雷", "domain": "land", "visual_class": "chopper_bike", "mesh_base": "pcj_600",
-		"mass": 800.0, "max_speed_kmh": 190.0, "max_speed": 53.20, "accel": 13.20, "brake": 22.00,
+		"mass": 800.0, "max_speed_kmh": 156.0, "max_speed": 43.33, "accel": 11.80, "brake": 22.00,
 		"gears": 4, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 14.64, "grip": 11.76, "drift_grip": 1.96, "roll_factor": 0.240,
 		"traction_bias": 0.52, "susp_force": 0.65, "susp_damp": 0.20, "damage_mult": 0.24,
@@ -718,7 +718,7 @@ const VEHICLES: Dictionary = {
 	},
 	"squalo": {
 		"name": "Squalo 竞速劈浪快艇", "domain": "water", "visual_class": "speedboat", "mesh_base": "jet_speedboat",
-		"mass": 2200.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 2200.0, "max_speed_kmh": 162.0, "max_speed": 45.00, "accel": 11.20, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 24.0,
 		"wheelbase": 3.65, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 4.80, "roll_factor": 0.240,
 		"traction_bias": 0.65, "susp_force": 0.45, "susp_damp": 5.00, "damage_mult": 0.33,
@@ -727,7 +727,7 @@ const VEHICLES: Dictionary = {
 	},
 	"speeder": {
 		"name": "Speeder 经典海湾游艇", "domain": "water", "visual_class": "speedboat", "mesh_base": "jet_speedboat",
-		"mass": 2200.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 2200.0, "max_speed_kmh": 138.0, "max_speed": 38.33, "accel": 9.20, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 20.0,
 		"wheelbase": 3.65, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 4.80, "roll_factor": 0.132,
 		"traction_bias": 0.65, "susp_force": 1.30, "susp_damp": 3.00, "damage_mult": 0.39,
@@ -736,7 +736,7 @@ const VEHICLES: Dictionary = {
 	},
 	"jetmax": {
 		"name": "Jetmax 双引擎竞速赛艇", "domain": "water", "visual_class": "speedboat", "mesh_base": "jet_speedboat",
-		"mass": 3000.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 3000.0, "max_speed_kmh": 165.0, "max_speed": 45.83, "accel": 11.60, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 24.0,
 		"wheelbase": 3.65, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 4.80, "roll_factor": 0.229,
 		"traction_bias": 0.50, "susp_force": 0.75, "susp_damp": 4.00, "damage_mult": 0.45,
@@ -745,7 +745,7 @@ const VEHICLES: Dictionary = {
 	},
 	"marquis": {
 		"name": "Marquis 科尔特斯豪华帆船游艇", "domain": "water", "visual_class": "yacht", "mesh_base": "luxury_yacht",
-		"mass": 5000.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 5000.0, "max_speed_kmh": 44.0, "max_speed": 12.22, "accel": 2.40, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 38.0,
 		"wheelbase": 4.80, "max_lat_g": 9.00, "grip": 5.50, "drift_grip": 4.80, "roll_factor": 0.171,
 		"traction_bias": 0.40, "susp_force": 1.00, "susp_damp": 3.00, "damage_mult": 0.38,
@@ -754,7 +754,7 @@ const VEHICLES: Dictionary = {
 	},
 	"rio": {
 		"name": "Rio 迈阿密海湾巡航艇", "domain": "water", "visual_class": "yacht", "mesh_base": "luxury_yacht",
-		"mass": 3000.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 3000.0, "max_speed_kmh": 54.0, "max_speed": 15.00, "accel": 3.10, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 20.0,
 		"wheelbase": 4.80, "max_lat_g": 9.00, "grip": 5.50, "drift_grip": 4.80, "roll_factor": 0.171,
 		"traction_bias": 0.50, "susp_force": 1.00, "susp_damp": 3.00, "damage_mult": 0.23,
@@ -763,7 +763,7 @@ const VEHICLES: Dictionary = {
 	},
 	"tropic": {
 		"name": "Tropic 热带休闲快艇", "domain": "water", "visual_class": "speedboat", "mesh_base": "jet_speedboat",
-		"mass": 2200.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 2200.0, "max_speed_kmh": 84.0, "max_speed": 23.33, "accel": 5.60, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 24.0,
 		"wheelbase": 3.65, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 4.80, "roll_factor": 0.095,
 		"traction_bias": 0.45, "susp_force": 1.80, "susp_damp": 3.00, "damage_mult": 0.33,
@@ -772,7 +772,7 @@ const VEHICLES: Dictionary = {
 	},
 	"predator": {
 		"name": "VCPD Predator 警用巡逻炮艇", "domain": "water", "visual_class": "police_boat", "mesh_base": "jet_speedboat",
-		"mass": 2200.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 2200.0, "max_speed_kmh": 112.0, "max_speed": 31.11, "accel": 7.80, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 24.0,
 		"wheelbase": 3.65, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 4.80, "roll_factor": 0.171,
 		"traction_bias": 0.58, "susp_force": 1.00, "susp_damp": 3.00, "damage_mult": 0.33,
@@ -781,7 +781,7 @@ const VEHICLES: Dictionary = {
 	},
 	"coastguard": {
 		"name": "Coastguard 海岸警卫快艇", "domain": "water", "visual_class": "police_boat", "mesh_base": "jet_speedboat",
-		"mass": 1200.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 1200.0, "max_speed_kmh": 108.0, "max_speed": 30.00, "accel": 7.40, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 24.0,
 		"wheelbase": 3.65, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 4.80, "roll_factor": 0.171,
 		"traction_bias": 0.70, "susp_force": 1.00, "susp_damp": 3.00, "damage_mult": 0.18,
@@ -790,7 +790,7 @@ const VEHICLES: Dictionary = {
 	},
 	"dinghy": {
 		"name": "Dinghy 轻型充气艇", "domain": "water", "visual_class": "dinghy", "mesh_base": "jet_speedboat",
-		"mass": 800.0, "max_speed_kmh": 190.0, "max_speed": 45.60, "accel": 6.50, "brake": 14.00,
+		"mass": 800.0, "max_speed_kmh": 76.0, "max_speed": 21.11, "accel": 5.20, "brake": 14.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 30.0,
 		"wheelbase": 3.65, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 4.80, "roll_factor": 0.171,
 		"traction_bias": 1.00, "susp_force": 1.00, "susp_damp": 4.50, "damage_mult": 0.12,
@@ -1096,7 +1096,7 @@ const VEHICLES: Dictionary = {
 	},
 	"reefer": {
 		"name": "Reefer 远洋渔船", "domain": "water", "visual_class": "boat", "mesh_base": "reefer",
-		"mass": 5000.0, "max_speed_kmh": 160.0, "max_speed": 38.40, "accel": 4.20, "brake": 12.00,
+		"mass": 5000.0, "max_speed_kmh": 58.0, "max_speed": 16.11, "accel": 3.40, "brake": 12.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 25.0,
 		"wheelbase": 4.06, "max_lat_g": 12.00, "grip": 10.80, "drift_grip": 4.80, "roll_factor": 0.171,
 		"traction_bias": 0.45, "susp_force": 1.00, "susp_damp": 3.00, "damage_mult": 0.38,

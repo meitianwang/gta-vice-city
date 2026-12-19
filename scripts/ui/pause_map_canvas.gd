@@ -412,6 +412,9 @@ func _draw() -> void:
 		var req_mp: String = String(od_m.get("req_prop", ""))
 		if req_mp != "" and not GameState.is_property_owned(req_mp):
 			continue
+		var req_ma: String = String(od_m.get("req_asset", ""))
+		if req_ma != "" and not GameState.completed_assets.has(req_ma):
+			continue
 		var op_m: Vector3 = od_m["pos"] as Vector3
 		_draw_blip_icon("cloth", _uv_to_screen(_world_to_uv(op_m.x, op_m.z)), 20.0, Color(0.36, 0.92, 1.0))
 

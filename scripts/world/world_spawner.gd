@@ -733,7 +733,7 @@ func _maintain_police_response() -> void:
 				cop_arch_vc = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 				cop_paint_vc = Color(0.28, 0.34, 0.22)
 			elif stars == 5:
-				cop_arch_vc = "fbi_rancher"
+				cop_arch_vc = "fbi_washington" if randf() < 0.25 else "fbi_rancher"
 				cop_paint_vc = Color(0.08, 0.10, 0.14)
 			elif stars == 4:
 				cop_arch_vc = "enforcer" if randf() < 0.65 else "police"
@@ -783,7 +783,7 @@ func _maintain_police_response() -> void:
 			cop_arch = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 			cop_paint = Color(0.28, 0.34, 0.22)
 		elif stars == 5:
-			cop_arch = "fbi_rancher"
+			cop_arch = "fbi_washington" if randf() < 0.25 else "fbi_rancher"
 			cop_paint = Color(0.08, 0.10, 0.14)
 		elif stars == 4:
 			cop_arch = "enforcer" if randf() < 0.65 else "police"
@@ -1318,11 +1318,45 @@ func _spawn_vice_bay_wildlife() -> void:
 		return
 
 
+static func resolve_driver_faction_for_vehicle(vehicle_type: String, is_police: bool) -> String:
+	var vt: String = VehicleCatalog.resolve_id(vehicle_type)
+	match vt:
+		"cuban_hermes":
+			return "cubans"
+		"voodoo":
+			return "haitians"
+		"gang_burrito":
+			return "sharks"
+		"angel":
+			return "bikers"
+		"caddy":
+			return "golfer"
+		"fbi_rancher", "fbi_washington":
+			return "fbi"
+		"enforcer":
+			return "swat"
+		"barracks_ol", "rhino_tank", "hunter":
+			return "army"
+		"vice_cheetah":
+			return "vice_squad"
+		"ambulance":
+			return "medic"
+		"fire_truck":
+			return "fireman"
+	return "police" if is_police else "civ"
+
+
 func spawn_ejected_driver(pos: Vector3, is_police: bool, seed_override: int = -1, vehicle_type: String = "") -> NpcActor:
-	var npc: NpcActor = spawn_npc("police" if is_police else "civ", pos, "", seed_override)
+	var fac: String = resolve_driver_faction_for_vehicle(vehicle_type, is_police)
+	var npc: NpcActor = spawn_npc(fac, pos, "", seed_override)
 	if not is_police and npc != null and npc.has_method("configure_driver_profile"):
 		npc.configure_driver_profile(vehicle_type)
-	npc.ai_state = "combat" if is_police else "flee"
+	if is_police or fac in ["cubans", "haitians", "sharks", "bikers", "vercetti_gang", "diaz_cartel"]:
+		npc.ai_state = "combat"
+		if GameState.player != null and is_instance_valid(GameState.player):
+			npc._combat_enemy = GameState.player
+	else:
+		npc.ai_state = "flee"
 	return npc
 
 
@@ -1555,6 +1589,7 @@ func _get_world_pickup_spots() -> Array[Dictionary]:
 				"kind": "save_icon",
 				"mode": PickupCatalog.MODE_ON_STREET,
 				"pos": prop["save_pos"],
+				"int": String(prop.get("save_int", "")),
 				"save_prop_id": String(prop["id"]),
 				"save_title": String(prop["name"]),
 			})
@@ -1618,11 +1653,14 @@ func _spawn_single_world_pickup(sp: Dictionary) -> void:
 		"safehouse": String(sp.get("safehouse", "")),
 		"save_prop_id": String(sp.get("save_prop_id", "")),
 		"save_title": String(sp.get("save_title", "")),
+		"int": String(sp.get("int", "")),
 		"unlock_prop": String(sp.get("unlock_prop", "")),
+		"unlock_asset": String(sp.get("unlock_asset", "")),
 		"unlock_mission": String(sp.get("unlock_mission", "")),
 		"unlock_100pct": bool(sp.get("unlock_100pct", false)),
 		"pos": spawn_pos,
 		"respawn": 0.0,
+		"deny_cd": 0.0,
 		"waiting_respawn": false,
 		"consumed_once": false,
 		"phase": randf() * TAU,
@@ -1679,6 +1717,8 @@ func _ensure_world_pickup_visual(wp: Dictionary) -> Node3D:
 func _is_world_pickup_unlocked(wp: Dictionary) -> bool:
 	if bool(wp.get("consumed_once", false)):
 		return false
+	if String(wp.get("int", "")) != GameState.active_interior_id:
+		return false
 	var min_pkg: int = int(wp.get("min_packages", 0))
 	if min_pkg > 0:
 		if GameState.hidden_packages_collected.size() < min_pkg:
@@ -1692,6 +1732,9 @@ func _is_world_pickup_unlocked(wp: Dictionary) -> bool:
 			return false
 	var u_prop: String = String(wp.get("unlock_prop", ""))
 	if u_prop != "" and not GameState.is_property_owned(u_prop):
+		return false
+	var u_asset: String = String(wp.get("unlock_asset", ""))
+	if u_asset != "" and not GameState.completed_assets.has(u_asset):
 		return false
 	var u_mis: String = String(wp.get("unlock_mission", ""))
 	if u_mis != "" and not GameState.completed_missions.has(u_mis):
@@ -1754,6 +1797,8 @@ func _update_world_pickups(delta: float) -> void:
 			best_swap_d2 = sdx * sdx + sdz * sdz
 
 	for wp: Dictionary in _world_pickups:
+		if float(wp.get("deny_cd", 0.0)) > 0.0:
+			wp["deny_cd"] = maxf(0.0, float(wp["deny_cd"]) - delta)
 		var unlocked: bool = _is_world_pickup_unlocked(wp)
 		var holder: Node3D = wp.get("node", null) as Node3D
 		if not unlocked:
@@ -1835,23 +1880,27 @@ func _update_world_pickups(delta: float) -> void:
 			consumed = true
 		elif kind == "outfit":
 			var o_idx: int = int(wp.get("outfit_idx", 0))
+			GameState.screen_fade_requested.emit(0.26, Color.BLACK)
 			pl.set_outfit_by_index(o_idx)
 			if GameState.wanted_level > 0 and GameState.wanted_level <= 2:
 				GameState.clear_wanted(false)
 			AudioManager.play_sfx("pickup", -3.4, 1.08)
+			var o_name: String = String(CharacterVisuals.TOMMY_OUTFITS[posmod(o_idx, CharacterVisuals.TOMMY_OUTFITS.size())].get("name", "新服装")).split(" (")[0]
+			GameState.show_help_message("已换上 %s。" % o_name, 3.0)
 			consumed = true
 		elif kind == "save_icon":
 			if GameState.active_mission_id == "" and not GameState.pause_menu_open:
 				AudioManager.play_sfx("ui_select", -4.2, 1.0)
+				var stitle_sv: String = String(wp.get("save_title", "安全屋")).split(" (")[0]
 				var fe: Node = get_node_or_null("/root/FrontendMenu")
 				if fe != null and fe.has_method("open_pause_menu") and not GameState.is_direct_gameplay_cli():
-					fe.call("open_pause_menu", "save")
+					fe.call("open_pause_menu", "save", stitle_sv)
 				else:
 					pl.hp = pl.max_hp
 					GameState.time_of_day = GameState.time_of_day + 6.0
 					GameState.clear_wanted(false)
-					GameState.save_game_to_slot(1)
-					GameState.show_help_message("进度已保存，时间推进 6 小时，生命值已恢复。", 4.2)
+					GameState.save_game_to_slot(1, stitle_sv)
+					GameState.show_help_message("%s 休息并保存进度完成（时间推进 6 小时）。" % stitle_sv, 4.2)
 				consumed = true
 		elif kind == "weapon":
 			var wid_p: String = String(wp.get("weapon_id", "pistol"))
@@ -1860,16 +1909,18 @@ func _update_world_pickups(delta: float) -> void:
 			if w_price > 0:
 				var w_cfg: Dictionary = WeaponCatalog.get_by_id(wid_p)
 				var w_name: String = String(w_cfg.get("short", wid_p))
-				GameState.show_help_message("按 [Tab] 或 [B] 购买 %s（$%d · %d 发）" % [w_name, w_price, w_ammo], 0.35)
-				if Input.is_action_just_pressed("shop_buy"):
-					if GameState.spend_cash(w_price):
-						pl.try_collect_dropped_weapon(wid_p, w_ammo, true)
-						AudioManager.play_sfx("cash", -3.8, 1.05)
-						AudioManager.play_sfx("weapon_pickup", -3.5, 1.0)
-						consumed = true
-				elif fd2 < best_swap_d2:
-					best_swap_d2 = fd2
-					pl.pending_weapon_swap = {"node": holder, "weapon_id": wid_p, "price": w_price, "ammo": w_ammo}
+				if GameState.spend_cash(w_price):
+					pl.try_collect_dropped_weapon(wid_p, w_ammo, true)
+					AudioManager.play_sfx("cash", -3.8, 1.05)
+					AudioManager.play_sfx("weapon_pickup", -3.5, 1.0)
+					GameState.show_help_message("已在菲尔军火库购入 %s（+%d 发，-$%d）。" % [w_name, w_ammo, w_price], 3.2)
+					consumed = true
+				else:
+					var d_cd: float = float(wp.get("deny_cd", 0.0))
+					if d_cd <= 0.0:
+						wp["deny_cd"] = 2.0
+						AudioManager.play_sfx("buzzer_deny", -4.5, 1.0)
+						GameState.show_help_message("菲尔军火库：%s 售价 $%d（现金不足）。" % [w_name, w_price], 2.8)
 			else:
 				var res_w: Dictionary = pl.try_collect_dropped_weapon(wid_p, w_ammo, false)
 				if bool(res_w.get("collected", false)) or int(res_w.get("extracted_ammo", 0)) > 0:
@@ -2052,7 +2103,10 @@ static func _add_pickup_ground_pool(root: Node3D, glow_col: Color, offset_y: flo
 
 static func build_pickup_prop_visual(pickup_glb: String, glow_col: Color, scale_mult: float = 1.25, ground_offset_y: float = -0.80, rim_strength: float = 0.55) -> Node3D:
 	var root := Node3D.new()
-	var inst: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/pickups/" + pickup_glb, true)
+	var res_p: String = pickup_glb if pickup_glb.begins_with("res://") else ("res://assets/vc/pickups/" + pickup_glb)
+	var inst: Node3D = VCAssetLoader.load_gltf_node(res_p, true)
+	if inst == null and not pickup_glb.begins_with("res://"):
+		inst = VCAssetLoader.load_gltf_node("res://assets/vc/weapons/" + pickup_glb, true)
 	if inst != null:
 		var b_state: Dictionary = {"has": false}
 		_collect_pickup_mesh_bounds(inst, Transform3D.IDENTITY, b_state)

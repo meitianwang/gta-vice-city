@@ -13,8 +13,8 @@ const SUNSHINE_IMPORT_LISTS: Array[Array] = [
 ]
 
 const OUTFIT_PICKUPS: Array[Dictionary] = [
+	{"pos": Vector3(-1200.3, 4.9, 322.9), "int": "", "outfit_idx": 11, "req_mission": ""},
 	{"pos": Vector3(226.4, 14.1, 1265.6), "int": "int_hotel", "outfit_idx": 0, "req_mission": "the_party"},
-	{"pos": Vector3(-384.5, 19.3, 591.9), "int": "int_mansion", "outfit_idx": 0, "req_prop": "vercetti_estate"},
 	{"pos": Vector3(97.5, 4.4, 1133.6), "int": "", "outfit_idx": 1, "req_mission": "the_party"},
 	{"pos": Vector3(364.2, 13.0, -1086.1), "int": "int_mall", "outfit_idx": 2, "req_mission": "riot"},
 	{"pos": Vector3(106.5, 15.7, -253.0), "int": "", "outfit_idx": 3, "req_mission": "four_iron"},
@@ -22,9 +22,10 @@ const OUTFIT_PICKUPS: Array[Dictionary] = [
 	{"pos": Vector3(395.5, 5.35, 483.5), "int": "int_polhq", "outfit_idx": 5, "req_mission": "cop_land"},
 	{"pos": Vector3(465.3, 9.7, 57.4), "int": "int_club", "outfit_idx": 8, "req_mission": "the_job"},
 	{"pos": Vector3(414.3, 19.4, -1042.0), "int": "int_mall", "outfit_idx": 9, "req_mission": "cop_land"},
-	{"pos": Vector3(-738.6, 5.2, -1356.2), "int": "", "outfit_idx": 7, "req_mission": ""},
-	{"pos": Vector3(-917.4, 5.0, -885.1), "int": "", "outfit_idx": 11, "req_mission": ""},
-	{"pos": Vector3(106.4, 4.4, 1344.2), "int": "", "outfit_idx": 6, "req_asset": "pole_position"},
+	{"pos": Vector3(158.3, 4.6, 1275.9), "int": "", "outfit_idx": 6, "req_asset": "pole_position"},
+	{"pos": Vector3(-917.4, 5.0, -885.1), "int": "", "outfit_idx": 7, "req_mission": "supply_and_demand"},
+	{"pos": Vector3(-384.5, 19.3, 591.9), "int": "int_mansion", "outfit_idx": 0, "req_prop": "vercetti_estate"},
+	{"pos": Vector3(-820.2, 60.4, -1364.1), "int": "", "outfit_idx": 0, "req_prop": "hyman_condo"},
 	{"pos": Vector3(-382.6, 19.3, 585.9), "int": "int_mansion", "outfit_idx": 10, "req_100": true},
 ]
 
@@ -51,8 +52,6 @@ const SAVE_CASSETTE_PICKUPS: Array[Dictionary] = [
 var _world: Node3D = null
 var _portal_markers: Array[Dictionary] = []
 var _counter_markers: Array[Dictionary] = []
-var _outfit_nodes: Array[Dictionary] = []
-var _save_nodes: Array[Dictionary] = []
 const SECURITY_METAL_DETECTORS: Array[Dictionary] = [
 	{"id": "golf_club_gate", "pos": Vector3(93.64, 14.75, -267.25), "return_pos": Vector3(99.2, 14.75, -267.25), "allow_golf": true},
 	{"id": "airport_lower_w", "pos": Vector3(-1463.97, 7.82, 832.46), "return_pos": Vector3(-1461.2, 7.82, 826.8), "allow_golf": false},
@@ -62,10 +61,6 @@ const SECURITY_METAL_DETECTORS: Array[Dictionary] = [
 ]
 
 var _security_gate_cd: float = 0.0
-var _outfit_cd: float = 0.0
-var _save_cd: float = 0.0
-var _save_rearm_pos: Vector3 = Vector3(99999.0, 99999.0, 99999.0)
-var _save_wait_leave: bool = false
 var _mansion_bodyguard_markers: Array[MeshInstance3D] = []
 var _hired_bodyguards: Array[NpcActor] = []
 var _bodyguard_hire_cd: float = 0.0
@@ -135,7 +130,6 @@ func _ready() -> void:
 		GameState.interior_buildings.append(self)
 	_init_shared_marker_materials()
 	_build_portal_and_counter_markers()
-	_build_outfit_and_save_pickup_nodes()
 	_setup_world_dynamic_props()
 	_load_breakable_props_table()
 
@@ -220,10 +214,6 @@ func _process(delta: float) -> void:
 		_showcase_input_cd = maxf(0.0, _showcase_input_cd - delta)
 	if _fastfood_cd > 0.0:
 		_fastfood_cd = maxf(0.0, _fastfood_cd - delta)
-	if _outfit_cd > 0.0:
-		_outfit_cd = maxf(0.0, _outfit_cd - delta)
-	if _save_cd > 0.0:
-		_save_cd = maxf(0.0, _save_cd - delta)
 	if _bodyguard_hire_cd > 0.0:
 		_bodyguard_hire_cd = maxf(0.0, _bodyguard_hire_cd - delta)
 	if _security_gate_cd > 0.0:
@@ -247,7 +237,6 @@ func _process(delta: float) -> void:
 	_tick_portals_and_special_interiors(delta, pl)
 	_tick_mall_escalators(delta, pl)
 	_tick_counters(delta, pl)
-	_tick_outfit_and_save_pickups(delta, pl)
 	_tick_mansion_hundred_percent_bodyguards(delta, pl)
 	_tick_security_metal_detectors(pl)
 	_tick_garages(delta, pl)
@@ -395,84 +384,6 @@ func _execute_portal_transition(pl: PlayerController, pd: Dictionary) -> void:
 		GameState.district_changed.emit(title, "")
 
 
-func _tick_outfit_and_save_pickups(delta: float, pl: PlayerController) -> void:
-	var cur_int: String = GameState.active_interior_id
-	var in_veh: bool = (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle))
-	var ppos: Vector3 = pl.global_position
-
-	for entry_o: Dictionary in _outfit_nodes:
-		var od: Dictionary = entry_o["data"] as Dictionary
-		var nd_o: Node3D = entry_o["node"] as Node3D
-		if String(od.get("int", "")) != cur_int:
-			nd_o.visible = false
-			continue
-		var req_m: String = String(od.get("req_mission", ""))
-		if req_m != "" and not GameState.completed_missions.has(req_m):
-			nd_o.visible = false
-			continue
-		var req_p: String = String(od.get("req_prop", ""))
-		if req_p != "" and not GameState.is_property_owned(req_p):
-			nd_o.visible = false
-			continue
-		var req_a: String = String(od.get("req_asset", ""))
-		if req_a != "" and not GameState.completed_assets.has(req_a):
-			nd_o.visible = false
-			continue
-		if bool(od.get("req_100", false)) and float(GameState.get_completion_stats().get("percent", 0.0)) < 99.9:
-			nd_o.visible = false
-			continue
-		var opos: Vector3 = od["pos"] as Vector3
-		var od2: float = ppos.distance_squared_to(opos)
-		nd_o.visible = (od2 <= 4225.0)
-		if nd_o.visible:
-			nd_o.rotation.y += delta * 2.1
-			if not in_veh and _outfit_cd <= 0.0 and od2 <= 2.1:
-				_outfit_cd = 4.0
-				var o_idx: int = int(od.get("outfit_idx", 0))
-				GameState.screen_fade_requested.emit(0.26, Color.BLACK)
-				pl.set_outfit_by_index(o_idx)
-				if GameState.wanted_level > 0 and GameState.wanted_level <= 2:
-					GameState.clear_wanted(false)
-				AudioManager.play_sfx("pickup", -3.5, 1.06)
-				var o_name: String = String(CharacterVisuals.TOMMY_OUTFITS[o_idx].get("name", "新服装")).split(" (")[0]
-				GameState.show_help_message("已换上 %s。" % o_name, 3.0)
-
-	if _save_wait_leave and ppos.distance_squared_to(_save_rearm_pos) > 6.25:
-		_save_wait_leave = false
-
-	for entry_s: Dictionary in _save_nodes:
-		var sd: Dictionary = entry_s["data"] as Dictionary
-		var nd_s: Node3D = entry_s["node"] as Node3D
-		if String(sd.get("int", "")) != cur_int or GameState.active_mission_id != "":
-			nd_s.visible = false
-			continue
-		var req_prop: String = String(sd.get("prop", ""))
-		if req_prop != "" and not GameState.is_property_owned(req_prop):
-			nd_s.visible = false
-			continue
-		var spos: Vector3 = sd["pos"] as Vector3
-		var sd2: float = ppos.distance_squared_to(spos)
-		nd_s.visible = (sd2 <= 4225.0)
-		if nd_s.visible:
-			nd_s.rotation.y += delta * 2.1
-			if not in_veh and not _save_wait_leave and _save_cd <= 0.0 and sd2 <= 2.1 and not GameState.pause_menu_open:
-				_save_cd = 1.5
-				_save_wait_leave = true
-				_save_rearm_pos = spos
-				var stitle: String = String(sd.get("title", "安全屋"))
-				var fe_sv: Node = get_node_or_null("/root/FrontendMenu")
-				if fe_sv != null and fe_sv.has_method("open_pause_menu") and not GameState.is_direct_gameplay_cli():
-					fe_sv.call("open_pause_menu", "save", stitle)
-				else:
-					GameState.screen_fade_requested.emit(0.38, Color.BLACK)
-					GameState.time_of_day += 6.0
-					GameState.clear_wanted(false)
-					pl.hp = maxf(pl.hp, pl.max_hp)
-					GameState.save_game_to_slot(1, stitle)
-					AudioManager.play_sfx("mission_pass", -4.2, 1.12)
-					GameState.show_help_message("%s 休息并保存进度完成（时间推进 6 小时）。" % stitle, 3.6)
-
-
 func _tick_mansion_hundred_percent_bodyguards(_delta: float, pl: PlayerController) -> void:
 	var show_slots: bool = (GameState.hundred_percent_unlocked and GameState.active_interior_id == "int_mansion")
 	if _hired_bodyguards.is_empty() and not show_slots and _mansion_bodyguard_markers.is_empty():
@@ -522,9 +433,9 @@ func _tick_mansion_hundred_percent_bodyguards(_delta: float, pl: PlayerControlle
 				bg._wander_yaw = atan2(-step_dir.x, -step_dir.z)
 
 	var slot_positions: Array[Vector3] = [
-		Vector3(-340.5, 4.6, 576.2),
-		Vector3(-340.5, 4.6, 578.8),
-		Vector3(-340.5, 4.6, 581.4),
+		Vector3(-404.10, 12.54, 563.00),
+		Vector3(-401.13, 12.54, 565.73),
+		Vector3(-397.60, 12.54, 563.10),
 	]
 	if show_slots and _mansion_bodyguard_markers.is_empty():
 		for sp: Vector3 in slot_positions:
@@ -638,8 +549,10 @@ func _tick_counters(_delta: float, pl: PlayerController) -> void:
 
 func _open_showcase_mode(pl: PlayerController, store_d: Dictionary) -> void:
 	var sid: String = String(store_d["id"])
-	var cat: Array = PickupCatalog.STORE_CATALOGS.get(sid, []) as Array
+	var cat: Array = PickupCatalog.get_available_store_catalog(sid, GameState.completed_missions)
 	if cat.is_empty():
+		_showcase_exit_cd = 1.8
+		GameState.show_help_message("该枪械店当前暂无已到货的枪械库存。", 2.6)
 		return
 	_showcase_active = true
 	_showcase_store = store_d
@@ -907,7 +820,7 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				and GameState.wanted_probation_timer <= 0.0
 				and veh.hp >= veh.max_hp - 1.0
 				and veh.front_crumple <= 0.01
-				and not (veh.tire_popped[0] or veh.tire_popped[1] or veh.tire_popped[2] or veh.tire_popped[3])
+				and veh.get_blown_tire_count() == 0
 			)
 			if not veh_pristine and GameState.cash < 100:
 				_garage_rearm[gid] = false
@@ -957,7 +870,7 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				for req_v: Variant in cur_list:
 					var rk: String = "%d:%s" % [list_idx, String(req_v)]
 					if not GameState.sunshine_import_delivered.has(rk):
-						needed.append(String(VehicleCatalog.VEHICLES.get(String(req_v), {}).get("name", String(req_v))).split(" ")[0])
+						needed.append(String(VehicleCatalog.get_spec(String(req_v)).get("name", String(req_v))).split(" ")[0])
 				GameState.show_help_message("当前第 %d 份求购清单尚需：%s。" % [list_idx + 1, "、".join(needed)], 4.2)
 				continue
 			_garage_rearm[gid] = false
@@ -983,7 +896,7 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				var prize_t: String = prize_types[completed_lists - 1]
 				_last_sunshine_sig = ""
 				_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
-				GameState.show_help_message("全新展厅奖品车 %s 已停入阳光车行玻璃展厅！" % String(VehicleCatalog.VEHICLES.get(prize_t, {}).get("name", prize_t)), 4.4)
+				GameState.show_help_message("全新展厅奖品车 %s 已停入阳光车行玻璃展厅！" % String(VehicleCatalog.get_spec(prize_t).get("name", prize_t)), 4.4)
 			else:
 				_last_sunshine_sig = ""
 				_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
@@ -1264,30 +1177,6 @@ const SUNSHINE_PRIZE_BAYS: Array[Dictionary] = [
 ]
 
 
-func _build_outfit_and_save_pickup_nodes() -> void:
-	var pickups_root := Node3D.new()
-	pickups_root.name = "OutfitAndSavePickups"
-	add_child(pickups_root)
-
-	for od: Dictionary in OUTFIT_PICKUPS:
-		var holder := Node3D.new()
-		holder.position = od["pos"] as Vector3
-		holder.visible = false
-		var vis: Node3D = WorldSpawner.build_pickup_prop_visual("clothesp.glb", Color(0.32, 0.92, 1.0), 1.0, 0.0, 0.0)
-		holder.add_child(vis)
-		pickups_root.add_child(holder)
-		_outfit_nodes.append({"data": od, "node": holder})
-
-	for sd: Dictionary in SAVE_CASSETTE_PICKUPS:
-		var holder_s := Node3D.new()
-		holder_s.position = sd["pos"] as Vector3
-		holder_s.visible = false
-		var vis_s: Node3D = WorldSpawner.build_pickup_prop_visual("pickupsave.glb", Color(1.0, 0.50, 0.86), 1.0, 0.0, 0.0)
-		holder_s.add_child(vis_s)
-		pickups_root.add_child(holder_s)
-		_save_nodes.append({"data": sd, "node": holder_s})
-
-
 func _setup_world_dynamic_props() -> void:
 	# 1. 飓风过境跨海封桥路障与海星岛大门
 	_bridge_barrier_root = Node3D.new()
@@ -1534,8 +1423,8 @@ func _tick_garage_doors(delta: float, pl: PlayerController) -> void:
 		var entries: Array = _garage_door_bindings[gid] as Array
 		var valid_entries: Array = []
 		for e_d: Dictionary in entries:
-			var mi: MeshInstance3D = e_d.get("node", null) as MeshInstance3D
-			if mi != null and is_instance_valid(mi):
+			var raw_mi: Variant = e_d.get("node", null)
+			if raw_mi != null and is_instance_valid(raw_mi) and (raw_mi is MeshInstance3D):
 				valid_entries.append(e_d)
 		if valid_entries.is_empty():
 			_garage_door_bindings.erase(gid)

@@ -110,7 +110,7 @@ const WORLD_PICKUPS: Array[Dictionary] = [
 	{"kind": "health", "mode": "on_street_slow", "pos": Vector3(85.3, 13.8, -402.7)},
 	{"kind": "health", "mode": "on_street_slow", "pos": Vector3(-711.7, 5.3, 501.7)},
 	{"kind": "health", "mode": "on_street_slow", "pos": Vector3(-404.0, 5.6, 588.0)},
-	{"kind": "health", "mode": "on_street", "pos": Vector3(-406.25, 13.58, 566.495)},
+	{"kind": "health", "mode": "on_street", "pos": Vector3(-406.25, 13.58, 566.495), "int": "int_mansion", "unlock_mission": "bar_brawl"},
 	{"kind": "health", "mode": "on_street_slow", "pos": Vector3(-478.1, 10.1, -1438.5)},
 	{"kind": "health", "mode": "on_street_slow", "pos": Vector3(-675.0, 19.1, -1263.3)},
 	{"kind": "health", "mode": "on_street_slow", "pos": Vector3(-821.8, 20.1, -1144.8)},
@@ -175,26 +175,27 @@ const WORLD_PICKUPS: Array[Dictionary] = [
 	{"kind": "info", "mode": "on_street", "pos": Vector3(-108.3, 4.4, 974.4), "hint": "在医院门前重生后，若此前被警方拘捕或负伤倒地，可在此处重新整备出发。"},
 	{"kind": "info", "mode": "on_street", "pos": Vector3(508.9, 5.3, -506.8), "hint": "商业资产解锁并购置后，会在门口持续累积每日营业分红，走近美元图标即可领取。"},
 	{"kind": "info", "mode": "on_street", "pos": Vector3(398.8, 5.7, 469.7), "hint": "通缉状态下拾取街头警徽可立即降低 1 颗通缉星级，也可驾车驶入喷漆行消除通缉。"},
-	{"kind": "health", "mode": "on_street", "pos": Vector3(-330.702, 5.6, 573.366), "unlock_prop": "vercetti_estate"},
-	{"kind": "armor", "mode": "on_street", "pos": Vector3(-336.0, 5.6, 573.7), "unlock_prop": "vercetti_estate"},
-	{"kind": "weapon", "mode": "on_street_slow", "pos": Vector3(-330.9, 5.6, 569.7), "weapon_id": "carbine", "ammo": 120, "unlock_prop": "vercetti_estate"},
-	{"kind": "weapon", "mode": "on_street_slow", "pos": Vector3(-335.9, 5.6, 569.5), "weapon_id": "chromegun", "ammo": 50, "unlock_prop": "vercetti_estate"},
+	{"kind": "health", "mode": "on_street", "pos": Vector3(-330.702, 5.6, 573.366), "unlock_mission": "rub_out"},
+	{"kind": "armor", "mode": "on_street", "pos": Vector3(-336.0, 5.6, 573.7), "unlock_mission": "rub_out"},
+	{"kind": "weapon", "mode": "on_street_slow", "pos": Vector3(-330.9, 5.6, 569.7), "weapon_id": "carbine", "ammo": 120, "unlock_mission": "rub_out"},
+	{"kind": "weapon", "mode": "on_street_slow", "pos": Vector3(-335.9, 5.6, 569.5), "weapon_id": "chromegun", "ammo": 50, "unlock_mission": "rub_out"},
 	{"kind": "health", "mode": "on_street", "pos": Vector3(189.493, 7.713, -885.308), "unlock_mission": "sir_yes_sir"},
 	{"kind": "weapon", "mode": "on_street", "pos": Vector3(190.526, 7.713, -885.235), "weapon_id": "ruger", "ammo": 120, "unlock_mission": "sir_yes_sir"},
-	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -320.3), "weapon_id": "m60", "ammo": 200, "price": 8000, "unlock_mission": "the_job"},
-	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -325.3), "weapon_id": "rpg", "ammo": 8, "price": 8000, "unlock_mission": "the_job"},
-	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -330.3), "weapon_id": "minigun", "ammo": 1000, "price": 10000, "unlock_mission": "the_job"},
-	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -335.3), "weapon_id": "remote_grenade", "ammo": 8, "price": 1000, "unlock_mission": "the_job"},
+	{"kind": "adrenaline", "mode": "on_street_slow", "pos": Vector3(-882.0, 3.3, -111.2), "unlock_mission": "trojan_voodoo"},
+	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -335.3), "weapon_id": "m60", "ammo": 100, "price": 8000, "unlock_mission": "boomshine_saigon"},
+	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -330.3), "weapon_id": "rpg", "ammo": 8, "price": 8000, "unlock_mission": "boomshine_saigon"},
+	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -325.3), "weapon_id": "minigun", "ammo": 500, "price": 10000, "unlock_mission": "boomshine_saigon"},
+	{"kind": "weapon", "mode": "in_shop", "pos": Vector3(-1105.9, 5.1, -320.3), "weapon_id": "remote_grenade", "ammo": 8, "price": 1000, "unlock_mission": "boomshine_saigon"},
 ]
 
 const PACKAGE_REWARD_PICKUPS: Array[Dictionary] = [
-	{"min_packages": 10, "safehouse": "ocean_view_hotel", "kind": "armor", "mode": "on_street_slow", "pos": Vector3(214.2, 13.2, 1275.7)},
-	{"min_packages": 20, "safehouse": "ocean_view_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(210.2, 13.2, 1274.7), "weapon_id": "chainsaw", "ammo": 1},
-	{"min_packages": 30, "safehouse": "ocean_view_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(206.2, 13.2, 1273.7), "weapon_id": "python", "ammo": 24},
-	{"min_packages": 40, "safehouse": "ocean_view_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(224.2, 13.2, 1273.1), "weapon_id": "flamethrower", "ammo": 60},
-	{"min_packages": 50, "safehouse": "ocean_view_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(228.2, 13.2, 1279.2), "weapon_id": "laserscope", "ammo": 28},
-	{"min_packages": 60, "safehouse": "ocean_view_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(226.0, 14.1, 1268.6), "weapon_id": "minigun", "ammo": 500},
-	{"min_packages": 70, "safehouse": "ocean_view_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(231.7, 14.1, 1264.4), "weapon_id": "rpg", "ammo": 8},
+	{"min_packages": 10, "safehouse": "ocean_view_hotel", "int": "int_hotel", "kind": "armor", "mode": "on_street_slow", "pos": Vector3(214.2, 13.2, 1275.7)},
+	{"min_packages": 20, "safehouse": "ocean_view_hotel", "int": "int_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(210.2, 13.2, 1274.7), "weapon_id": "chainsaw", "ammo": 1},
+	{"min_packages": 30, "safehouse": "ocean_view_hotel", "int": "int_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(206.2, 13.2, 1273.7), "weapon_id": "python", "ammo": 24},
+	{"min_packages": 40, "safehouse": "ocean_view_hotel", "int": "int_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(224.2, 13.2, 1273.1), "weapon_id": "flamethrower", "ammo": 60},
+	{"min_packages": 50, "safehouse": "ocean_view_hotel", "int": "int_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(228.2, 13.2, 1279.2), "weapon_id": "laserscope", "ammo": 28},
+	{"min_packages": 60, "safehouse": "ocean_view_hotel", "int": "int_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(226.0, 14.1, 1268.6), "weapon_id": "minigun", "ammo": 500},
+	{"min_packages": 70, "safehouse": "ocean_view_hotel", "int": "int_hotel", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(231.7, 14.1, 1264.4), "weapon_id": "rpg", "ammo": 8},
 	{"min_packages": 10, "safehouse": "vercetti_estate", "kind": "armor", "mode": "on_street_slow", "pos": Vector3(-314.7, 4.3, 551.2)},
 	{"min_packages": 20, "safehouse": "vercetti_estate", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(-310.7, 4.3, 551.2), "weapon_id": "chainsaw", "ammo": 1},
 	{"min_packages": 30, "safehouse": "vercetti_estate", "kind": "weapon", "mode": "on_street_slow", "pos": Vector3(-306.7, 4.3, 551.2), "weapon_id": "python", "ammo": 24},
@@ -212,20 +213,20 @@ const PACKAGE_REWARD_PICKUPS: Array[Dictionary] = [
 ]
 
 const OUTFIT_PICKUPS: Array[Dictionary] = [
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 7, "label": "街头运动服 (Tracksuit)", "pos": Vector3(-1200.3, 4.9, 322.9)},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 0, "label": "街头夏威夷花衬衫 (Street)", "pos": Vector3(226.4, 14.1, 1265.6), "unlock_mission": "the_party"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 1, "label": "拉斐尔晚宴西装 (Soirée)", "pos": Vector3(97.5, 4.4, 1133.6), "unlock_mission": "the_party"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 2, "label": "五金工装连体服 (Coveralls)", "pos": Vector3(364.2, 13.0, -1086.1), "unlock_mission": "riot"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 3, "label": "绿叶俱乐部球衣 (Country Club)", "pos": Vector3(106.5, 15.7, -253.0), "unlock_mission": "treacherous_swine"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 4, "label": "小哈瓦那古巴衫 (Havana)", "pos": Vector3(-1025.2, 4.8, 429.2), "unlock_mission": "guardian_angels"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 5, "label": "VCPD 警局制服 (Cop)", "pos": Vector3(405.7, 6.3, 485.6), "unlock_mission": "cop_land"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 8, "label": "银行行动战术服 (Bank Job)", "pos": Vector3(465.3, 9.7, 57.4), "unlock_mission": "the_job"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 9, "label": "商场休闲夹克 (Casual)", "pos": Vector3(414.3, 19.4, -1042.0), "unlock_prop": "vercetti_estate"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 6, "label": "维尔切蒂定制西装 (Mr. Vercetti)", "pos": Vector3(158.3, 4.6, 1275.9), "unlock_prop": "pole_position"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 7, "label": "洗衣房暗红运动服 (Tracksuit)", "pos": Vector3(-917.4, 5.0, -885.1), "unlock_mission": "supply_and_demand"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 0, "label": "街头夏威夷花衬衫 (Street)", "pos": Vector3(-384.5, 19.3, 591.9), "unlock_prop": "vercetti_estate"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 0, "label": "街头夏威夷花衬衫 (Street)", "pos": Vector3(-820.2, 60.4, -1364.1), "unlock_prop": "hyman_condo"},
-	{"kind": "outfit", "mode": "on_street", "outfit_idx": 10, "label": "全城制霸纪念衫 (Frankie)", "pos": Vector3(-382.6, 19.3, 585.9), "unlock_100pct": true},
+	{"kind": "outfit", "mode": "on_street", "int": "", "outfit_idx": 11, "label": "黑色运动服 (Black Tracksuit)", "pos": Vector3(-1200.3, 4.9, 322.9)},
+	{"kind": "outfit", "mode": "on_street", "int": "int_hotel", "outfit_idx": 0, "label": "街头夏威夷花衬衫 (Street)", "pos": Vector3(226.4, 14.1, 1265.6), "unlock_mission": "the_party"},
+	{"kind": "outfit", "mode": "on_street", "int": "", "outfit_idx": 1, "label": "拉斐尔晚宴西装 (Soirée)", "pos": Vector3(97.5, 4.4, 1133.6), "unlock_mission": "the_party"},
+	{"kind": "outfit", "mode": "on_street", "int": "int_mall", "outfit_idx": 2, "label": "五金工装连体服 (Coveralls)", "pos": Vector3(364.2, 13.0, -1086.1), "unlock_mission": "riot"},
+	{"kind": "outfit", "mode": "on_street", "int": "", "outfit_idx": 3, "label": "绿叶俱乐部球衣 (Country Club)", "pos": Vector3(106.5, 15.7, -253.0), "unlock_mission": "four_iron"},
+	{"kind": "outfit", "mode": "on_street", "int": "", "outfit_idx": 4, "label": "小哈瓦那古巴衫 (Havana)", "pos": Vector3(-1025.2, 4.8, 429.2), "unlock_mission": "two_bit_hit"},
+	{"kind": "outfit", "mode": "on_street", "int": "int_polhq", "outfit_idx": 5, "label": "VCPD 警局制服 (Cop)", "pos": Vector3(395.5, 5.35, 483.5), "unlock_mission": "cop_land"},
+	{"kind": "outfit", "mode": "on_street", "int": "int_club", "outfit_idx": 8, "label": "银行行动战术服 (Bank Job)", "pos": Vector3(465.3, 9.7, 57.4), "unlock_mission": "the_job"},
+	{"kind": "outfit", "mode": "on_street", "int": "int_mall", "outfit_idx": 9, "label": "商场休闲夹克 (Casual)", "pos": Vector3(414.3, 19.4, -1042.0), "unlock_mission": "cop_land"},
+	{"kind": "outfit", "mode": "on_street", "int": "", "outfit_idx": 6, "label": "维尔切蒂定制西装 (Mr. Vercetti)", "pos": Vector3(158.3, 4.6, 1275.9), "unlock_asset": "pole_position"},
+	{"kind": "outfit", "mode": "on_street", "int": "", "outfit_idx": 7, "label": "洗衣房暗红运动服 (Red Tracksuit)", "pos": Vector3(-917.4, 5.0, -885.1), "unlock_mission": "supply_and_demand"},
+	{"kind": "outfit", "mode": "on_street", "int": "int_mansion", "outfit_idx": 0, "label": "街头夏威夷花衬衫 (Street)", "pos": Vector3(-384.5, 19.3, 591.9), "unlock_prop": "vercetti_estate"},
+	{"kind": "outfit", "mode": "on_street", "int": "", "outfit_idx": 0, "label": "街头夏威夷花衬衫 (Street)", "pos": Vector3(-820.2, 60.4, -1364.1), "unlock_prop": "hyman_condo"},
+	{"kind": "outfit", "mode": "on_street", "int": "int_mansion", "outfit_idx": 10, "label": "全城制霸纪念衫 (Frankie)", "pos": Vector3(-382.6, 19.3, 585.9), "unlock_100pct": true},
 ]
 
 const HIDDEN_PACKAGES: Array[Dictionary] = [
@@ -370,80 +371,100 @@ const RAMPAGES: Array[Dictionary] = [
 ]
 
 const PROPERTIES: Array[Dictionary] = [
-	{"id": "ocean_view_hotel", "name": "海景酒店 (Ocean View Hotel)", "district": "Ocean Beach", "kind": "safehouse", "price": 0, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": true, "requires_shakedown": false, "pos": Vector3(219.3, 5.5, 1273.5), "save_pos": Vector3(219.3, 5.5, 1273.5), "revenue_pos": Vector3(219.3, 5.5, 1273.5), "desc": "海滨大道起点安全屋，配备存档磁带点位与隐藏包裹奖励补给台。"},
-	{"id": "el_swanko_casa", "name": "斯万科别墅 (El Swanko Casa)", "district": "Vice Point", "kind": "safehouse", "price": 8000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(428.4, 6.2, -605.9), "save_pos": Vector3(428.4, 6.2, -605.9), "revenue_pos": Vector3(428.4, 6.2, -605.9), "desc": "罪恶角带独立车库的高级独栋安全屋。"},
-	{"id": "links_view_apt", "name": "高尔夫景苑公寓 (Links View Apartment)", "district": "Vice Point", "kind": "safehouse", "price": 6000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(304.5, 6.7, -376.3), "save_pos": Vector3(304.5, 6.7, -376.3), "revenue_pos": Vector3(304.5, 6.7, -376.3), "desc": "毗邻绿叶高尔夫球场入口的高层公寓安全屋，配独立车库。"},
-	{"id": "hyman_condo", "name": "海曼顶层公寓 (Hyman Condo)", "district": "Downtown", "kind": "safehouse", "price": 14000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(-834.8, 5.0, -1306.9), "save_pos": Vector3(-834.8, 5.0, -1306.9), "revenue_pos": Vector3(-834.8, 5.0, -1306.9), "desc": "市中心体育馆旁豪华公寓，拥有三座车库、楼顶停机坪与包裹武器补给点。"},
-	{"id": "ocean_heights_apt", "name": "海景高地公寓 (Ocean Heights Apartment)", "district": "Ocean Beach", "kind": "safehouse", "price": 7000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(14.0, 6.7, 1500.7), "save_pos": Vector3(14.0, 6.7, 1500.7), "revenue_pos": Vector3(14.0, 6.7, 1500.7), "desc": "南端海滨街区现代公寓安全屋，带底层私人车库。"},
-	{"id": "washington_1102", "name": "华盛顿街 1102 号 (1102 Washington St)", "district": "Washington Beach", "kind": "safehouse", "price": 3000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(88.5, 5.2, 804.7), "save_pos": Vector3(88.5, 5.2, 804.7), "revenue_pos": Vector3(88.5, 5.2, 804.7), "desc": "肯·罗森伯格律师事务所街对面的便捷安全屋。"},
-	{"id": "vice_point_3321", "name": "罪恶角 3321 号 (3321 Vice Point)", "district": "Vice Point", "kind": "safehouse", "price": 2500, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(531.4, 11.6, -1273.7), "save_pos": Vector3(531.4, 11.6, -1273.7), "revenue_pos": Vector3(531.4, 11.6, -1273.7), "desc": "北端海滨生活区的经济型公寓安全屋。"},
-	{"id": "skumole_shack", "name": "市中心阁楼木屋 (Skumole Shack)", "district": "Downtown", "kind": "safehouse", "price": 1000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(-560.1, 14.5, -703.6), "save_pos": Vector3(-562.8, 14.6, -699.7), "revenue_pos": Vector3(-562.8, 14.6, -699.7), "desc": "摩托车酒吧背后的天台隐秘落脚点。"},
-	{"id": "boatyard", "name": "罪恶港造船厂 (The Boatyard)", "district": "Viceport", "kind": "asset", "price": 10000, "daily_income": 2000, "max_income": 2000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-685.8, 6.5, 1495.6), "save_pos": Vector3(-664.1, 7.8, 1476.3), "revenue_pos": Vector3(-640.8, 7.7, 1491.8), "desc": "罪恶港快艇船坞与海上走私航运中心，购置后每日最高创收 $2,000。"},
-	{"id": "cherry_popper", "name": "樱桃波普冰淇淋厂 (Cherry Popper Ice Cream)", "district": "Little Havana", "kind": "asset", "price": 20000, "daily_income": 3000, "max_income": 3000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-864.3, 5.0, 576.6), "save_pos": Vector3(-878.5, 5.2, 575.1), "revenue_pos": Vector3(-864.3, 5.0, 576.6), "desc": "小哈瓦那冰淇淋冷链配送基地，购置后每日最高创收 $3,000。"},
-	{"id": "pole_position", "name": "极点俱乐部 (Pole Position Club)", "district": "Ocean Beach", "kind": "asset", "price": 30000, "daily_income": 4000, "max_income": 4000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(99.5, 3.9, 1468.5), "save_pos": Vector3(99.5, 3.9, 1468.5), "revenue_pos": Vector3(93.3, 3.9, 1472.14), "desc": "海滩区南部霓虹娱乐俱乐部，购置后每日最高创收 $4,000。"},
-	{"id": "kaufman_cabs", "name": "考夫曼出租车行 (Kaufman Cabs)", "district": "Little Haiti", "kind": "asset", "price": 40000, "daily_income": 5000, "max_income": 5000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-1011.7, 5.2, -203.9), "save_pos": Vector3(-992.7, 5.4, -193.4), "revenue_pos": Vector3(-997.1, 5.4, -189.8), "desc": "小海地老牌出租车调度中心，购置后每日最高创收 $5,000。"},
-	{"id": "sunshine_autos", "name": "阳光名车展厅 (Sunshine Autos)", "district": "Little Havana", "kind": "asset", "price": 50000, "daily_income": 1500, "max_income": 1500, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-1007.3, 6.8, 869.9), "save_pos": Vector3(-1033.8, 7.0, 846.9), "revenue_pos": Vector3(-1007.3, 6.8, 869.9), "desc": "小哈瓦那南侧多层豪车展厅与改装车库，基础每日最高创收 $1,500。"},
-	{"id": "interglobal_films", "name": "星际环球电影制片厂 (InterGlobal Films)", "district": "Prawn Island", "kind": "asset", "price": 60000, "daily_income": 7000, "max_income": 7000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(15.2, 4.9, -962.6), "save_pos": Vector3(0.0, 5.1, -957.9), "revenue_pos": Vector3(-1.9, 4.9, -959.9), "desc": "虾岛大型电影摄影棚基地，购置后每日最高创收 $7,000。"},
-	{"id": "print_works", "name": "小海地印钞厂 (Print Works)", "district": "Little Haiti", "kind": "asset", "price": 70000, "daily_income": 8000, "max_income": 8000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-1059.6, 5.4, 274.5), "save_pos": Vector3(-1059.6, 5.2, 282.2), "revenue_pos": Vector3(-1059.6, 5.4, 274.5), "desc": "工业级雕版印刷工厂，家族核心现金流据点，每日最高创收 $8,000。"},
-	{"id": "malibu_club", "name": "马里布夜总会 (The Malibu Club)", "district": "Vice Point", "kind": "asset", "price": 120000, "daily_income": 10000, "max_income": 10000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(487.2, 5.4, 81.5), "save_pos": Vector3(499.5, 5.4, 66.9), "revenue_pos": Vector3(487.2, 5.4, 81.5), "desc": "罪恶角旗舰级迪斯科夜总会，全城最高单日创收 $10,000。"},
-	{"id": "vercetti_estate", "name": "维尔切蒂海星岛庄园 (Vercetti Estate)", "district": "Starfish Island", "kind": "asset", "price": 0, "daily_income": 5000, "max_income": 5000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-378.4, 11.2, 536.9), "save_pos": Vector3(-378.3, 19.8, 597.2), "revenue_pos": Vector3(-378.4, 11.2, 536.9), "desc": "海星岛家族总部豪宅，接管后解锁地下军火库、顶层停机坪与每日 $5,000 保护费收益。"},
+	{"id": "ocean_view_hotel", "name": "海景酒店 (Ocean View Hotel)", "district": "Ocean Beach", "kind": "safehouse", "price": 0, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": true, "requires_shakedown": false, "pos": Vector3(219.3, 5.5, 1273.5), "save_pos": Vector3(219.3, 5.5, 1273.5), "save_int": "int_hotel", "revenue_pos": Vector3(219.3, 5.5, 1273.5), "desc": "海滨大道起点安全屋，配备存档磁带点位与隐藏包裹奖励补给台。"},
+	{"id": "el_swanko_casa", "name": "斯万科别墅 (El Swanko Casa)", "district": "Vice Point", "kind": "safehouse", "price": 8000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(428.4, 6.2, -605.9), "save_pos": Vector3(428.4, 6.2, -605.9), "save_int": "", "revenue_pos": Vector3(428.4, 6.2, -605.9), "desc": "罪恶角带独立车库的高级独栋安全屋。"},
+	{"id": "links_view_apt", "name": "高尔夫景苑公寓 (Links View Apartment)", "district": "Vice Point", "kind": "safehouse", "price": 6000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(304.5, 6.7, -376.3), "save_pos": Vector3(304.5, 6.7, -376.3), "save_int": "", "revenue_pos": Vector3(304.5, 6.7, -376.3), "desc": "毗邻绿叶高尔夫球场入口的高层公寓安全屋，配独立车库。"},
+	{"id": "hyman_condo", "name": "海曼顶层公寓 (Hyman Condo)", "district": "Downtown", "kind": "safehouse", "price": 14000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(-834.8, 5.0, -1306.9), "save_pos": Vector3(-834.8, 5.0, -1306.9), "save_int": "", "revenue_pos": Vector3(-834.8, 5.0, -1306.9), "desc": "市中心体育馆旁豪华公寓，拥有三座车库、楼顶停机坪与包裹武器补给点。"},
+	{"id": "ocean_heights_apt", "name": "海景高地公寓 (Ocean Heights Apartment)", "district": "Ocean Beach", "kind": "safehouse", "price": 7000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(14.0, 6.7, 1500.7), "save_pos": Vector3(14.0, 6.7, 1500.7), "save_int": "", "revenue_pos": Vector3(14.0, 6.7, 1500.7), "desc": "南端海滨街区现代公寓安全屋，带底层私人车库。"},
+	{"id": "washington_1102", "name": "华盛顿街 1102 号 (1102 Washington St)", "district": "Washington Beach", "kind": "safehouse", "price": 3000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(88.5, 5.2, 804.7), "save_pos": Vector3(88.5, 5.2, 804.7), "save_int": "", "revenue_pos": Vector3(88.5, 5.2, 804.7), "desc": "肯·罗森伯格律师事务所街对面的便捷安全屋。"},
+	{"id": "vice_point_3321", "name": "罪恶角 3321 号 (3321 Vice Point)", "district": "Vice Point", "kind": "safehouse", "price": 2500, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(531.4, 11.6, -1273.7), "save_pos": Vector3(531.4, 11.6, -1273.7), "save_int": "", "revenue_pos": Vector3(531.4, 11.6, -1273.7), "desc": "北端海滨生活区的经济型公寓安全屋。"},
+	{"id": "skumole_shack", "name": "市中心阁楼木屋 (Skumole Shack)", "district": "Downtown", "kind": "safehouse", "price": 1000, "daily_income": 0, "max_income": 0, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": false, "pos": Vector3(-560.1, 14.5, -703.6), "save_pos": Vector3(-562.8, 14.6, -699.7), "save_int": "", "revenue_pos": Vector3(-562.8, 14.6, -699.7), "desc": "摩托车酒吧背后的天台隐秘落脚点。"},
+	{"id": "boatyard", "name": "罪恶港造船厂 (The Boatyard)", "district": "Viceport", "kind": "asset", "price": 10000, "daily_income": 2000, "max_income": 2000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-685.8, 6.5, 1495.6), "save_pos": Vector3(-664.1, 7.8, 1476.3), "save_int": "", "revenue_pos": Vector3(-640.8, 7.7, 1491.8), "desc": "罪恶港快艇船坞与海上走私航运中心，购置后每日最高创收 $2,000。"},
+	{"id": "cherry_popper", "name": "樱桃波普冰淇淋厂 (Cherry Popper Ice Cream)", "district": "Little Havana", "kind": "asset", "price": 20000, "daily_income": 3000, "max_income": 3000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-864.3, 5.0, 576.6), "save_pos": Vector3(-878.5, 5.2, 575.1), "save_int": "", "revenue_pos": Vector3(-864.3, 5.0, 576.6), "desc": "小哈瓦那冰淇淋冷链配送基地，购置后每日最高创收 $3,000。"},
+	{"id": "pole_position", "name": "极点俱乐部 (Pole Position Club)", "district": "Ocean Beach", "kind": "asset", "price": 30000, "daily_income": 4000, "max_income": 4000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(99.5, 3.9, 1468.5), "save_pos": Vector3(91.6, 3.55, 1465.4), "save_int": "int_stripclb", "revenue_pos": Vector3(93.3, 3.9, 1472.14), "desc": "海滩区南部霓虹娱乐俱乐部，购置后每日最高创收 $4,000。"},
+	{"id": "kaufman_cabs", "name": "考夫曼出租车行 (Kaufman Cabs)", "district": "Little Haiti", "kind": "asset", "price": 40000, "daily_income": 5000, "max_income": 5000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-1011.7, 5.2, -203.9), "save_pos": Vector3(-998.6, 4.45, -192.6), "save_int": "int_kaufman", "revenue_pos": Vector3(-997.1, 5.4, -189.8), "desc": "小海地老牌出租车调度中心，购置后每日最高创收 $5,000。"},
+	{"id": "sunshine_autos", "name": "阳光名车展厅 (Sunshine Autos)", "district": "Little Havana", "kind": "asset", "price": 50000, "daily_income": 1500, "max_income": 1500, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-1007.3, 6.8, 869.9), "save_pos": Vector3(-1033.8, 7.0, 846.9), "save_int": "", "revenue_pos": Vector3(-1007.3, 6.8, 869.9), "desc": "小哈瓦那南侧多层豪车展厅与改装车库，基础每日最高创收 $1,500。"},
+	{"id": "interglobal_films", "name": "星际环球电影制片厂 (InterGlobal Films)", "district": "Prawn Island", "kind": "asset", "price": 60000, "daily_income": 7000, "max_income": 7000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(15.2, 4.9, -962.6), "save_pos": Vector3(0.0, 5.1, -957.9), "save_int": "", "revenue_pos": Vector3(-1.9, 4.9, -959.9), "desc": "虾岛大型电影摄影棚基地，购置后每日最高创收 $7,000。"},
+	{"id": "print_works", "name": "小海地印钞厂 (Print Works)", "district": "Little Haiti", "kind": "asset", "price": 70000, "daily_income": 8000, "max_income": 8000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-1059.6, 5.4, 274.5), "save_pos": Vector3(-1066.4, 5.08, 277.5), "save_int": "int_printworks", "revenue_pos": Vector3(-1059.6, 5.4, 274.5), "desc": "工业级雕版印刷工厂，家族核心现金流据点，每日最高创收 $8,000。"},
+	{"id": "malibu_club", "name": "马里布夜总会 (The Malibu Club)", "district": "Vice Point", "kind": "asset", "price": 120000, "daily_income": 10000, "max_income": 10000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(487.2, 5.4, 81.5), "save_pos": Vector3(499.5, 5.4, 66.9), "save_int": "int_club", "revenue_pos": Vector3(487.2, 5.4, 81.5), "desc": "罪恶角旗舰级迪斯科夜总会，全城最高单日创收 $10,000。"},
+	{"id": "vercetti_estate", "name": "维尔切蒂海星岛庄园 (Vercetti Estate)", "district": "Starfish Island", "kind": "asset", "price": 0, "daily_income": 5000, "max_income": 5000, "pending_income": 0, "income_accum": 0.0, "owned": false, "requires_shakedown": true, "pos": Vector3(-378.4, 11.2, 536.9), "save_pos": Vector3(-378.3, 19.8, 597.2), "save_int": "int_mansion", "revenue_pos": Vector3(-378.4, 11.2, 536.9), "desc": "海星岛家族总部豪宅，接管后解锁地下军火库、顶层停机坪与每日 $5,000 保护费收益。"},
 ]
 
 const STORE_LOCATIONS: Array[Dictionary] = [
 	{"id": "ammu_ocean_beach", "kind": "ammu", "name": "AMMU-NATION 海滩区军火店", "pos": Vector3(-63.4, 4.4, 1481.8), "radius": 4.2, "cost": 0, "color": Color(1.0, 0.24, 0.26)},
 	{"id": "ammu_mall", "kind": "ammu", "name": "AMMU-NATION 北点商场军火店", "pos": Vector3(364.8, 13.0, -1051.5), "radius": 4.2, "cost": 0, "color": Color(1.0, 0.24, 0.26)},
 	{"id": "ammu_downtown", "kind": "ammu", "name": "AMMU-NATION 市中心军火店", "pos": Vector3(-677.0, 5.0, -1205.6), "radius": 4.2, "cost": 0, "color": Color(1.0, 0.24, 0.26)},
+	{"id": "phils_place", "kind": "ammu", "name": "菲尔军火库重武器专卖点", "pos": Vector3(-1105.9, 5.1, -327.8), "radius": 8.5, "cost": 0, "color": Color(1.0, 0.24, 0.26)},
 	{"id": "hardware_washington", "kind": "hardware", "name": "Bunch of Tools 华盛顿五金行", "pos": Vector3(202.7, 5.1, 474.1), "radius": 4.2, "cost": 0, "color": Color(0.96, 0.84, 0.34)},
 	{"id": "hardware_mall", "kind": "hardware", "name": "Tooled Up 北点商场五金行", "pos": Vector3(364.8, 13.0, -1086.5), "radius": 4.2, "cost": 0, "color": Color(0.96, 0.84, 0.34)},
 	{"id": "hardware_havana", "kind": "hardware", "name": "Screw This 小哈瓦那五金行", "pos": Vector3(-967.5, 5.3, 693.2), "radius": 4.2, "cost": 0, "color": Color(0.96, 0.84, 0.34)},
 ]
 
+const PHIL_PLACE_SHOP_ITEMS: Array[Dictionary] = [
+	{"id": "m60", "name": "M60 重机枪", "pos": Vector3(-1105.9, 5.1, -335.3), "price": 8000, "ammo": 100, "req_mission": "boomshine_saigon"},
+	{"id": "rpg", "name": "RPG-7 火箭筒", "pos": Vector3(-1105.9, 5.1, -330.3), "price": 8000, "ammo": 8, "req_mission": "boomshine_saigon"},
+	{"id": "minigun", "name": "M134 六管加特林", "pos": Vector3(-1105.9, 5.1, -325.3), "price": 10000, "ammo": 500, "req_mission": "boomshine_saigon"},
+	{"id": "remote_grenade", "name": "遥控破片手雷", "pos": Vector3(-1105.9, 5.1, -320.3), "price": 1000, "ammo": 8, "req_mission": "boomshine_saigon"},
+]
+
 const STORE_CATALOGS: Dictionary = {
 	"ammu_ocean_beach": [
-		{"id": "pistol", "name": "Colt .45 半自动手枪", "price": 100, "ammo": 68},
-		{"id": "smg", "name": "Mac-10 消音冲锋枪", "price": 300, "ammo": 120},
-		{"id": "chromegun", "name": "镀铬泵动霰弹枪", "price": 500, "ammo": 32},
-		{"id": "ruger", "name": "Kruger 突击步枪", "price": 1000, "ammo": 150},
-		{"id": "armor", "name": "防弹护甲 (Body Armor)", "price": 200, "ammo": 100},
+		{"id": "pistol", "name": "Colt .45 半自动手枪", "price": 100, "ammo": 85, "req_mission": ""},
+		{"id": "smg", "name": "Mac-10 消音冲锋枪", "price": 300, "ammo": 150, "req_mission": ""},
+		{"id": "chromegun", "name": "镀铬泵动霰弹枪", "price": 500, "ammo": 25, "req_mission": "mall_shootout"},
+		{"id": "ruger", "name": "Kruger 突击步枪", "price": 1000, "ammo": 150, "req_mission": "guardian_angels"},
+		{"id": "armor", "name": "防弹护甲 (Body Armor)", "price": 200, "ammo": 100, "req_mission": "jury_fury"},
 	],
 	"ammu_mall": [
-		{"id": "pistol", "name": "Colt .45 半自动手枪", "price": 100, "ammo": 68},
-		{"id": "uzi", "name": "Uz-I 紧凑冲锋枪", "price": 400, "ammo": 120},
-		{"id": "stubby", "name": "短管双发霰弹枪", "price": 600, "ammo": 20},
-		{"id": "sniper", "name": ".308 栓动狙击步枪", "price": 1500, "ammo": 40},
-		{"id": "grenade", "name": "M67 破片手雷", "price": 300, "ammo": 8},
-		{"id": "armor", "name": "防弹护甲 (Body Armor)", "price": 200, "ammo": 100},
+		{"id": "pistol", "name": "Colt .45 半自动手枪", "price": 100, "ammo": 85, "req_mission": ""},
+		{"id": "uzi", "name": "Uz-I 紧凑冲锋枪", "price": 400, "ammo": 150, "req_mission": ""},
+		{"id": "stubby", "name": "短管双发霰弹枪", "price": 600, "ammo": 25, "req_mission": "the_chase"},
+		{"id": "sniper", "name": ".308 栓动狙击步枪", "price": 1500, "ammo": 25, "req_mission": "phnom_penh_86"},
+		{"id": "grenade", "name": "M67 破片手雷", "price": 300, "ammo": 8, "req_mission": ""},
+		{"id": "armor", "name": "防弹护甲 (Body Armor)", "price": 200, "ammo": 100, "req_mission": "jury_fury"},
 	],
 	"ammu_downtown": [
-		{"id": "python", "name": ".357 蟒蛇左轮手枪", "price": 2000, "ammo": 24},
-		{"id": "mp5", "name": "MP5 战术冲锋枪", "price": 3000, "ammo": 120},
-		{"id": "shotgun", "name": "SPAS-12 战斗霰弹枪", "price": 4000, "ammo": 28},
-		{"id": "carbine", "name": "M4 军用突击步枪", "price": 5000, "ammo": 150},
-		{"id": "laserscope", "name": "PSG-1 激光狙击步枪", "price": 6000, "ammo": 28},
-		{"id": "armor", "name": "防弹护甲 (Body Armor)", "price": 200, "ammo": 100},
+		{"id": "python", "name": ".357 蟒蛇左轮手枪", "price": 2000, "ammo": 30, "req_mission": "rub_out"},
+		{"id": "mp5", "name": "MP5 战术冲锋枪", "price": 3000, "ammo": 150, "req_mission": "rub_out"},
+		{"id": "shotgun", "name": "SPAS-12 战斗霰弹枪", "price": 4000, "ammo": 35, "req_mission": "bar_brawl"},
+		{"id": "carbine", "name": "M4 军用突击步枪", "price": 5000, "ammo": 150, "req_mission": "rub_out"},
+		{"id": "laserscope", "name": "PSG-1 激光狙击步枪", "price": 6000, "ammo": 35, "req_mission": "shakedown"},
+		{"id": "armor", "name": "防弹护甲 (Body Armor)", "price": 200, "ammo": 100, "req_mission": ""},
 	],
 	"hardware_washington": [
-		{"id": "screwdriver", "name": "重型螺丝刀", "price": 10, "ammo": 1},
-		{"id": "hammer", "name": "铁匠羊角锤", "price": 20, "ammo": 1},
-		{"id": "cleaver", "name": "厨师砍骨刀", "price": 50, "ammo": 1},
-		{"id": "baseball_bat", "name": "木质棒球棍", "price": 80, "ammo": 1},
-		{"id": "machete", "name": "丛林开山刀", "price": 100, "ammo": 1},
+		{"id": "screwdriver", "name": "重型螺丝刀", "price": 10, "ammo": 1, "req_mission": ""},
+		{"id": "hammer", "name": "铁匠羊角锤", "price": 20, "ammo": 1, "req_mission": ""},
+		{"id": "cleaver", "name": "厨师砍骨刀", "price": 50, "ammo": 1, "req_mission": ""},
+		{"id": "baseball_bat", "name": "木质棒球棍", "price": 80, "ammo": 1, "req_mission": "riot"},
+		{"id": "machete", "name": "丛林开山刀", "price": 100, "ammo": 1, "req_mission": "treacherous_swine"},
 	],
 	"hardware_mall": [
-		{"id": "screwdriver", "name": "重型螺丝刀", "price": 10, "ammo": 1},
-		{"id": "hammer", "name": "铁匠羊角锤", "price": 20, "ammo": 1},
-		{"id": "cleaver", "name": "厨师砍骨刀", "price": 50, "ammo": 1},
-		{"id": "knife", "name": "战术短刀", "price": 90, "ammo": 1},
-		{"id": "katana", "name": "武士刀", "price": 300, "ammo": 1},
+		{"id": "screwdriver", "name": "重型螺丝刀", "price": 10, "ammo": 1, "req_mission": ""},
+		{"id": "hammer", "name": "铁匠羊角锤", "price": 20, "ammo": 1, "req_mission": ""},
+		{"id": "cleaver", "name": "厨师砍骨刀", "price": 50, "ammo": 1, "req_mission": ""},
+		{"id": "knife", "name": "战术短刀", "price": 90, "ammo": 1, "req_mission": ""},
+		{"id": "katana", "name": "武士刀", "price": 300, "ammo": 1, "req_mission": "the_chase"},
 	],
 	"hardware_havana": [
-		{"id": "screwdriver", "name": "重型螺丝刀", "price": 10, "ammo": 1},
-		{"id": "hammer", "name": "铁匠羊角锤", "price": 20, "ammo": 1},
-		{"id": "cleaver", "name": "厨师砍骨刀", "price": 50, "ammo": 1},
-		{"id": "machete", "name": "丛林开山刀", "price": 100, "ammo": 1},
-		{"id": "chainsaw", "name": "工业汽油电锯", "price": 500, "ammo": 1},
+		{"id": "screwdriver", "name": "重型螺丝刀", "price": 10, "ammo": 1, "req_mission": ""},
+		{"id": "hammer", "name": "铁匠羊角锤", "price": 20, "ammo": 1, "req_mission": ""},
+		{"id": "cleaver", "name": "厨师砍骨刀", "price": 50, "ammo": 1, "req_mission": ""},
+		{"id": "machete", "name": "丛林开山刀", "price": 100, "ammo": 1, "req_mission": ""},
+		{"id": "chainsaw", "name": "工业汽油电锯", "price": 500, "ammo": 1, "req_mission": ""},
 	],
 }
+
+static func get_available_store_catalog(store_id: String, completed_missions: Array) -> Array:
+	var raw_cat: Array = STORE_CATALOGS.get(store_id, []) as Array
+	var out: Array = []
+	for entry_v: Variant in raw_cat:
+		if not (entry_v is Dictionary):
+			continue
+		var entry: Dictionary = entry_v as Dictionary
+		var req_m: String = String(entry.get("req_mission", ""))
+		if req_m == "" or completed_missions.has(req_m):
+			out.append(entry)
+	return out
 
 static func get_respawn_seconds(mode: String, kind: String) -> float:
 	if mode == MODE_IN_SHOP:

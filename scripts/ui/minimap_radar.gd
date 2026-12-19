@@ -358,6 +358,9 @@ class _RadarOverlayCanvas extends Control:
 				var req_p_r: String = String(od_r.get("req_prop", ""))
 				if req_p_r != "" and not GameState.is_property_owned(req_p_r):
 					continue
+				var req_a_r: String = String(od_r.get("req_asset", ""))
+				if req_a_r != "" and not GameState.completed_assets.has(req_a_r):
+					continue
 				var cl_raw: Vector2 = owner_radar.world_to_radar(od_r["pos"] as Vector3, p_pos, yaw, anchor)
 				if (cl_raw - disc_center).length() <= rad - 2.0:
 					draw_texture_rect(owner_radar._blip_tex["cloth"], Rect2(cl_raw - Vector2(8.5, 8.5), Vector2(17.0, 17.0)), false)

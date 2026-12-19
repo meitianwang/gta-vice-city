@@ -236,19 +236,6 @@ func add_ammo_to_weapon_index(idx: int, add_total: int) -> void:
 		reserve_ammo[idx] = clampi(reserve_ammo[idx] + rem, 0, 9999)
 
 
-func _sync_profile_carried_weapon(idx: int) -> void:
-	if idx <= 0 or idx >= WeaponSystem.WEAPONS.size():
-		return
-	var w: Dictionary = WeaponSystem.WEAPONS[idx]
-	var cat: String = String(w.get("category", ""))
-	var wid: String = String(w.get("id", ""))
-	var prof: Dictionary = GameState.get_active_profile()
-	if cat == "sidearm":
-		prof["sidearm_id"] = wid
-	elif cat == "long_gun":
-		prof["long_gun_id"] = wid
-
-
 func try_collect_dropped_weapon(weapon_id: String, drop_ammo: int, force_replace: bool = false) -> Dictionary:
 	var idx: int = WeaponSystem.find_index(weapon_id)
 	if idx <= 0 or idx >= WeaponSystem.WEAPONS.size():
@@ -269,7 +256,6 @@ func try_collect_dropped_weapon(weapon_id: String, drop_ammo: int, force_replace
 			var grant_total: int = maxi(1, drop_ammo)
 			clip_ammo[idx] = mini(cmax, grant_total)
 			reserve_ammo[idx] = clampi(grant_total - clip_ammo[idx], 0, 9999)
-		_sync_profile_carried_weapon(idx)
 		if weapon_index == 0:
 			_equip_weapon(idx)
 		else:
@@ -302,7 +288,6 @@ func try_collect_dropped_weapon(weapon_id: String, drop_ammo: int, force_replace
 		if cmax > 0:
 			clip_ammo[idx] = mini(cmax, total_for_new)
 			reserve_ammo[idx] = clampi(total_for_new - clip_ammo[idx], 0, 9999)
-		_sync_profile_carried_weapon(idx)
 		_last_weapon_swap_msec = now_ms
 		if was_slot_equipped:
 			_equip_weapon(idx)
@@ -376,7 +361,6 @@ func grant_weapon_pack(pack_spec: Variant) -> void:
 				var rmax: int = int(w.get("reserve_max", cmax))
 				clip_ammo[idx] = cmax
 				reserve_ammo[idx] = mini(rmax, maxi(reserve_ammo[idx] + cmax * 2, rmax))
-		_sync_profile_carried_weapon(idx)
 		if slot_idx == 5:
 			driveby_smg_idx = idx
 		last_granted_idx = idx
@@ -1514,15 +1498,15 @@ func enter_vehicle(veh: VehicleActor) -> void:
 	GameState.show_vehicle_title(veh.display_name)
 	if GameState.active_mission_id == "":
 		if veh.is_taxi_vehicle():
-			GameState.show_help_message("按 [color=#dbffdb][B][/color] 开启或关闭出租车任务。", 5.5)
-		elif veh.is_police or veh.is_tank() or veh.vehicle_type in ["hunter", "police_maverick"]:
-			GameState.show_help_message("按 [color=#dbffdb][B][/color] 开启或关闭义警任务。", 5.5)
+			GameState.show_help_message("按 [color=#dbffdb][CapsLock][/color] 或 [color=#dbffdb][Num+][/color] 开启或关闭出租车任务。", 5.5)
+		elif (veh.domain == "land" and (veh.is_police or veh.is_tank())) or veh.vehicle_type == "hunter":
+			GameState.show_help_message("按 [color=#dbffdb][CapsLock][/color] 或 [color=#dbffdb][Num+][/color] 开启或关闭义警任务。", 5.5)
 		elif veh.is_ambulance():
-			GameState.show_help_message("按 [color=#dbffdb][B][/color] 开启或关闭医护任务。", 5.5)
+			GameState.show_help_message("按 [color=#dbffdb][CapsLock][/color] 或 [color=#dbffdb][Num+][/color] 开启或关闭医护任务。", 5.5)
 		elif veh.is_firetruck():
-			GameState.show_help_message("按 [color=#dbffdb][B][/color] 开启或关闭消防车任务。", 5.5)
+			GameState.show_help_message("按 [color=#dbffdb][CapsLock][/color] 或 [color=#dbffdb][Num+][/color] 开启或关闭消防车任务。", 5.5)
 		elif veh.is_pizza_scooter():
-			GameState.show_help_message("按 [color=#dbffdb][B][/color] 开启或关闭披萨派送任务。", 5.5)
+			GameState.show_help_message("按 [color=#dbffdb][CapsLock][/color] 或 [color=#dbffdb][Num+][/color] 开启或关闭披萨派送任务。", 5.5)
 
 
 func _apply_vehicle_entry_bonus(veh: VehicleActor) -> void:
@@ -1710,18 +1694,6 @@ func force_eject_into_water(surface_pos: Vector3) -> void:
 	AudioManager.update_radio_playback(false, "")
 
 
-func _get_carried_sidearm_index() -> int:
-	var prof: Dictionary = GameState.get_active_profile()
-	var idx: int = WeaponSystem.find_index(String(prof["sidearm_id"]))
-	return idx if idx > 0 else 1
-
-
-func _get_carried_long_gun_index() -> int:
-	var prof: Dictionary = GameState.get_active_profile()
-	var idx: int = WeaponSystem.find_index(String(prof["long_gun_id"]))
-	return idx if idx > 0 else 3
-
-
 func _cycle_carried_weapon(step: int) -> void:
 	if get_active_sight_mode() in ["sniper", "laserscope", "camera"]:
 		sniper_zoom_fov = clampf(sniper_zoom_fov - float(step) * 4.5, 11.0, 52.0)
@@ -1758,11 +1730,10 @@ func refill_all_ammo() -> void:
 func _refresh_carried_visuals() -> void:
 	if visuals == null:
 		return
-	var prof: Dictionary = GameState.get_active_profile()
 	var active_wid: String = String(WeaponSystem.WEAPONS[weapon_index]["id"])
 	if is_drowning:
 		active_wid = "fists"
-	visuals.set_loadout_visuals(active_wid, String(prof["long_gun_id"]), String(prof["sidearm_id"]))
+	visuals.set_loadout_visuals(active_wid, "", "")
 
 
 func refresh_protagonist_appearance() -> void:
@@ -1784,25 +1755,6 @@ func set_outfit_by_index(idx: int) -> void:
 	GameState.player_skin_override_preset = ""
 	prof["outfit_idx"] = posmod(idx, CharacterVisuals.TOMMY_OUTFITS.size())
 	refresh_protagonist_appearance()
-
-
-func apply_protagonist_switch(swapped_on_foot: bool) -> void:
-	var prof: Dictionary = GameState.get_active_profile()
-	hp = clampf(float(prof["hp"]), 25.0, max_hp)
-	armor = clampf(float(prof["armor"]), 0.0, max_armor)
-	refresh_protagonist_appearance()
-	if weapon_index > 0:
-		var cat: String = String(WeaponSystem.WEAPONS[weapon_index]["category"])
-		if cat == "sidearm":
-			_equip_weapon(_get_carried_sidearm_index())
-		elif cat == "long_gun":
-			_equip_weapon(_get_carried_long_gun_index())
-	if swapped_on_foot:
-		add_camera_shake(0.14)
-
-
-func sync_loadout_from_profile(equip_long_gun: bool) -> void:
-	_equip_weapon(_get_carried_long_gun_index() if equip_long_gun else _get_carried_sidearm_index())
 
 
 func _equip_weapon(idx: int) -> void:
@@ -2251,7 +2203,7 @@ func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, co
 			if node is VehicleActor:
 				var va: VehicleActor = node as VehicleActor
 				var loc_p: Vector3 = va.to_local(origin)
-				var vsz: Vector3 = VehicleCatalog.VEHICLES.get(va.vehicle_type, VehicleCatalog.VEHICLES["infernus"]).get("size", Vector3(2.0, 1.5, 4.6))
+				var vsz: Vector3 = VehicleCatalog.get_spec(va.vehicle_type).get("size", Vector3(2.0, 1.5, 4.6))
 				var clamped_loc := Vector3(
 					clampf(loc_p.x, -vsz.x * 0.5, vsz.x * 0.5),
 					clampf(loc_p.y, 0.1, vsz.y),
@@ -2356,7 +2308,7 @@ func _cycle_store_item(step: int) -> void:
 	var sid_c: String = String(nearest_shop.get("id", ""))
 	if not PickupCatalog.STORE_CATALOGS.has(sid_c):
 		return
-	var cat: Array = PickupCatalog.STORE_CATALOGS[sid_c] as Array
+	var cat: Array = PickupCatalog.get_available_store_catalog(sid_c, GameState.completed_missions)
 	if cat.is_empty():
 		return
 	if _last_store_id != sid_c:
@@ -2400,7 +2352,7 @@ func get_primary_b_interaction() -> Dictionary:
 		if PickupCatalog.STORE_CATALOGS.has(sid_p):
 			if current_vehicle != null:
 				return {}
-			var cat_p: Array = PickupCatalog.STORE_CATALOGS[sid_p] as Array
+			var cat_p: Array = PickupCatalog.get_available_store_catalog(sid_p, GameState.completed_missions)
 			if cat_p.is_empty():
 				return {}
 			if _last_store_id != sid_p:
@@ -2418,6 +2370,8 @@ func get_primary_b_interaction() -> Dictionary:
 				"data": nearest_shop,
 				"text": "[%d/%d] %s%s ($%d) · 按 [color=#dbffdb][Q]/[E][/color] 选货，按 [color=#dbffdb][B][/color] 或 [color=#dbffdb][Tab][/color] 购买" % [cur_idx + 1, cat_p.size(), item_title, ammo_tag, item_price]
 			}
+		if sid_p == "phils_place":
+			return {}
 		if sid_p == "safehouse":
 			if current_vehicle != null:
 				return {}
@@ -2427,20 +2381,6 @@ func get_primary_b_interaction() -> Dictionary:
 		if current_vehicle != null:
 			return {}
 		return {"kind": "shop", "data": nearest_shop, "text": "按 [color=#dbffdb][B][/color] %s (%s)" % [String(nearest_shop["name"]), cost_str]}
-	if current_vehicle != null and is_instance_valid(current_vehicle):
-		if GameState.active_mission_id in ["side_taxi", "side_vigilante", "side_paramedic", "side_firefighter", "side_pizza"]:
-			return {"kind": "side_job", "text": ""}
-		if GameState.active_mission_id == "":
-			if (
-				current_vehicle.is_taxi_vehicle()
-				or current_vehicle.is_police
-				or current_vehicle.is_tank()
-				or current_vehicle.vehicle_type in ["hunter", "police_maverick"]
-				or current_vehicle.is_ambulance()
-				or current_vehicle.is_firetruck()
-				or current_vehicle.is_pizza_scooter()
-			):
-				return {"kind": "side_job", "text": ""}
 	return {}
 
 
@@ -2462,10 +2402,6 @@ func execute_primary_b_interaction() -> void:
 				GameState.buy_property(pid)
 		"shop":
 			_trigger_shop_service(act["data"] as Dictionary)
-		"side_job":
-			if current_vehicle != null and is_instance_valid(current_vehicle) and GameState.mission_manager != null and GameState.mission_manager.has_method("try_toggle_vehicle_side_job"):
-				GameState.show_help_message("", 0.0)
-				GameState.mission_manager.call("try_toggle_vehicle_side_job", current_vehicle)
 
 
 func _trigger_shop_service(shop: Dictionary) -> void:
@@ -2482,7 +2418,7 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 				GameState.buy_property(pid)
 			return
 	if PickupCatalog.STORE_CATALOGS.has(sid):
-		var cat_s: Array = PickupCatalog.STORE_CATALOGS[sid] as Array
+		var cat_s: Array = PickupCatalog.get_available_store_catalog(sid, GameState.completed_missions)
 		if cat_s.is_empty():
 			return
 		if _last_store_id != sid:
@@ -2880,7 +2816,7 @@ func _update_camera(delta: float) -> void:
 				cam_yaw = lerp_angle(cam_yaw, vis_vy, clampf(delta * 3.0, 0.0, 1.0))
 				cam_pitch = lerpf(cam_pitch, -0.18, clampf(delta * 2.6, 0.0, 1.0))
 		elif v_dom == "water":
-			var is_yacht: bool = (current_vehicle.vehicle_type == "luxury_yacht")
+			var is_yacht: bool = (current_vehicle.visual_class == "yacht" or current_vehicle.vehicle_type in ["marquis", "rio", "reefer"])
 			anchor = vis_pos + (Vector3.ZERO if side_glance_active else car_fwd * 1.4) + Vector3(0.0, 2.55 if is_yacht else 1.65, 0.0)
 			var lengths_yacht: Array[float] = [11.8, 8.8, 8.8, 15.6]
 			var lengths_spd: Array[float] = [7.8, 5.8, 5.8, 10.8]
@@ -3130,9 +3066,6 @@ func _confiscate_weapons_to_unarmed() -> void:
 		clip_ammo[i] = 0
 	for i: int in range(reserve_ammo.size()):
 		reserve_ammo[i] = 0
-	var prof: Dictionary = GameState.get_active_profile()
-	prof["sidearm_id"] = ""
-	prof["long_gun_id"] = ""
 	_equip_weapon(0)
 
 

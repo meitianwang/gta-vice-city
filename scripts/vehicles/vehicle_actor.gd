@@ -359,7 +359,8 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	is_submerged = false
 	is_police = (visual_class in ["police", "vice_police", "swat_van", "fbi_suv", "fbi_car", "police_heli", "police_boat", "military_truck", "tank"]) or (mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_HELI", "POLICE_MARINE"])
 	_ai_driver_seed = randi_range(1000, 999999)
-	_ai_driver_role = "police" if is_police else ("gang" if mode == "CONVOY" else "civ")
+	var driver_fac: String = WorldSpawner.resolve_driver_faction_for_vehicle(vehicle_type, is_police)
+	_ai_driver_role = driver_fac if driver_fac != "civ" else ("gang" if mode == "CONVOY" else "civ")
 	front_crumple = 0.0
 	trunk_open = false
 	_carjack_ejected = false
@@ -910,7 +911,8 @@ func _process_water_physics(delta: float) -> void:
 	var horiz_vel := Vector3(velocity.x, 0.0, velocity.z)
 	var v_fwd: float = horiz_vel.dot(fwd)
 	var v_lat: float = horiz_vel.dot(right)
-	var spd_ratio: float = clampf(absf(v_fwd) / max_speed, 0.0, 1.1)
+	var raw_spd_ratio: float = absf(v_fwd) / maxf(1.0, max_speed)
+	var spd_ratio: float = clampf(raw_spd_ratio, 0.0, 1.1)
 
 	steer_input = move_toward(steer_input, steer, (3.8 if absf(steer) > 0.02 else 4.8) * delta)
 
@@ -928,9 +930,10 @@ func _process_water_physics(delta: float) -> void:
 	if is_airboat and not ghit.is_empty() and float(ghit["position"].y) > 1.30:
 		beached_ahead = true
 
-	var water_drag: float = 2.6 + accel_rate * 0.52 * spd_ratio * spd_ratio
+	var water_drag: float = 2.4 + accel_rate * 0.85 * raw_spd_ratio * raw_spd_ratio
 	if throttle > 0.05 and not beached_ahead:
-		v_fwd += (accel_rate * throttle - accel_rate * 0.52 * spd_ratio * spd_ratio) * delta
+		var hydro_drag: float = accel_rate * raw_spd_ratio * raw_spd_ratio
+		v_fwd += (accel_rate * throttle - hydro_drag) * delta
 	elif throttle < -0.05:
 		if v_fwd > 1.2:
 			v_fwd = move_toward(v_fwd, 0.0, brake_rate * absf(throttle) * delta)
@@ -3495,10 +3498,12 @@ func _compute_vc_real_traffic_ai(delta: float, fwd: Vector3, right: Vector3, spa
 						_ai_obs_queued_traffic = false
 	var min_obs_dist: float = _ai_obs_dist
 	var hit_wall_close: bool = _ai_wall_close
+	var stopped_for_red_light: bool = false
 	if not panic_mode and not is_police and ai_mode == "TRAFFIC" and vc_world != null and vc_world.has_method("get_red_light_stop_distance"):
 		var rl_dist: float = vc_world.get_red_light_stop_distance(global_position, fwd)
 		if rl_dist >= 0.0 and rl_dist < min_obs_dist:
 			min_obs_dist = rl_dist
+			stopped_for_red_light = true
 
 	if hit_wall_close:
 		_stuck_timer += delta
@@ -3524,7 +3529,7 @@ func _compute_vc_real_traffic_ai(delta: float, fwd: Vector3, right: Vector3, spa
 
 	if min_obs_dist < 14.5:
 		if min_obs_dist <= 3.8:
-			if _ai_obs_queued_traffic and not panic_mode:
+			if (_ai_obs_queued_traffic or stopped_for_red_light) and not panic_mode:
 				_blocked_horn_timer = 0.0
 				is_braking = true
 				return Vector2(-1.0 if current_speed > 0.08 else 0.0, steer_cmd * 0.25)
@@ -5311,7 +5316,7 @@ func _explode(attacker: Node) -> void:
 	if is_stunt_jumping:
 		is_stunt_jumping = false
 		GameState.set_stunt_slowmo(false)
-	var was_police_heli: bool = (vehicle_type == "vcpd_heli" and ai_mode == "POLICE_HELI")
+	var was_police_heli: bool = (vehicle_type in ["police_maverick", "vcpd_heli"] and ai_mode == "POLICE_HELI")
 	if vehicle_type == "mr_whoopee":
 		mr_whoopee_jingle_active = false
 		AudioManager.update_icecream_jingle(false)

@@ -1654,7 +1654,7 @@ func get_red_light_stop_distance(veh_pos: Vector3, veh_fwd: Vector3) -> float:
 				continue
 			var ahead: float = to_s.dot(veh_fwd)
 			var lat: float = absf(to_s.x * veh_fwd.z - to_s.z * veh_fwd.x)
-			if ahead >= 2.2 and ahead <= 16.5 and lat <= 7.8:
+			if ahead >= 1.4 and ahead <= 19.5 and lat <= 8.6:
 				if ahead < best_d:
 					best_d = ahead
 	return best_d if best_d < 900.0 else -1.0

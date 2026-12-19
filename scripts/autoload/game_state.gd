@@ -333,9 +333,7 @@ var protagonist_profiles: Dictionary = {
 		"short_name": "TOMMY",
 		"hp": 100.0,
 		"armor": 0.0,
-		"outfit_idx": 0,
-		"sidearm_id": "",
-		"long_gun_id": ""
+		"outfit_idx": 0
 	}
 }
 
@@ -698,14 +696,6 @@ func _refresh_time_scale() -> void:
 
 func get_active_profile() -> Dictionary:
 	return protagonist_profiles["tommy"]
-
-
-func get_partner_id() -> String:
-	return "lance"
-
-
-func get_partner_profile() -> Dictionary:
-	return protagonist_profiles["lance"]
 
 
 func cycle_active_outfit(announce: bool = true) -> void:
@@ -2093,6 +2083,68 @@ func _tick_cli_automation() -> void:
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)
 			return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "parity_suite":
+		var pr_base: String = _cli_screenshot_path.trim_suffix(".png")
+		var vcw_pr: Node = city_root if (city_root != null and city_root.has_method("force_load_around")) else (city_root.find_child("RealViceCityWorld", true, false) if city_root != null else null)
+		if _cli_frame_counter == 12:
+			set_clock_time(15, 30)
+			set_weather_mode("EXTRASUNNY", false, true)
+			if vcw_pr != null and vcw_pr.has_method("force_load_around"):
+				vcw_pr.call("force_load_around", Vector3(-378.6, 4.4, 605.0), 340.0)
+				vcw_pr.call("set_active_interior", "")
+			pl.teleport_to_world_pos(Vector3(-378.6, 4.2, 597.2), PI, true)
+			pl.cam_yaw = PI
+			pl.cam_pitch = -0.24
+		elif _cli_frame_counter == 42:
+			var im_pr1: Image = get_viewport().get_texture().get_image()
+			if im_pr1 != null:
+				im_pr1.save_png(pr_base + "_1_mansion_pool.png")
+			hundred_percent_unlocked = true
+			var ve_p: Dictionary = get_property_by_id("vercetti_estate")
+			if not ve_p.is_empty():
+				ve_p["owned"] = true
+			if vcw_pr != null and vcw_pr.has_method("set_active_interior"):
+				vcw_pr.call("set_active_interior", "int_mansion")
+			pl.teleport_to_world_pos(Vector3(-395.2, 13.1, 564.2), deg_to_rad(90.0), true)
+			pl.cam_yaw = deg_to_rad(90.0)
+			pl.cam_pitch = -0.10
+		elif _cli_frame_counter == 70:
+			var im_pr2: Image = get_viewport().get_texture().get_image()
+			if im_pr2 != null:
+				im_pr2.save_png(pr_base + "_2_mansion_bodyguards.png")
+			if not completed_missions.has("boomshine_saigon"):
+				completed_missions.append("boomshine_saigon")
+			if vcw_pr != null and vcw_pr.has_method("force_load_around"):
+				vcw_pr.call("set_active_interior", "")
+				vcw_pr.call("force_load_around", Vector3(-1103.0, 5.2, -327.8), 340.0)
+			if spawner != null and spawner.has_method("force_materialize_world_pickups_near"):
+				spawner.call("force_materialize_world_pickups_near", Vector3(-1105.9, 5.1, -327.8), 64.0)
+			pl.teleport_to_world_pos(Vector3(-1098.6, 5.2, -327.8), deg_to_rad(90.0), true)
+			pl.cam_yaw = deg_to_rad(90.0)
+			pl.cam_pitch = -0.12
+		elif _cli_frame_counter == 98:
+			var im_pr3: Image = get_viewport().get_texture().get_image()
+			if im_pr3 != null:
+				im_pr3.save_png(pr_base + "_3_phil_place.png")
+			pl.set_outfit_by_index(6)
+			if mission_manager != null and mission_manager.has_method("debug_preview_cutscene"):
+				mission_manager.call("debug_preview_cutscene", "ice_1", 14.5)
+		elif _cli_frame_counter == 124:
+			var im_pr4: Image = get_viewport().get_texture().get_image()
+			if im_pr4 != null:
+				im_pr4.save_png(pr_base + "_4_cutscene_ice1_cane_suit.png")
+			pl.set_outfit_by_index(1)
+			if mission_manager != null and mission_manager.has_method("debug_preview_cutscene"):
+				mission_manager.call("debug_preview_cutscene", "ass_2", 25.0)
+		elif _cli_frame_counter == 150:
+			var im_pr5: Image = get_viewport().get_texture().get_image()
+			if im_pr5 != null:
+				im_pr5.save_png(pr_base + "_5_cutscene_ass2_python.png")
+			cutscene_active = false
+			get_tree().paused = false
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+			return
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "motion_suite":
 		var mo_base: String = _cli_screenshot_path.trim_suffix(".png")
 		_motion_suite_wait += minf(get_process_delta_time(), 0.025)
@@ -2328,8 +2380,11 @@ func _tick_cli_automation() -> void:
 			AudioManager.update_vehicle_engine(true, 0.55, 0.8, 0.5, "land", "infernus")
 			AudioManager.update_vehicle_engine(false, 0.0, 0.0, 0.0)
 		var stream_idle: bool = true
-		if city_root != null and is_instance_valid(city_root) and ("_async_task_id" in city_root):
-			stream_idle = (int(city_root.get("_async_task_id")) == -1 and (city_root.get("_stream_queue") as Array).is_empty() and (city_root.get("_hlod_pending") as Array).is_empty())
+		var stream_host: Node = city_root
+		if stream_host != null and is_instance_valid(stream_host) and not ("_async_task_id" in stream_host):
+			stream_host = stream_host.get_node_or_null("RealViceCityWorld")
+		if stream_host != null and is_instance_valid(stream_host) and ("_async_task_id" in stream_host):
+			stream_idle = (int(stream_host.get("_async_task_id")) == -1 and (stream_host.get("_stream_queue") as Array).is_empty() and (stream_host.get("_hlod_pending") as Array).is_empty())
 		if _cli_frame_counter >= 120 and stream_idle:
 			_cli_settle_frames += 1
 		else:
@@ -2689,13 +2744,13 @@ func _tick_cli_automation() -> void:
 			if spawner != null and spawner is WorldSpawner:
 				var ws: WorldSpawner = spawner as WorldSpawner
 				var catalog_counts_ok: bool = (
-					PickupCatalog.WORLD_PICKUPS.size() == 124
+					PickupCatalog.WORLD_PICKUPS.size() == 125
 					and PickupCatalog.PACKAGE_REWARD_PICKUPS.size() == 21
 					and PickupCatalog.OUTFIT_PICKUPS.size() == 14
 					and PickupCatalog.HIDDEN_PACKAGES.size() == 100
 					and PickupCatalog.RAMPAGES.size() == 35
 					and PickupCatalog.PROPERTIES.size() == 17
-					and ws._world_pickups.size() == 176
+					and ws._world_pickups.size() == 177
 				)
 				var saved_pl_pos: Vector3 = pl.global_position
 				var shop_hp_item: Dictionary = {}
@@ -2937,8 +2992,196 @@ func _tick_cli_automation() -> void:
 				sub_int_loaded_cnt, exp_sub_cnt, str(no_partner_ok), str(hud_parity_ok), str(veh_fk_ok), str(rb_glb_ok), str(wep_parity_ok), str(glb_props_ok), str(cheat_58_ok), mv_dur, str(credits_ok), str(taxi_retry_ok), str(faction_gate_ok)
 			]
 
+			# ── 13. Full Runtime Behavioral Parity Gate (Tables, Physics, Stores, Gangs, DAG & Missions) ──
+			var ammu_ob_init: int = PickupCatalog.get_available_store_catalog("ammu_ocean_beach", []).size()
+			var ammu_ob_full: int = PickupCatalog.get_available_store_catalog("ammu_ocean_beach", ["mall_shootout", "guardian_angels", "jury_fury"]).size()
+			var ammu_mall_init: int = PickupCatalog.get_available_store_catalog("ammu_mall", []).size()
+			var ammu_mall_full: int = PickupCatalog.get_available_store_catalog("ammu_mall", ["the_chase", "phnom_penh_86", "jury_fury"]).size()
+			var ammu_dt_init: int = PickupCatalog.get_available_store_catalog("ammu_downtown", []).size()
+			var ammu_dt_full: int = PickupCatalog.get_available_store_catalog("ammu_downtown", ["rub_out", "bar_brawl", "shakedown"]).size()
+			var hard1_init: int = PickupCatalog.get_available_store_catalog("hardware_washington", []).size()
+			var hard1_full: int = PickupCatalog.get_available_store_catalog("hardware_washington", ["riot", "treacherous_swine"]).size()
+			var hard2_init: int = PickupCatalog.get_available_store_catalog("hardware_mall", []).size()
+			var hard2_full: int = PickupCatalog.get_available_store_catalog("hardware_mall", ["the_chase"]).size()
+			var phil_shop_ok: bool = (PickupCatalog.PHIL_PLACE_SHOP_ITEMS.size() == 4)
+			var stores_prog_ok: bool = (
+				ammu_ob_init == 2 and ammu_ob_full == 5
+				and ammu_mall_init == 3 and ammu_mall_full == 6
+				and ammu_dt_init == 1 and ammu_dt_full == 6
+				and hard1_init == 3 and hard1_full == 5
+				and hard2_init == 4 and hard2_full == 5
+				and phil_shop_ok
+			)
+
+			var faggio_spd: float = float(VehicleCatalog.get_spec("faggio").get("max_speed_kmh", 0.0))
+			var squalo_spd: float = float(VehicleCatalog.get_spec("squalo").get("max_speed_kmh", 0.0))
+			var marquis_spd: float = float(VehicleCatalog.get_spec("marquis").get("max_speed_kmh", 0.0))
+			var boat_cap_ok: bool = false
+			var boat_final_spd: float = 0.0
+			var boat_max_ms: float = 0.0
+			var pns_pristine_ok: bool = false
+			var vig_polmav_excluded: bool = false
+			var b_key_no_sidejob: bool = false
+			var vercetti_uzi_upgrade_ok: bool = false
+			if spawner != null:
+				var test_boat: VehicleActor = spawner.spawn_vehicle("marquis", Vector3(1150.0, WATER_SURFACE_Y, 1220.0), 0.0, "PARKED")
+				if test_boat != null:
+					pns_pristine_ok = (test_boat.get_blown_tire_count() == 0)
+					var saved_cm_mask: int = test_boat.collision_mask
+					var saved_cl_layer: int = test_boat.collision_layer
+					var saved_fe: bool = frontend_active
+					var saved_pm: bool = pause_menu_open
+					var saved_wm: bool = world_map_open
+					var saved_cs: bool = cutscene_active
+					var saved_sh: String = active_showcase_store_id
+					var saved_sr: bool = sunshine_race_selector_open
+					frontend_active = false
+					pause_menu_open = false
+					world_map_open = false
+					cutscene_active = false
+					active_showcase_store_id = ""
+					sunshine_race_selector_open = false
+					test_boat.collision_mask = 0
+					test_boat.collision_layer = 0
+					test_boat.driver_player = pl
+					test_boat.velocity = Vector3.ZERO
+					test_boat.current_speed = 0.0
+					boat_max_ms = test_boat.max_speed
+					Input.action_press("move_forward", 1.0)
+					Input.flush_buffered_events()
+					for _bi: int in range(1200):
+						test_boat._process_water_physics(1.0 / 60.0)
+					Input.action_release("move_forward")
+					Input.flush_buffered_events()
+					frontend_active = saved_fe
+					pause_menu_open = saved_pm
+					world_map_open = saved_wm
+					cutscene_active = saved_cs
+					active_showcase_store_id = saved_sh
+					sunshine_race_selector_open = saved_sr
+					boat_final_spd = test_boat.current_speed
+					boat_cap_ok = (boat_final_spd <= boat_max_ms + 0.10 and boat_final_spd >= boat_max_ms - 0.45)
+					test_boat.collision_mask = saved_cm_mask
+					test_boat.collision_layer = saved_cl_layer
+					test_boat.driver_player = null
+					test_boat.queue_free()
+				if mission_manager != null:
+					var pmav: VehicleActor = spawner.spawn_vehicle("police_maverick", Vector3(500.6, 18.0, -513.4), 0.0, "PARKED")
+					var pcruiser: VehicleActor = spawner.spawn_vehicle("police", pl.global_position + Vector3(3.0, 0.2, 0.0), 0.0, "PARKED")
+					if pmav != null and pcruiser != null:
+						mission_manager.call("try_toggle_vehicle_side_job", pmav)
+						vig_polmav_excluded = (String(mission_manager.get("_side_job_type")) == "")
+						var prev_cv: VehicleActor = pl.current_vehicle
+						pl.current_vehicle = pcruiser
+						b_key_no_sidejob = pl.get_primary_b_interaction().is_empty()
+						pl.current_vehicle = prev_cv
+					if pmav != null:
+						pmav.queue_free()
+					if pcruiser != null:
+						pcruiser.queue_free()
+				var saved_cm_vg: Array[String] = completed_missions.duplicate()
+				completed_missions.clear()
+				var vg_pre: NpcActor = spawner.spawn_npc("vercetti_gang", pl.global_position + Vector3(4.0, 0.1, 4.0), "", 77)
+				var pre_w: String = vg_pre._get_active_weapon_id() if vg_pre != null else ""
+				completed_missions.append("cop_land")
+				var vg_post: NpcActor = spawner.spawn_npc("vercetti_gang", pl.global_position + Vector3(5.0, 0.1, 4.0), "", 77)
+				var post_w: String = vg_post._get_active_weapon_id() if vg_post != null else ""
+				completed_missions = saved_cm_vg
+				vercetti_uzi_upgrade_ok = (pre_w == "pistol" and post_w == "uzi" and vg_pre.max_hp == 100.0)
+				if vg_pre != null:
+					vg_pre.queue_free()
+				if vg_post != null:
+					vg_post.queue_free()
+
+			var wep_cycle_ok: bool = (
+				is_equal_approx(float(WeaponCatalog.get_by_id("uzi").get("fire_rate", 0.0)), 0.067)
+				and is_equal_approx(float(WeaponCatalog.get_by_id("tec9").get("fire_rate", 0.0)), 0.200)
+				and is_equal_approx(float(WeaponCatalog.get_by_id("python").get("fire_rate", 0.0)), 0.700)
+				and is_equal_approx(float(WeaponCatalog.get_by_id("minigun").get("fire_rate", 0.0)), 0.033)
+			)
+			var driver_fac_ok: bool = (
+				WorldSpawner.resolve_driver_faction_for_vehicle("cuban_hermes", false) == "cubans"
+				and WorldSpawner.resolve_driver_faction_for_vehicle("voodoo", false) == "haitians"
+				and WorldSpawner.resolve_driver_faction_for_vehicle("angel", false) == "bikers"
+				and WorldSpawner.resolve_driver_faction_for_vehicle("fbi_washington", true) == "fbi"
+			)
+
+			var saved_cm_dag: Array[String] = completed_missions.duplicate()
+			var saved_ca_dag: Array[String] = completed_assets.duplicate()
+			var saved_intro_dag: int = intro_stage
+			var pw_prop: Dictionary = get_property_by_id("print_works")
+			var saved_pw_owned: bool = bool(pw_prop.get("owned", false))
+			intro_stage = 4
+			completed_missions = ["jury_fury"]
+			var ts_locked: bool = not MissionManager.is_mission_unlocked("treacherous_swine")
+			var rk_open: bool = MissionManager.is_mission_unlocked("road_kill")
+			var rc_open_day1: bool = (MissionManager.is_mission_unlocked("top_fun_rc_challenge") and MissionManager.is_mission_unlocked("cone_crazy"))
+			completed_missions = ["jury_fury", "riot"]
+			var ts_open: bool = MissionManager.is_mission_unlocked("treacherous_swine")
+			completed_missions = ["supply_and_demand"]
+			var dr_locked: bool = not MissionManager.is_mission_unlocked("death_row")
+			completed_missions = ["supply_and_demand", "sir_yes_sir"]
+			var dr_open: bool = MissionManager.is_mission_unlocked("death_row")
+			completed_missions = ["naval_engagement"]
+			var tv_locked: bool = not MissionManager.is_mission_unlocked("trojan_voodoo")
+			completed_missions = ["naval_engagement", "dirty_lickin_s"]
+			var tv_open: bool = MissionManager.is_mission_unlocked("trojan_voodoo")
+			if not pw_prop.is_empty():
+				pw_prop["owned"] = true
+			completed_missions = ["hit_the_courier", "cop_land"]
+			completed_assets = ["vercetti_estate", "print_works", "malibu_club", "boatyard", "pole_position", "kaufman_cabs"]
+			var cap_locked_6: bool = not MissionManager.is_mission_unlocked("cap_the_collector")
+			completed_assets.append("sunshine_autos")
+			var cap_open_7: bool = MissionManager.is_mission_unlocked("cap_the_collector")
+			if not pw_prop.is_empty():
+				pw_prop["owned"] = saved_pw_owned
+			completed_missions = saved_cm_dag
+			completed_assets = saved_ca_dag
+			intro_stage = saved_intro_dag
+			var dag_ok: bool = (ts_locked and ts_open and rk_open and rc_open_day1 and dr_locked and dr_open and tv_locked and tv_open and cap_locked_6 and cap_open_7)
+
+			var veh_spd_ok: bool = (is_equal_approx(faggio_spd, 115.0) and is_equal_approx(squalo_spd, 162.0) and is_equal_approx(marquis_spd, 44.0) and boat_cap_ok)
+			var cs_outfits_ok: bool = (CutsceneDirector.TOMMY_CUTSCENE_OUTFIT_GLBS.size() == 12)
+			for cs_fn: String in CutsceneDirector.TOMMY_CUTSCENE_OUTFIT_GLBS:
+				var cs_nd: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/cutscenes/models/" + cs_fn)
+				var cs_sk: Skeleton3D = CutsceneDirector._find_skeleton(cs_nd) if cs_nd != null else null
+				if cs_sk == null or cs_sk.get_bone_count() < 70:
+					cs_outfits_ok = false
+				if cs_nd != null:
+					cs_nd.free()
+			var dg_nd: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/cutscenes/models/cs_dgoona.glb")
+			var dg_sk: Skeleton3D = CutsceneDirector._find_skeleton(dg_nd) if dg_nd != null else null
+			var cd_sock_test := CutsceneDirector.new()
+			city_root.add_child(cd_sock_test)
+			var saved_cs_cam_fl: bool = cutscene_cam_active
+			cd_sock_test.start_scene("ass_2", null)
+			var ass2_sock_cnt: int = cd_sock_test._timed_attachments.size()
+			cd_sock_test.start_scene("ice_1", null)
+			var ice1_sock_cnt: int = cd_sock_test._timed_attachments.size()
+			cd_sock_test.start_scene("law_2c", null)
+			var law2c_sock_cnt: int = cd_sock_test._timed_attachments.size()
+			cd_sock_test.stop_scene(null)
+			cd_sock_test.free()
+			cutscene_cam_active = saved_cs_cam_fl
+			var cs_rig_props_ok: bool = (
+				dg_sk != null and dg_sk.get_bone_count() >= 45 and dg_sk.find_bone("jaw1") >= 0
+				and ass2_sock_cnt == 1 and ice1_sock_cnt == 1 and law2c_sock_cnt == 4
+				and VCAssetLoader.load_gltf_node("res://assets/vc/cutscenes/models/cs_ceil_light.glb") != null
+			)
+			if dg_nd != null:
+				dg_nd.free()
+			var seen_outfit_idxs: Dictionary = {}
+			for op_d: Dictionary in PickupCatalog.OUTFIT_PICKUPS:
+				seen_outfit_idxs[int(op_d.get("outfit_idx", -1))] = true
+			var outfit_12_spots_ok: bool = (seen_outfit_idxs.size() == 12 and WorldGameplayDirector.OUTFIT_PICKUPS.size() == 14)
+
+			var parity_gate_ok: bool = (stores_prog_ok and veh_spd_ok and pns_pristine_ok and vig_polmav_excluded and b_key_no_sidejob and vercetti_uzi_upgrade_ok and wep_cycle_ok and driver_fac_ok and dag_ok and cs_outfits_ok and cs_rig_props_ok and outfit_12_spots_ok)
+			var parity_gate_detail: String = "StoresProg=%s VehSpdBoatCap=%s(%.2f/%.2f) PnSPristine=%s PolMavExcl=%s BKeyClean=%s VercettiUzi=%s WepCycle=%s DriverFac=%s ScmDAG7Assets=%s CsOutfits12=%s CsRigProps=%s Outfit12Spots14=%s" % [
+				str(stores_prog_ok), str(veh_spd_ok), boat_final_spd, boat_max_ms, str(pns_pristine_ok), str(vig_polmav_excluded), str(b_key_no_sidejob), str(vercetti_uzi_upgrade_ok), str(wep_cycle_ok), str(driver_fac_ok), str(dag_ok), str(cs_outfits_ok), str(cs_rig_props_ok), str(outfit_12_spots_ok)
+			]
+
 			var report: Dictionary = {
-				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok and respawn_ok and drops_ok and cheats_ok and veh_dmg_ok and pickups_ok and phase2c_ok and closed_univ_ok,
+				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok and respawn_ok and drops_ok and cheats_ok and veh_dmg_ok and pickups_ok and phase2c_ok and closed_univ_ok and parity_gate_ok,
 				"perf": {
 					"fps": fps_now,
 					"process_ms": snappedf(proc_ms, 0.01),
@@ -2958,7 +3201,8 @@ func _tick_cli_automation() -> void:
 					"veh_damage": {"passed": veh_dmg_ok, "detail": veh_dmg_detail},
 					"pickups": {"passed": pickups_ok, "detail": pickups_detail},
 					"phase2c": {"passed": phase2c_ok, "detail": phase2c_detail},
-					"closed_universe": {"passed": closed_univ_ok, "detail": closed_univ_detail}
+					"closed_universe": {"passed": closed_univ_ok, "detail": closed_univ_detail},
+					"parity_runtime_gate": {"passed": parity_gate_ok, "detail": parity_gate_detail}
 				}
 			}
 			VCAssetLoader.clear_cache()
@@ -4807,8 +5051,6 @@ func prepare_new_game_state() -> void:
 	t_prof["hp"] = 100.0
 	t_prof["armor"] = 0.0
 	t_prof["outfit_idx"] = 0
-	t_prof["sidearm_id"] = ""
-	t_prof["long_gun_id"] = ""
 	clear_wanted(false)
 	active_mission_id = ""
 	active_mission_title = ""

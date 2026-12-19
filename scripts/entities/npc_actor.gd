@@ -296,16 +296,15 @@ func _equip_initial_loadout(seed_val: int, tag: String) -> void:
 	var s: int = absi(seed_val)
 	if role == "gang":
 		var f_weps: Array = PedFactionData.get_faction(faction).get("weapons", ["pistol"])
+		if faction == "vercetti_gang" and GameState.completed_missions.has("cop_land"):
+			f_weps = ["uzi"]
 		var g_wep: String = "pistol"
 		if tag != "":
 			g_wep = String(f_weps[s % f_weps.size()]) if not f_weps.is_empty() else "pistol"
 			if not CharacterVisuals._is_firearm_weapon(g_wep):
 				g_wep = "pistol"
 		else:
-			if s % 4 == 0:
-				g_wep = "fists"
-			else:
-				g_wep = String(f_weps[s % f_weps.size()]) if not f_weps.is_empty() else "pistol"
+			g_wep = String(f_weps[s % f_weps.size()]) if not f_weps.is_empty() else "pistol"
 		visuals.set_visible_weapon(g_wep)
 		if g_wep != "fists":
 			_carried_weapons[g_wep] = WeaponCatalog.get_ped_initial_ammo(g_wep)

@@ -5,6 +5,59 @@ class_name CutsceneDirector
 const MANIFEST_PATH: String = "res://assets/vc/cutscenes/cutscene_manifest.json"
 const MODELS_DIR: String = "res://assets/vc/cutscenes/models/"
 
+const TOMMY_CUTSCENE_OUTFIT_GLBS: Array[String] = [
+	"cs_tommy.glb",   # 0: Street (Hawaiian)
+	"cs_tommy2.glb",  # 1: Soiree
+	"cs_tommy3.glb",  # 2: Coveralls
+	"cs_tommy4.glb",  # 3: Country Club
+	"cs_tommy5.glb",  # 4: Havana
+	"cs_tommy6.glb",  # 5: Cop Uniform
+	"cs_tommy9.glb",  # 6: Mr. Vercetti
+	"cs_tommy11.glb", # 7: Red Tracksuit
+	"cs_tommy7.glb",  # 8: Bank Job
+	"cs_tommy8.glb",  # 9: Casual
+	"cs_tommy12.glb", # 10: Frankie 100%
+	"cs_tommy10.glb", # 11: Black Tracksuit
+]
+
+const INTRO_LOCKED_OUTFIT_SCENES: Array[String] = ["int_a", "int_m", "int_d", "int_b", "hotel"]
+
+const CUTSCENE_BONE_ALIASES: Dictionary = {
+	"Bip01_L_Clavicle": "L_Clavicle",
+	"Bip01_R_Clavicle": "R_Clavicle",
+	"L_Hand": "L_Wrist",
+	"R_Hand": "R_Wrist",
+	"L_Wrist": "L_Hand",
+	"R_Wrist": "R_Hand",
+	"L_Finger": "L_Middle_B01",
+	"R_Finger": "R_Middle_B01",
+	"Root_L_Finger01": "L_Index_A01",
+	"Root_R_Finger01": "R_Index_A01",
+	"Bip01_L_Finger0Nub": "L_Thumb_E02",
+	"Bip01_R_Finger0Nub": "R_Thumb_E02",
+}
+
+const SCENE_SOCKET_ATTACHMENTS: Dictionary = {
+	"ass_2": [
+		{"actor": "cstommy", "bone": "R_Wrist", "glb": "res://assets/vc/cutscenes/models/cs_cpyth.glb", "pos": Vector3(-0.010, -0.036, 0.002), "quat": Quaternion(0.69676, 0.05926, 0.02920, 0.71426), "t_start": 0.0},
+	],
+	"ice_1": [
+		{"actor": "csmaude", "bone": "L_Hand", "glb": "res://assets/vc/cutscenes/models/cs_mcane.glb", "pos": Vector3.ZERO, "rot_deg": Vector3.ZERO, "t_start": 0.0},
+	],
+	"law_2c": [
+		{"actor": "chef1", "bone": "R_Hand", "glb": "res://assets/vc/weapons/meat_cleaver.glb", "pos": Vector3(-0.002, 0.008, 0.001), "rot_deg": Vector3(0.0, 0.0, -8.2), "t_start": 11.95},
+		{"actor": "chef2", "bone": "R_Hand", "glb": "res://assets/vc/weapons/meat_cleaver.glb", "pos": Vector3(-0.002, 0.008, 0.001), "rot_deg": Vector3(0.0, 0.0, -8.2), "t_start": 11.95},
+		{"actor": "chef3", "bone": "R_Hand", "glb": "res://assets/vc/weapons/knife.glb", "pos": Vector3(0.0, 0.006, -0.001), "rot_deg": Vector3(0.0, 0.0, -7.7), "t_start": 11.95},
+		{"actor": "cstommy", "bone": "R_Wrist", "glb": "res://assets/vc/weapons/pistol.glb", "pos": Vector3(0.044, 0.022, 0.020), "quat": Quaternion(0.62394, -0.01853, -0.04931, 0.77970), "t_start": 15.81},
+	],
+}
+
+const SCENE_STATIC_PROPS: Dictionary = {
+	"int_d": [
+		{"glb": "res://assets/vc/cutscenes/models/cs_ceil_light.glb", "pos": Vector3(-705.75, 6.99, 1560.18), "rot_deg": Vector3(3.0, 0.0, 0.0)},
+	],
+}
+
 static var _manifest_cache: Dictionary = {}
 
 var _active_scene_id: String = ""
@@ -14,6 +67,7 @@ var _fps: float = 30.0
 var _num_frames: int = 0
 var _duration: float = 0.0
 var _actors: Array[Dictionary] = []
+var _timed_attachments: Array[Dictionary] = []
 var _cam_fov_keys: Array = []
 var _cam_roll_keys: Array = []
 var _cam_pos_keys: Array = []
@@ -198,6 +252,7 @@ func start_scene(scene_id: String, vcw: ViceCityWorld) -> float:
 func stop_scene(vcw: ViceCityWorld = null) -> void:
 	_active_scene_id = ""
 	_actors.clear()
+	_timed_attachments.clear()
 	_raw_cutbin = PackedByteArray()
 	_cam_fov_keys = []
 	_cam_roll_keys = []
@@ -232,11 +287,26 @@ func update_scene(time_sec: float) -> void:
 		return
 	var t: float = maxf(0.0, time_sec)
 	_evaluate_actors(t)
+	for att: Dictionary in _timed_attachments:
+		var att_node: Node3D = att.get("node", null) as Node3D
+		if att_node != null and is_instance_valid(att_node):
+			att_node.visible = (t >= float(att.get("t_start", 0.0)))
 	_evaluate_camera(t)
+
+
+static func resolve_tommy_cutscene_model(scene_id: String) -> String:
+	if INTRO_LOCKED_OUTFIT_SCENES.has(scene_id):
+		return "cs_tommy.glb"
+	if scene_id in ["bank_3a", "bank_3b"]:
+		return "cs_tommy7.glb"
+	var t_prof: Dictionary = GameState.protagonist_profiles.get("tommy", {}) as Dictionary
+	var o_idx: int = posmod(int(t_prof.get("outfit_idx", 0)), TOMMY_CUTSCENE_OUTFIT_GLBS.size())
+	return TOMMY_CUTSCENE_OUTFIT_GLBS[o_idx]
 
 
 func _load_cutbin_and_spawn_actors(res_path: String) -> void:
 	_raw_cutbin = PackedByteArray()
+	_timed_attachments.clear()
 	if FileAccess.file_exists(res_path):
 		_raw_cutbin = FileAccess.get_file_as_bytes(res_path)
 	else:
@@ -258,6 +328,7 @@ func _load_cutbin_and_spawn_actors(res_path: String) -> void:
 		_duration = anim_dur
 	var n_actors: int = _raw_cutbin.decode_u32(20)
 	var cur: int = 24
+	var skel_by_actor: Dictionary = {}
 
 	for _ai: int in range(n_actors):
 		var aid_len: int = _raw_cutbin.decode_u16(cur)
@@ -269,17 +340,23 @@ func _load_cutbin_and_spawn_actors(res_path: String) -> void:
 		cur += 2
 		var model_file: String = _raw_cutbin.slice(cur, cur + mf_len).get_string_from_utf8()
 		cur += mf_len
+		if model_file == "cs_tommy.glb":
+			model_file = resolve_tommy_cutscene_model(_active_scene_id)
 
 		var n_bones: int = _raw_cutbin.decode_u32(cur)
 		cur += 4
 
 		var inst: Node3D = VCAssetLoader.load_gltf_node(MODELS_DIR + model_file, true)
+		if inst == null and model_file != "cs_tommy.glb" and model_file.begins_with("cs_tommy"):
+			inst = VCAssetLoader.load_gltf_node(MODELS_DIR + "cs_tommy.glb", true)
 		var skel: Skeleton3D = null
 		if inst != null:
 			inst.name = "Actor_" + actor_id
 			_configure_meshes_for_cutscene(inst, true)
 			_stage_root.add_child(inst)
 			skel = _find_skeleton(inst)
+			if skel != null:
+				skel_by_actor[actor_id.to_lower()] = skel
 
 		# 紧凑骨骼索引表：每根骨骼 5 个 int32 (skel_idx, tk, rk, t_off, r_off)
 		var bone_table := PackedInt32Array()
@@ -294,7 +371,11 @@ func _load_cutbin_and_spawn_actors(res_path: String) -> void:
 			var t_off: int = _raw_cutbin.decode_u32(cur + 8)
 			var r_off: int = _raw_cutbin.decode_u32(cur + 12)
 			cur += 16
-			var s_idx: int = skel.find_bone(bname) if skel != null else -1
+			var s_idx: int = -1
+			if skel != null:
+				s_idx = skel.find_bone(bname)
+				if s_idx < 0 and CUTSCENE_BONE_ALIASES.has(bname):
+					s_idx = skel.find_bone(String(CUTSCENE_BONE_ALIASES[bname]))
 			var base: int = bi * 5
 			bone_table[base] = s_idx
 			bone_table[base + 1] = tk
@@ -304,11 +385,56 @@ func _load_cutbin_and_spawn_actors(res_path: String) -> void:
 
 		if inst != null and skel != null:
 			_actors.append({
+				"id": actor_id,
+				"model": model_file,
 				"node": inst,
 				"skel": skel,
 				"n_bones": n_bones,
 				"table": bone_table,
 			})
+
+	if SCENE_STATIC_PROPS.has(_active_scene_id):
+		var sp_list: Array = SCENE_STATIC_PROPS[_active_scene_id] as Array
+		for sp_v: Variant in sp_list:
+			var sp_d: Dictionary = sp_v as Dictionary
+			var sp_node: Node3D = VCAssetLoader.load_gltf_node(String(sp_d.get("glb", "")), true)
+			if sp_node != null:
+				sp_node.position = sp_d.get("pos", Vector3.ZERO) as Vector3
+				sp_node.rotation_degrees = sp_d.get("rot_deg", Vector3.ZERO) as Vector3
+				_configure_meshes_for_cutscene(sp_node, false)
+				_stage_root.add_child(sp_node)
+
+	if SCENE_SOCKET_ATTACHMENTS.has(_active_scene_id):
+		var att_list: Array = SCENE_SOCKET_ATTACHMENTS[_active_scene_id] as Array
+		for att_v: Variant in att_list:
+			var att_d: Dictionary = att_v as Dictionary
+			var tgt_aid: String = String(att_d.get("actor", "")).to_lower()
+			if not skel_by_actor.has(tgt_aid):
+				continue
+			var tgt_skel: Skeleton3D = skel_by_actor[tgt_aid] as Skeleton3D
+			var want_bone: String = String(att_d.get("bone", ""))
+			var b_idx: int = tgt_skel.find_bone(want_bone)
+			if b_idx < 0 and CUTSCENE_BONE_ALIASES.has(want_bone):
+				b_idx = tgt_skel.find_bone(String(CUTSCENE_BONE_ALIASES[want_bone]))
+			if b_idx < 0:
+				continue
+			var prop_node: Node3D = VCAssetLoader.load_gltf_node(String(att_d.get("glb", "")), true)
+			if prop_node == null:
+				continue
+			_configure_meshes_for_cutscene(prop_node, true)
+			prop_node.position = att_d.get("pos", Vector3.ZERO) as Vector3
+			if att_d.has("quat"):
+				prop_node.quaternion = att_d.get("quat") as Quaternion
+			else:
+				prop_node.rotation_degrees = att_d.get("rot_deg", Vector3.ZERO) as Vector3
+			var ba := BoneAttachment3D.new()
+			ba.bone_name = tgt_skel.get_bone_name(b_idx)
+			ba.bone_idx = b_idx
+			ba.add_child(prop_node)
+			tgt_skel.add_child(ba)
+			var ts: float = float(att_d.get("t_start", 0.0))
+			ba.visible = (ts <= 0.0)
+			_timed_attachments.append({"node": ba, "t_start": ts})
 
 
 func _evaluate_actors(time_sec: float) -> void:

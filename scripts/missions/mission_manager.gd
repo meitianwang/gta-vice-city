@@ -155,7 +155,6 @@ const MISSION_INTRO_CHAINS: Dictionary = {
 }
 
 const MISSION_OUTRO_SCENES: Dictionary = {
-	"back_alley_brawl": "law_2c",
 	"the_shootist": "bank_2b",
 	"the_driver": "bank_3b",
 	"spilling_the_beans": "cnt_1b",
@@ -345,6 +344,7 @@ var _intro_ken_vis: CharacterVisuals = null
 var _pending_story_calls: Array[Dictionary] = []
 var _active_phone_call: Dictionary = {}
 var _phone_manifest_cache: Dictionary = {}
+var _cap_collector_call_queued: bool = false
 
 var _side_job_type: String = "" # "", "taxi", "vigilante", "paramedic", "firefighter", "pizza"
 var _side_job_level: int = 0
@@ -376,6 +376,9 @@ static func is_mission_unlocked(mid: String) -> bool:
 					return false
 			var req_prop: String = String(m.get("requires_property", ""))
 			if req_prop != "" and not GameState.is_property_owned(req_prop):
+				return false
+			var min_assets: int = int(m.get("requires_min_assets", 0))
+			if min_assets > 0 and GameState.completed_assets.size() < min_assets:
 				return false
 			var reqs: Array = m.get("requires", []) as Array
 			for r_raw: Variant in reqs:
@@ -2475,9 +2478,9 @@ func _update_active_mission(delta: float) -> void:
 			elif stage == 2:
 				if _count_alive_targets() == 0:
 					stage = 3
-					var leo_drop := _ground_pos(Vector3(376.60, 3.00, 631.90), 0.12)
-					_spawn_briefcase(leo_drop)
-					_set_objective("拾取里奥掉落的大哥大移动电话", leo_drop, Color(1.0, 0.78, 0.24), false)
+					var leo_drop := _ground_pos(Vector3(376.60, 3.16, 631.90), 0.12)
+					_spawn_cellphone_pickup(leo_drop)
+					_set_objective("拾取里奥掉落的大哥大移动电话", leo_drop, Color(0.36, 0.92, 1.0), false)
 			elif stage == 3:
 				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 3.6:
 					_briefcase_node.queue_free()
@@ -2486,32 +2489,71 @@ func _update_active_mission(delta: float) -> void:
 					if pl.has_method("give_weapon"):
 						pl.call("give_weapon", "pistol", true)
 					if spawner != null:
-						_target_vehicle = spawner.spawn_vehicle("infernus", _ground_pos(Vector3(382.5, 3.5, 636.0), 0.14), PI * 0.5, "PARKED", Color(0.96, 0.96, 0.98), "lance_infernus")
+						if spawner.has_method("spawn_dropped_weapon_pickup"):
+							spawner.call("spawn_dropped_weapon_pickup", "pistol", 34, _ground_pos(Vector3(431.8, 3.65, 577.2), 0.12))
+						_target_vehicle = spawner.spawn_vehicle("infernus", _ground_pos(Vector3(431.30, 3.95, 655.40), 0.14), 0.0, "PARKED", Color(0.96, 0.96, 0.98), "lance_infernus")
 						if _target_vehicle != null:
 							_mission_entities.append(_target_vehicle)
-						_escort_ally_npc = spawner.spawn_npc("lance", _ground_pos(Vector3(380.8, 3.5, 634.2), 0.10), "alley_lance")
+						_escort_ally_npc = spawner.spawn_npc("lance", _ground_pos(Vector3(433.10, 3.65, 575.80), 0.10), "alley_lance")
 						if _escort_ally_npc != null:
 							if _escort_ally_npc.visuals != null:
 								_escort_ally_npc.visuals.set_loadout_visuals("pistol", "", "")
 							_escort_ally_npc.ai_state = "clerk_idle"
 							_mission_entities.append(_escort_ally_npc)
-						_spawn_enemies_ring(spawner, Vector3(374.0, 3.1, 626.0), [Vector3(-2.5, 0.0, 0.0), Vector3(2.5, 0.0, 0.0), Vector3(0.0, 0.0, -3.0)], "chef", "angry_chef")
-					AudioManager.play_mission_stage_dialogue("back_alley_brawl", 4, "兰斯：拿着这把枪，冲上我的白色地狱火跑车甩开他们！")
+						var chef_pts: Array[Vector3] = [
+							Vector3(439.2, 3.65, 567.9),
+							Vector3(438.2, 3.65, 567.8),
+							Vector3(437.2, 3.65, 567.4),
+						]
+						for cp_pos: Vector3 in chef_pts:
+							var ch: NpcActor = spawner.spawn_npc("chef", _ground_pos(cp_pos, 0.10), "angry_chef")
+							if ch != null:
+								ch.max_hp = 100.0
+								ch.hp = 100.0
+								if ch.visuals != null:
+									ch.visuals.set_visible_weapon("cleaver")
+								ch._carried_weapons.clear()
+								ch._carried_weapons["cleaver"] = 1
+								ch.ai_state = "brawl"
+								ch._combat_enemy = pl
+								_mission_entities.append(ch)
+								_target_enemies.append(ch)
+					pl.teleport_to_world_pos(_ground_pos(Vector3(433.10, 3.65, 578.80), 0.10), PI)
+					if GameState._cli_self_test_path == "":
+						start_standalone_cutscene("law_2c", "")
+					else:
+						AudioManager.play_mission_stage_dialogue("back_alley_brawl", 4, "兰斯：拿着这把枪，冲上我的白色地狱火跑车甩开他们！")
 					stage = 4
 					var ammu_p := Vector3(-56.50, 4.30, 1481.00)
-					_set_objective("与兰斯一同登上白色地狱火超跑，前往海洋海滩武装国度熟悉军火补给", ammu_p, Color(1.0, 0.36, 0.78), true)
+					_set_objective("冲出后巷登上兰斯的白色地狱火超跑，前往海洋海滩武装国度熟悉军火补给", _target_vehicle.global_position if _target_vehicle != null else ammu_p, Color(1.0, 0.36, 0.78), true)
 					GameState.show_help_message("已获得移动电话与 9mm 手枪！今后可接听各路大佬来电。", 6.5)
 			elif stage == 4:
-				if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc) and pl.current_vehicle == _target_vehicle and not _escort_ally_npc.in_vehicle and _escort_ally_npc._boarding_vehicle == null:
-					_escort_ally_npc.board_vehicle_as_passenger(_target_vehicle, 0)
 				var ammu_p2 := Vector3(-56.50, 4.30, 1481.00)
-				if Vector2(pl.global_position.x - ammu_p2.x, pl.global_position.z - ammu_p2.z).length() < 9.0:
-					stage = 5
-					_set_objective("驾车返回海景酒店放兰斯下车", GameState.HOTEL_DRIVE_POS, Color(1.0, 0.36, 0.78), true)
-					AudioManager.play_mission_stage_dialogue("back_alley_brawl", 5, "兰斯：想在城里活命就常来武装国度买家伙，现在先送你回海景酒店！")
+				if pl.current_vehicle == _target_vehicle:
+					if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc) and not _escort_ally_npc.in_vehicle and _escort_ally_npc._boarding_vehicle == null:
+						_escort_ally_npc.board_vehicle_as_passenger(_target_vehicle, 0)
+					_set_objective("驾驶兰斯的白色地狱火超跑前往海洋海滩武装国度熟悉军火补给", ammu_p2, Color(1.0, 0.36, 0.78), true)
+					if Vector2(pl.global_position.x - ammu_p2.x, pl.global_position.z - ammu_p2.z).length() < 10.0:
+						stage = 5
+						_set_objective("驾驶兰斯的白色地狱火返回海景酒店放兰斯下车", GameState.HOTEL_DRIVE_POS, Color(1.0, 0.36, 0.78), true)
+						AudioManager.play_mission_stage_dialogue("back_alley_brawl", 5, "兰斯：想在城里活命就常来武装国度买家伙，现在先送你回海景酒店！")
+				elif _target_vehicle != null and is_instance_valid(_target_vehicle):
+					if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc) and not _escort_ally_npc.in_vehicle and _escort_ally_npc.global_position.distance_to(_target_vehicle.global_position) > 4.5:
+						var step_l: Vector3 = (_target_vehicle.global_position + Vector3(1.8, 0.0, 0.0) - _escort_ally_npc.global_position)
+						step_l.y = 0.0
+						if step_l.length() > 0.2:
+							_escort_ally_npc.global_position += step_l.normalized() * minf(step_l.length(), 6.2 * delta)
+							_escort_ally_npc._wander_yaw = atan2(-step_l.x, -step_l.z)
+					_set_objective("登上巷口停放的兰斯白色地狱火超跑", _target_vehicle.global_position, Color(1.0, 0.36, 0.78), true)
 			elif stage == 5:
-				if Vector2(pl.global_position.x - GameState.HOTEL_DRIVE_POS.x, pl.global_position.z - GameState.HOTEL_DRIVE_POS.z).length() < 9.0:
-					_complete_mission(200)
+				if pl.current_vehicle == _target_vehicle:
+					_set_objective("驾驶兰斯的白色地狱火返回海景酒店放兰斯下车", GameState.HOTEL_DRIVE_POS, Color(1.0, 0.36, 0.78), true)
+					if Vector2(pl.global_position.x - GameState.HOTEL_DRIVE_POS.x, pl.global_position.z - GameState.HOTEL_DRIVE_POS.z).length() < 10.0:
+						if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc) and _escort_ally_npc.in_vehicle:
+							_escort_ally_npc.exit_passenger_vehicle()
+						_complete_mission(200)
+				elif _target_vehicle != null and is_instance_valid(_target_vehicle):
+					_set_objective("重新坐回兰斯的白色地狱火超跑返回海景酒店", _target_vehicle.global_position, Color(1.0, 0.36, 0.78), true)
 
 		"the_fastest_boat":
 			if _target_vehicle == null or not is_instance_valid(_target_vehicle) or _target_vehicle.is_destroyed:
@@ -2736,6 +2778,16 @@ func _spawn_briefcase(pos: Vector3) -> void:
 	_mission_entities.append(box)
 
 
+func _spawn_cellphone_pickup(pos: Vector3) -> void:
+	if _briefcase_node != null and is_instance_valid(_briefcase_node):
+		_briefcase_node.queue_free()
+	var ph: Node3D = WorldSpawner.build_pickup_prop_visual("cellphone.glb", Color(0.36, 0.92, 1.0), 1.55, -0.45, 0.75)
+	add_child(ph)
+	ph.global_position = _ground_pos(pos, 0.55)
+	_briefcase_node = ph
+	_mission_entities.append(ph)
+
+
 func _set_objective(text: String, pos: Vector3, col: Color, show_beacon: bool) -> void:
 	GameState.active_mission_objective = text
 	var gpos: Vector3 = _ground_pos(pos, 0.04)
@@ -2788,79 +2840,85 @@ func _complete_mission(reward: int) -> void:
 		start_standalone_cutscene(out_sc, "")
 
 
+func _try_queue_finale_collector_call() -> void:
+	if _cap_collector_call_queued or GameState.completed_missions.has("cap_the_collector"):
+		return
+	if is_mission_unlocked("cap_the_collector"):
+		_cap_collector_call_queued = true
+		_queue_mob_phone_call("mob_02", "小海地印钞厂紧急求援【干掉收账人】已在雷达上解锁！")
+
+
 func _enqueue_post_mission_unlocks(finished_id: String) -> void:
-	if finished_id == "the_party":
-		_queue_mob_phone_call("mob_01", "肯特·保罗在马里布俱乐部有新线报。")
-	elif finished_id == "back_alley_brawl":
+	var done: Array[String] = GameState.completed_missions
+	if finished_id == "back_alley_brawl":
 		_queue_mob_phone_call("mob_40", "桑尼·弗雷利打来催债电话。")
-		_queue_mob_phone_call("mob_99", "华盛顿商场旁的神秘公用电话暗杀委托 [☏] 已在雷达上解锁。", 6.0)
-	elif finished_id == "road_kill":
-		_queue_mob_phone_call("mob_98", "罪恶角的第二单公用电话暗杀委托 [☏] 已解锁。")
-	elif finished_id == "waste_the_wife":
-		_queue_mob_phone_call("mob_95", "小哈瓦那的第三单公用电话暗杀委托 [☏] 已解锁。")
-	elif finished_id == "autocide":
-		_queue_mob_phone_call("mob_96", "国际机场航站楼的第四单公用电话暗杀委托 [☏] 已解锁。")
-	elif finished_id == "check_out_at_the_check_in":
-		_queue_mob_phone_call("mob_24", "小海地最终公用电话暗杀委托 [☏] 已解锁。")
 	elif finished_id == "jury_fury":
-		_queue_mob_phone_call("mob_70", "二号码头科尔特斯游艇任务线 [C] 已在雷达上解锁。")
+		_queue_mob_phone_call("mob_09", "华盛顿街区的神秘公用电话暗杀委托 [TEL] 已在雷达上解锁。")
 	elif finished_id == "riot":
-		_queue_mob_phone_call("mob_09", "埃弗里·卡林顿的地产开发任务线 [A] 已在罪恶角解锁。")
+		_queue_mob_phone_call("mob_24", "二号码头科尔特斯游艇任务线 [C] 与罪恶角地产任务线 [A] 已在雷达上解锁。")
 	elif finished_id == "treacherous_swine":
-		_queue_mob_phone_call("mob_25", "科尔特斯上校有后续委托，前往二号码头 [C] 查看。")
+		_queue_mob_phone_call("mob_41", "科尔特斯上校有后续委托，前往二号码头 [C] 查看。")
+	elif finished_id in ["road_kill", "mall_shootout"] and done.has("road_kill") and done.has("mall_shootout") and not done.has("waste_the_wife"):
+		_queue_mob_phone_call("mob_98", "罪恶角的第二单公用电话暗杀委托 [TEL] 已解锁。")
 	elif finished_id == "guardian_angels":
 		_queue_mob_phone_call("mob_62", "海星岛迪亚兹豪宅任务线 [D] 已在雷达上解锁。")
-	elif finished_id == "sir_yes_sir":
-		_queue_mob_phone_call("mob_41", "兰斯·万斯来电跟进海星岛动向。")
 	elif finished_id == "phnom_penh_86":
-		_queue_mob_phone_call("mob_42", "科尔特斯游艇新任务 [C] 与迪亚兹豪宅任务 [D] 均已解锁。")
-	elif finished_id == "the_fastest_boat":
-		_queue_mob_phone_call("mob_30", "小哈瓦那罗宾那咖啡馆古巴帮任务线 [U] 已解锁。")
-	elif finished_id == "supply_and_demand":
-		_queue_mob_phone_call("mob_68", "马里布俱乐部紧急营救任务 [K] 已在雷达上解锁。")
+		_queue_mob_phone_call("mob_70", "科尔特斯游艇新任务 [C] 与迪亚兹豪宅任务 [D] 均已解锁。")
+	elif finished_id == "two_bit_hit":
+		_queue_mob_phone_call("mob_30", "小哈瓦那罗宾娜咖啡屋古巴帮任务线 [U] 已解锁。")
+	elif finished_id == "stunt_boat_challenge":
+		_queue_mob_phone_call("mob_06", "小海地普莱特阿姨任务线 [P] 已在雷达上解锁。")
+	elif finished_id == "dirty_lickin_s":
+		_queue_mob_phone_call("mob_66", "古巴帮决战任务【木马巫毒车】现已准备就绪。")
 	elif finished_id == "rub_out":
 		_queue_mob_phone_call("mob_08", "海星岛维尔切蒂庄园任务线 [V] 已开启。")
-		_queue_mob_phone_call("mob_43", "", 7.5)
+		_queue_mob_phone_call("mob_68", "市中心摇滚乐队任务线 [LF] 已在雷达上解锁。", 7.0)
 	elif finished_id == "shakedown":
-		GameState.complete_property_asset("vercetti_estate")
-		_queue_mob_phone_call("mob_11", "维尔切蒂庄园已开始产出每日资产分红，全城商业地产现已开放购置。")
-		_queue_mob_phone_call("mob_18", "市中心摇滚乐队任务线 [LF] 已解锁。", 7.0)
+		_queue_mob_phone_call("mob_11", "全城商业资产现已开放购置，收购马里布俱乐部或印钞厂即可开启核心产业主线。")
 	elif finished_id == "bar_brawl":
-		_queue_mob_phone_call("mob_72", "庄园后续任务【警界之地】已在海星岛 [V] 解锁。")
+		_queue_mob_phone_call("mob_72", "庄园后续任务【警察帝国】已在海星岛 [V] 解锁。")
 	elif finished_id == "cop_land":
-		_queue_mob_phone_call("mob_16", "购置商业资产即可开启各产业专属主线并解锁每日现金分红。")
-	elif finished_id == "trojan_voodoo":
-		_queue_mob_phone_call("mob_06", "小海地波莱特阿姨任务线 [H] 已在雷达上解锁。")
-	elif finished_id == "dirty_lickin_s":
-		_queue_mob_phone_call("mob_66", "古巴帮与海地帮街区火并愈演愈烈。")
+		GameState.complete_property_asset("vercetti_estate")
+		_queue_mob_phone_call("mob_16", "维尔切蒂庄园现已每日最高产出 $5,000 保护费分红！")
 	elif finished_id == "love_juice":
-		_queue_mob_phone_call("mob_05", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。")
+		_queue_mob_phone_call("mob_04", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。")
+	elif finished_id == "hog_tied":
+		_queue_mob_phone_call("mob_05", "米奇·贝克飞车党安保委托已全部完成。")
 	elif finished_id == "publicity_tour":
 		_queue_mob_phone_call("mob_14", "爱拳乐队巡演大获成功！")
-	elif finished_id == "hog_tied":
-		_queue_mob_phone_call("mob_04", "大米奇飞车党委托已全部完成。")
 	elif finished_id == "the_job":
 		GameState.complete_property_asset("malibu_club")
-		_queue_mob_phone_call("mob_33", "小海地军火商菲尔·卡西迪任务线 [P] 已在雷达上解锁。")
+		_queue_mob_phone_call("mob_33", "小海地军火商菲尔·卡西迪任务线 [PH] 已在雷达上解锁。")
 	elif finished_id == "gun_runner":
-		_queue_mob_phone_call("mob_34", "菲尔的后院私酒坊急需支援 [P]。")
+		_queue_mob_phone_call("mob_34", "菲尔的后院私酒坊急需支援 [PH]。")
 	elif finished_id == "boomshine_saigon":
-		_queue_mob_phone_call("mob_36", "菲尔军火库现已长期供应重型军火。")
+		_queue_mob_phone_call("mob_36", "菲尔军火大院现已长期供应 M60、RPG、加特林与遥控手雷！")
 	elif finished_id == "hit_the_courier":
 		GameState.complete_property_asset("print_works")
-		_queue_mob_phone_call("mob_02", "小海地印钞厂反击任务【截杀收账人】已在雷达上解锁。")
 	elif finished_id == "cabmaggedon":
 		GameState.complete_property_asset("kaufman_cabs")
 	elif finished_id == "checkpoint_charlie":
 		GameState.complete_property_asset("boatyard")
 	elif finished_id == "g_spotlight":
 		GameState.complete_property_asset("interglobal_films")
-		_queue_mob_phone_call("mob_73", "明虾岛电影制片厂现已开始产出每日高额票房分红。")
+		_queue_mob_phone_call("mob_73", "虾岛电影制片厂现已开始产出每日高额票房分红。")
 	elif finished_id == "cap_the_collector":
-		_queue_mob_phone_call("mob_47", "家族终局决战任务【枪下留人】已在维尔切蒂庄园 [V] 解锁。")
+		_queue_mob_phone_call("mob_47", "家族终局决战任务【看好你的朋友……】已在维尔切蒂庄园 [V] 解锁。")
 	elif finished_id == "keep_your_friends_close":
 		_queue_mob_phone_call("mob_63", "印钞厂与全城家族产业均已稳固运转。")
 		_queue_mob_phone_call("mob_17", "罪恶都市地下帝国现已尽归汤米·维尔切蒂执掌！", 6.0)
+
+	if finished_id in ["sir_yes_sir", "supply_and_demand"] and done.has("sir_yes_sir") and done.has("supply_and_demand") and not done.has("death_row"):
+		_queue_mob_phone_call("mob_01", "紧急线报：兰斯被迪亚兹绑往小海地废车场，马里布营救任务 [K] 已解锁！")
+	if finished_id in ["sir_yes_sir", "death_row"] and done.has("sir_yes_sir") and done.has("death_row") and not done.has("all_hands_on_deck"):
+		_queue_mob_phone_call("mob_25", "科尔特斯上校即将拔锚离港，二号码头护航任务【全体上甲板！】已解锁！")
+	if finished_id in ["waste_the_wife", "the_fastest_boat"] and done.has("waste_the_wife") and done.has("the_fastest_boat") and not done.has("autocide"):
+		_queue_mob_phone_call("mob_99", "华盛顿海滩的第三单公用电话暗杀委托 [TEL] 已解锁。")
+	if finished_id in ["autocide", "shakedown"] and done.has("autocide") and done.has("shakedown") and not done.has("check_out_at_the_check_in"):
+		_queue_mob_phone_call("mob_96", "国际机场航站楼的第四单公用电话暗杀委托 [TEL] 已解锁。")
+	if finished_id in ["check_out_at_the_check_in", "the_shootist"] and done.has("check_out_at_the_check_in") and done.has("the_shootist") and not done.has("loose_ends"):
+		_queue_mob_phone_call("mob_95", "小哈瓦那最终公用电话暗杀委托 [TEL] 已解锁。")
+	_try_queue_finale_collector_call()
 
 
 func refresh_world_markers_from_state() -> void:
@@ -3081,9 +3139,9 @@ func try_toggle_vehicle_side_job(veh: VehicleActor) -> void:
 		GameState.active_mission_id = "side_taxi"
 		GameState.active_mission_title = "考夫曼出租车拉客"
 		AudioManager.play_sfx("phone", -4.0, 1.15)
-		GameState.show_banner("TAXI DRIVER · 出租车拉客", "按 [B] 可随时收工 · 连续接送乘客奖金递增！", Color(1.0, 0.84, 0.16))
+		GameState.show_banner("TAXI DRIVER · 出租车拉客", "按 [CapsLock] 或 [Num+] 可随时收工 · 连续接送乘客奖金递增！", Color(1.0, 0.84, 0.16))
 		_start_next_taxi_fare()
-	elif veh.is_police or veh.is_tank() or veh.vehicle_type in ["hunter", "police_maverick"]:
+	elif (veh.domain == "land" and (veh.is_police or veh.is_tank())) or veh.vehicle_type == "hunter":
 		_side_job_type = "vigilante"
 		_side_job_level = 1
 		_side_job_vehicle = veh
@@ -3409,10 +3467,7 @@ func _update_vehicle_side_job(delta: float) -> void:
 					_side_job_brake_hint = "减速停稳在伤员身旁，抬上救护车担架！"
 				elif pl.current_vehicle == _side_job_vehicle:
 					_paramedic_waiting_patients.remove_at(pi)
-					pat.visible = false
-					pat.collision_layer = 0
-					pat.collision_mask = 0
-					pat.set_physics_process(false)
+					pat.board_vehicle_as_passenger(_side_job_vehicle, mini(2, ambulance_passengers.size()))
 					ambulance_passengers.append(pat)
 					_side_job_timer = minf(240.0, _side_job_timer + 18.0)
 					AudioManager.play_sfx("pickup", -4.0, 1.12)
@@ -3813,6 +3868,7 @@ func _start_next_pizza_delivery() -> void:
 func _on_global_property_changed() -> void:
 	_refresh_property_marker_labels()
 	refresh_corona_visibility()
+	_try_queue_finale_collector_call()
 
 
 func start_stadium_arena_event() -> void:

@@ -83,6 +83,19 @@ class CardboardTargetPart extends StaticBody3D:
 			director._on_range_part_hit(lane_idx, part_idx, points_worth)
 
 
+class ExplosiveBarrelProp extends StaticBody3D:
+	var exploded: bool = false
+
+	func apply_damage(_dmg: float, _hit_pos: Vector3, attacker: Node = null) -> void:
+		if exploded:
+			return
+		exploded = true
+		collision_layer = 0
+		var world_r: Node = get_tree().current_scene if get_tree() != null else get_parent()
+		WeaponSystem.spawn_explosion(world_r, global_position + Vector3(0.0, 0.45, 0.0), 6.5, 240.0, attacker)
+		queue_free()
+
+
 const DIRTRING_CHECKPOINT_COUNT: int = 32
 
 const RACE_AND_CHOPPER_CONFIGS: Dictionary = {
@@ -405,6 +418,9 @@ func _build_range_lanes(round_idx: int = 1) -> void:
 			"x": p0.x,
 			"y": p0.y,
 			"z": p0.z,
+			"base_y": p0.y,
+			"round_idx": round_idx,
+			"pop_phase": float(li) * 1.45,
 			"min_x": float(sp_d["min_x"]),
 			"max_x": float(sp_d["max_x"]),
 			"vel": float(sp_d["vel"]),
@@ -461,7 +477,91 @@ func _tick_range_lanes(delta: float) -> void:
 			nx = min_x
 			lane["vel"] = absf(float(lane["vel"]))
 		lane["x"] = nx
-		h.global_position = Vector3(nx, float(lane.get("y", 4.35)), float(lane["z"]))
+		var cur_y: float = float(lane.get("base_y", lane.get("y", 4.35)))
+		if int(lane.get("round_idx", 1)) >= 2:
+			var ph: float = float(lane.get("pop_phase", 0.0)) + delta * 2.15
+			lane["pop_phase"] = ph
+			var pop_w: float = sin(ph)
+			if pop_w < -0.45:
+				cur_y -= 1.55
+		h.global_position = Vector3(nx, cur_y, float(lane["z"]))
+
+
+func _spawn_explosive_barrel(pos: Vector3) -> ExplosiveBarrelProp:
+	var b := ExplosiveBarrelProp.new()
+	b.collision_layer = 16
+	b.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var cyl_s := CylinderShape3D.new()
+	cyl_s.radius = 0.42
+	cyl_s.height = 1.12
+	cs.shape = cyl_s
+	cs.position = Vector3(0.0, 0.56, 0.0)
+	b.add_child(cs)
+	var mi := MeshInstance3D.new()
+	var cyl_m := CylinderMesh.new()
+	cyl_m.top_radius = 0.36
+	cyl_m.bottom_radius = 0.36
+	cyl_m.height = 1.06
+	mi.mesh = cyl_m
+	mi.position = Vector3(0.0, 0.53, 0.0)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.86, 0.16, 0.14)
+	mat.roughness = 0.42
+	mat.metallic = 0.25
+	mi.material_override = mat
+	b.add_child(mi)
+	add_child(b)
+	b.global_position = pos
+	_props.append(b)
+	return b
+
+
+func _grant_exact_range_pistol(pl: PlayerController, total_rounds: int = 100) -> void:
+	if pl == null:
+		return
+	pl.give_weapon("pistol", true)
+	var p_idx: int = WeaponSystem.find_index("pistol")
+	if p_idx > 0:
+		var c_sz: int = mini(17, total_rounds)
+		pl.clip_ammo[p_idx] = c_sz
+		pl.reserve_ammo[p_idx] = maxi(0, total_rounds - c_sz)
+		pl._equip_weapon(p_idx)
+
+
+func _get_range_pistol_ammo(pl: PlayerController) -> int:
+	if pl == null:
+		return 0
+	var p_idx: int = WeaponSystem.find_index("pistol")
+	if p_idx <= 0 or p_idx >= pl.clip_ammo.size():
+		return 0
+	return int(pl.clip_ammo[p_idx]) + int(pl.reserve_ammo[p_idx])
+
+
+func _sync_ally_vehicle_boarding(ally: NpcActor, seat_idx: int, pl: PlayerController, delta: float) -> void:
+	if ally == null or not is_instance_valid(ally) or ally.is_dead or pl == null:
+		return
+	ally.visible = true
+	var pv: VehicleActor = pl.current_vehicle
+	if pv != null and is_instance_valid(pv) and pv.domain == "land" and seat_idx < maxi(1, int(pv.max_passenger_seats)):
+		if not ally.in_vehicle and ally._boarding_vehicle == null:
+			if ally.global_position.distance_to(pv.global_position) > 16.0:
+				ally.global_position = pv.global_position + Vector3(1.8 + float(seat_idx) * 0.8, 0.2, 0.6)
+			ally.board_vehicle_as_passenger(pv, seat_idx)
+	else:
+		if ally.in_vehicle:
+			ally.exit_passenger_vehicle()
+		elif ally._boarding_vehicle == null:
+			var follow_off := Vector3(1.3 + float(seat_idx) * 0.9, 0.0, 1.1)
+			var dist_p: float = ally.global_position.distance_to(pl.global_position)
+			if dist_p > 26.0:
+				ally.global_position = _ground(pl.global_position + follow_off, 0.1)
+			elif dist_p > 3.4:
+				var dir_f: Vector3 = (pl.global_position + follow_off - ally.global_position)
+				dir_f.y = 0.0
+				if dir_f.length() > 0.15:
+					ally.global_position += dir_f.normalized() * minf(dir_f.length(), 6.6 * delta)
+					ally._wander_yaw = atan2(-dir_f.x, -dir_f.z)
 
 
 func _spawn_ai_racers(spawner: WorldSpawner, start_pos: Vector3, pts: Array[Vector3], models: Array[String], base_spd: float, loop_laps: int = 1) -> void:
@@ -814,10 +914,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 					vcw.call("set_active_interior", "int_range")
 			if pl != null:
 				pl.teleport_to_world_pos(Vector3(-667.8, 4.3, -1221.0), 0.0)
-				pl.give_weapon("pistol", true)
-				var p_idx: int = WeaponSystem.find_index("pistol")
-				if p_idx >= 0:
-					pl.reserve_ammo[p_idx] = maxi(pl.reserve_ammo[p_idx], 220)
+				_grant_exact_range_pistol(pl, 100)
 			score_pts = 0
 			target_goal = 60
 			_build_range_lanes(1)
@@ -834,10 +931,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 					vcw.call("set_active_interior", "int_range")
 			if pl != null:
 				pl.teleport_to_world_pos(Vector3(-667.8, 4.3, -1221.0), 0.0)
-				pl.give_weapon("pistol", true)
-				var p_idx2: int = WeaponSystem.find_index("pistol")
-				if p_idx2 >= 0:
-					pl.reserve_ammo[p_idx2] = maxi(pl.reserve_ammo[p_idx2], 180)
+				_grant_exact_range_pistol(pl, 100)
 			score_pts = 0
 			target_goal = 45
 			_build_range_lanes(1)
@@ -1814,13 +1908,21 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 				pl.give_weapon("shotgun", false)
 			custom_meter = 1.0
 			score_pts = 0
+			aux_timer = 0.0
 			GameState.active_mission_meter_label = "SAFE"
 			GameState.active_mission_meter_ratio = 1.0
 			GameState.active_mission_meter_color = Color(0.36, 0.96, 0.52)
 			mm.get("_target_enemies").clear()
-			for fi_0: int in range(5):
-				_spawn_foe(spawner, Vector3(-378.5 + float(fi_0 - 2) * 2.6, 13.5, 576.0 + float(fi_0 % 2) * 4.0), "forelli", "uzi", 155.0, "forelli_safe_raider")
-			_set_obj("第 1/3 阶段：驻守庄园书房保险金库，歼灭企图抢劫金库的弗雷利家族冲锋队！", safe_office, col, false)
+			var wave1_pts: Array[Vector3] = [
+				Vector3(-378.4, 18.8, 581.5),
+				Vector3(-375.8, 17.6, 576.0),
+				Vector3(-381.0, 17.6, 576.0),
+				Vector3(-376.5, 13.0, 566.0),
+				Vector3(-380.5, 13.0, 566.0),
+			]
+			for wp_r: Vector3 in wave1_pts:
+				_spawn_foe(spawner, wp_r, "forelli", "uzi", 145.0, "forelli_safe_raider")
+			_set_obj("第 1/3 阶段：驻守庄园书房保险金库，歼灭冲上大楼梯洗劫现金的弗雷利枪手！", safe_office, col, false)
 			AudioManager.play_mission_voice("fin_11a", "汤米：想抢老子的金库？放马过来，今晚谁也别想活着走出这座庄园！")
 
 
@@ -2027,29 +2129,40 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 	# ── 2. 室内三轮人形滑轨与立体巷战靶场 ──
 	if active_mid in ["the_shootist", "rifle_range_challenge"]:
 		_tick_range_lanes(delta)
+		var p_idx_r: int = WeaponSystem.find_index("pistol")
+		if p_idx_r > 0 and pl.weapon_index != p_idx_r:
+			pl._equip_weapon(p_idx_r)
+		var ammo_left: int = _get_range_pistol_ammo(pl)
 		if active_mid == "rifle_range_challenge":
 			if score_pts >= target_goal:
 				GameState.fast_reload_unlocked = true
 				_win(reward)
+			elif ammo_left <= 0 and not pl.is_reloading:
+				_fail("100 发靶场手枪弹药已耗尽，总分未达到 45 分！")
 			return
 		var rem_t: float = float(mm.get("mission_timer"))
-		if sub_stage == 1 and (rem_t <= 1.2 or score_pts >= 24):
+		if sub_stage == 1 and (rem_t <= 1.2 or ammo_left <= 0 or score_pts >= 25):
 			sub_stage = 2
 			mm.set("mission_timer", 55.0)
 			pl.teleport_to_world_pos(Vector3(-667.8, 4.3, -1238.5), 0.0)
+			_grant_exact_range_pistol(pl, 100)
 			_build_range_lanes(2)
-			_set_obj("第 2/3 轮立体街巷突击靶：瞄准库房一层与二层窗口弹出的人形靶！", Vector3(-667.8, 5.2, -1253.0), Color(0.98, 0.78, 0.24), false)
+			_set_obj("第 2/3 轮立体街巷突击靶：瞄准库房一层与二层窗口探出的人形靶！", Vector3(-667.8, 5.2, -1253.0), Color(0.98, 0.78, 0.24), false)
 			AudioManager.play_mission_voice("bnk2_2", "菲尔·卡西迪：干得不赖！进第 2 轮库房街巷靶位，盯紧高低窗户！")
-		elif sub_stage == 2 and (rem_t <= 1.2 or score_pts >= 45):
+		elif sub_stage == 2 and (rem_t <= 1.2 or ammo_left <= 0 or score_pts >= 46):
 			sub_stage = 3
 			mm.set("mission_timer", 55.0)
 			pl.teleport_to_world_pos(Vector3(-667.8, 4.3, -1255.0), 0.0)
+			_grant_exact_range_pistol(pl, 100)
 			_build_range_lanes(3)
 			_set_obj("第 3/3 轮远距高台速射靶：一鼓作气把三轮总分冲上 60 分！", Vector3(-667.8, 6.2, -1272.0), Color(0.98, 0.78, 0.24), false)
 			AudioManager.play_mission_voice("bnk2_3", "菲尔·卡西迪：最后一轮高台远靶！拿出真本事把总分推过 60 分！")
-		elif sub_stage == 3 and score_pts >= target_goal:
-			AudioManager.play_mission_voice("bnk2_5", "菲尔·卡西迪：好枪法，兄弟！这票银行大买卖算我一个！")
-			_win(reward)
+		elif sub_stage == 3:
+			if score_pts >= target_goal:
+				AudioManager.play_mission_voice("bnk2_5", "菲尔·卡西迪：好枪法，兄弟！这票银行大买卖算我一个！")
+				_win(reward)
+			elif (rem_t <= 0.8 or (ammo_left <= 0 and not pl.is_reloading)) and score_pts < target_goal:
+				_fail("三轮靶场测试结束，累计得分未满 60 分！")
 		return
 
 	# ── 3. Top Fun 厢车遥控系列 (RC Goblin / RC Baron / RC Bandit / RC Raider) ──
@@ -2614,16 +2727,35 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				GameState.set_outfit("country_club")
 				pl.give_weapon("golf_club", true)
 				AudioManager.play_sfx("pickup", -3.0, 1.1)
+				score_pts = 0
+				var gate_pos := Vector3(101.9, 9.5, -245.5)
+				_spawn_glow_marker(gate_pos, Color(0.96, 0.76, 0.22), 1.5, 2.2)
+				_set_obj("前往绿叶乡村俱乐部大门穿过金属安检门（枪械将暂存于门外）", gate_pos, Color(0.96, 0.76, 0.22), true)
+		elif sub_stage == 2:
+			if score_pts == 0 and (pl.global_position.x < 103.2 or pl.global_position.distance_to(Vector3(101.9, 9.5, -245.5)) < 8.5):
+				score_pts = 1
+				var confiscated: Dictionary = {}
+				for wi: int in range(1, pl.owned_weapons.size()):
+					if pl.owned_weapons[wi]:
+						var wid_g: String = String(WeaponSystem.WEAPONS[wi].get("id", ""))
+						var slot_g: int = int(WeaponSystem.WEAPONS[wi].get("slot", 0))
+						if wid_g != "golf_club" and slot_g >= 2:
+							confiscated[wid_g] = maxi(1, int(pl.clip_ammo[wi]) + int(pl.reserve_ammo[wi]))
+							pl.owned_weapons[wi] = false
+							pl.clip_ammo[wi] = 0
+							pl.reserve_ammo[wi] = 0
+				if not confiscated.is_empty() and spawner != null and spawner.has_method("spawn_dead_ped_weapons"):
+					spawner.call("spawn_dead_ped_weapons", _ground(Vector3(105.2, 9.6, -245.5), 0.12), confiscated)
+				pl.give_weapon("golf_club", true)
 				var tee_pos := Vector3(54.0, 6.2, -245.0)
 				mm.get("_target_enemies").clear()
 				var caddy_esc: VehicleActor = _spawn_veh(spawner, "caddy", tee_pos + Vector3(5.0, 0.0, 2.0), 0.0, "PARKED", Color(0.94, 0.94, 0.96), "target_golf_caddy")
 				mm.set("_target_vehicle", caddy_esc)
 				for gi_f: int in range(3):
-					_spawn_foe(spawner, tee_pos + Vector3(-3.0 + float(gi_f) * 3.0, 0.0, -3.5), "rich", "golf_club", 115.0, "golf_bodyguard")
-				_vip_npc = _spawn_foe(spawner, tee_pos, "rich", "golf_club", 165.0, "golf_tycoon")
-				_set_obj("穿过球场金属安检门（自动卸除枪支），用高尔夫球杆击败地产商与球童保镖！", tee_pos, Color(0.96, 0.76, 0.22), false)
-		elif sub_stage == 2:
-			if _vip_npc == null or not is_instance_valid(_vip_npc) or _vip_npc.is_dead:
+					_spawn_foe(spawner, tee_pos + Vector3(-3.0 + float(gi_f) * 3.0, 0.0, -3.5), "rich", "golf_club", 100.0, "golf_bodyguard")
+				_vip_npc = _spawn_foe(spawner, tee_pos, "rich", "golf_club", 150.0, "golf_tycoon")
+				_set_obj("已通过安检门卸除枪械！用高尔夫球杆击败地产商与球童保镖！", tee_pos, Color(0.96, 0.76, 0.22), false)
+			elif score_pts == 1 and (_vip_npc == null or not is_instance_valid(_vip_npc) or _vip_npc.is_dead):
 				_win(reward)
 		return
 
@@ -2663,13 +2795,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				if _vip_npc.is_dead:
 					_fail("开锁专家卡姆·琼斯在突围中身亡！")
 					return
-				if pl.current_vehicle != null:
-					_vip_npc.visible = false
-					_vip_npc.global_position = pl.global_position + Vector3(0.8, 0.4, 0.0)
-				else:
-					_vip_npc.visible = true
-					if _vip_npc.global_position.distance_to(pl.global_position) > 4.2:
-						_vip_npc.global_position = _vip_npc.global_position.lerp(pl.global_position + Vector3(1.2, 0.0, 1.2), clampf(delta * 4.0, 0.0, 1.0))
+				_sync_ally_vehicle_boarding(_vip_npc, 0, pl, delta)
 			if GameState.wanted_level == 0 and Vector2(pl.global_position.x - (-833.0), pl.global_position.z - 348.0).length() < 11.5:
 				_win(reward)
 			elif Vector2(pl.global_position.x - (-833.0), pl.global_position.z - 348.0).length() < 11.5 and GameState.wanted_level > 0:
@@ -3211,16 +3337,48 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		elif sub_stage == 2:
 			if _count_alive() == 0:
 				sub_stage = 3
+				var candy_ally: NpcActor = spawner.spawn_npc("candy", _ground(Vector3(-692.5, 5.0, -963.5), 0.1), "candy_suxxx_ally")
+				if candy_ally != null:
+					candy_ally.max_hp = 260.0
+					candy_ally.hp = 260.0
+					candy_ally.ai_state = "clerk_idle"
+					_reg_entity(candy_ally)
+					_ally_npcs.append(candy_ally)
 				var pizza_dt := Vector3(-903.0, 4.5, -800.3)
 				_spawn_glow_marker(pizza_dt, Color(0.96, 0.42, 0.92), 1.8, 2.4)
-				_set_obj("坎蒂已获救加盟！前往市中心披萨餐厅一并邀约梅赛德斯试镜", pizza_dt, Color(0.96, 0.42, 0.92), true)
+				_set_obj("坎蒂已获救加盟！接上坎蒂前往市中心披萨餐厅一并邀约梅赛德斯试镜", pizza_dt, Color(0.96, 0.42, 0.92), true)
 		elif sub_stage == 3:
+			for ai_r: int in range(_ally_npcs.size()):
+				if _ally_npcs[ai_r] != null and is_instance_valid(_ally_npcs[ai_r]):
+					if _ally_npcs[ai_r].is_dead:
+						_fail("女演员在途中遇害！")
+						return
+					_sync_ally_vehicle_boarding(_ally_npcs[ai_r], ai_r, pl, delta)
 			if pl.global_position.distance_to(Vector3(-903.0, 4.5, -800.3)) < 10.5:
-				sub_stage = 4
-				_set_obj("两位女主角均已上车！驾车护送她们返回虾岛电影制片厂摄影棚", Vector3(-8.4, 4.9, -958.5), Color(0.96, 0.42, 0.92), true)
-				AudioManager.play_mission_voice("porn1_5", "梅赛德斯：拍电影？听起来超棒，汤米，快带我们去虾岛片场瞧瞧！")
+				if pl.current_vehicle != null and int(pl.current_vehicle.max_passenger_seats) < 2:
+					GameState.show_subtitle("梅赛德斯：这车太挤啦汤米，换辆至少能坐我们两个女生的车来！", 3.5)
+				else:
+					sub_stage = 4
+					var merc_ally: NpcActor = spawner.spawn_npc("mercedes", _ground(Vector3(-900.8, 4.5, -798.5), 0.1), "mercedes_ally")
+					if merc_ally != null:
+						merc_ally.max_hp = 260.0
+						merc_ally.hp = 260.0
+						merc_ally.ai_state = "clerk_idle"
+						_reg_entity(merc_ally)
+						_ally_npcs.append(merc_ally)
+					_set_obj("两位女主角均已同行！驾车护送坎蒂与梅赛德斯返回虾岛电影制片厂摄影棚", Vector3(-8.4, 4.9, -958.5), Color(0.96, 0.42, 0.92), true)
+					AudioManager.play_mission_voice("porn1_5", "梅赛德斯：拍电影？听起来超棒，汤米，快带我们去虾岛片场瞧瞧！")
 		elif sub_stage == 4:
+			for ai_r2: int in range(_ally_npcs.size()):
+				if _ally_npcs[ai_r2] != null and is_instance_valid(_ally_npcs[ai_r2]):
+					if _ally_npcs[ai_r2].is_dead:
+						_fail("女演员在途中遇害！")
+						return
+					_sync_ally_vehicle_boarding(_ally_npcs[ai_r2], ai_r2, pl, delta)
 			if pl.global_position.distance_to(Vector3(-8.4, 4.9, -958.5)) < 12.0:
+				for al_out: NpcActor in _ally_npcs:
+					if al_out != null and is_instance_valid(al_out) and al_out.in_vehicle:
+						al_out.exit_passenger_vehicle()
 				_win(reward)
 		return
 
@@ -3304,28 +3462,78 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 	var vcw: ViceCityWorld = mm.call("_get_vc_world") if mm != null and mm.has_method("_get_vc_world") else null
 
 	if active_mid == "the_chase":
-		var hideout_p := Vector3(17.9, 4.8, -1026.0)
+		var hideout_p := Vector3(56.4, 8.8, -1081.1)
 		if sub_stage == 1:
-			if pl.global_position.distance_to(Vector3(384.2, 8.8, -251.5)) < 6.5 or pl.global_position.distance_to(Vector3(380.3, 4.0, -247.4)) < 7.5:
+			if pl.global_position.distance_to(Vector3(384.2, 8.8, -251.5)) < 6.5 or pl.global_position.distance_to(Vector3(370.99, 12.4, -256.28)) < 8.5:
 				sub_stage = 2
-				var bfi: VehicleActor = _spawn_veh(spawner, "bf_injection", Vector3(374.0, 4.2, -256.0), 0.0, "PARKED", Color(0.92, 0.72, 0.16), "chase_thief_bfi")
+				mm.get("_target_enemies").clear()
+				_vip_npc = spawner.spawn_npc("sharks", Vector3(370.99, 12.45, -256.28), "rooftop_thief")
+				if _vip_npc != null:
+					_vip_npc.max_hp = 260.0
+					_vip_npc.hp = 260.0
+					if _vip_npc.visuals != null:
+						_vip_npc.visuals.set_visible_weapon("pistol")
+					_vip_npc.ai_state = "flee"
+					_reg_entity(_vip_npc)
+				_spawn_foe(spawner, Vector3(371.6, 16.55, -267.7), "sharks", "ruger", 100.0, "rooftop_sniper_guard")
+				_spawn_explosive_barrel(Vector3(347.5, 14.58, -417.4))
+				_spawn_explosive_barrel(Vector3(352.9, 14.58, -416.5))
+				var bfi: VehicleActor = _spawn_veh(spawner, "bf_injection", Vector3(376.9, 5.2, -477.0), 0.0, "PARKED", Color(0.92, 0.72, 0.16), "chase_thief_bfi")
 				if bfi != null:
-					bfi.max_hp = 1600.0
-					bfi.hp = 1600.0
-					bfi.has_ai_driver = true
-					bfi._sync_ai_driver_visual()
+					bfi.max_hp = 1800.0
+					bfi.hp = 1800.0
 					_rival_vehicles.append(bfi)
 				_pending_targets = [
-					Vector3(372.0, 4.5, -450.0), Vector3(380.0, 5.0, -760.0),
-					Vector3(240.0, 5.2, -965.0), hideout_p,
+					Vector3(373.8, 16.55, -265.3),
+					Vector3(358.7, 16.53, -277.0),
+					Vector3(350.5, 12.54, -317.5),
+					Vector3(350.2, 14.58, -412.0),
+					Vector3(356.6, 12.07, -428.2),
+					Vector3(376.9, 5.2, -477.0),
 				]
 				score_pts = 0
 				GameState.active_mission_meter_label = "DIST"
 				GameState.active_mission_meter_color = Color(0.98, 0.68, 0.22)
-				GameState.active_mission_meter_ratio = 0.2
-				_set_obj("偷钱贼跳上 BF Injection 沙滩车向北逃窜！紧咬不放追踪老巢（切勿击毁其车辆！）", bfi.global_position if bfi != null else hideout_p, Color(0.98, 0.68, 0.22), false)
-				AudioManager.play_mission_voice("cok1_2", "偷钱贼：见鬼，是迪亚兹派来的人！休想抓到我！")
+				GameState.active_mission_meter_ratio = 0.15
+				_set_obj("偷钱贼翻上公寓天台逃窜！沿连排屋顶紧追其后（小心天台枪手与红油桶，切勿打死偷钱贼！）", Vector3(373.8, 16.55, -265.3), Color(0.98, 0.68, 0.22), false)
+				AudioManager.play_mission_voice("cok1_2", "偷钱贼：见鬼，是迪亚兹派来的人！休想在屋顶抓到我！")
 		elif sub_stage == 2:
+			var bfi_wait: VehicleActor = _rival_vehicles[0] if not _rival_vehicles.is_empty() else null
+			if _vip_npc == null or not is_instance_valid(_vip_npc) or _vip_npc.is_dead or (bfi_wait != null and bfi_wait.is_destroyed):
+				_fail("你弄死了偷钱贼，再也查不到迪亚兹赃款的藏匿地点了！")
+				return
+			var r_wp: Vector3 = _pending_targets[mini(score_pts, _pending_targets.size() - 1)]
+			var d_roof: Vector3 = r_wp - _vip_npc.global_position
+			var dist_pl_roof: float = pl.global_position.distance_to(_vip_npc.global_position)
+			var run_spd: float = 8.4 if dist_pl_roof < 28.0 else 5.2
+			if d_roof.length() < 2.2:
+				if score_pts + 1 < _pending_targets.size():
+					score_pts += 1
+				else:
+					sub_stage = 3
+					if _vip_npc != null and is_instance_valid(_vip_npc):
+						_vip_npc.queue_free()
+					_vip_npc = null
+					if bfi_wait != null:
+						bfi_wait.has_ai_driver = true
+						bfi_wait._sync_ai_driver_visual()
+					_pending_targets = [
+						Vector3(380.0, 5.0, -640.0),
+						Vector3(380.0, 5.0, -820.0),
+						Vector3(240.0, 5.2, -965.0),
+						hideout_p,
+					]
+					score_pts = 0
+					_set_obj("偷钱贼跳下屋顶钻进 BF Injection 沙滩车！立刻驾车紧追其后查明虾岛老巢！", bfi_wait.global_position if bfi_wait != null else hideout_p, Color(0.98, 0.68, 0.22), false)
+					return
+			else:
+				_vip_npc.global_position += d_roof.normalized() * minf(d_roof.length(), run_spd * delta)
+				_vip_npc._wander_yaw = atan2(-d_roof.x, -d_roof.z)
+			GameState.active_mission_meter_ratio = clampf(dist_pl_roof / 140.0, 0.0, 1.0)
+			GameState.set_gps_target(_vip_npc.global_position, "屋顶逃窜偷钱贼", Color(0.98, 0.68, 0.22))
+			if dist_pl_roof > 150.0:
+				_fail("在连排屋顶跟丢了偷钱贼！")
+		elif sub_stage == 3:
 			var bfi_v: VehicleActor = _rival_vehicles[0] if not _rival_vehicles.is_empty() else null
 			if bfi_v == null or not is_instance_valid(bfi_v) or bfi_v.is_destroyed:
 				_fail("你弄死了偷钱贼，再也查不到迪亚兹赃款的藏匿地点了！")
@@ -3879,14 +4087,32 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 	if active_mid == "hit_the_courier":
 		var pw_ret2 := Vector3(-1062.6, 5.0, 278.8)
 		if sub_stage == 1:
-			if _vip_npc == null or not is_instance_valid(_vip_npc) or _vip_npc.is_dead:
+			var courier_car: VehicleActor = _rival_vehicles[1] if _rival_vehicles.size() > 1 else null
+			if _vip_npc != null and is_instance_valid(_vip_npc) and not _vip_npc.is_dead:
+				if courier_car != null and is_instance_valid(courier_car) and not courier_car.is_destroyed:
+					if pl.global_position.distance_to(_vip_npc.global_position) < 42.0 and not _vip_npc.in_vehicle and _vip_npc._boarding_vehicle == null:
+						_vip_npc.board_vehicle_as_passenger(courier_car, 0)
+					if _vip_npc.in_vehicle:
+						courier_car.has_ai_driver = true
+						var esc_to: Vector3 = pw_ret2 - courier_car.global_position
+						if Vector2(esc_to.x, esc_to.z).length() < 18.0:
+							_vip_npc.exit_passenger_vehicle()
+						else:
+							courier_car.rotation.y = lerp_angle(courier_car.rotation.y, atan2(-esc_to.x, -esc_to.z), clampf(delta * 3.2, 0.0, 1.0))
+							courier_car.current_speed = move_toward(courier_car.current_speed, 18.5, 11.0 * delta)
+							var fw_cc := Vector3(-sin(courier_car.rotation.y), 0.0, -cos(courier_car.rotation.y))
+							courier_car.velocity = Vector3(fw_cc.x * courier_car.current_speed, -0.5, fw_cc.z * courier_car.current_speed)
+							courier_car.move_and_slide()
+				elif courier_car != null and courier_car.is_destroyed and _vip_npc.in_vehicle:
+					_fail("女信使座驾爆炸，假钞雕版手提箱在烈焰中损毁！")
+					return
+				GameState.set_gps_target(courier_car.global_position if (_vip_npc.in_vehicle and courier_car != null) else _vip_npc.global_position, "假钞雕版女信使", Color(1.0, 0.36, 0.28))
+			else:
 				sub_stage = 2
 				var drop_pl: Vector3 = _ground(Vector3(-683.1, 5.4, 1567.0), 0.14) if _vip_npc == null else _ground(_vip_npc.global_position, 0.14)
 				if mm.has_method("_spawn_briefcase"):
 					mm.call("_spawn_briefcase", drop_pl)
 				_set_obj("女信使已击毙！立即拾取地上的假钞雕版手提箱", drop_pl, Color(0.98, 0.82, 0.24), true)
-			else:
-				GameState.set_gps_target(_vip_npc.global_position, "假钞雕版女信使", Color(1.0, 0.36, 0.28))
 		elif sub_stage == 2:
 			var bc_c: Node3D = mm.get("_briefcase_node") as Node3D
 			if bc_c == null or not is_instance_valid(bc_c) or pl.global_position.distance_to(bc_c.global_position) < 4.5:
@@ -3903,42 +4129,96 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 		return
 
 	if active_mid == "keep_your_friends_close":
+		var safe_pos := Vector3(-378.4, 19.3, 595.0)
+		var roof_door_in := Vector3(-330.1, 28.5, 578.9)
+		var roof_door_out := Vector3(-335.0, 29.0, 576.5)
+		var roof_lance := Vector3(-361.94, 29.9, 571.63)
+		var foyer_sonny := Vector3(-378.44, 13.0, 562.0)
 		if sub_stage == 1:
-			if _count_alive() > 0:
-				custom_meter = maxf(0.0, custom_meter - delta * 0.008 * float(_count_alive()))
-				GameState.active_mission_meter_ratio = custom_meter
-				if custom_meter <= 0.0:
-					_fail("庄园保险金库已被弗雷利家族洗劫一空！")
-					return
+			var alive_s1: int = _count_alive()
+			if alive_s1 > 0:
+				var raiders_at_safe: int = 0
+				for en_v: Variant in (mm.get("_target_enemies") as Array):
+					var en_r: NpcActor = en_v as NpcActor
+					if en_r != null and is_instance_valid(en_r) and not en_r.is_dead:
+						var d_safe: float = en_r.global_position.distance_to(safe_pos)
+						if d_safe < 13.5:
+							raiders_at_safe += 1
+						elif d_safe > 6.0:
+							var st_dir: Vector3 = (Vector3(-378.4, 18.8, 584.0) - en_r.global_position)
+							if st_dir.length() > 1.0:
+								en_r.global_position += st_dir.normalized() * minf(st_dir.length(), 4.2 * delta)
+				if raiders_at_safe > 0:
+					aux_timer += delta * float(raiders_at_safe)
+					while aux_timer >= 0.30:
+						aux_timer -= 0.30
+						if GameState.cash > 0:
+							var stolen: int = mini(20, GameState.cash)
+							GameState.cash -= stolen
+							GameState.cash_changed.emit(GameState.cash, -stolen)
+					custom_meter = maxf(0.0, custom_meter - delta * 0.012 * float(raiders_at_safe))
+					GameState.active_mission_meter_ratio = custom_meter
+					if custom_meter <= 0.0:
+						_fail("庄园保险金库已被弗雷利家族洗劫一空！")
+						return
+			elif score_pts == 0:
+				score_pts = 1
+				var wave2_pts: Array[Vector3] = [
+					Vector3(-378.4, 18.8, 580.5),
+					Vector3(-375.2, 16.5, 573.3),
+					Vector3(-381.4, 16.5, 573.3),
+					Vector3(-378.5, 13.0, 563.0),
+				]
+				for wp_r2: Vector3 in wave2_pts:
+					_spawn_foe(spawner, wp_r2, "forelli", "carbine", 150.0, "forelli_safe_raider")
+				GameState.show_subtitle("弗雷利枪手：继续冲上二楼书房，把维尔切蒂保险柜里的钞票全搬空！", 4.5)
 			else:
 				sub_stage = 2
+				score_pts = 0
 				GameState.active_mission_meter_label = "LANCE"
 				GameState.active_mission_meter_color = Color(1.0, 0.64, 0.22)
 				GameState.active_mission_meter_ratio = 1.0
-				var roof_lance := Vector3(-335.0, 28.5, 578.5)
 				_vip_npc = _spawn_foe(spawner, roof_lance, "lance", "carbine", 380.0, "traitor_lance_vance")
-				for li_g: int in range(3):
-					_spawn_foe(spawner, Vector3(-332.0, 28.5, 572.0 + float(li_g) * 4.5), "forelli", "uzi", 160.0, "roof_forelli_guard")
-				_set_obj("第 2/3 阶段：叛徒兰斯逃往庄园顶楼停机坪走廊，追上去处决兰斯·万斯！", roof_lance, Color(1.0, 0.64, 0.22), true)
-				AudioManager.play_mission_voice("fin_12a", "兰斯：抱歉了汤米，这只是一笔生意——有本事上天台来抓我啊！")
+				var roof_guards: Array[Vector3] = [
+					Vector3(-355.0, 29.9, 575.0),
+					Vector3(-366.5, 29.9, 574.5),
+					Vector3(-369.1, 30.2, 578.5),
+				]
+				for rg_p: Vector3 in roof_guards:
+					_spawn_foe(spawner, rg_p, "forelli", "uzi", 160.0, "roof_forelli_guard")
+				_spawn_explosive_barrel(Vector3(-353.5, 29.9, 573.2))
+				_spawn_explosive_barrel(Vector3(-364.8, 29.9, 576.8))
+				var stage2_wp: Vector3 = roof_door_in if GameState.active_interior_id == "int_mansion" else roof_lance
+				_set_obj("第 2/3 阶段：叛徒兰斯沿东侧楼梯逃往庄园顶楼停机坪，追上天台处决兰斯·万斯！", stage2_wp, Color(1.0, 0.64, 0.22), true)
+				AudioManager.play_mission_voice("fin_12a", "兰斯：抱歉了汤米，这只是一笔生意——有本事上天台停机坪来抓我啊！")
 		elif sub_stage == 2:
 			if _vip_npc != null and is_instance_valid(_vip_npc) and not _vip_npc.is_dead:
 				GameState.active_mission_meter_ratio = clampf(_vip_npc.hp / maxf(1.0, _vip_npc.max_hp), 0.0, 1.0)
+				var nav_s2: Vector3 = roof_door_in if GameState.active_interior_id == "int_mansion" else _vip_npc.global_position
+				GameState.set_gps_target(nav_s2, "天台通道" if GameState.active_interior_id == "int_mansion" else "叛徒兰斯·万斯", Color(1.0, 0.64, 0.22))
 			else:
 				sub_stage = 3
 				GameState.active_mission_meter_label = "SONNY"
 				GameState.active_mission_meter_color = Color(1.0, 0.24, 0.28)
 				GameState.active_mission_meter_ratio = 1.0
 				mm.get("_target_enemies").clear()
-				var foyer_sonny := Vector3(-378.5, 13.2, 572.0)
 				_vip_npc = _spawn_foe(spawner, foyer_sonny, "sonny", "carbine", 520.0, "boss_sonny_forelli")
-				for si_f: int in range(4):
-					_spawn_foe(spawner, foyer_sonny + Vector3(-5.0 + float(si_f) * 3.4, 0.0, -3.5), "forelli", "carbine", 175.0, "sonny_elite_guard")
-				_set_obj("第 3/3 阶段：桑尼·弗雷利携亲卫杀入庄园正厅主楼梯下，彻底了结桑尼·弗雷利！", foyer_sonny, Color(1.0, 0.24, 0.28), true)
+				var sonny_guards: Array[Vector3] = [
+					Vector3(-375.4, 13.0, 559.5),
+					Vector3(-381.5, 13.0, 559.5),
+					Vector3(-384.1, 13.0, 563.5),
+					Vector3(-373.0, 13.0, 563.5),
+				]
+				for sg_p: Vector3 in sonny_guards:
+					_spawn_foe(spawner, sg_p, "forelli", "carbine", 175.0, "sonny_elite_guard")
+				var stage3_wp: Vector3 = roof_door_out if GameState.active_interior_id == "" else foyer_sonny
+				_set_obj("第 3/3 阶段：返回庄园正厅主楼梯，桑尼·弗雷利携亲卫破门而入——彻底了结桑尼！", stage3_wp, Color(1.0, 0.24, 0.28), true)
 				AudioManager.play_mission_voice("fin_12c", "桑尼·弗雷利：汤米！你替我坐了十五年牢，你赚的每一分钱都该归我！！")
 		elif sub_stage == 3:
 			if _vip_npc != null and is_instance_valid(_vip_npc) and not _vip_npc.is_dead:
 				GameState.active_mission_meter_ratio = clampf(_vip_npc.hp / maxf(1.0, _vip_npc.max_hp), 0.0, 1.0)
+				var nav_s3: Vector3 = roof_door_out if GameState.active_interior_id == "" else _vip_npc.global_position
+				GameState.set_gps_target(nav_s3, "庄园天台入口" if GameState.active_interior_id == "" else "桑尼·弗雷利", Color(1.0, 0.24, 0.28))
 			else:
 				AudioManager.play_mission_voice("finkill", "汤米：从此北方黑手党彻底滚出罪恶都市——这座城市现在姓维尔切蒂！")
 				_win(reward)
