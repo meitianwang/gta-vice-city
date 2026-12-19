@@ -22,7 +22,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 0, "category": "melee", "fire_type": "MELEE",
 		"damage": 8.0, "range": 1.28, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
 		"sfx": "melee", "model": "none", "projectile": ""
 	},
@@ -31,7 +31,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 0, "category": "melee", "fire_type": "MELEE",
 		"damage": 16.0, "range": 1.32, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 50, "shop": "hardware",
 		"sfx": "melee", "model": "brass_knuckle", "projectile": ""
 	},
@@ -41,7 +41,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 45.0, "range": 1.38, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 10, "shop": "hardware",
 		"sfx": "knife", "model": "screwdriver", "projectile": ""
 	},
@@ -50,7 +50,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 21.0, "range": 1.56, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 120, "shop": "hardware",
 		"sfx": "golf_club", "model": "golf_club", "projectile": ""
 	},
@@ -59,7 +59,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 21.0, "range": 1.48, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 80, "shop": "hardware",
 		"sfx": "bat_swing", "model": "nightstick", "projectile": ""
 	},
@@ -68,7 +68,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 21.0, "range": 1.42, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 90, "shop": "hardware",
 		"sfx": "knife", "model": "knife", "projectile": ""
 	},
@@ -77,7 +77,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 21.0, "range": 1.66, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 80, "shop": "hardware",
 		"sfx": "bat_swing", "model": "baseball_bat", "projectile": ""
 	},
@@ -86,7 +86,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 21.0, "range": 1.44, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 20, "shop": "hardware",
 		"sfx": "hammer", "model": "hammer", "projectile": ""
 	},
@@ -95,7 +95,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 24.0, "range": 1.48, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 50, "shop": "hardware",
 		"sfx": "knife", "model": "cleaver", "projectile": ""
 	},
@@ -104,7 +104,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 24.0, "range": 1.62, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 100, "shop": "hardware",
 		"sfx": "katana", "model": "machete", "projectile": ""
 	},
@@ -113,7 +113,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 30.0, "range": 1.78, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 300, "shop": "hardware",
 		"sfx": "katana", "model": "katana", "projectile": ""
 	},
@@ -122,7 +122,7 @@ const WEAPONS: Array[Dictionary] = [
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
 		"damage": 35.0, "range": 1.60, "fire_rate": 0.24, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
-		"auto": true, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": true, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.004, "recoil_yaw": 0.004, "price": 500, "shop": "hardware",
 		"sfx": "chainsaw", "model": "chainsaw", "projectile": ""
 	},
@@ -130,36 +130,40 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "grenade", "name": "M67 破片手雷 (Grenade)", "short": "手雷",
 		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"move_aim": true, "move_fire": false, "aim_move": true,
 		"damage": 165.0, "range": 30.0, "fire_rate": 0.72, "pellets": 1, "spread": 0.01,
-		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.35,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 300, "shop": "ammu",
 		"sfx": "melee", "model": "grenade", "projectile": "grenade"
 	},
 	{
 		"id": "teargas", "name": "催泪瓦斯弹 (Tear Gas)", "short": "催泪弹",
 		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"move_aim": true, "move_fire": false, "aim_move": true,
 		"damage": 18.0, "range": 30.0, "fire_rate": 0.72, "pellets": 1, "spread": 0.01,
-		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.35,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.0, "price": 250, "shop": "ammu",
 		"sfx": "melee", "model": "teargas", "projectile": "teargas"
 	},
 	{
 		"id": "molotov", "name": "莫洛托夫燃烧瓶 (Molotov)", "short": "燃烧瓶",
 		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"move_aim": true, "move_fire": false, "aim_move": true,
 		"damage": 95.0, "range": 25.0, "fire_rate": 0.75, "pellets": 1, "spread": 0.012,
-		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.35,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 280, "shop": "ammu",
 		"sfx": "melee", "model": "molotov", "projectile": "molotov"
 	},
 	{
 		"id": "remote_grenade", "name": "遥控破片手雷 (Remote Grenade)", "short": "遥控手雷",
 		"slot": 2, "category": "thrown", "fire_type": "PROJECTILE",
+		"move_aim": true, "move_fire": false, "aim_move": true,
 		"damage": 175.0, "range": 30.0, "fire_rate": 0.72, "pellets": 1, "spread": 0.01,
-		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.35,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 1000, "shop": "phil",
 		"sfx": "melee", "model": "grenade", "projectile": "grenade"
 	},
@@ -167,20 +171,20 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "pistol", "name": "Colt .45 半自动手枪 (Pistol)", "short": "Colt.45",
 		"slot": 3, "category": "sidearm", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": true,
-		"damage": 25.0, "range": 35.0, "fire_rate": 0.25, "pellets": 1, "spread": 0.012,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": true, "aim_move": true,
+		"damage": 25.0, "range": 30.0, "fire_rate": 0.25, "pellets": 1, "spread": 0.012,
 		"clip_size": 17, "reserve_max": 9999, "reload_time": 0.45,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": true,
+		"auto": false, "drive_by": false, "crouch_fire": true,
 		"recoil_pitch": 0.016, "recoil_yaw": 0.005, "price": 100, "shop": "ammu",
 		"sfx": "pistol", "model": "pistol", "projectile": ""
 	},
 	{
 		"id": "python", "name": ".357 蟒蛇左轮手枪 (Python)", "short": ".357左轮",
 		"slot": 3, "category": "sidearm", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
-		"damage": 135.0, "range": 38.0, "fire_rate": 0.42, "pellets": 1, "spread": 0.006,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
+		"damage": 135.0, "range": 30.0, "fire_rate": 0.42, "pellets": 1, "spread": 0.006,
 		"clip_size": 6, "reserve_max": 9999, "reload_time": 1.00,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": true,
+		"auto": false, "drive_by": false, "crouch_fire": true,
 		"recoil_pitch": 0.036, "recoil_yaw": 0.010, "price": 2000, "shop": "ammu",
 		"sfx": "python", "model": "python", "projectile": ""
 	},
@@ -188,30 +192,30 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "chromegun", "name": "镀铬泵动霰弹枪 (Chrome Shotgun)", "short": "泵动喷子",
 		"slot": 4, "category": "long_gun", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 10.0, "range": 40.0, "fire_rate": 0.85, "pellets": 8, "spread": 0.056,
-		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.95,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": true,
+		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.45,
+		"auto": false, "drive_by": false, "crouch_fire": true,
 		"recoil_pitch": 0.042, "recoil_yaw": 0.012, "price": 500, "shop": "ammu",
 		"sfx": "shotgun", "model": "chromegun", "projectile": ""
 	},
 	{
 		"id": "shotgun", "name": "SPAS-12 战斗霰弹枪 (S.P.A.S. 12)", "short": "SPAS-12",
 		"slot": 4, "category": "long_gun", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 14.3, "range": 30.0, "fire_rate": 0.36, "pellets": 7, "spread": 0.060,
 		"clip_size": 7, "reserve_max": 9999, "reload_time": 0.75,
-		"auto": true, "drive_by": false, "swim_fire": false, "crouch_fire": true,
+		"auto": true, "drive_by": false, "crouch_fire": true,
 		"recoil_pitch": 0.040, "recoil_yaw": 0.014, "price": 4000, "shop": "ammu",
 		"sfx": "spas12", "model": "shotgun", "projectile": ""
 	},
 	{
 		"id": "stubby", "name": "短管双发霰弹枪 (Stubby Shotgun)", "short": "短管喷子",
 		"slot": 4, "category": "long_gun", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 15.0, "range": 15.0, "fire_rate": 0.65, "pellets": 8, "spread": 0.095,
 		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.75,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": true,
+		"auto": false, "drive_by": false, "crouch_fire": true,
 		"recoil_pitch": 0.052, "recoil_yaw": 0.018, "price": 600, "shop": "ammu",
 		"sfx": "shotgun", "model": "stubby", "projectile": ""
 	},
@@ -219,40 +223,40 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "tec9", "name": "TEC-9 街头冲锋枪 (Tec-9)", "short": "TEC-9",
 		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": true,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": true, "aim_move": true,
 		"damage": 20.0, "range": 30.0, "fire_rate": 0.092, "pellets": 1, "spread": 0.032,
 		"clip_size": 50, "reserve_max": 9999, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": false, "crouch_fire": true,
+		"auto": true, "drive_by": true, "crouch_fire": true,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.010, "price": 300, "shop": "ammu",
 		"sfx": "tec9", "model": "tec9", "projectile": ""
 	},
 	{
 		"id": "uzi", "name": "Uz-I 紧凑冲锋枪 (Uz-I)", "short": "Uz-I",
 		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 20.0, "range": 45.0, "fire_rate": 0.088, "pellets": 1, "spread": 0.025,
 		"clip_size": 30, "reserve_max": 9999, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": false, "crouch_fire": true,
+		"auto": true, "drive_by": true, "crouch_fire": true,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.008, "price": 400, "shop": "ammu",
 		"sfx": "uzi", "model": "uzi", "projectile": ""
 	},
 	{
 		"id": "smg", "name": "Ingram Mac-10 消音冲锋枪 (Mac-10)", "short": "Mac-10",
 		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": true,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": true, "aim_move": true,
 		"damage": 15.0, "range": 30.0, "fire_rate": 0.075, "pellets": 1, "spread": 0.024,
 		"clip_size": 30, "reserve_max": 9999, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": false, "crouch_fire": true,
+		"auto": true, "drive_by": true, "crouch_fire": true,
 		"recoil_pitch": 0.009, "recoil_yaw": 0.008, "price": 300, "shop": "ammu",
 		"sfx": "uzi", "model": "smg", "projectile": ""
 	},
 	{
 		"id": "mp5", "name": "MP5 战术冲锋枪 (MP5)", "short": "MP5",
 		"slot": 5, "category": "sidearm", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 35.0, "range": 45.0, "fire_rate": 0.085, "pellets": 1, "spread": 0.017,
 		"clip_size": 30, "reserve_max": 9999, "reload_time": 0.50,
-		"auto": true, "drive_by": true, "swim_fire": false, "crouch_fire": true,
+		"auto": true, "drive_by": true, "crouch_fire": true,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.006, "price": 3000, "shop": "ammu",
 		"sfx": "mp5", "model": "mp5", "projectile": ""
 	},
@@ -260,20 +264,20 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "ruger", "name": "Kruger 突击步枪 (Kruger)", "short": "Kruger",
 		"slot": 6, "category": "long_gun", "fire_type": "INSTANT_HIT",
-		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "aim_move": false,
+		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 35.0, "range": 90.0, "fire_rate": 0.105, "pellets": 1, "spread": 0.014,
 		"clip_size": 30, "reserve_max": 9999, "reload_time": 1.00,
-		"auto": true, "drive_by": false, "swim_fire": false, "crouch_fire": true,
+		"auto": true, "drive_by": false, "crouch_fire": true,
 		"recoil_pitch": 0.014, "recoil_yaw": 0.006, "price": 1000, "shop": "ammu",
 		"sfx": "ruger", "model": "ruger", "projectile": ""
 	},
 	{
 		"id": "carbine", "name": "M4 军用突击步枪 (M4)", "short": "M4 步枪",
 		"slot": 6, "category": "long_gun", "fire_type": "INSTANT_HIT",
-		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "aim_move": false,
+		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 40.0, "range": 90.0, "fire_rate": 0.088, "pellets": 1, "spread": 0.011,
 		"clip_size": 30, "reserve_max": 9999, "reload_time": 1.00,
-		"auto": true, "drive_by": false, "swim_fire": false, "crouch_fire": true,
+		"auto": true, "drive_by": false, "crouch_fire": true,
 		"recoil_pitch": 0.013, "recoil_yaw": 0.005, "price": 5000, "shop": "ammu",
 		"sfx": "m4", "model": "carbine", "projectile": ""
 	},
@@ -281,40 +285,40 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "rpg", "name": "RPG-7 火箭筒 (Rocket Launcher)", "short": "RPG-7",
 		"slot": 7, "category": "heavy", "fire_type": "PROJECTILE",
-		"aim_mode": "first_person_rocket", "sight_kind": "rocket", "aim_move": false,
-		"damage": 320.0, "range": 120.0, "fire_rate": 1.20, "pellets": 1, "spread": 0.004,
+		"aim_mode": "first_person_rocket", "sight_kind": "rocket", "move_aim": true, "move_fire": false, "aim_move": true,
+		"damage": 320.0, "range": 55.0, "fire_rate": 1.20, "pellets": 1, "spread": 0.004,
 		"clip_size": 1, "reserve_max": 9999, "reload_time": 1.20,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.052, "recoil_yaw": 0.008, "price": 8000, "shop": "ammu",
 		"sfx": "rocket", "model": "rpg", "projectile": "rocket"
 	},
 	{
 		"id": "flamethrower", "name": "军用火焰喷射器 (Flamethrower)", "short": "喷火器",
 		"slot": 7, "category": "heavy", "fire_type": "AREA_EFFECT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
-		"damage": 25.0, "range": 6.5, "fire_rate": 0.08, "pellets": 1, "spread": 0.08,
-		"clip_size": 500, "reserve_max": 9999, "reload_time": 0.6,
-		"auto": true, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
+		"damage": 25.0, "range": 5.1, "fire_rate": 0.08, "pellets": 1, "spread": 0.08,
+		"clip_size": 500, "reserve_max": 9999, "reload_time": 0.10,
+		"auto": true, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.004, "recoil_yaw": 0.004, "price": 7500, "shop": "ammu",
 		"sfx": "flame", "model": "flamethrower", "projectile": "flame"
 	},
 	{
 		"id": "m60", "name": "M60 通用重机枪 (M60)", "short": "M60重机枪",
 		"slot": 7, "category": "heavy", "fire_type": "INSTANT_HIT",
-		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "aim_move": false,
+		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 130.0, "range": 75.0, "fire_rate": 0.115, "pellets": 1, "spread": 0.022,
-		"clip_size": 100, "reserve_max": 9999, "reload_time": 1.50,
-		"auto": true, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"clip_size": 100, "reserve_max": 9999, "reload_time": 0.50,
+		"auto": true, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.017, "recoil_yaw": 0.010, "price": 8000, "shop": "ammu",
 		"sfx": "m60", "model": "m60", "projectile": ""
 	},
 	{
 		"id": "minigun", "name": "M134 六管加特林机枪 (Minigun)", "short": "加特林",
 		"slot": 7, "category": "heavy", "fire_type": "INSTANT_HIT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 140.0, "range": 75.0, "fire_rate": 0.050, "pellets": 1, "spread": 0.024,
-		"clip_size": 500, "reserve_max": 9999, "reload_time": 1.80,
-		"auto": true, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"clip_size": 500, "reserve_max": 9999, "reload_time": 0.35,
+		"auto": true, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.007, "recoil_yaw": 0.008, "price": 10000, "shop": "ammu",
 		"sfx": "minigun", "model": "minigun", "projectile": ""
 	},
@@ -322,20 +326,20 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "sniper", "name": ".308 栓动狙击步枪 (Sniper Rifle)", "short": "栓动狙击",
 		"slot": 8, "category": "sniper", "fire_type": "SNIPER",
-		"aim_mode": "first_person_sniper", "sight_kind": "sniper", "aim_move": false,
-		"damage": 125.0, "range": 145.0, "fire_rate": 0.95, "pellets": 1, "spread": 0.001,
-		"clip_size": 1, "reserve_max": 9999, "reload_time": 1.40,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"aim_mode": "first_person_sniper", "sight_kind": "sniper", "move_aim": false, "move_fire": false, "aim_move": false,
+		"damage": 125.0, "range": 100.0, "fire_rate": 0.95, "pellets": 1, "spread": 0.001,
+		"clip_size": 1, "reserve_max": 9999, "reload_time": 1.401,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.038, "recoil_yaw": 0.004, "price": 1500, "shop": "ammu",
 		"sfx": "sniper", "model": "sniper", "projectile": ""
 	},
 	{
 		"id": "laserscope", "name": ".308 PSG-1 激光狙击镜 (PSG-1)", "short": "PSG-1",
 		"slot": 8, "category": "sniper", "fire_type": "SNIPER",
-		"aim_mode": "first_person_sniper", "sight_kind": "laserscope", "aim_move": false,
-		"damage": 125.0, "range": 165.0, "fire_rate": 0.28, "pellets": 1, "spread": 0.0005,
-		"clip_size": 7, "reserve_max": 9999, "reload_time": 1.40,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"aim_mode": "first_person_sniper", "sight_kind": "laserscope", "move_aim": false, "move_fire": false, "aim_move": false,
+		"damage": 125.0, "range": 100.0, "fire_rate": 0.28, "pellets": 1, "spread": 0.0005,
+		"clip_size": 7, "reserve_max": 9999, "reload_time": 1.401,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.026, "recoil_yaw": 0.003, "price": 6000, "shop": "ammu",
 		"sfx": "sniper", "model": "laserscope", "projectile": ""
 	},
@@ -343,24 +347,35 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "camera", "name": "胶片照相机 (Camera)", "short": "照相机",
 		"slot": 9, "category": "special", "fire_type": "CAMERA",
-		"aim_mode": "first_person_camera", "sight_kind": "camera", "aim_move": false,
-		"damage": 0.0, "range": 120.0, "fire_rate": 0.50, "pellets": 1, "spread": 0.0,
-		"clip_size": 36, "reserve_max": 36, "reload_time": 1.40,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"aim_mode": "first_person_camera", "sight_kind": "camera", "move_aim": false, "move_fire": false, "aim_move": false,
+		"damage": 0.0, "range": 100.0, "fire_rate": 0.50, "pellets": 1, "spread": 0.0,
+		"clip_size": 36, "reserve_max": 36, "reload_time": 1.401,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
 		"sfx": "ui_click", "model": "camera", "projectile": ""
 	},
 	{
 		"id": "detonator", "name": "遥控引爆器 (Detonator)", "short": "引爆器",
 		"slot": 9, "category": "special", "fire_type": "DETONATOR",
-		"aim_mode": "none", "sight_kind": "none", "aim_move": true,
-		"damage": 0.0, "range": 250.0, "fire_rate": 0.45, "pellets": 1, "spread": 0.0,
-		"clip_size": 0, "reserve_max": 0, "reload_time": 0.10,
-		"auto": false, "drive_by": false, "swim_fire": false, "crouch_fire": false,
+		"aim_mode": "none", "sight_kind": "none", "move_aim": true, "move_fire": false, "aim_move": true,
+		"damage": 0.0, "range": 25.0, "fire_rate": 0.45, "pellets": 1, "spread": 0.0,
+		"clip_size": 0, "reserve_max": 0, "reload_time": 0.001,
+		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
 		"sfx": "ui_click", "model": "detonator", "projectile": ""
 	},
 ]
+
+const DECAP_WEAPONS: Array[String] = [
+	"python", "chromegun", "shotgun", "stubby",
+	"ruger", "carbine", "sniper", "laserscope",
+	"m60", "minigun", "katana", "chainsaw", "machete", "cleaver",
+]
+
+
+static func can_decapitate_head(wid: String) -> bool:
+	return wid in DECAP_WEAPONS
+
 
 ## 徒手格斗多段连招动作参数表（直拳、重勾拳/贴身顶膝、回旋重踢、冲刺摆拳与倒地补脚）
 const MELEE_COMBO_CHAIN: Array[Dictionary] = [

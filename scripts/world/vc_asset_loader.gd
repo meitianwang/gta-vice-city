@@ -16,6 +16,7 @@ static var _s_window_glass_shader: Shader = null
 static var _s_decal_shader: Shader = null
 static var _s_neon_vcol_shader: Shader = null
 static var _s_neon_tube_night_shader: Shader = null
+static var _s_corona_shader: Shader = null
 
 
 static func _ensure_world_shaders() -> void:
@@ -177,6 +178,35 @@ void fragment() {
 static func _register_night_shader_mat(shm: ShaderMaterial) -> void:
 	shm.set_shader_parameter("vc_night_emission", _s_night_factor)
 	_s_night_mats.append(shm)
+
+
+static func create_soft_corona_material(col: Color, half_h: float = 0.65) -> ShaderMaterial:
+	if _s_corona_shader == null:
+		_s_corona_shader = Shader.new()
+		_s_corona_shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+
+uniform vec4 corona_color : source_color = vec4(1.0, 0.30, 0.74, 0.46);
+uniform float cyl_half_h = 0.65;
+varying float v_height_t;
+
+void vertex() {
+	v_height_t = clamp(0.5 - VERTEX.y / max(cyl_half_h * 2.0, 0.02), 0.0, 1.0);
+}
+
+void fragment() {
+	float v_fade = pow(v_height_t, 1.75);
+	float rim = 0.50 + 0.50 * pow(1.0 - abs(dot(NORMAL, VIEW)), 1.20);
+	ALBEDO = corona_color.rgb;
+	ALPHA = clamp(corona_color.a * v_fade * rim, 0.0, 1.0);
+}
+"""
+	var smat := ShaderMaterial.new()
+	smat.shader = _s_corona_shader
+	smat.set_shader_parameter("corona_color", col)
+	smat.set_shader_parameter("cyl_half_h", maxf(0.05, half_h))
+	return smat
 
 
 static func set_world_night_factor(night_factor: float) -> void:
@@ -600,9 +630,11 @@ static func _apply_world_pbr_detail(
 		if em_tex != null:
 			sm.emission_texture = em_tex
 			sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-		elif bool(ext.get("use_albedo_as_emission", false)) and sm.albedo_texture != null:
+		elif sm.albedo_texture != null:
 			sm.emission_texture = sm.albedo_texture
 			sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			if not bool(ext.get("use_albedo_as_emission", false)):
+				sm.emission_energy_multiplier = minf(em_energy, 0.85)
 	else:
 		sm.emission_enabled = false
 

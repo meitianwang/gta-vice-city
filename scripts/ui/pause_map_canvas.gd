@@ -20,7 +20,7 @@ var _drag_moved: bool = false
 var _press_pos: Vector2 = Vector2.ZERO
 var _hover_uv: Vector2 = Vector2(0.50, 0.52)
 var _has_hover: bool = false
-var _show_legend: bool = true
+var _show_legend: bool = false
 var _current_area_text: String = ""
 var _map_rect: Rect2 = Rect2()
 var _map_classic_tex: Texture2D = null
@@ -402,9 +402,6 @@ func _draw() -> void:
 		if gkind_m == "pay_n_spray":
 			var gp_m: Vector3 = gar_m["center"] as Vector3
 			_draw_blip_icon("spray", _uv_to_screen(_world_to_uv(gp_m.x, gp_m.z)), 21.0, Color(0.30, 0.92, 0.98))
-		elif gkind_m == "bomb_shop":
-			var bp_m: Vector3 = gar_m["center"] as Vector3
-			_draw_blip_icon("bomb", _uv_to_screen(_world_to_uv(bp_m.x, bp_m.z)), 20.0, Color(1.0, 0.56, 0.24))
 
 	for od_m: Dictionary in WorldGameplayDirector.OUTFIT_PICKUPS:
 		if String(od_m.get("int", "")) != "":
@@ -464,14 +461,22 @@ func _draw() -> void:
 			badge = "L"
 		_draw_blip_icon(badge, pt_m, 26.0, Color(1.0, 0.84, 0.28))
 
-	# 4) GPS 路径点与导航连线
+	# 4) 多目标任务点与自定义路径点标记（不绘制现代直线导航轨迹）
+	for mb_m: Dictionary in GameState.mission_blips:
+		var mbp_m: Vector3 = mb_m.get("pos", Vector3.ZERO) as Vector3
+		var mbc_m: Color = mb_m.get("color", Color(1.0, 0.90, 0.24)) as Color
+		var pt_mb: Vector2 = _uv_to_screen(_world_to_uv(mbp_m.x, mbp_m.z))
+		draw_rect(Rect2(pt_mb - Vector2(6.5, 6.5), Vector2(13.0, 13.0)), Color.BLACK, true)
+		draw_rect(Rect2(pt_mb - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), mbc_m, true)
+
 	if GameState.has_gps_target:
 		var pt_wp: Vector2 = _uv_to_screen(_world_to_uv(GameState.gps_target_pos.x, GameState.gps_target_pos.z))
-		if GameState.player != null and is_instance_valid(GameState.player):
-			var p_uv: Vector2 = _world_to_uv(GameState.player.global_position.x, GameState.player.global_position.z)
-			var pt_pl_line: Vector2 = _uv_to_screen(p_uv)
-			draw_line(pt_pl_line, pt_wp, Color(1.0, 0.22, 0.58, 0.78), 2.5, true)
-		_draw_blip_icon("waypoint", pt_wp, 28.0, Color(1.0, 0.21, 0.52))
+		var is_story_m: bool = (GameState.active_mission_id != "" or GameState.intro_stage in [1, 2])
+		if is_story_m:
+			draw_rect(Rect2(pt_wp - Vector2(7.5, 7.5), Vector2(15.0, 15.0)), Color.BLACK, true)
+			draw_rect(Rect2(pt_wp - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), GameState.gps_target_color, true)
+		else:
+			_draw_blip_icon("waypoint", pt_wp, 28.0, Color(1.0, 0.21, 0.52))
 
 	# 5) 玩家当前位置
 	if GameState.player != null and is_instance_valid(GameState.player):
@@ -568,6 +573,14 @@ func _draw() -> void:
 				draw_rect(Rect2(Vector2(cell_x, row_y - 16.0), Vector2(col_w - 4.0, 22.0)), Color(0.0, 0.34, 0.46, 0.08), true)
 			_draw_blip_icon(String(it["k"]), Vector2(cell_x + 14.0, row_y - 5.0), 17.0, FrontendWidgets.COL_PINK)
 			draw_string(_bold_font, Vector2(cell_x + 30.0, row_y), String(it["t"]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 36.0, 13, FrontendWidgets.COL_TEAL_TEXT)
+	elif is_fullscreen_mode and not _show_legend:
+		var lg_hint: String = "Press [L] for Legend" if is_en else "按 [L] 展开 30 图标图例"
+		var lhw: float = 216.0
+		var lhrect := Rect2(Vector2(14.0, 14.0), Vector2(lhw, 30.0))
+		draw_rect(Rect2(lhrect.position + Vector2(3.0, 3.0), lhrect.size), FrontendWidgets.COL_TEAL_SHADOW, true)
+		draw_rect(lhrect, Color(0.04, 0.14, 0.18, 0.88), true)
+		draw_rect(Rect2(lhrect.position, Vector2(4.0, lhrect.size.y)), FrontendWidgets.COL_PINK, true)
+		draw_string(_bold_font, lhrect.position + Vector2(12.0, 20.0), lg_hint, HORIZONTAL_ALIGNMENT_LEFT, lhw - 20.0, 14, Color.WHITE)
 	elif not is_fullscreen_mode:
 		var tip_txt: String = "Click map to expand  ·  Right-click waypoint" if is_en else "点击地图展开全屏  ·  右键放置导航点"
 		var tw: float = 296.0

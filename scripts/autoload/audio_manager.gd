@@ -46,6 +46,10 @@ var police_dispatch_count: int = 0
 var last_police_dispatch_tokens: Array[String] = []
 var _story_player: AudioStreamPlayer = null
 var _ambience_player: AudioStreamPlayer = null
+var _icecream_jingle_player: AudioStreamPlayer = null
+var _icecream_jingle_stream: AudioStream = null
+var _mission_voice_queue: Array[Dictionary] = []
+var _mission_voice_gap_cd: float = 0.0
 var _story_streams: Dictionary = {}
 var _ambience_streams: Dictionary = {}
 var _active_ambience_key: String = ""
@@ -295,6 +299,10 @@ func _ready() -> void:
 	_ambience_player.volume_db = -36.0
 	add_child(_ambience_player)
 
+	_icecream_jingle_player = AudioStreamPlayer.new()
+	_icecream_jingle_player.volume_db = -7.0
+	add_child(_icecream_jingle_player)
+
 	_preload_ui_sfx()
 	if GameState.is_direct_gameplay_cli():
 		ensure_banks_ready()
@@ -321,6 +329,8 @@ func _exit_tree() -> void:
 	_police_scanner_queue.clear()
 	_ambience_streams.clear()
 	_bclosed_stream = null
+	_icecream_jingle_stream = null
+	_mission_voice_queue.clear()
 	_story_streams.clear()
 
 
@@ -352,6 +362,7 @@ func _process(delta: float) -> void:
 			_thunder_echo_player.play()
 	_update_police_scanner(delta)
 	_update_spatial_ambience(delta)
+	_update_mission_voice_queue(delta)
 	var fade_a: float = _get_gameplay_blackout_alpha()
 	var fade_db: float = -34.0 * fade_a
 	var player_wasted: bool = (GameState.player != null and is_instance_valid(GameState.player) and bool(GameState.player.get("is_wasted")))
@@ -870,12 +881,89 @@ func play_story_stream(stream_key: String, from_sec: float = 0.0) -> float:
 
 func play_mission_voice(cue_id: String, subtitle_text: String = "") -> float:
 	var dur: float = play_story_stream(cue_id)
-	if subtitle_text != "":
-		GameState.show_subtitle(subtitle_text, clampf(maxf(dur, 3.2) + 1.1, 4.0, 7.5))
+	var sub_out: String = subtitle_text if subtitle_text != "" else MissionDialogueCatalog.get_subtitle(cue_id)
+	if sub_out != "":
+		GameState.show_subtitle(sub_out, clampf(maxf(dur, 3.0) + 1.0, 3.6, 7.5))
 	return dur
 
 
+func clear_mission_voice_queue() -> void:
+	_mission_voice_queue.clear()
+	_mission_voice_gap_cd = 0.0
+
+
+func play_mission_voice_sequence(cue_ids: Array, gap_sec: float = 0.28) -> void:
+	if cue_ids.is_empty():
+		return
+	for raw_id: Variant in cue_ids:
+		var cid: String = String(raw_id).strip_edges().to_lower()
+		if cid == "":
+			continue
+		var exists_already: bool = false
+		if _active_story_key == cid:
+			exists_already = true
+		else:
+			for q_item: Dictionary in _mission_voice_queue:
+				if String(q_item.get("id", "")) == cid:
+					exists_already = true
+					break
+		if not exists_already:
+			_mission_voice_queue.append({"id": cid, "gap": maxf(0.1, gap_sec)})
+
+
+func play_mission_stage_dialogue(mission_id: String, stage_key: Variant, fallback_or_gap: Variant = 0.28, gap_sec: float = 0.28) -> void:
+	var sk: String = ""
+	if typeof(stage_key) == TYPE_INT:
+		var si: int = int(stage_key)
+		sk = "start" if si <= 1 else ("stage_%d" % (si - 1))
+	else:
+		sk = String(stage_key)
+	var fallback_sub: String = String(fallback_or_gap) if typeof(fallback_or_gap) == TYPE_STRING else ""
+	var use_gap: float = float(fallback_or_gap) if (typeof(fallback_or_gap) == TYPE_FLOAT or typeof(fallback_or_gap) == TYPE_INT) else gap_sec
+	var seq: Array = MissionDialogueCatalog.get_stage_sequence(mission_id, sk)
+	if not seq.is_empty():
+		play_mission_voice_sequence(seq, use_gap)
+	elif fallback_sub != "":
+		GameState.show_subtitle(fallback_sub, 5.5)
+
+
+func _update_mission_voice_queue(delta: float) -> void:
+	if _mission_voice_queue.is_empty():
+		return
+	if _gameplay_audio_paused or GameState.cutscene_active:
+		return
+	if _story_player != null and _story_player.playing:
+		return
+	if _mission_voice_gap_cd > 0.0:
+		_mission_voice_gap_cd = maxf(0.0, _mission_voice_gap_cd - delta)
+		return
+	var next_item: Dictionary = _mission_voice_queue.pop_front() as Dictionary
+	var cid: String = String(next_item.get("id", ""))
+	_mission_voice_gap_cd = float(next_item.get("gap", 0.28))
+	if cid != "":
+		play_mission_voice(cid)
+
+
+func update_icecream_jingle(active: bool) -> void:
+	if _icecream_jingle_player == null:
+		return
+	if not active or muted or sfx_volume <= 0.005 or _gameplay_audio_paused:
+		if _icecream_jingle_player.playing:
+			_icecream_jingle_player.stop()
+		return
+	if _icecream_jingle_stream == null:
+		_icecream_jingle_stream = _load_vc_ogg("vehicles/icecream_tune.ogg", true)
+	if _icecream_jingle_stream == null:
+		return
+	_icecream_jingle_player.volume_db = -6.5 + _vol_offset_db(sfx_volume)
+	if not _icecream_jingle_player.playing:
+		_icecream_jingle_player.stream = _icecream_jingle_stream
+		_icecream_jingle_player.pitch_scale = 1.0
+		_icecream_jingle_player.play()
+
+
 func stop_story_stream() -> void:
+	clear_mission_voice_queue()
 	_active_story_key = ""
 	if _story_player != null:
 		_story_player.stream_paused = false
@@ -899,7 +987,7 @@ func set_gameplay_audio_paused(paused: bool) -> void:
 		_engine_player, _engine_idle_player, _road_noise_player,
 		_heli_player, _heli_tail_player, _police_heli_player,
 		_siren_player, _rain_player, _radio_player, _thunder_player, _thunder_echo_player,
-		_police_scanner_player, _story_player, _ambience_player
+		_police_scanner_player, _story_player, _ambience_player, _icecream_jingle_player
 	]
 	for pl: AudioStreamPlayer in loops:
 		if pl != null:
@@ -2186,13 +2274,13 @@ func _resolve_scanner_vehicle_token(vtype: String, domain: String, is_bike: bool
 	if domain == "air":
 		return "veh_plane" if vtype in ["skimmer", "rc_baron"] else "veh_heli"
 	if is_bike:
-		return "veh_moped" if vtype in ["faggio", "pizzaboy"] else "veh_motorbike"
+		return "veh_moped" if vtype in ["faggio", "pizza_boy"] else "veh_motorbike"
 	match vtype:
-		"infernus", "cheetah", "vice_cheetah", "banshee", "comet", "stinger", "phoenix", "deluxo", "sabre_turbo", "hotring_racer", "zr350":
+		"infernus", "cheetah", "vice_cheetah", "banshee", "comet", "stinger", "phoenix", "deluxo", "sabre_turbo", "hotring", "hotring_a", "hotring_b":
 			return "veh_sports_car"
-		"taxi", "cabbie", "kaufman_cab", "zebra_cab":
+		"taxi", "cabbie", "kaufman_cab", "zebra":
 			return "veh_taxi"
-		"police", "vcpd_cruiser", "fbi_washington":
+		"police", "fbi_washington":
 			return "veh_police_car"
 		"enforcer", "swat_van":
 			return "veh_swat_van"
@@ -2200,7 +2288,7 @@ func _resolve_scanner_vehicle_token(vtype: String, domain: String, is_bike: bool
 			return "veh_ambulance"
 		"fire_truck":
 			return "veh_firetruck"
-		"rhino", "rhino_tank":
+		"rhino_tank":
 			return "veh_tank"
 		"caddy":
 			return "veh_golf_cart"
@@ -2232,7 +2320,7 @@ func _resolve_scanner_vehicle_token(vtype: String, domain: String, is_bike: bool
 			return "veh_lo_rider"
 		"perennial", "regina":
 			return "veh_station_wagon"
-		"sabre", "virgo", "esperanto", "idaho", "stallion", "manana", "blista_compact", "bloodring_banger":
+		"sabre", "virgo", "esperanto", "idaho", "stallion", "manana", "blista_compact", "bloodring", "bloodring_b":
 			return "veh_two_door"
 		_:
 			return "veh_sedan"

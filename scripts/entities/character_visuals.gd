@@ -177,6 +177,9 @@ var weapon_mount: Node3D = null
 var muzzle_marker: Marker3D = null
 var breech_marker: Marker3D = null
 var _right_hand_att: BoneAttachment3D = null
+var _cig_att: BoneAttachment3D = null
+var _cig_smoke_puff: MeshInstance3D = null
+var _cig_smoke_phase: float = 0.0
 
 var _model_holder: Node3D = null
 var _vc_model_node: Node3D = null
@@ -701,10 +704,6 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 			_enhance_character_materials(_model_holder, apply_tint, top_tint, bot_tint, shoe_tint, cap_tint, is_police_like, use_hawaiian, actual_preset)
 			if _skel != null:
 				_index_skeleton_bones(_skel)
-				if is_police_like:
-					_attach_police_gear(actual_preset == "swat")
-				elif actual_preset == "lance":
-					_attach_lance_shades()
 
 	weapon_mount = Node3D.new()
 	weapon_mount.name = "WeaponMount"
@@ -798,8 +797,21 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 		"security":
 			var spool: Array[String] = ["security_a.glb", "security_b.glb", "guard_pgb.glb"]
 			return spool[s % spool.size()]
+		"tommy_track":
+			return "tommy_track.glb"
+		"spandex":
+			return "spandex1.glb" if (s % 2 == 0) else "spandex2.glb"
+		"cabbie":
+			return "cabbie_m1.glb" if (s % 2 == 0) else "cabbie_m2.glb"
+		"pimp":
+			return "pimp_m1.glb" if (s % 2 == 0) else "pimp_m2.glb"
+		"criminal":
+			return "criminal_m1.glb" if (s % 2 == 0) else "criminal_m2.glb"
+		"prostitute":
+			var pr_pool: Array[String] = ["prostitute_1.glb", "prostitute_2.glb", "prostitute_3.glb"]
+			return pr_pool[s % pr_pool.size()]
 		"dockworker":
-			var wkpool: Array[String] = ["dockworker.glb", "construction.glb", "airport_worker.glb"]
+			var wkpool: Array[String] = ["dockworker.glb", "construction.glb", "airport_worker.glb", "spandex1.glb", "spandex2.glb"]
 			return wkpool[s % wkpool.size()]
 		"medic":
 			return "medic.glb"
@@ -829,14 +841,15 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 		"male_civ":
 			var mcivs: Array[String] = [
 				"civ_m1.glb", "civ_m2.glb", "civ_m3.glb", "civ_m4.glb",
-				"street_m1.glb", "tourist_m1.glb", "cabbie_m1.glb", "jogger_m.glb", "criminal_m1.glb"
+				"street_m1.glb", "tourist_m1.glb", "cabbie_m1.glb", "cabbie_m2.glb",
+				"jogger_m.glb", "criminal_m1.glb", "criminal_m2.glb", "pimp_m1.glb", "pimp_m2.glb"
 			]
 			return mcivs[s % mcivs.size()]
 		"female_civ":
 			var fcivs: Array[String] = [
 				"civ_f1.glb", "civ_f2.glb", "civ_f3.glb", "civ_f4.glb",
 				"shopper_f1.glb", "street_f1.glb", "night_f1.glb", "night_f2.glb",
-				"jogger_f.glb", "maid_f.glb"
+				"jogger_f.glb", "maid_f.glb", "prostitute_1.glb", "prostitute_2.glb", "prostitute_3.glb"
 			]
 			return fcivs[s % fcivs.size()]
 		"cortez":
@@ -1221,141 +1234,6 @@ func _enhance_node_mats(n: Node, apply_tint: bool, top_tint: Color, bot_tint: Co
 		_enhance_node_mats(c, apply_tint, top_tint, bot_tint, shoe_tint, cap_tint, is_police, denim_diff, denim_nor, jersey_diff, jersey_nor, use_hawaiian, identity)
 
 
-func _attach_lance_shades() -> void:
-	if _skel == null or not _bones.has("Head"):
-		return
-	var head_att := BoneAttachment3D.new()
-	head_att.bone_name = _skel.get_bone_name(int(_bones["Head"]["idx"]))
-	_skel.add_child(head_att)
-	var frame_mat := _mat(Color(0.88, 0.74, 0.32), 0.18, 0.90)
-	var lens_mat := _mat(Color(0.08, 0.06, 0.14), 0.04, 0.82)
-	_box(head_att, Vector3(0.0, 0.068, 0.136), Vector3(0.128, 0.006, 0.008), frame_mat)
-	for sx: float in [-0.034, 0.034]:
-		_box(head_att, Vector3(sx, 0.060, 0.138), Vector3(0.046, 0.028, 0.007), lens_mat)
-
-
-func _attach_police_gear(is_swat: bool) -> void:
-	if _skel == null:
-		return
-	var navy_mat := StandardMaterial3D.new()
-	navy_mat.albedo_color = Color(0.07, 0.09, 0.13) if is_swat else Color(0.09, 0.14, 0.26)
-	navy_mat.roughness = 0.58
-	var leather_mat := StandardMaterial3D.new()
-	leather_mat.albedo_color = Color(0.06, 0.06, 0.07)
-	leather_mat.roughness = 0.26
-	leather_mat.metallic = 0.12
-	var gold_mat := StandardMaterial3D.new()
-	gold_mat.albedo_color = Color(0.92, 0.74, 0.22)
-	gold_mat.roughness = 0.20
-	gold_mat.metallic = 0.90
-	var shade_mat := StandardMaterial3D.new()
-	shade_mat.albedo_color = Color(0.04, 0.05, 0.08)
-	shade_mat.roughness = 0.05
-	shade_mat.metallic = 0.88
-
-	# 1. 头部警帽 / 特警战术头盔 + 迈阿密警用飞行员墨镜（紧密贴合颅骨与鼻梁，绝不悬空）
-	if _bones.has("Head"):
-		var head_att := BoneAttachment3D.new()
-		head_att.bone_name = _skel.get_bone_name(int(_bones["Head"]["idx"]))
-		_skel.add_child(head_att)
-		if is_swat:
-			var helm := MeshInstance3D.new()
-			var hm := SphereMesh.new()
-			hm.radius = 0.128
-			hm.height = 0.180
-			helm.mesh = hm
-			helm.position = Vector3(0.0, 0.132, 0.012)
-			helm.material_override = navy_mat
-			head_att.add_child(helm)
-			var nvg_mount := MeshInstance3D.new()
-			var nm := BoxMesh.new()
-			nm.size = Vector3(0.040, 0.032, 0.024)
-			nvg_mount.mesh = nm
-			nvg_mount.position = Vector3(0.0, 0.146, 0.128)
-			nvg_mount.material_override = leather_mat
-			head_att.add_child(nvg_mount)
-		else:
-			var crown := MeshInstance3D.new()
-			var cm := CylinderMesh.new()
-			cm.top_radius = 0.118
-			cm.bottom_radius = 0.106
-			cm.height = 0.072
-			crown.mesh = cm
-			crown.position = Vector3(0.0, 0.160, 0.014)
-			crown.rotation_degrees.x = -3.0
-			crown.material_override = navy_mat
-			head_att.add_child(crown)
-			var brim := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = Vector3(0.168, 0.011, 0.102)
-			brim.mesh = bm
-			brim.position = Vector3(0.0, 0.128, 0.096)
-			brim.rotation_degrees.x = 9.0
-			brim.material_override = leather_mat
-			head_att.add_child(brim)
-			var cap_badge := MeshInstance3D.new()
-			var cbm := BoxMesh.new()
-			cbm.size = Vector3(0.028, 0.030, 0.010)
-			cap_badge.mesh = cbm
-			cap_badge.position = Vector3(0.0, 0.154, 0.116)
-			cap_badge.material_override = gold_mat
-			head_att.add_child(cap_badge)
-		# 飞行员墨镜（稳妥置于鼻梁正前方）
-		_box(head_att, Vector3(0.0, 0.068, 0.136), Vector3(0.124, 0.006, 0.007), gold_mat if not is_swat else leather_mat)
-		for sx: float in [-0.033, 0.033]:
-			var lens := MeshInstance3D.new()
-			var lm := BoxMesh.new()
-			lm.size = Vector3(0.044, 0.026, 0.007)
-			lens.mesh = lm
-			lens.position = Vector3(sx, 0.060, 0.138)
-			lens.material_override = shade_mat
-			head_att.add_child(lens)
-
-	# 2. 胸部金质 VCPD 警徽 + 贴身轻量化特警战术插板背心（无方块僵硬感）
-	if _bones.has("Spine2"):
-		var chest_att := BoneAttachment3D.new()
-		chest_att.bone_name = _skel.get_bone_name(int(_bones["Spine2"]["idx"]))
-		_skel.add_child(chest_att)
-		if is_swat:
-			# 贴身前后防弹插板 + 双肩带 + 三联弹匣包
-			_box(chest_att, Vector3(0.0, 0.01, 0.092), Vector3(0.24, 0.27, 0.045), navy_mat)
-			_box(chest_att, Vector3(0.0, 0.01, -0.095), Vector3(0.24, 0.27, 0.045), navy_mat)
-			for sx: float in [-0.095, 0.095]:
-				_box(chest_att, Vector3(sx, 0.145, 0.0), Vector3(0.045, 0.04, 0.20), leather_mat)
-			for px: float in [-0.072, 0.0, 0.072]:
-				_box(chest_att, Vector3(px, -0.065, 0.122), Vector3(0.054, 0.105, 0.032), leather_mat)
-		var badge := MeshInstance3D.new()
-		var bgm := BoxMesh.new()
-		bgm.size = Vector3(0.036, 0.044, 0.012)
-		badge.mesh = bgm
-		badge.position = Vector3(0.074, 0.078, 0.120 if is_swat else 0.114)
-		badge.material_override = gold_mat
-		chest_att.add_child(badge)
-
-	# 3. 警用皮质战术执勤腰带与弹匣/电台包
-	if _bones.has("Hips"):
-		var hip_att := BoneAttachment3D.new()
-		hip_att.bone_name = _skel.get_bone_name(int(_bones["Hips"]["idx"]))
-		_skel.add_child(hip_att)
-		var belt := MeshInstance3D.new()
-		var btm := CylinderMesh.new()
-		btm.top_radius = 0.175
-		btm.bottom_radius = 0.175
-		btm.height = 0.056
-		belt.mesh = btm
-		belt.scale = Vector3(1.04, 1.0, 0.72)
-		belt.position = Vector3(0.0, 0.02, 0.0)
-		belt.material_override = leather_mat
-		hip_att.add_child(belt)
-		var buckle := MeshInstance3D.new()
-		var bkm := BoxMesh.new()
-		bkm.size = Vector3(0.055, 0.048, 0.024)
-		buckle.mesh = bkm
-		buckle.position = Vector3(0.0, 0.02, 0.128)
-		buckle.material_override = gold_mat
-		hip_att.add_child(buckle)
-
-
 func _set_bone_model_euler(cname: String, deg: Vector3, blend: float = 1.0) -> void:
 	if _skel == null or not _bones.has(cname):
 		return
@@ -1375,7 +1253,7 @@ func _set_bone_model_euler(cname: String, deg: Vector3, blend: float = 1.0) -> v
 	var pose_basis: Basis = (rest_l * (rest_g_inv * d_basis * rest_g)).orthonormalized()
 	_skel.set_bone_pose_rotation(idx, pose_basis.get_rotation_quaternion())
 	if cname == "Head":
-		var h_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if _head_severed else (Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE)
+		var h_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if _head_severed else Vector3.ONE
 		_skel.set_bone_pose_scale(idx, h_sc)
 		if head_node != null:
 			head_node.scale = h_sc
@@ -2273,12 +2151,81 @@ func _apply_motion_pose_to_skeleton(delta: float) -> void:
 		_skel.set_bone_pose_position(bidx, _motion_smooth_t[b])
 	if _bones.has("Head"):
 		var h_idx: int = int(_bones["Head"]["idx"])
-		var h_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if _head_severed else (Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE)
+		var h_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if _head_severed else Vector3.ONE
 		_skel.set_bone_pose_scale(h_idx, h_sc)
 		if head_node != null:
 			head_node.scale = h_sc
+	_apply_protagonist_cheat_visuals(delta)
 	_motion_smooth_ready = true
 	_motion_pose_active = true
+
+
+func _apply_protagonist_cheat_visuals(delta: float) -> void:
+	if _skel == null:
+		return
+	var is_player_vis: bool = (GameState.player != null and get_parent() == GameState.player)
+	var body_sc := Vector3.ONE
+	var limb_sc := Vector3.ONE
+	if is_player_vis:
+		if GameState.fat_body_cheat:
+			body_sc = Vector3(1.38, 1.0, 1.42)
+			limb_sc = Vector3(1.18, 1.0, 1.18)
+		elif GameState.thin_limbs_cheat:
+			limb_sc = Vector3(0.54, 1.0, 0.54)
+	for b_nm: String in ["Pelvis", "Spine", "Spine1"]:
+		if _bones.has(b_nm):
+			_skel.set_bone_pose_scale(int(_bones[b_nm]["idx"]), body_sc)
+	for l_nm: String in ["LeftArm", "RightArm", "LeftForeArm", "RightForeArm", "LeftUpLeg", "RightUpLeg", "LeftLeg", "RightLeg"]:
+		if _bones.has(l_nm):
+			_skel.set_bone_pose_scale(int(_bones[l_nm]["idx"]), limb_sc)
+	var want_cig: bool = (is_player_vis and GameState.smoking_cheat and not _head_severed)
+	if want_cig:
+		if (_cig_att == null or not is_instance_valid(_cig_att)) and _bones.has("Head"):
+			_cig_att = BoneAttachment3D.new()
+			_cig_att.bone_idx = int(_bones["Head"]["idx"])
+			_skel.add_child(_cig_att)
+			var cig_body := MeshInstance3D.new()
+			var cm := CylinderMesh.new()
+			cm.top_radius = 0.006
+			cm.bottom_radius = 0.006
+			cm.height = 0.075
+			cig_body.mesh = cm
+			var cmat := StandardMaterial3D.new()
+			cmat.albedo_color = Color(0.95, 0.94, 0.90)
+			cig_body.material_override = cmat
+			cig_body.rotation_degrees = Vector3(95.0, 14.0, 0.0)
+			cig_body.position = Vector3(0.025, 0.055, 0.135)
+			_cig_att.add_child(cig_body)
+			var tip := MeshInstance3D.new()
+			var tm := SphereMesh.new()
+			tm.radius = 0.0075
+			tm.height = 0.015
+			tip.mesh = tm
+			var tmat := StandardMaterial3D.new()
+			tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			tmat.albedo_color = Color(1.0, 0.36, 0.08)
+			tip.material_override = tmat
+			tip.position = Vector3(0.0, 0.038, 0.0)
+			cig_body.add_child(tip)
+			_cig_smoke_puff = MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = 0.024
+			sm.height = 0.048
+			_cig_smoke_puff.mesh = sm
+			var smat := StandardMaterial3D.new()
+			smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			smat.albedo_color = Color(0.86, 0.88, 0.92, 0.34)
+			_cig_smoke_puff.material_override = smat
+			_cig_att.add_child(_cig_smoke_puff)
+		if _cig_att != null and is_instance_valid(_cig_att):
+			_cig_att.visible = true
+			if _cig_smoke_puff != null and is_instance_valid(_cig_smoke_puff):
+				_cig_smoke_phase = fmod(_cig_smoke_phase + delta * 0.95, 1.0)
+				_cig_smoke_puff.position = Vector3(0.03 + sin(_cig_smoke_phase * TAU) * 0.015, 0.06 + _cig_smoke_phase * 0.22, 0.17)
+				_cig_smoke_puff.scale = Vector3.ONE * (0.65 + _cig_smoke_phase * 1.45)
+	elif _cig_att != null and is_instance_valid(_cig_att):
+		_cig_att.visible = false
 
 
 func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:

@@ -118,6 +118,10 @@ var _prostitute_car: VehicleActor = null
 var _prostitute_wait_timer: float = 0.0
 var _prostitute_tick_cd: float = 0.0
 var _prostitute_healed: bool = false
+var _ride_vehicle: VehicleActor = null
+var _ride_seat_idx: int = 1
+var _ride_exit_on_player_leave: bool = true
+var _hop_in_wait_timer: float = 0.0
 var _sunbathe_towel: MeshInstance3D = null
 
 
@@ -169,6 +173,9 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 	elif npc_role == "security":
 		role = "gang"
 		faction = "security"
+	elif npc_role == "vercetti_gang":
+		role = "gang"
+		faction = "vercetti_gang"
 	elif npc_role in [
 		"sonny", "cortez", "mercedes", "phil", "hilary", "cam", "umberto", "lance", "ken",
 		"ricardo_diaz", "candy", "jezz", "dick", "percy", "mitch_baker", "avery", "auntie_poulet",
@@ -211,7 +218,7 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 	if role in ["police", "swat"]:
 		add_to_group("police_units")
 	elif role == "gang":
-		if faction == "vercetti_gang" and tag == "":
+		if faction == "vercetti_gang" and (tag == "" or tag == "mansion_bodyguard" or tag.begins_with("ally_")):
 			add_to_group("player_allies")
 		else:
 			add_to_group("enemies")
@@ -701,6 +708,9 @@ func _physics_process(delta: float) -> void:
 	if ai_state == "prostitute_ride":
 		_tick_prostitute_ride(delta, player_ref)
 		return
+	if ai_state == "passenger_ride":
+		_tick_passenger_ride(delta)
+		return
 
 	if role in ["police", "swat"]:
 		_sync_police_weapon_for_wanted()
@@ -713,7 +723,7 @@ func _physics_process(delta: float) -> void:
 			pass
 		else:
 			var active_gang_target: Node3D = _pick_combat_target(player_ref)
-			if active_gang_target != null and active_gang_target != player_ref and active_gang_target != GameState.partner_actor:
+			if active_gang_target != null and active_gang_target != player_ref:
 				ai_state = "combat"
 			else:
 				ai_state = "wander"
@@ -1094,6 +1104,24 @@ func _physics_process(delta: float) -> void:
 					_prostitute_healed = false
 					ai_state = "prostitute_ride"
 
+		"passenger_approach":
+			if _ride_vehicle == null or not is_instance_valid(_ride_vehicle) or _ride_vehicle.is_destroyed or (_ride_exit_on_player_leave and _ride_vehicle.driver_player == null) or absf(_ride_vehicle.current_speed) > 4.2:
+				_ride_vehicle = null
+				ai_state = "wander"
+			else:
+				var side_s: float = -1.0 if _ride_seat_idx == 2 else 1.0
+				var door_z: float = 0.85 if _ride_seat_idx >= 2 else 0.0
+				var door_p_r: Vector3 = _ride_vehicle.global_position + _ride_vehicle.global_transform.basis.x * (side_s * (_ride_vehicle.get_half_width() + 0.65)) + _ride_vehicle.global_transform.basis.z * door_z
+				var to_dr: Vector3 = door_p_r - global_position
+				to_dr.y = 0.0
+				var d_dr: float = to_dr.length()
+				if d_dr > 1.25:
+					var dir_dr: Vector3 = to_dr / d_dr
+					visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-dir_dr.x, -dir_dr.z), delta * 9.0)
+					desired_vel = dir_dr * 2.55
+				else:
+					force_board_vehicle_immediately(_ride_vehicle, _ride_seat_idx, _ride_exit_on_player_leave)
+
 		"sunbathe":
 			desired_vel = Vector3.ZERO
 			if visuals != null and is_instance_valid(visuals):
@@ -1135,6 +1163,8 @@ func _physics_process(delta: float) -> void:
 							_scan_medic_cpr_target()
 						if is_prostitute and (GameState.time_of_day >= 20.0 or GameState.time_of_day < 5.0):
 							_scan_prostitute_customer(delta, player_ref, dist_to_player)
+						elif GameState.hop_in_girl_cheat and role == "civ" and mission_tag == "" and not GameState.ped_riot_cheat and not GameState.peds_attack_player_cheat:
+							_scan_hop_in_girl_vehicle(delta, player_ref, dist_to_player)
 						if role in ["civ", "gang"] and not _crossing_active and not _waiting_at_light and GameState.rain_intensity < 0.35:
 							_idle_pause_cd -= delta
 							if _idle_pause_cd <= 0.0:
@@ -1438,14 +1468,6 @@ func _pick_combat_target(player_ref: CharacterBody3D) -> Node3D:
 		if not _provoked_by_player and mission_tag == "":
 			return rival_t
 
-	var partner: CharacterBody3D = GameState.partner_actor
-	if partner != null and is_instance_valid(partner) and partner.visible and GameState.is_partner_active():
-		if player_ref == null or not is_instance_valid(player_ref):
-			return partner
-		var dp: float = global_position.distance_to(player_ref.global_position)
-		var dpart: float = global_position.distance_to(partner.global_position)
-		if dpart + 5.0 < dp and (get_instance_id() % 3 == 0):
-			return partner
 	return player_ref
 
 
@@ -2092,7 +2114,14 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 
 	var rel_y: float = hit_pos.y - global_position.y
 	var is_headshot: bool = (not _in_melee_hit and not _last_hit_from_vehicle and rel_y >= 1.44 and amount < 180.0)
-	var final_dmg: float = amount * (2.65 if is_headshot else 1.0)
+	var attacker_wid: String = ""
+	if attacker == GameState.player and GameState.player != null and is_instance_valid(GameState.player):
+		var atk_wcfg: Dictionary = WeaponCatalog.get_by_index(int(GameState.player.get("weapon_index")))
+		attacker_wid = String(atk_wcfg.get("id", ""))
+	elif attacker is NpcActor and is_instance_valid(attacker):
+		attacker_wid = (attacker as NpcActor)._get_active_weapon_id()
+	var gun_can_decap: bool = is_headshot and WeaponCatalog.can_decapitate_head(attacker_wid)
+	var final_dmg: float = maxf(amount * 2.65, hp + 25.0) if gun_can_decap else (amount * (1.85 if is_headshot else 1.0))
 	if rel_y < 0.78 and not is_headshot and not _in_melee_hit:
 		_leg_cripple_timer = 3.5
 
@@ -2221,7 +2250,7 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 			GameState.evaluate_crime("kill_gang", global_position, {"exclude_npc": self})
 
 	if killed:
-		_die(is_headshot or blade_decap)
+		_die(gun_can_decap or blade_decap)
 
 
 func start_sunbathing(towel_color: Color = Color(0.96, 0.34, 0.56)) -> void:
@@ -2344,6 +2373,77 @@ func _exit_prostitute_car() -> void:
 	if car_ref != null and is_instance_valid(car_ref):
 		car_ref.pulse_door_open(1, 0.85)
 		global_position = car_ref.global_position + car_ref.global_transform.basis.x * (car_ref.get_half_width() + 0.85)
+	ai_state = "wander"
+	_state_timer = 8.0
+
+
+func _scan_hop_in_girl_vehicle(delta: float, player_ref: CharacterBody3D, dist_to_player: float) -> void:
+	if player_ref == null or not is_instance_valid(player_ref) or dist_to_player > 16.0:
+		_hop_in_wait_timer = 0.0
+		return
+	var p_veh: VehicleActor = player_ref.get("current_vehicle") as VehicleActor
+	if p_veh == null or not is_instance_valid(p_veh) or p_veh.get_passenger_capacity() <= 0 or absf(p_veh.current_speed) > 3.2:
+		_hop_in_wait_timer = 0.0
+		return
+	if p_veh.get_active_passenger_npc_count() >= p_veh.get_passenger_capacity():
+		return
+	_hop_in_wait_timer += delta
+	if _hop_in_wait_timer >= 0.45:
+		_hop_in_wait_timer = 0.0
+		board_vehicle_as_passenger(p_veh, p_veh.get_active_passenger_npc_count() + 1, true)
+
+
+func board_vehicle_as_passenger(veh: VehicleActor, seat_idx: int = 1, exit_on_player_leave: bool = true) -> void:
+	if veh == null or not is_instance_valid(veh) or is_dead:
+		return
+	_ride_vehicle = veh
+	_ride_seat_idx = maxi(1, seat_idx)
+	_ride_exit_on_player_leave = exit_on_player_leave
+	ai_state = "passenger_approach"
+
+
+func force_board_vehicle_immediately(veh: VehicleActor, seat_idx: int = 1, exit_on_player_leave: bool = true) -> void:
+	if veh == null or not is_instance_valid(veh) or is_dead:
+		return
+	_ride_vehicle = veh
+	_ride_exit_on_player_leave = exit_on_player_leave
+	in_vehicle = true
+	collision_layer = 0
+	_ride_seat_idx = veh.register_passenger_npc(self) if seat_idx <= 0 else maxi(1, seat_idx)
+	if not veh._passenger_npcs.has(self):
+		veh._passenger_npcs.append(self)
+	veh.pulse_door_open(1, 0.75)
+	AudioManager.play_vehicle_door_3d(veh.vehicle_type, veh.global_position, false, 20.0)
+	ai_state = "passenger_ride"
+
+
+func _tick_passenger_ride(delta: float) -> void:
+	if _ride_vehicle == null or not is_instance_valid(_ride_vehicle) or _ride_vehicle.is_destroyed or (_ride_exit_on_player_leave and _ride_vehicle.driver_player == null):
+		exit_passenger_vehicle()
+		return
+	var seat_p: Dictionary = _ride_vehicle.get_passenger_seat_local_pose(_ride_seat_idx)
+	var xf: Transform3D = _ride_vehicle.visual_root.global_transform if (_ride_vehicle.visual_root != null and is_instance_valid(_ride_vehicle.visual_root)) else _ride_vehicle.global_transform
+	global_position = xf * (seat_p["pos"] as Vector3)
+	if visuals != null and is_instance_valid(visuals):
+		visuals.global_rotation = _ride_vehicle.global_rotation
+		visuals.set_seated_scale(float(seat_p["scale"]))
+		visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, "sitting_passenger")
+
+
+func exit_passenger_vehicle() -> void:
+	var car_ref: VehicleActor = _ride_vehicle
+	_ride_vehicle = null
+	in_vehicle = false
+	collision_layer = 8
+	if visuals != null and is_instance_valid(visuals):
+		visuals.set_seated_scale(1.0)
+		visuals.rotation.x = 0.0
+		visuals.rotation.z = 0.0
+	if car_ref != null and is_instance_valid(car_ref):
+		car_ref.unregister_passenger_npc(self)
+		car_ref.pulse_door_open(1, 0.85)
+		var side_s: float = -1.0 if _ride_seat_idx == 2 else 1.0
+		global_position = car_ref.global_position + car_ref.global_transform.basis.x * (side_s * (car_ref.get_half_width() + 0.88))
 	ai_state = "wander"
 	_state_timer = 8.0
 

@@ -226,6 +226,38 @@ class _RadarMapCanvas extends Control:
 class _RadarOverlayCanvas extends Control:
 	var owner_radar: MinimapRadar = null
 
+	func _draw_elevation_blip(pt: Vector2, col: Color, dy: float, half_sz: float = 4.6) -> void:
+		if dy > 2.0:
+			var o_up := PackedVector2Array([
+				pt + Vector2(0.0, -(half_sz + 1.8)),
+				pt + Vector2(half_sz + 1.8, half_sz + 1.3),
+				pt + Vector2(-(half_sz + 1.8), half_sz + 1.3),
+			])
+			var i_up := PackedVector2Array([
+				pt + Vector2(0.0, -half_sz),
+				pt + Vector2(half_sz, half_sz * 0.82),
+				pt + Vector2(-half_sz, half_sz * 0.82),
+			])
+			draw_colored_polygon(o_up, Color.BLACK)
+			draw_colored_polygon(i_up, col)
+		elif dy < -2.0:
+			var o_dn := PackedVector2Array([
+				pt + Vector2(0.0, half_sz + 1.8),
+				pt + Vector2(half_sz + 1.8, -(half_sz + 1.3)),
+				pt + Vector2(-(half_sz + 1.8), -(half_sz + 1.3)),
+			])
+			var i_dn := PackedVector2Array([
+				pt + Vector2(0.0, half_sz),
+				pt + Vector2(half_sz, -half_sz * 0.82),
+				pt + Vector2(-half_sz, -half_sz * 0.82),
+			])
+			draw_colored_polygon(o_dn, Color.BLACK)
+			draw_colored_polygon(i_dn, col)
+		else:
+			var outer_s: float = half_sz + 1.2
+			draw_rect(Rect2(pt - Vector2(outer_s, outer_s), Vector2(outer_s * 2.0, outer_s * 2.0)), Color.BLACK, true)
+			draw_rect(Rect2(pt - Vector2(half_sz, half_sz), Vector2(half_sz * 2.0, half_sz * 2.0)), col, true)
+
 	func _draw() -> void:
 		if owner_radar == null:
 			return
@@ -233,11 +265,11 @@ class _RadarOverlayCanvas extends Control:
 		var disc_center: Vector2 = rect_sz * 0.5
 		var rad: float = owner_radar.get_ring_radius()
 		var anchor: Vector2 = disc_center + Vector2(0.0, rad * MinimapRadar.ANCHOR_OFFSET_FRAC)
-		var pulse: float = owner_radar._pulse
 
-		# 1. 罪恶都市柔粉外圆环
+		# 1. 罪恶都市柔粉外圆环（内外细黑勾边）
 		var ring_col: Color = Color(0.955, 0.575, 0.855, 1.0)
-		draw_arc(disc_center, rad + 1.0, 0.0, TAU, 112, ring_col, 8.6, true)
+		draw_arc(disc_center, rad + 1.0, 0.0, TAU, 112, Color(0.05, 0.04, 0.07, 0.82), 10.4, true)
+		draw_arc(disc_center, rad + 1.0, 0.0, TAU, 112, ring_col, 8.2, true)
 
 		if GameState.player == null or not is_instance_valid(GameState.player):
 			return
@@ -258,8 +290,7 @@ class _RadarOverlayCanvas extends Control:
 					continue
 				if en.global_position.distance_to(p_pos) <= 320.0:
 					var ep: Vector2 = owner_radar.clamp_ray_to_circle(owner_radar.world_to_radar(en.global_position, p_pos, yaw, anchor), anchor, disc_center, rad - 2.0)
-					draw_rect(Rect2(ep - Vector2(4.5, 4.5), Vector2(9.0, 9.0)), Color.BLACK, true)
-					draw_rect(Rect2(ep - Vector2(3.4, 3.4), Vector2(6.8, 6.8)), Color(0.96, 0.18, 0.22), true)
+					_draw_elevation_blip(ep, Color(0.96, 0.18, 0.22), en.global_position.y - p_pos.y, 3.6)
 
 		# 3. 视野内商铺与已拥有安全屋图标
 		for shop: Dictionary in GameState.shop_markers:
@@ -279,14 +310,13 @@ class _RadarOverlayCanvas extends Control:
 				draw_texture_rect(owner_radar._blip_tex["cloth"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
 		for gar_r: Dictionary in WorldGameplayCatalog.GARAGES:
 			var gkind_r: String = String(gar_r.get("kind", ""))
-			if gkind_r != "pay_n_spray" and gkind_r != "bomb_shop":
+			if gkind_r != "pay_n_spray":
 				continue
 			var gp_raw: Vector2 = owner_radar.world_to_radar(gar_r["center"] as Vector3, p_pos, yaw, anchor)
 			if (gp_raw - disc_center).length() > rad - 2.0:
 				continue
-			var gb_key: String = "spray" if gkind_r == "pay_n_spray" else "bomb"
-			if owner_radar._blip_tex.has(gb_key):
-				draw_texture_rect(owner_radar._blip_tex[gb_key], Rect2(gp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+			if owner_radar._blip_tex.has("spray"):
+				draw_texture_rect(owner_radar._blip_tex["spray"], Rect2(gp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
 		var asset_blip_map: Dictionary = {
 			"malibu_club": "M",
 			"print_works": "PR",
@@ -350,19 +380,26 @@ class _RadarOverlayCanvas extends Control:
 				if owner_radar._blip_tex.has(ltr):
 					draw_texture_rect(owner_radar._blip_tex[ltr], Rect2(m_pt - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
 
-		# 5. 目标点与自定义路径点标记
+		# 5. 多目标任务雷达点与主目标/自定义路径点标记（含高低差 ▲ / ▼ / ■ 形状）
+		for mb: Dictionary in GameState.mission_blips:
+			var mb_pos: Vector3 = mb.get("pos", Vector3.ZERO) as Vector3
+			var mb_col: Color = mb.get("color", Color(1.0, 0.90, 0.24)) as Color
+			var mb_raw: Vector2 = owner_radar.world_to_radar(mb_pos, p_pos, yaw, anchor)
+			var mb_in: bool = (mb_raw - disc_center).length() <= rad - 2.0
+			var mb_pt: Vector2 = mb_raw if mb_in else owner_radar.clamp_ray_to_circle(mb_raw, anchor, disc_center, rad + 1.0)
+			_draw_elevation_blip(mb_pt, mb_col, mb_pos.y - p_pos.y, 4.1)
+
 		if GameState.has_gps_target:
 			var gp_raw: Vector2 = owner_radar.world_to_radar(GameState.gps_target_pos, p_pos, yaw, anchor)
 			var in_disc: bool = (gp_raw - disc_center).length() <= rad - 2.0
 			var gp: Vector2 = gp_raw if in_disc else owner_radar.clamp_ray_to_circle(gp_raw, anchor, disc_center, rad + 1.0)
 			var is_story_obj: bool = (GameState.active_mission_id != "" or GameState.intro_stage in [1, 2])
 			var is_custom_wp: bool = (not is_story_obj and not GameState.gps_target_label.begins_with("["))
-			if is_custom_wp and owner_radar._waypoint_tex != null and in_disc:
+			if is_custom_wp and owner_radar._waypoint_tex != null:
 				draw_texture_rect(owner_radar._waypoint_tex, Rect2(gp - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
 			elif is_story_obj or not in_disc:
 				var sq_col: Color = GameState.gps_target_color if is_story_obj else Color(1.0, 0.0, 0.90)
-				draw_rect(Rect2(gp - Vector2(5.5, 5.5), Vector2(11.0, 11.0)), Color.BLACK, true)
-				draw_rect(Rect2(gp - Vector2(4.3, 4.3), Vector2(8.6, 8.6)), sq_col, true)
+				_draw_elevation_blip(gp, sq_col, GameState.gps_target_pos.y - p_pos.y, 4.5)
 
 		# 6. 正北黑底白字 [N] 圆形徽标
 		var north_world: Vector3 = p_pos + Vector3(0.0, 0.0, -4000.0)

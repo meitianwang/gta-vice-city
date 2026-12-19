@@ -479,7 +479,7 @@ func _build_menu_layer() -> void:
 	_list_scroll.anchor_left = 0.0
 	_list_scroll.anchor_top = 0.104
 	_list_scroll.anchor_right = 1.0
-	_list_scroll.anchor_bottom = 0.942
+	_list_scroll.anchor_bottom = 0.962
 	_list_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_right_panel.add_child(_list_scroll)
 
@@ -1892,6 +1892,10 @@ func _append_row(def: Dictionary) -> void:
 
 
 func _finalize_rows() -> void:
+	var pad_spacer := Control.new()
+	pad_spacer.custom_minimum_size = Vector2(0.0, 14.0)
+	pad_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_list_vbox.add_child(pad_spacer)
 	_row_idx = 0
 	for i: int in range(_row_defs.size()):
 		if bool(_row_defs[i].get("interactive", true)) and String(_row_defs[i].get("kind", "")) != "header":
@@ -1912,8 +1916,7 @@ func _refresh_row_selection_visuals() -> void:
 
 func _build_save_slot_rows(mode: String) -> void:
 	_clear_rows()
-	var include_auto: bool = (mode == "load")
-	var slots: Array[Dictionary] = GameState.list_save_slots(include_auto)
+	var slots: Array[Dictionary] = GameState.list_save_slots()
 	if mode == "save" and GameState.active_mission_id != "":
 		_append_row({
 			"kind": "header",
@@ -1922,10 +1925,9 @@ func _build_save_slot_rows(mode: String) -> void:
 			"interactive": false
 		})
 	for meta: Dictionary in slots:
-		var s_idx: int = int(meta.get("slot_index", 0))
+		var s_idx: int = int(meta.get("slot_index", 1))
 		var exists: bool = bool(meta.get("exists", false))
-		var is_auto: bool = bool(meta.get("is_autosave", false))
-		var slot_prefix: String = _tr("自动保存", "AUTOSAVE") if is_auto else (_tr("存档槽位 %d" % s_idx, "SAVE SLOT %d" % s_idx))
+		var slot_prefix: String = _tr("存档槽位 %d" % s_idx, "SAVE SLOT %d" % s_idx)
 		if exists:
 			var title_s: String = "%s  —  %s" % [slot_prefix, String(meta.get("title", ""))]
 			var sub_s: String = _tr(
@@ -1943,7 +1945,7 @@ func _build_save_slot_rows(mode: String) -> void:
 				"sub": sub_s,
 				"value": val_s,
 				"right_sub": String(meta.get("saved_at_text", "")),
-				"accent": Color(0.24, 0.92, 0.98) if is_auto else FrontendWidgets.COL_PINK,
+				"accent": FrontendWidgets.COL_PINK,
 				"interactive": true
 			})
 		else:
@@ -2190,7 +2192,6 @@ func _build_options_rows(cat_id: String) -> void:
 		_add_choice_setting("classic_radar", _tr("经典平面正交雷达", "Classic Top-Down Radar"), off_on)
 		_add_choice_setting("veh_cam_height", _tr("驾驶追尾镜头高度", "Vehicle Camera Height"), [_tr("低视角", "Low"), _tr("高视野", "High")])
 		_add_choice_setting("pause_on_focus_loss", _tr("切换窗口时自动暂停", "Pause Game on Focus Loss"), off_on)
-		_add_choice_setting("autosave", _tr("完成任务与收购资产自动保存", "Autosave Progress"), off_on)
 	elif cat_id == "graphics":
 		_add_choice_setting("graphics_preset_idx", _tr("总体画质与温控档位", "Graphics Quality Preset"), [_tr("静音省电", "Eco Quiet"), _tr("均衡流畅", "Balanced"), _tr("电影全特效", "Cinema Ultra")])
 		_add_choice_setting("display_mode", _tr("屏幕显示模式", "Screen Mode"), [_tr("窗口模式", "Windowed"), _tr("独占全屏", "Fullscreen"), _tr("无边框全屏", "Borderless")])
@@ -2283,10 +2284,6 @@ func _on_row_activated(idx: int) -> void:
 				AudioManager.play_sfx("ui_error", -4.5, 1.0)
 				_show_panel_toast(_tr("执行任务期间无法保存进度！", "Cannot save during an active mission!"))
 				return
-			if s_idx <= 0:
-				AudioManager.play_sfx("ui_error", -4.5, 1.0)
-				_show_panel_toast(_tr("您无法覆写自动保存槽位", "You cannot overwrite an autosave slot"))
-				return
 			if GameState.has_cheated:
 				AudioManager.play_sfx("ui_select", -5.5, 1.0)
 				_tab_confirm_slot_exists = exists
@@ -2306,10 +2303,6 @@ func _on_row_activated(idx: int) -> void:
 			AudioManager.play_sfx("ui_select", -5.5, 1.0)
 			_open_tab_confirmation("load_slot", s_idx)
 		elif mode == "delete":
-			if s_idx <= 0:
-				AudioManager.play_sfx("ui_error", -5.0, 1.0)
-				_show_panel_toast(_tr("您无法删除自动保存槽位", "You cannot delete an autosave slot"))
-				return
 			if not exists:
 				AudioManager.play_sfx("ui_error", -5.0, 1.0)
 				return
@@ -2409,16 +2402,15 @@ func _close_tab_confirmation(restore_list: bool = true) -> void:
 
 
 func _format_slot_display_name(slot_idx: int) -> String:
-	var slots: Array[Dictionary] = GameState.list_save_slots(true)
+	var slots: Array[Dictionary] = GameState.list_save_slots()
 	for meta: Dictionary in slots:
 		if int(meta.get("slot_index", -99)) == slot_idx:
-			var is_auto: bool = bool(meta.get("is_autosave", slot_idx == 0))
-			var prefix: String = _tr("自动保存", "AUTOSAVE") if is_auto else _tr("存档槽位 %d" % slot_idx, "SAVE SLOT %d" % slot_idx)
+			var prefix: String = _tr("存档槽位 %d" % slot_idx, "SAVE SLOT %d" % slot_idx)
 			var t_str: String = String(meta.get("title", "")).strip_edges()
 			if bool(meta.get("exists", false)) and t_str != "":
 				return "%s — %s" % [prefix, t_str]
 			return prefix
-	return _tr("自动保存", "AUTOSAVE") if slot_idx <= 0 else _tr("存档槽位 %d" % slot_idx, "SAVE SLOT %d" % slot_idx)
+	return _tr("存档槽位 %d" % maxi(1, slot_idx), "SAVE SLOT %d" % maxi(1, slot_idx))
 
 
 func _open_tab_confirmation(action_id: String, slot_arg: int) -> void:
@@ -2534,7 +2526,7 @@ func _commit_manual_safehouse_save(slot_idx: int) -> bool:
 			var max_h: float = float(GameState.player.get("max_hp"))
 			if max_h > 0.0:
 				GameState.player.set("hp", maxf(float(GameState.player.get("hp")), max_h))
-	var ok: bool = GameState.save_game_to_slot(slot_idx, false, custom_title)
+	var ok: bool = GameState.save_game_to_slot(slot_idx, custom_title)
 	return ok
 
 

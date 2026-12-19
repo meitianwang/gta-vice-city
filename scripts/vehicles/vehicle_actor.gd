@@ -257,9 +257,6 @@ var dispatch_target_pos: Vector3 = Vector3.ZERO
 var dispatch_target_veh: VehicleActor = null
 var _dispatch_done: bool = false
 
-# 车内第一人称单手探窗射击状态 (-1 = 左手探窗射击+右手单手握盘, 1 = 右侧射击+左手单手握盘, 0 = 双手握盘)
-var fp_drive_by_side: int = 0
-
 # 高架特技飞跃坡道发射物理与慢动作镜头追踪状态
 var is_stunt_jumping: bool = false
 var _stunt_reward_pending: bool = false
@@ -307,6 +304,7 @@ var _blocked_horn_timer: float = 0.0
 var _blocked_horn_cd: float = 0.0
 var _grip_hop_cd: float = 0.0
 var _cheat_wheel_scaled: bool = false
+var _cheat_invisible_chassis: bool = false
 var _turn_target_yaw: float = 0.0
 var _turning_active: bool = false
 var _turn_target_axis: String = ""
@@ -439,11 +437,11 @@ func _pick_default_color(vtype: String) -> Color:
 		return Color(0.14, 0.16, 0.20)
 	if vtype in ["marquis", "tropic"]:
 		return Color(0.06, 0.88, 0.92)
-	if vtype in ["rhino", "barracks_ol"]:
+	if vtype in ["rhino_tank", "barracks_ol"]:
 		return Color(0.28, 0.34, 0.22)
 	if vtype == "faggio":
 		return Color(0.54, 0.92, 0.86)
-	if vtype == "pcj600":
+	if vtype == "pcj_600":
 		return Color(0.96, 0.16, 0.28)
 	var palette: Array[Color] = [
 		Color(1.0, 0.18, 0.58),
@@ -2418,6 +2416,8 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 
 	if _cheat_wheel_scaled != GameState.funny_wheels_cheat:
 		sync_cheat_wheel_scale()
+	if _cheat_invisible_chassis != GameState.invisible_cars_cheat:
+		sync_cheat_chassis_visibility()
 	var fw_y_sc: float = _get_funny_wheel_scale_vec().y
 	if not wheel_spin_pivots.is_empty():
 		for w_i: int in range(wheel_spin_pivots.size()):
@@ -2845,6 +2845,87 @@ func sync_cheat_wheel_scale() -> void:
 			if wm != null and is_instance_valid(wm):
 				wm.scale = w_scale
 	_apply_wheel_holder_suspension(0.0, true)
+
+
+func _is_wheel_or_occupant_node(n: Node) -> bool:
+	var cur: Node = n
+	while cur != null and cur != visual_root and cur != self:
+		if cur is CharacterVisuals:
+			return true
+		if wheel_holders.has(cur) or wheel_spin_pivots.has(cur) or wheel_meshes.has(cur):
+			return true
+		var nm_l: String = cur.name.to_lower()
+		if nm_l.begins_with("wheel_") or nm_l.contains("_wheel"):
+			return true
+		cur = cur.get_parent()
+	return false
+
+
+func sync_cheat_chassis_visibility() -> void:
+	_cheat_invisible_chassis = GameState.invisible_cars_cheat
+	if visual_root == null or not is_instance_valid(visual_root):
+		return
+	var stack: Array[Node] = [visual_root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if _is_wheel_or_occupant_node(cur):
+			continue
+		if cur is MeshInstance3D:
+			var mi: MeshInstance3D = cur as MeshInstance3D
+			if _cheat_invisible_chassis:
+				if not mi.has_meta("pre_invis_vis"):
+					mi.set_meta("pre_invis_vis", mi.visible)
+				mi.visible = false
+			elif mi.has_meta("pre_invis_vis"):
+				mi.visible = bool(mi.get_meta("pre_invis_vis"))
+				mi.remove_meta("pre_invis_vis")
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+
+
+func get_passenger_capacity() -> int:
+	if domain != "land" or is_tank():
+		return 0
+	if is_motorcycle():
+		return 1
+	if vehicle_type in ["stretch", "love_fist", "kaufman_cab", "taxi", "cabbie", "sentinel", "sentinel_xs", "admiral", "washington", "greenwood", "regina", "perennial", "moonbeam", "rancher", "landstalker", "hermes", "cuban_hermes", "voodoo", "glendale", "oceanic"]:
+		return 3
+	return 1
+
+
+func get_active_passenger_npc_count() -> int:
+	var cnt: int = 0
+	for idx_i: int in range(_passenger_npcs.size() - 1, -1, -1):
+		var pn: Node = _passenger_npcs[idx_i]
+		if pn == null or not is_instance_valid(pn) or bool(pn.get("is_dead")) or not bool(pn.get("in_vehicle")):
+			_passenger_npcs.remove_at(idx_i)
+		else:
+			cnt += 1
+	return cnt
+
+
+func register_passenger_npc(npc_node: Node) -> int:
+	get_active_passenger_npc_count()
+	if not _passenger_npcs.has(npc_node):
+		_passenger_npcs.append(npc_node)
+	return clampi(_passenger_npcs.find(npc_node) + 1, 1, maxi(1, get_passenger_capacity()))
+
+
+func unregister_passenger_npc(npc_node: Node) -> void:
+	_passenger_npcs.erase(npc_node)
+
+
+func get_passenger_seat_local_pose(seat_idx: int = 1) -> Dictionary:
+	var base: Dictionary = get_seat_local_pose(true).duplicate()
+	var bp: Vector3 = base["pos"] as Vector3
+	if seat_idx == 2:
+		bp.x = -absf(bp.x)
+		bp.z += 1.28 if vehicle_type in ["stretch", "love_fist"] else 0.84
+	elif seat_idx >= 3:
+		bp.x = absf(bp.x)
+		bp.z += 1.28 if vehicle_type in ["stretch", "love_fist"] else 0.84
+	base["pos"] = bp
+	return base
 
 
 func apply_cheat_paint(col: Color) -> void:
@@ -4049,7 +4130,7 @@ func is_motorcycle() -> bool:
 
 
 func is_tank() -> bool:
-	return vehicle_type in ["rhino", "rhino_tank"]
+	return vehicle_type == "rhino_tank"
 
 
 func is_firetruck() -> bool:
@@ -4066,9 +4147,9 @@ func is_taxi_vehicle() -> bool:
 
 func has_no_music_radio() -> bool:
 	return vehicle_type in [
-		"police", "vcpd_cruiser", "enforcer", "swat_van",
+		"police", "enforcer", "swat_van",
 		"fbi_rancher", "fbi_washington", "ambulance", "fire_truck",
-		"barracks_ol", "rhino", "police_maverick", "chopper",
+		"barracks_ol", "rhino_tank", "police_maverick", "chopper",
 		"hunter", "predator", "coastguard",
 	]
 
@@ -4083,7 +4164,7 @@ func is_siren_active() -> bool:
 
 func _handle_player_horn_input(delta: float) -> void:
 	var horn_down: bool = Input.is_action_pressed("horn")
-	var can_taxi_boost: bool = is_taxi_vehicle() and bool(GameState.taxi_boost_unlocked)
+	var can_taxi_boost: bool = is_taxi_vehicle() and (bool(GameState.taxi_boost_unlocked) or bool(GameState.taxi_boost_jump_unlocked))
 	if has_siren:
 		if horn_down:
 			if not _horn_was_down:
@@ -4107,11 +4188,7 @@ func _handle_player_horn_input(delta: float) -> void:
 		_horn_was_down = horn_down
 		if Input.is_action_just_pressed("horn"):
 			if vehicle_type == "mr_whoopee":
-				mr_whoopee_jingle_active = not mr_whoopee_jingle_active
-				_jingle_note_cd = 0.0
-				_deal_customer_cd = 1.1
-				AudioManager.play_sfx("pickup", -5.5, 1.32 if mr_whoopee_jingle_active else 0.88)
-				GameState.show_help_message("雪糕车售卖音乐已开启：在街边停车即可招揽顾客交易。" if mr_whoopee_jingle_active else "雪糕车售卖音乐已关闭。", 3.0)
+				toggle_mr_whoopee_jingle()
 				return
 			if domain == "water":
 				AudioManager.play_sfx("horn", -4.0, 0.62 if vehicle_type in ["marquis", "rio"] else 0.85)
@@ -4124,6 +4201,8 @@ func _handle_player_horn_input(delta: float) -> void:
 				_grip_hop_cd = 0.48
 				floor_snap_length = 0.0
 				velocity.y = 8.8
+				if can_taxi_boost and absf(current_speed) > 1.0:
+					current_speed = clampf(current_speed * 1.12, -max_speed * 1.15, max_speed * 1.15)
 
 
 func _trigger_voodoo_hydraulics() -> void:
@@ -4247,11 +4326,11 @@ func _supports_multi_passengers() -> bool:
 func _pick_authentic_radio_station() -> int:
 	if has_no_music_radio() or vehicle_type in ["rc_bandit", "rc_baron", "rc_raider", "rc_goblin"]:
 		return 10
-	if vehicle_type in ["cuban_hermes", "taxi", "cabbie", "kaufman_cab", "zebra_cab"] and randf() < 0.58:
+	if vehicle_type in ["cuban_hermes", "taxi", "cabbie", "kaufman_cab", "zebra"] and randf() < 0.58:
 		return 6
 	if vehicle_type == "voodoo" and randf() < 0.58:
 		return 5 if (randi() % 2 == 0) else 1
-	if vehicle_type in ["angel", "freeway", "love_fist", "sabre", "sabre_turbo", "phoenix", "bloodring_banger", "hotring_racer", "hotring_a", "hotring_b", "bobcat", "walton", "trashmaster"] and randf() < 0.55:
+	if vehicle_type in ["angel", "freeway", "love_fist", "sabre", "sabre_turbo", "phoenix", "bloodring", "bloodring_b", "hotring", "hotring_a", "hotring_b", "bobcat", "walton", "trashmaster"] and randf() < 0.55:
 		return 2
 	if vehicle_type in ["infernus", "cheetah", "stinger", "comet", "banshee", "deluxo", "pcj_600"] and randf() < 0.55:
 		return 0 if (randi() % 2 == 0) else 3
@@ -4314,54 +4393,76 @@ func extinguish_fire(amount: float = 1.0) -> void:
 			GameState.mission_manager.call("on_fire_extinguished", self)
 
 
+func toggle_mr_whoopee_jingle() -> void:
+	mr_whoopee_jingle_active = not mr_whoopee_jingle_active
+	_jingle_note_cd = 0.0
+	_deal_customer_cd = 1.1
+	AudioManager.update_icecream_jingle(mr_whoopee_jingle_active)
+	if mr_whoopee_jingle_active:
+		if GameState.active_mission_id == "":
+			GameState.active_mission_counter_label = "DEALS"
+			GameState.active_mission_counter_text = "%d" % GameState.ice_cream_deals_session
+		GameState.show_help_message("雪糕车售卖音乐 (icecream_tune) 已开启：在街边停稳即可招揽路人上前交易，满 50 单后安全下车即可激活雪糕厂资产。", 4.0)
+	else:
+		if GameState.active_mission_id == "" and GameState.active_mission_counter_label == "DEALS":
+			GameState.active_mission_counter_label = ""
+			GameState.active_mission_counter_text = ""
+		GameState.show_help_message("雪糕车售卖音乐已关闭。", 2.8)
+
+
 func _tick_mr_whoopee_deals(delta: float) -> void:
 	if not mr_whoopee_jingle_active:
+		AudioManager.update_icecream_jingle(false)
 		return
-	_jingle_note_cd -= delta
-	if _jingle_note_cd <= 0.0:
-		_jingle_note_cd = 0.34
-		var notes: Array[float] = [1.0, 1.122, 1.26, 1.498, 1.26, 1.498, 1.682, 1.498]
-		var p_note: float = notes[_jingle_step % notes.size()]
-		_jingle_step += 1
-		AudioManager.play_sfx_3d("pickup", global_position, -9.5, p_note, 42.0, 6.0)
+	AudioManager.update_icecream_jingle(true)
+	if GameState.active_mission_id == "":
+		GameState.active_mission_counter_label = "DEALS"
+		GameState.active_mission_counter_text = "%d" % GameState.ice_cream_deals_session
 	if absf(current_speed) > 1.8:
 		return
 	_deal_customer_cd -= delta
 	if _deal_customer_cd > 0.0:
 		return
-	_deal_customer_cd = 2.1
+	_deal_customer_cd = 2.0
 	var best_ped: NpcActor = null
-	var best_d: float = 24.0
+	var best_d: float = 26.0
 	for n: Node in get_tree().get_nodes_in_group("npcs"):
 		var ped: NpcActor = n as NpcActor
-		if ped == null or not is_instance_valid(ped) or ped.is_dead or ped.role in ["police", "swat", "clerk"]:
+		if ped == null or not is_instance_valid(ped) or ped.is_dead or ped.in_vehicle or ped.role in ["police", "swat", "clerk"]:
+			continue
+		if ped.has_meta("bought_icecream"):
 			continue
 		var d: float = ped.global_position.distance_to(global_position)
 		if d < best_d:
 			best_d = d
 			best_ped = ped
 	if best_ped != null:
+		if best_ped.role == "gang" and driver_player != null and is_instance_valid(driver_player) and randf() < 0.45:
+			best_ped.ai_state = "combat"
+			best_ped._combat_enemy = driver_player
+			_deal_customer_cd = 1.4
+			return
 		var side_win: Vector3 = global_position + global_transform.basis.x * 1.95
 		var to_van: Vector3 = side_win - best_ped.global_position
 		to_van.y = 0.0
 		if to_van.length() > 2.8:
+			best_ped.ai_state = "wander"
 			best_ped._wander_yaw = atan2(-to_van.x, -to_van.z)
-			_deal_customer_cd = 0.85
+			_deal_customer_cd = 0.75
 			return
+		best_ped.set_meta("bought_icecream", true)
 		GameState.ice_cream_deals_session += 1
 		GameState.ice_cream_deals_total += 1
-		GameState.add_cash(16)
+		var sale_price: int = 12 + (randi() % 9)
+		GameState.add_cash(sale_price)
 		AudioManager.play_sfx("cash", -4.8, 1.14)
-		GameState.push_feed("樱桃波普交易", "成功售出一份特制雪糕 (+$16 · 本轮累计 %d 份)" % GameState.ice_cream_deals_session, Color(1.0, 0.58, 0.82))
-		if GameState.ice_cream_deals_session % 5 == 0 and GameState.wanted_level < 2:
-			GameState.set_wanted(GameState.wanted_level + 1)
-		if GameState.ice_cream_deals_session >= 50 and GameState.is_property_owned("cherry_popper") and not GameState.completed_missions.has("distribution"):
-			GameState.completed_missions.append("distribution")
-			for prop_c: Dictionary in GameState.properties:
-				if String(prop_c.get("id", "")) == "cherry_popper":
-					prop_c["daily_income"] = maxi(int(prop_c.get("daily_income", 0)), 3000)
-			AudioManager.play_sfx("mission_pass", -2.5, 1.0)
-			GameState.trigger_banner("樱桃波普资产已激活！", "连续售出 50 份雪糕 · 每日收益提升至 $3,000", Color(1.0, 0.48, 0.82), 4.5)
+		if GameState.active_mission_id == "":
+			GameState.active_mission_counter_label = "DEALS"
+			GameState.active_mission_counter_text = "%d" % GameState.ice_cream_deals_session
+		if GameState.ice_cream_deals_session % 4 == 0:
+			GameState.ensure_min_wanted_stars(mini(3, 1 + GameState.ice_cream_deals_session / 16), 45.0, "雪糕车街头违禁交易", global_position, false)
+		if GameState.ice_cream_deals_session == 50 and GameState.is_property_owned("cherry_popper") and not GameState.completed_assets.has("cherry_popper"):
+			GameState.show_subtitle("已连续达成 50 单街头交易！安全驶离警方追捕并下车即可正式激活樱桃波普雪糕厂资产！", 5.5)
 
 
 func fire_tank_cannon(world_node: Node) -> bool:
@@ -4407,13 +4508,13 @@ func fire_tank_cannon(world_node: Node) -> bool:
 
 
 func has_open_cockpit() -> bool:
-	return vehicle_type in ["stinger", "banshee", "comet", "squalo", "jetmax", "speeder", "pcj600", "faggio", "sanchez", "freeway", "angel", "caddy"]
+	return vehicle_type in ["stinger", "banshee", "comet", "squalo", "jetmax", "speeder", "pcj_600", "faggio", "pizza_boy", "sanchez", "freeway", "angel", "caddy"]
 
 
 func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 	var side_sign: float = 1.0 if is_passenger else -1.0
 	match vehicle_type:
-		"pcj600", "sanchez", "freeway", "angel":
+		"pcj_600", "sanchez", "freeway", "angel":
 			return {
 				"pos": Vector3(0.0, 0.58, 0.24 if not is_passenger else 0.58),
 				"scale": 0.92,
@@ -4682,9 +4783,21 @@ func release_player(high_speed_bailout: bool = false) -> Vector3:
 		is_stunt_jumping = false
 		GameState.set_stunt_slowmo(false)
 	if vehicle_type == "mr_whoopee":
+		var deals_done: int = GameState.ice_cream_deals_session
+		var alive_exit: bool = (driver_player != null and is_instance_valid(driver_player) and not bool(driver_player.get("is_wasted")) and not bool(driver_player.get("is_busted")))
 		mr_whoopee_jingle_active = false
+		AudioManager.update_icecream_jingle(false)
+		if GameState.active_mission_id == "" and GameState.active_mission_counter_label == "DEALS":
+			GameState.active_mission_counter_label = ""
+			GameState.active_mission_counter_text = ""
 		GameState.ice_cream_deals_session = 0
-	fp_drive_by_side = 0
+		if alive_exit and deals_done >= 50:
+			if not GameState.side_jobs_completed.has("distribution"):
+				GameState.side_jobs_completed.append("distribution")
+			if not GameState.completed_missions.has("distribution"):
+				GameState.completed_missions.append("distribution")
+			if GameState.is_property_owned("cherry_popper") and not GameState.completed_assets.has("cherry_popper"):
+				GameState.complete_property_asset("cherry_popper")
 	driver_player = null
 	ai_mode = "PARKED"
 	if high_speed_bailout:
@@ -5198,8 +5311,11 @@ func _explode(attacker: Node) -> void:
 	if is_stunt_jumping:
 		is_stunt_jumping = false
 		GameState.set_stunt_slowmo(false)
-	fp_drive_by_side = 0
 	var was_police_heli: bool = (vehicle_type == "vcpd_heli" and ai_mode == "POLICE_HELI")
+	if vehicle_type == "mr_whoopee":
+		mr_whoopee_jingle_active = false
+		AudioManager.update_icecream_jingle(false)
+		GameState.ice_cream_deals_session = 0
 	is_destroyed = true
 	if domain == "air":
 		GameState.aircraft_destroyed += 1

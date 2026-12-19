@@ -19,16 +19,21 @@ const INTERIOR_CHUNKS: Dictionary = {
 	"int_poulet": "res://assets/vc/world/int_poulet.gltf",
 	"int_kaufman": "res://assets/vc/world/int_kaufman.gltf",
 	"int_recstudio": "res://assets/vc/world/int_recstudio.gltf",
+	"int_polhq": "res://assets/vc/world/int_polhq.gltf",
+	"int_bar": "res://assets/vc/world/int_bar.gltf",
 }
 
 const ADDITIVE_SUB_INTERIORS: Array[String] = [
 	"int_apt3c",
 	"int_caferobina",
+	"int_concerth",
 	"int_range",
 	"int_printworks",
 	"int_poulet",
 	"int_kaufman",
 	"int_recstudio",
+	"int_polhq",
+	"int_bar",
 ]
 
 const INTERIOR_PORTALS: Array[Dictionary] = [

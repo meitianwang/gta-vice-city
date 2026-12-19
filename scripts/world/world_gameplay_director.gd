@@ -13,18 +13,18 @@ const SUNSHINE_IMPORT_LISTS: Array[Array] = [
 ]
 
 const OUTFIT_PICKUPS: Array[Dictionary] = [
-	{"pos": Vector3(226.4, 14.1, 1265.6), "int": "int_hotel", "outfit_idx": 0, "req_mission": ""},
+	{"pos": Vector3(226.4, 14.1, 1265.6), "int": "int_hotel", "outfit_idx": 0, "req_mission": "the_party"},
 	{"pos": Vector3(-384.5, 19.3, 591.9), "int": "int_mansion", "outfit_idx": 0, "req_prop": "vercetti_estate"},
 	{"pos": Vector3(97.5, 4.4, 1133.6), "int": "", "outfit_idx": 1, "req_mission": "the_party"},
 	{"pos": Vector3(364.2, 13.0, -1086.1), "int": "int_mall", "outfit_idx": 2, "req_mission": "riot"},
-	{"pos": Vector3(106.5, 15.7, -253.0), "int": "", "outfit_idx": 3, "req_mission": ""},
-	{"pos": Vector3(-1025.2, 4.8, 429.2), "int": "", "outfit_idx": 4, "req_mission": ""},
-	{"pos": Vector3(395.5, 5.35, 483.5), "int": "int_polhq", "outfit_idx": 5, "req_mission": "no_escape"},
-	{"pos": Vector3(465.3, 9.7, 57.4), "int": "int_club", "outfit_idx": 8, "req_prop": "malibu_club"},
-	{"pos": Vector3(414.3, 19.4, -1042.0), "int": "int_mall", "outfit_idx": 9, "req_mission": ""},
+	{"pos": Vector3(106.5, 15.7, -253.0), "int": "", "outfit_idx": 3, "req_mission": "four_iron"},
+	{"pos": Vector3(-1025.2, 4.8, 429.2), "int": "", "outfit_idx": 4, "req_mission": "two_bit_hit"},
+	{"pos": Vector3(395.5, 5.35, 483.5), "int": "int_polhq", "outfit_idx": 5, "req_mission": "cop_land"},
+	{"pos": Vector3(465.3, 9.7, 57.4), "int": "int_club", "outfit_idx": 8, "req_mission": "the_job"},
+	{"pos": Vector3(414.3, 19.4, -1042.0), "int": "int_mall", "outfit_idx": 9, "req_mission": "cop_land"},
 	{"pos": Vector3(-738.6, 5.2, -1356.2), "int": "", "outfit_idx": 7, "req_mission": ""},
 	{"pos": Vector3(-917.4, 5.0, -885.1), "int": "", "outfit_idx": 11, "req_mission": ""},
-	{"pos": Vector3(-1200.3, 4.9, 322.9), "int": "", "outfit_idx": 6, "req_mission": ""},
+	{"pos": Vector3(106.4, 4.4, 1344.2), "int": "", "outfit_idx": 6, "req_asset": "pole_position"},
 	{"pos": Vector3(-382.6, 19.3, 585.9), "int": "int_mansion", "outfit_idx": 10, "req_100": true},
 ]
 
@@ -32,12 +32,12 @@ const SAVE_CASSETTE_PICKUPS: Array[Dictionary] = [
 	{"pos": Vector3(219.3, 5.5, 1273.5), "int": "int_hotel", "prop": "", "title": "海景酒店大堂"},
 	{"pos": Vector3(-378.3, 19.8, 597.2), "int": "int_mansion", "prop": "vercetti_estate", "title": "海星岛庄园书房"},
 	{"pos": Vector3(499.5, 5.4, 66.9), "int": "int_club", "prop": "malibu_club", "title": "马里布俱乐部"},
-	{"pos": Vector3(99.5, 3.9, 1468.5), "int": "", "prop": "pole_position", "title": "极点俱乐部"},
+	{"pos": Vector3(91.6, 3.55, 1465.4), "int": "int_stripclb", "prop": "pole_position", "title": "极点俱乐部办公室"},
 	{"pos": Vector3(-1033.8, 7.0, 846.9), "int": "", "prop": "sunshine_autos", "title": "阳光车行展厅"},
-	{"pos": Vector3(-992.7, 5.4, -193.4), "int": "", "prop": "kaufman_cabs", "title": "考夫曼出租车公司"},
+	{"pos": Vector3(-998.6, 4.45, -192.6), "int": "int_kaufman", "prop": "kaufman_cabs", "title": "考夫曼出租车调度室"},
 	{"pos": Vector3(-664.1, 7.8, 1476.3), "int": "", "prop": "boatyard", "title": "罪恶港船厂"},
 	{"pos": Vector3(-878.5, 5.2, 575.1), "int": "", "prop": "cherry_popper", "title": "樱桃波普雪糕厂"},
-	{"pos": Vector3(-1059.6, 5.2, 282.2), "int": "", "prop": "print_works", "title": "小海地印钞厂"},
+	{"pos": Vector3(-1066.4, 5.08, 277.5), "int": "int_printworks", "prop": "print_works", "title": "小海地印钞厂办公室"},
 	{"pos": Vector3(0.0, 5.1, -957.9), "int": "", "prop": "interglobal_films", "title": "虾岛电影制片厂"},
 	{"pos": Vector3(428.4, 6.2, -605.9), "int": "", "prop": "el_swanko_casa", "title": "斯万科洋房"},
 	{"pos": Vector3(304.5, 6.7, -376.3), "int": "", "prop": "links_view_apt", "title": "林克斯景公寓"},
@@ -108,6 +108,7 @@ var _robbery_states: Dictionary = {} # rob_id -> Dictionary
 var _fastfood_cd: float = 0.0
 var _vip_booth_timer: float = 0.0
 var _vip_booth_active: bool = false
+var _vip_booth_tier: int = 1
 var _vip_booth_dancer: NpcActor = null
 var _vip_warn_cd: float = 0.0
 var _polhq_warn_cd: float = 0.0
@@ -119,8 +120,8 @@ var _active_prop_cells: Dictionary = {} # "cx,cz" -> Node3D
 var _broken_prop_keys: Dictionary = {}
 var _stream_tick: float = 0.0
 
-var _corona_mat_gold: StandardMaterial3D = null
-var _corona_mat_pink: StandardMaterial3D = null
+var _corona_mat_gold: Material = null
+var _corona_mat_pink: Material = null
 var _corona_mesh: CylinderMesh = null
 
 
@@ -154,20 +155,8 @@ func _init_shared_marker_materials() -> void:
 	_corona_mesh.cap_top = false
 	_corona_mesh.cap_bottom = false
 
-	_corona_mat_gold = StandardMaterial3D.new()
-	_corona_mat_gold.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_corona_mat_gold.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_corona_mat_gold.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_corona_mat_gold.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_corona_mat_gold.no_depth_test = false
-	_corona_mat_gold.albedo_color = Color(1.0, 0.82, 0.22, 0.40)
-
-	_corona_mat_pink = StandardMaterial3D.new()
-	_corona_mat_pink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_corona_mat_pink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_corona_mat_pink.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	_corona_mat_pink.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_corona_mat_pink.albedo_color = Color(1.0, 0.30, 0.74, 0.42)
+	_corona_mat_gold = VCAssetLoader.create_soft_corona_material(Color(1.0, 0.82, 0.22, 0.56), 0.675)
+	_corona_mat_pink = VCAssetLoader.create_soft_corona_material(Color(1.0, 0.30, 0.74, 0.62), 0.675)
 
 
 func _build_portal_and_counter_markers() -> void:
@@ -176,15 +165,7 @@ func _build_portal_and_counter_markers() -> void:
 	add_child(markers_root)
 
 	for p: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
-		var mi := MeshInstance3D.new()
-		mi.mesh = _corona_mesh
-		mi.material_override = _corona_mat_gold
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var tpos: Vector3 = p["trigger"] as Vector3
-		mi.position = tpos + Vector3(0.0, 0.45, 0.0)
-		mi.visible = false
-		markers_root.add_child(mi)
-		_portal_markers.append({"data": p, "mesh": mi})
+		_portal_markers.append({"data": p})
 
 	# 海曼纪念体育馆夜间赛事入口 (20:00..24:00 开放)
 	_stadium_portal_node = MeshInstance3D.new()
@@ -286,15 +267,12 @@ func _tick_portals_and_special_interiors(delta: float, pl: PlayerController) -> 
 
 	for item: Dictionary in _portal_markers:
 		var pd: Dictionary = item["data"] as Dictionary
-		var mi: MeshInstance3D = item["mesh"] as MeshInstance3D
 		if String(pd["from_int"]) != cur_int:
-			mi.visible = false
 			continue
 		var trig: Vector3 = pd["trigger"] as Vector3
 		var d2: float = ppos.distance_squared_to(trig)
-		mi.visible = (d2 <= 3025.0)
-		if mi.visible:
-			mi.scale = Vector3(pulse, 1.0, pulse)
+		if d2 > 3025.0:
+			continue
 		if not in_veh and _portal_cd <= 0.0 and not pl.is_wasted and not pl.is_busted and not GameState.cutscene_active:
 			var rad: float = float(pd.get("radius", 1.8))
 			if absf(ppos.y - trig.y) <= 2.6 and Vector2(ppos.x - trig.x, ppos.z - trig.z).length() <= rad:
@@ -307,6 +285,8 @@ func _tick_portals_and_special_interiors(delta: float, pl: PlayerController) -> 
 		var st_pos: Vector3 = _stadium_portal_node.position
 		var sd2: float = ppos.distance_squared_to(st_pos)
 		_stadium_portal_node.visible = (night_open and sd2 <= 4225.0)
+		if _stadium_portal_node.visible:
+			_stadium_portal_node.scale = Vector3(pulse, 1.0, pulse)
 		if _stadium_portal_node.visible and not in_veh and _portal_cd <= 0.0 and sd2 <= 6.25:
 			_portal_cd = 2.0
 			if GameState.mission_manager != null and GameState.mission_manager.has_method("start_stadium_arena_event"):
@@ -320,40 +300,49 @@ func _tick_portals_and_special_interiors(delta: float, pl: PlayerController) -> 
 			_polhq_warn_cd = 8.0
 			GameState.ensure_min_wanted_stars(2, 95.0, "擅闯警局内部禁区", ppos, true)
 
-	# 极点俱乐部后排贵宾包厢私人舞女演出（需先购置资产，固定镜头每 5.0 秒打赏 $5，累计满 $300 解锁资产分红并持久化）
+	# 极点俱乐部双包厢演出：前排单间始终开放（每 5 秒打赏 $5；购置资产后累计 $300 解锁资产分红与后排老板专属包厢）
 	if cur_int == "int_stripclb" and not in_veh:
 		var vip_pos := Vector3(72.0, 3.45, 1454.7)
+		var vip_back_pos := Vector3(68.2, 3.45, 1451.8)
+		var owned_pp: bool = GameState.is_property_owned("pole_position")
+		var done_pp: bool = GameState.completed_assets.has("pole_position")
 		if _vip_booth_active:
 			pl.velocity = Vector3.ZERO
-			pl.global_position = Vector3(66.5, 3.6, 1445.5)
+			pl.global_position = Vector3(64.8, 3.6, 1446.8) if _vip_booth_tier == 2 else Vector3(66.5, 3.6, 1445.5)
 			if _vip_booth_dancer != null and is_instance_valid(_vip_booth_dancer) and _vip_booth_dancer.visuals != null:
 				_vip_booth_dancer.visuals.rotation.y += delta * 1.45
-			if Input.is_action_just_pressed("vehicle_enter") or Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("ui_accept") or GameState.cash < 5:
+			var out_of_cash: bool = (_vip_booth_tier == 1 and GameState.cash < 5)
+			if Input.is_action_just_pressed("vehicle_enter") or Input.is_action_just_pressed("ui_cancel") or Input.is_action_just_pressed("ui_accept") or out_of_cash:
 				_exit_vip_booth(pl)
-			else:
+			elif _vip_booth_tier == 1:
 				_vip_booth_timer += delta
 				if _vip_booth_timer >= 5.0:
 					_vip_booth_timer = 0.0
 					if GameState.spend_cash(5):
-						GameState.pole_position_spent += 5
 						AudioManager.play_sfx("cash", -7.5, 1.12)
-						if not GameState.completed_assets.has("pole_position"):
-							GameState.show_help_message("贵宾包厢私人演出进行中（已消费 $%d / $300，按 [F] 离开包厢）。" % GameState.pole_position_spent, 4.6)
+						if owned_pp and not done_pp:
+							GameState.pole_position_spent += 5
+							GameState.show_help_message("私人包厢演出进行中（资产目标消费 $%d / $300，按 [F] 离开包厢）。" % GameState.pole_position_spent, 4.6)
 							if GameState.pole_position_spent >= 300:
 								GameState.complete_property_asset("pole_position")
+						elif not owned_pp:
+							GameState.show_help_message("私人包厢演出进行中（每 5 秒打赏 $5，按 [F] 离开包厢）。", 4.6)
 						else:
-							GameState.show_help_message("贵宾包厢私人演出进行中（每 5 秒打赏 $5，按 [F] 离开包厢）。", 4.6)
-		elif ppos.distance_to(vip_pos) < 2.35:
-			if not GameState.is_property_owned("pole_position"):
+							GameState.show_help_message("私人包厢演出进行中（后排老板专属贵宾室已开放，按 [F] 离开包厢）。", 4.6)
+		elif ppos.distance_to(vip_pos) < 2.25:
+			if GameState.cash < 5:
 				if _vip_warn_cd <= 0.0:
 					_vip_warn_cd = 4.0
-					GameState.show_help_message("需先购置极点俱乐部资产方可进入后排贵宾包厢。", 3.2)
-			elif GameState.cash < 5:
-				if _vip_warn_cd <= 0.0:
-					_vip_warn_cd = 4.0
-					GameState.show_help_message("进入贵宾包厢观看私人演出至少需要 $5。", 3.0)
+					GameState.show_help_message("进入私人包厢观看演出至少需要 $5。", 3.0)
 			else:
-				_enter_vip_booth(pl)
+				_enter_vip_booth(pl, 1)
+		elif ppos.distance_to(vip_back_pos) < 2.15:
+			if not done_pp:
+				if _vip_warn_cd <= 0.0:
+					_vip_warn_cd = 4.0
+					GameState.show_help_message("后排深处贵宾室仅对完成极点俱乐部资产收益目标的老板开放。", 3.2)
+			else:
+				_enter_vip_booth(pl, 2)
 	elif _vip_booth_active:
 		_exit_vip_booth(pl)
 
@@ -393,6 +382,8 @@ func _execute_portal_transition(pl: PlayerController, pd: Dictionary) -> void:
 	AudioManager.play_sfx("door_open" if AudioManager.has_method("has_sfx") else "ui_select", -6.0, 0.92)
 	if _world != null and _world.has_method("set_active_interior"):
 		_world.call("set_active_interior", to_int)
+		if (to_int == "" or WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS.has(to_int)) and _world.has_method("force_load_around"):
+			_world.call("force_load_around", dest, 180.0)
 	else:
 		GameState.active_interior_id = to_int
 
@@ -421,6 +412,10 @@ func _tick_outfit_and_save_pickups(delta: float, pl: PlayerController) -> void:
 			continue
 		var req_p: String = String(od.get("req_prop", ""))
 		if req_p != "" and not GameState.is_property_owned(req_p):
+			nd_o.visible = false
+			continue
+		var req_a: String = String(od.get("req_asset", ""))
+		if req_a != "" and not GameState.completed_assets.has(req_a):
 			nd_o.visible = false
 			continue
 		if bool(od.get("req_100", false)) and float(GameState.get_completion_stats().get("percent", 0.0)) < 99.9:
@@ -473,17 +468,47 @@ func _tick_outfit_and_save_pickups(delta: float, pl: PlayerController) -> void:
 					GameState.time_of_day += 6.0
 					GameState.clear_wanted(false)
 					pl.hp = maxf(pl.hp, pl.max_hp)
-					GameState.save_game_to_slot(1, false, stitle)
+					GameState.save_game_to_slot(1, stitle)
 					AudioManager.play_sfx("mission_pass", -4.2, 1.12)
 					GameState.show_help_message("%s 休息并保存进度完成（时间推进 6 小时）。" % stitle, 3.6)
 
 
 func _tick_mansion_hundred_percent_bodyguards(_delta: float, pl: PlayerController) -> void:
+	var show_slots: bool = (GameState.hundred_percent_unlocked and GameState.active_interior_id == "int_mansion")
+	if _hired_bodyguards.is_empty() and not show_slots and _mansion_bodyguard_markers.is_empty():
+		return
+	var pl_veh: VehicleActor = pl.current_vehicle if (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and not pl.current_vehicle.is_destroyed) else null
+	var near_threat: NpcActor = null
+	var best_threat_d2: float = 900.0
+	if not _hired_bodyguards.is_empty():
+		for grp_nm: String in ["enemies", "police_units"]:
+			for nd_e: Node in get_tree().get_nodes_in_group(grp_nm):
+				if not (nd_e is NpcActor) or not is_instance_valid(nd_e):
+					continue
+				var cand_e := nd_e as NpcActor
+				if cand_e.is_dead:
+					continue
+				if grp_nm == "police_units" and GameState.wanted_level <= 0:
+					continue
+				var de2: float = cand_e.global_position.distance_squared_to(pl.global_position)
+				if de2 < best_threat_d2:
+					best_threat_d2 = de2
+					near_threat = cand_e
+
 	for i: int in range(_hired_bodyguards.size() - 1, -1, -1):
 		var bg: NpcActor = _hired_bodyguards[i]
 		if bg == null or not is_instance_valid(bg) or bg.is_dead:
 			_hired_bodyguards.remove_at(i)
 			continue
+		if pl_veh != null:
+			if bg._ride_vehicle == null and bg.ai_state != "passenger_approach":
+				bg.board_vehicle_as_passenger(pl_veh, i + 1)
+			continue
+		elif bg._ride_vehicle != null or bg.ai_state == "passenger_approach":
+			bg.exit_passenger_vehicle()
+		if near_threat != null and (bg._combat_enemy == null or not is_instance_valid(bg._combat_enemy) or bg._combat_enemy.is_dead):
+			bg._combat_enemy = near_threat
+			bg.ai_state = "combat"
 		var offset_ang: float = float(i - 1) * 0.95
 		var p_yaw: float = pl.get_facing_yaw()
 		var back_dir := Vector3(sin(p_yaw + offset_ang), 0.0, cos(p_yaw + offset_ang))
@@ -496,7 +521,6 @@ func _tick_mansion_hundred_percent_bodyguards(_delta: float, pl: PlayerControlle
 			if step_dir.length_squared() > 0.04:
 				bg._wander_yaw = atan2(-step_dir.x, -step_dir.z)
 
-	var show_slots: bool = (GameState.hundred_percent_unlocked and GameState.active_interior_id == "int_mansion")
 	var slot_positions: Array[Vector3] = [
 		Vector3(-340.5, 4.6, 576.2),
 		Vector3(-340.5, 4.6, 578.8),
@@ -519,8 +543,13 @@ func _tick_mansion_hundred_percent_bodyguards(_delta: float, pl: PlayerControlle
 			if _hired_bodyguards.size() < 3 and GameState.spawner != null and GameState.spawner.has_method("spawn_npc"):
 				if GameState.spend_cash(2000):
 					_bodyguard_hire_cd = 1.6
-					var ally: NpcActor = GameState.spawner.call("spawn_npc", "vercetti_gang", slot_positions[idx] + Vector3(0.8, 0.0, 0.0), Color(0.16, 0.62, 0.82), "ALLIED", "uzi") as NpcActor
+					var ally: NpcActor = GameState.spawner.call("spawn_npc", "vercetti_gang", slot_positions[idx] + Vector3(0.8, 0.0, 0.0), "mansion_bodyguard", 700 + idx) as NpcActor
 					if ally != null:
+						ally._carried_weapons["uzi"] = WeaponCatalog.get_ped_initial_ammo("uzi")
+						ally.max_hp = 160.0
+						ally.hp = 160.0
+						if ally.visuals != null and ally.visuals.has_method("set_visible_weapon"):
+							ally.visuals.set_visible_weapon("uzi")
 						_hired_bodyguards.append(ally)
 						AudioManager.play_sfx("cash", -4.0, 1.06)
 						GameState.show_help_message("已雇佣维尔切蒂家族贴身保镖 (-$2,000，当前 %d/3 名)。" % _hired_bodyguards.size(), 3.2)
@@ -894,20 +923,22 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 			if absf(veh.current_speed) > 12.0:
 				continue
 			_garage_rearm[gid] = false
-			if veh.bomb_armed or veh.bomb_primed:
-				GameState.show_help_message("该载具已安装 8 秒延时起爆器。", 2.8)
+			if bool(veh.get_meta("car_bomb_armed", false)) or veh.bomb_armed or veh.bomb_primed:
+				GameState.show_help_message("该载具已加装无线电遥控车载炸弹。", 2.8)
 				continue
 			if GameState.cash < 500:
 				AudioManager.play_sfx("buzzer_deny", -4.5, 1.0)
-				GameState.show_help_message("安装 8 秒车载延时炸弹需要 $500。", 3.2)
+				GameState.show_help_message("加装遥控车载炸弹需要 $500。", 3.2)
 				continue
 			if GameState.spend_cash(500):
-				veh.bomb_armed = true
+				veh.set_meta("car_bomb_armed", true)
+				veh.bomb_armed = false
 				veh.bomb_primed = false
-				veh.bomb_countdown = 8.0
+				if pl.has_method("try_collect_dropped_weapon"):
+					pl.call("try_collect_dropped_weapon", "detonator", 1, true)
 				AudioManager.play_sfx("reload", -3.5, 0.92)
 				AudioManager.play_sfx("cash", -4.0, 1.05)
-				GameState.show_help_message("车载延时炸弹已安装（-$500）！停好车后在车内按 [开火键] 启动 8.0 秒引信并迅速撤离！", 4.5)
+				GameState.show_help_message("已加装无线电遥控炸弹（-$500）并配备【遥控起爆器】！停妥撤离后切至特殊装备槽按下开火键即可远程引爆。", 4.5)
 
 		elif kind == "import_export":
 			if not GameState.is_property_owned("sunshine_autos"):
@@ -931,10 +962,11 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				continue
 			_garage_rearm[gid] = false
 			GameState.sunshine_import_delivered.append(key_deliv)
+			var import_pay: int = 100 if vtype == "pizza_boy" else 500
 			if pl.has_method("_exit_vehicle"):
 				pl.call("_exit_vehicle")
 			veh.queue_free()
-			GameState.add_cash(500, "阳光车行求购交付")
+			GameState.add_cash(import_pay, "阳光车行求购交付")
 			AudioManager.play_sfx("mission_pass", -3.2, 1.08)
 			if (GameState.sunshine_import_delivered.size() % 6) == 0:
 				var completed_lists: int = clampi(GameState.sunshine_import_delivered.size() / 6, 1, 4)
@@ -943,7 +975,6 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				if not sun_p.is_empty():
 					sun_p["daily_income"] = daily_tiers[completed_lists - 1]
 					sun_p["max_income"] = daily_tiers[completed_lists - 1]
-				GameState.add_cash(20000, "完成阳光车行求购清单")
 				if not GameState.completed_assets.has("sunshine_autos"):
 					GameState.complete_property_asset("sunshine_autos")
 				else:
@@ -956,7 +987,7 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 			else:
 				_last_sunshine_sig = ""
 				_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
-				GameState.show_help_message("求购车辆交付成功（+$1,500）！本轮进度：%d / 6。" % (GameState.sunshine_import_delivered.size() % 6), 4.0)
+				GameState.show_help_message("求购车辆交付成功（+$%d）！本轮进度：%d / 6。" % [import_pay, GameState.sunshine_import_delivered.size() % 6], 4.0)
 
 
 func _start_respray_sequence(veh: VehicleActor, gid: String = "", free_respray: bool = false) -> void:
@@ -1552,24 +1583,36 @@ func _normalize_stored_garage_records(raw_val: Variant, fallback_center: Vector3
 	return out
 
 
-func _enter_vip_booth(pl: PlayerController) -> void:
+func _enter_vip_booth(pl: PlayerController, tier: int = 1) -> void:
 	_vip_booth_active = true
+	_vip_booth_tier = tier
 	_vip_booth_timer = 0.0
 	GameState.screen_fade_requested.emit(0.28, Color.BLACK)
 	pl.velocity = Vector3.ZERO
-	pl.global_position = Vector3(66.5, 3.6, 1445.5)
+	var seat_pos: Vector3 = Vector3(64.8, 3.6, 1446.8) if tier == 2 else Vector3(66.5, 3.6, 1445.5)
+	var dancer_pos: Vector3 = Vector3(63.6, 3.6, 1445.4) if tier == 2 else Vector3(67.25, 3.6, 1444.2)
+	var dancer_role: String = "stripper2" if tier == 2 else "stripper1"
+	pl.global_position = seat_pos
 	if pl.has_method("set_facing_yaw"):
-		pl.set_facing_yaw(deg_to_rad(30.0))
-	if (_vip_booth_dancer == null or not is_instance_valid(_vip_booth_dancer)) and GameState.spawner != null and GameState.spawner.has_method("spawn_npc"):
-		_vip_booth_dancer = GameState.spawner.call("spawn_npc", "prostitute", Vector3(67.25, 3.6, 1444.2), "vip_dancer", 77) as NpcActor
+		pl.set_facing_yaw(deg_to_rad(42.0 if tier == 2 else 30.0))
+	if _vip_booth_dancer != null and is_instance_valid(_vip_booth_dancer):
+		_vip_booth_dancer.queue_free()
+		_vip_booth_dancer = null
+	if GameState.spawner != null and GameState.spawner.has_method("spawn_npc"):
+		_vip_booth_dancer = GameState.spawner.call("spawn_npc", dancer_role, dancer_pos, "vip_dancer", 77 + tier) as NpcActor
 		if _vip_booth_dancer != null:
 			_vip_booth_dancer.ai_state = "clerk_idle"
-	GameState.cutscene_cam_pos = Vector3(65.85, 4.88, 1446.65)
-	GameState.cutscene_cam_look = Vector3(67.25, 4.55, 1444.2)
-	GameState.cutscene_cam_fov = 48.0
+	GameState.cutscene_cam_pos = (seat_pos + Vector3(0.65, 1.28, 1.15)) if tier == 2 else Vector3(65.85, 4.88, 1446.65)
+	GameState.cutscene_cam_look = dancer_pos + Vector3(0.0, 0.95, 0.0)
+	GameState.cutscene_cam_fov = 46.0 if tier == 2 else 48.0
 	GameState.cutscene_cam_roll = 0.0
 	GameState.cutscene_cam_active = true
-	GameState.show_help_message("贵宾包厢私人演出已开始（每 5 秒打赏 $5，已累计 $%d / $300，按 [F] 离开）。" % GameState.pole_position_spent, 4.5)
+	if tier == 2:
+		GameState.show_help_message("老板专属深层贵宾室演出已开始（免单畅享，按 [F] 离开）。", 4.5)
+	elif GameState.is_property_owned("pole_position") and not GameState.completed_assets.has("pole_position"):
+		GameState.show_help_message("私人包厢演出已开始（每 5 秒打赏 $5，资产目标 $%d / $300，按 [F] 离开）。" % GameState.pole_position_spent, 4.5)
+	else:
+		GameState.show_help_message("私人包厢演出已开始（每 5 秒打赏 $5，按 [F] 离开）。", 4.5)
 
 
 func _exit_vip_booth(pl: PlayerController) -> void:

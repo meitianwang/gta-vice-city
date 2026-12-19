@@ -517,9 +517,13 @@ static func _configure_meshes_for_cutscene(n: Node, expand_cull: bool, force_cul
 					if sm.emission_enabled:
 						if sm.albedo_texture != null and sm.emission_texture != null:
 							sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
-							sm.emission_energy_multiplier = 1.15
+							sm.emission_energy_multiplier = minf(sm.emission_energy_multiplier, 1.15)
+						elif sm.albedo_texture != null:
+							sm.emission_texture = sm.albedo_texture
+							sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+							sm.emission_energy_multiplier = minf(sm.emission_energy_multiplier, 0.85)
 						else:
-							sm.emission_energy_multiplier = maxf(sm.emission_energy_multiplier, 1.35)
+							sm.emission_energy_multiplier = minf(sm.emission_energy_multiplier, 1.10)
 	for c: Node in n.get_children():
 		_configure_meshes_for_cutscene(c, expand_cull, next_cull_back)
 

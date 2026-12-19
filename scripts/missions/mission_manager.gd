@@ -35,7 +35,7 @@ const VEHICLE_ENTRY_CHALLENGES: Dictionary = {
 	"top_fun_rc_challenge": {"veh": "top_fun", "pos": Vector3(558.0, 4.2, -165.0), "yaw": 0.0, "color": Color(0.88, 0.90, 0.95)},
 	"top_fun_rc_baron": {"veh": "top_fun", "pos": Vector3(518.0, 21.6, -1108.0), "yaw": PI, "color": Color(0.88, 0.90, 0.95)},
 	"top_fun_rc_raider": {"veh": "top_fun", "pos": Vector3(-1312.0, 5.5, 1084.0), "yaw": 0.0, "color": Color(0.88, 0.90, 0.95)},
-	"pcj_playground": {"veh": "pcj600", "pos": Vector3(268.0, 4.5, 488.0), "yaw": 0.0, "color": Color(0.18, 0.56, 0.94)},
+	"pcj_playground": {"veh": "pcj_600", "pos": Vector3(268.0, 4.5, 488.0), "yaw": 0.0, "color": Color(0.18, 0.56, 0.94)},
 	"cone_crazy": {"veh": "stallion", "pos": Vector3(156.0, 19.3, 1192.0), "yaw": 0.0, "color": Color(0.94, 0.24, 0.22)},
 	"trial_by_dirt": {"veh": "sanchez", "pos": Vector3(-924.0, 5.5, -518.0), "yaw": 0.0, "color": Color(0.96, 0.58, 0.14)},
 	"test_track": {"veh": "landstalker", "pos": Vector3(-938.0, 5.5, -532.0), "yaw": PI, "color": Color(0.24, 0.52, 0.34)},
@@ -46,867 +46,7 @@ const VEHICLE_ENTRY_CHALLENGES: Dictionary = {
 	"chopper_checkpoint_dt": {"veh": "sparrow", "pos": Vector3(-638.0, 18.7, -906.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
 }
 
-const MISSION_CATALOG: Array[Dictionary] = [
-	{
-		"id": "the_party",
-		"letter": "L",
-		"title": "派对 (The Party)",
-		"contact": "肯·罗森伯格 · 律所 [L]",
-		"reward": 100,
-		"requires": ["an_old_friend"],
-		"start_pos": Vector3(119.20, 3.70, 826.90),
-		"color": Color(1.0, 0.36, 0.78),
-		"desc": "先去拉斐尔服装店换上晚宴西装，再前往二号码头登上科尔特斯上校的私人游艇打探交易内幕，随后护送梅赛德斯前往极点俱乐部。"
-	},
-	{
-		"id": "back_alley_brawl",
-		"letter": "L",
-		"title": "后巷斗殴 (Back Alley Brawl)",
-		"contact": "肯·罗森伯格 · 律所 [L]",
-		"reward": 200,
-		"requires": ["the_party"],
-		"start_pos": Vector3(119.20, 3.70, 826.90),
-		"color": Color(1.0, 0.36, 0.78),
-		"desc": "前往马里布俱乐部找线人肯特·保罗问话，在华盛顿海滩后巷教训厨师里奥并夺取大哥大，与兰斯·万斯汇合后突围前往武装国度并撤回海景酒店。"
-	},
-	{
-		"id": "jury_fury",
-		"letter": "L",
-		"title": "陪审团之怒 (Jury Fury)",
-		"contact": "肯·罗森伯格 · 律所 [L]",
-		"reward": 400,
-		"requires": ["back_alley_brawl"],
-		"start_pos": Vector3(119.20, 3.70, 826.90),
-		"color": Color(1.0, 0.36, 0.78),
-		"desc": "抄起铁锤分别前往海洋海滩与罪恶角公寓楼下，砸毁两名陪审员的座驾向其施压，替乔治·弗雷利摆平官司。"
-	},
-	{
-		"id": "riot",
-		"letter": "L",
-		"title": "暴乱 (Riot)",
-		"contact": "埃弗里·卡林顿 / 律所 [L]",
-		"reward": 1000,
-		"requires": ["jury_fury"],
-		"start_pos": Vector3(119.20, 3.70, 826.90),
-		"color": Color(1.0, 0.36, 0.78),
-		"desc": "前往拉斐尔服装店换上工装服，潜入斯潘德货运场站制造混乱，击退保安并炸毁院内全部 3 辆货运厢式车。"
-	},
-	{
-		"id": "treacherous_swine",
-		"letter": "C",
-		"title": "背信弃义的猪猡 (Treacherous Swine)",
-		"contact": "科尔特斯上校 · 二号码头游艇 [C]",
-		"reward": 250,
-		"requires": ["jury_fury"],
-		"start_pos": Vector3(-246.60, 1.30, 1360.50),
-		"color": Color(1.0, 0.72, 0.18),
-		"desc": "科尔特斯怀疑副手冈萨雷斯走漏了码头交易风声。带上电锯冲入罪恶角顶层公寓解决冈萨雷斯，随后前往喷漆房消除通缉。"
-	},
-	{
-		"id": "mall_shootout",
-		"letter": "C",
-		"title": "商场枪战 (Mall Shootout)",
-		"contact": "科尔特斯上校 · 二号码头游艇 [C]",
-		"reward": 500,
-		"requires": ["treacherous_swine"],
-		"start_pos": Vector3(-246.60, 1.30, 1360.50),
-		"color": Color(1.0, 0.72, 0.18),
-		"desc": "前往华盛顿购物中心与信使接头拿取制导芯片，遭遇特工伏击后追歼信使夺回手提箱，安全送返二号码头游艇。"
-	},
-	{
-		"id": "guardian_angels",
-		"letter": "C",
-		"title": "守护天使 (Guardian Angels)",
-		"contact": "科尔特斯上校 · 二号码头游艇 [C]",
-		"reward": 1000,
-		"requires": ["mall_shootout"],
-		"start_pos": Vector3(-246.60, 1.30, 1360.50),
-		"color": Color(1.0, 0.72, 0.18),
-		"desc": "前往多层停车场取走科尔特斯预留的自动步枪，与兰斯一同在华盛顿后巷掩护毒枭里卡多·迪亚兹交易，击退海地帮袭击并夺回赃款。"
-	},
-	{
-		"id": "the_chase",
-		"letter": "D",
-		"title": "追赃拿贼 (The Chase)",
-		"contact": "里卡多·迪亚兹 · 海星岛豪宅 [D]",
-		"reward": 1000,
-		"requires": ["guardian_angels"],
-		"start_pos": Vector3(-378.50, 12.20, 551.30),
-		"color": Color(0.98, 0.42, 0.22),
-		"desc": "潜往罪恶角公寓查明抽水小偷的落脚点，一路追踪逃窜贼车直至虾岛黑帮据点。"
-	},
-	{
-		"id": "phnom_penh_86",
-		"letter": "D",
-		"title": "金边 1986 (Phnom Penh '86)",
-		"contact": "里卡多·迪亚兹 · 海星岛豪宅 [D]",
-		"reward": 2000,
-		"requires": ["the_chase"],
-		"start_pos": Vector3(-378.50, 12.20, 551.30),
-		"color": Color(0.98, 0.42, 0.22),
-		"desc": "手持 M60 重机枪与兰斯突袭虾岛废弃豪宅，肃清负隅顽抗的街头鲨鱼帮枪手并夺回货款手提箱。"
-	},
-	{
-		"id": "sir_yes_sir",
-		"letter": "C",
-		"title": "是，长官！ (Sir, Yes Sir!)",
-		"contact": "科尔特斯上校 · 二号码头游艇 [C]",
-		"reward": 2000,
-		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-246.60, 1.30, 1360.50),
-		"color": Color(1.0, 0.72, 0.18),
-		"desc": "在小海地主干道拦截军方护送车队，抢夺犀牛主战坦克并在自毁倒计时结束前驶入罪恶港秘密车库。"
-	},
-	{
-		"id": "the_fastest_boat",
-		"letter": "D",
-		"title": "最快的船 (The Fastest Boat)",
-		"contact": "里卡多·迪亚兹 · 海星岛豪宅 [D]",
-		"reward": 4000,
-		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-378.50, 12.20, 551.30),
-		"color": Color(0.98, 0.42, 0.22),
-		"desc": "杀入罪恶港造船厂清除守卫，将双涡轮快艇放下船坞滑道并全速驶回海星岛豪宅南码头。"
-	},
-	{
-		"id": "supply_and_demand",
-		"letter": "D",
-		"title": "供需关系 (Supply & Demand)",
-		"contact": "里卡多·迪亚兹 · 海星岛豪宅 [D]",
-		"reward": 10000,
-		"requires": ["the_fastest_boat"],
-		"start_pos": Vector3(-378.50, 12.20, 551.30),
-		"color": Color(0.98, 0.42, 0.22),
-		"desc": "与兰斯驾驶快艇从海星岛南码头出发，抢先抵达海湾公海货船截胡货物，击溃竞争走私艇队后凯旋返航。"
-	},
-	{
-		"id": "all_hands_on_deck",
-		"letter": "C",
-		"title": "全体上甲板！ (All Hands On Deck!)",
-		"contact": "科尔特斯上校 · 二号码头游艇 [C]",
-		"reward": 5000,
-		"requires": ["sir_yes_sir"],
-		"start_pos": Vector3(-246.60, 1.30, 1360.50),
-		"color": Color(1.0, 0.72, 0.18),
-		"desc": "特工部队全面围剿科尔特斯上校的游艇。坚守甲板与内海航道，粉碎追兵封锁线，护送上校安全驶离罪恶海湾。"
-	},
-	{
-		"id": "death_row",
-		"letter": "K",
-		"title": "死囚牢 (Death Row)",
-		"contact": "肯特·保罗 · 马里布俱乐部 [K]",
-		"reward": 0,
-		"requires": ["supply_and_demand"],
-		"start_pos": Vector3(491.00, 4.40, 77.70),
-		"color": Color(0.96, 0.34, 0.88),
-		"desc": "兰斯单枪匹马找迪亚兹报仇失手被擒！必须在兰斯重伤毙命前飞车杀入小海地废车场救出兰斯，并送往市中心医院急诊室。"
-	},
-	{
-		"id": "rub_out",
-		"letter": "D",
-		"title": "斩草除根 (Rub Out)",
-		"contact": "兰斯·万斯 · 海星岛大桥东侧 [D]",
-		"reward": 50000,
-		"requires": ["death_row"],
-		"start_pos": Vector3(-288.20, 3.80, 487.50),
-		"color": Color(1.0, 0.26, 0.42),
-		"desc": "在海星岛大桥与兰斯领取重火力步枪，正面攻入迪亚兹豪宅中庭，彻底铲除里卡多·迪亚兹并夺取整座庄园控制权！"
-	},
-	{
-		"id": "shakedown",
-		"letter": "V",
-		"title": "敲诈 (Shakedown)",
-		"contact": "维尔切蒂庄园 · 汤米办公室 [V]",
-		"reward": 2000,
-		"requires": ["rub_out"],
-		"start_pos": Vector3(-378.30, 18.50, 579.80),
-		"color": Color(0.24, 0.94, 0.86),
-		"desc": "迪亚兹死后城北商户拒绝交纳保护费。限时 5 分钟横扫北角大型购物中心顽固打手，重树维尔切蒂家族威信！"
-	},
-	{
-		"id": "bar_brawl",
-		"letter": "V",
-		"title": "大闹酒吧 (Bar Brawl)",
-		"contact": "维尔切蒂庄园 · 前厅吧台 [V]",
-		"reward": 4000,
-		"requires": ["shakedown"],
-		"start_pos": Vector3(-397.40, 12.70, 561.30),
-		"color": Color(0.24, 0.94, 0.86),
-		"desc": "海洋大道咖啡馆老板谎称改由 DBP 安保公司罩场。带队前往海滨咖啡馆问罪，并追杀逃往华盛顿街区的安保头目。"
-	},
-	{
-		"id": "cop_land",
-		"letter": "V",
-		"title": "警察帝国 (Cop Land)",
-		"contact": "维尔切蒂庄园 · 东侧车库 [V]",
-		"reward": 10000,
-		"requires": ["bar_brawl"],
-		"start_pos": Vector3(-348.50, 10.40, 541.80),
-		"color": Color(0.24, 0.94, 0.86),
-		"desc": "前往海滩车库换上警服伪装潜入北角购物中心咖啡厅引爆炸弹，顶着四星全城搜捕与兰斯杀回海星岛庄园。"
-	},
-	{
-		"id": "no_escape",
-		"letter": "M",
-		"title": "插翅难逃？ (No Escape?)",
-		"contact": "马里布俱乐部 · 贵宾策划室 [M]",
-		"reward": 1000,
-		"requires": ["cop_land"],
-		"requires_property": "malibu_club",
-		"start_pos": Vector3(463.90, 4.50, 58.50),
-		"color": Color(0.96, 0.24, 0.68),
-		"desc": "潜入华盛顿海滩警署换上警服夺取牢房钥匙卡，救出保险箱开锁专家卡姆·琼斯并甩掉四星追捕返回小海地安全屋。"
-	},
-	{
-		"id": "the_shootist",
-		"letter": "M",
-		"title": "神枪手 (The Shootist)",
-		"contact": "马里布俱乐部 · 贵宾策划室 [M]",
-		"reward": 2000,
-		"requires": ["no_escape"],
-		"requires_property": "malibu_club",
-		"start_pos": Vector3(463.90, 4.50, 58.50),
-		"color": Color(0.96, 0.24, 0.68),
-		"desc": "前往市中心武装国度地下靶场会见军火老手菲尔·卡西迪，在三轮移动靶试炼中打出高分赢得菲尔加盟劫案。"
-	},
-	{
-		"id": "the_driver",
-		"letter": "M",
-		"title": "王牌车手 (The Driver)",
-		"contact": "马里布俱乐部 · 贵宾策划室 [M]",
-		"reward": 3000,
-		"requires": ["the_shootist"],
-		"requires_property": "malibu_club",
-		"start_pos": Vector3(463.90, 4.50, 58.50),
-		"color": Color(0.96, 0.24, 0.68),
-		"desc": "驾驶卫士轿车顶着警方两星追缉在东岛环线跑赢逃逸车手希拉里·金的改装军刀涡轮跑车。"
-	},
-	{
-		"id": "the_job",
-		"letter": "M",
-		"title": "大差事 (The Job)",
-		"contact": "马里布俱乐部 · 贵宾策划室 [M]",
-		"reward": 50000,
-		"requires": ["the_driver"],
-		"requires_property": "malibu_club",
-		"start_pos": Vector3(463.90, 4.50, 58.50),
-		"color": Color(0.96, 0.24, 0.68),
-		"desc": "集结劫案团队攻入小哈瓦那腐败大银行金库，击溃特警突击队夺走巨额现钞，甩开追捕安全撤回藏身安全屋。"
-	},
-	{
-		"id": "spilling_the_beans",
-		"letter": "PR",
-		"title": "和盘托出 (Spilling the Beans)",
-		"contact": "欧内斯特·凯利 · 小海地印钞厂 [PR]",
-		"reward": 2000,
-		"requires": ["cop_land"],
-		"requires_property": "print_works",
-		"start_pos": Vector3(-1062.60, 5.00, 278.80),
-		"color": Color(0.42, 0.96, 0.48),
-		"desc": "先去马里布找肯特·保罗打听假钞雕版下落，再强攻罪恶港停泊远洋货轮审讯船长，将情报带回小海地印钞厂。"
-	},
-	{
-		"id": "hit_the_courier",
-		"letter": "PR",
-		"title": "截杀信使 (Hit the Courier)",
-		"contact": "小海地印钞厂 · 印刷车间 [PR]",
-		"reward": 5000,
-		"requires": ["spilling_the_beans"],
-		"requires_property": "print_works",
-		"start_pos": Vector3(-1062.60, 5.00, 278.80),
-		"color": Color(0.42, 0.96, 0.48),
-		"desc": "假钞印版信使即将乘直升机降落罪恶港停机坪。火速设伏击毙护卫队，夺取印版手提箱送回小海地印钞厂。"
-	},
-	{
-		"id": "cap_the_collector",
-		"letter": "PR",
-		"title": "干掉收账人 (Cap the Collector)",
-		"contact": "小海地印钞厂 · 紧急求援 [PR]",
-		"reward": 30000,
-		"requires": ["hit_the_courier"],
-		"requires_property": "print_works",
-		"start_pos": Vector3(-1062.60, 5.00, 278.80),
-		"color": Color(0.42, 0.96, 0.48),
-		"desc": "弗雷利家族派出武装收账摩托队沿造船厂、阳光车行与马里布强征抽成！逐一猎杀三处收账小队捍卫家族产业！"
-	},
-	{
-		"id": "keep_your_friends_close",
-		"letter": "V",
-		"title": "看好你的朋友…… (Keep Your Friends Close...)",
-		"contact": "维尔切蒂庄园 · 家族总决战 [V]",
-		"reward": 30000,
-		"requires": ["cap_the_collector"],
-		"start_pos": Vector3(-378.30, 18.50, 579.80),
-		"color": Color(1.0, 0.20, 0.34),
-		"desc": "桑尼·弗雷利亲率家族枪手杀入维尔切蒂庄园，兰斯更在关头背叛倒戈！死守庄园办公室与大厅楼梯，彻底清算兰斯与桑尼！"
-	},
-	{
-		"id": "four_iron",
-		"letter": "A",
-		"title": "四号铁杆 (Four Iron)",
-		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
-		"reward": 500,
-		"requires": ["riot"],
-		"start_pos": Vector3(244.50, 4.80, -214.60),
-		"color": Color(0.96, 0.76, 0.22),
-		"desc": "换上绿叶高尔夫装潜入乡村俱乐部球场，用高尔夫球杆解决拒不出售地皮的地产商及其保镖。"
-	},
-	{
-		"id": "demolition_man",
-		"letter": "A",
-		"title": "爆破专家 (Demolition Man)",
-		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
-		"reward": 1000,
-		"requires": ["four_iron"],
-		"start_pos": Vector3(244.50, 4.80, -214.60),
-		"color": Color(0.96, 0.76, 0.22),
-		"desc": "登上工地 Top Fun 厢式工程车，限时突入对手在建高楼逐层安放 4 枚定时炸药炸毁承重柱。"
-	},
-	{
-		"id": "two_bit_hit",
-		"letter": "A",
-		"title": "挑拨离间 (Two Bit Hit)",
-		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
-		"reward": 2500,
-		"requires": ["demolition_man", "shakedown"],
-		"start_pos": Vector3(244.50, 4.80, -214.60),
-		"color": Color(0.96, 0.76, 0.22),
-		"desc": "换上小哈瓦那古巴衫闯入小海地海地帮头目葬礼车队，击毙海地帮首领以彻底挑起两派地盘火并。"
-	},
-	{
-		"id": "stunt_boat_challenge",
-		"letter": "U",
-		"title": "快艇试炼 (Stunt Boat Challenge)",
-		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
-		"reward": 1000,
-		"requires": ["two_bit_hit"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
-		"color": Color(0.98, 0.48, 0.18),
-		"desc": "前往高尔夫岛北码头驾驶古巴帮高速快艇，限时穿越内海湾航道检查点证明你的胆识。"
-	},
-	{
-		"id": "cannon_fodder",
-		"letter": "U",
-		"title": "炮灰突击 (Cannon Fodder)",
-		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
-		"reward": 2000,
-		"requires": ["stunt_boat_challenge"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
-		"color": Color(0.98, 0.48, 0.18),
-		"desc": "率古巴帮弟兄强攻小海地制毒工厂大院，肃清狙击手与海地帮守卫，夺走装满白粉的厢式货车送回咖啡屋。"
-	},
-	{
-		"id": "naval_engagement",
-		"letter": "U",
-		"title": "海湾交锋 (Naval Engagement)",
-		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
-		"reward": 4000,
-		"requires": ["cannon_fodder"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
-		"color": Color(0.98, 0.48, 0.18),
-		"desc": "乘里科的快艇突袭海星岛南岸码头毒品交易，全歼海地帮与鲨鱼帮武装，夺走货箱顶着四星追捕撤回咖啡屋。"
-	},
-	{
-		"id": "trojan_voodoo",
-		"letter": "U",
-		"title": "木马巫毒车 (Trojan Voodoo)",
-		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
-		"reward": 10000,
-		"requires": ["naval_engagement"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
-		"color": Color(0.98, 0.48, 0.18),
-		"desc": "抢夺一辆海地帮巫毒座驾混入小海地制药主厂区，安放烈性炸弹将海地帮制毒工厂彻底夷为平地！"
-	},
-	{
-		"id": "juju_scramble",
-		"letter": "P",
-		"title": "巫毒争夺战 (Juju Scramble)",
-		"contact": "普莱特阿姨 · 小海地木屋 [P]",
-		"reward": 1000,
-		"requires": ["stunt_boat_challenge"],
-		"start_pos": Vector3(-962.80, 5.10, -104.20),
-		"color": Color(0.58, 0.36, 0.96),
-		"desc": "警方即将搜查小海地藏货点！限时顶着特警围捕依次取回 3 处巫毒药粉手提箱并撤回木屋。"
-	},
-	{
-		"id": "bombs_away",
-		"letter": "P",
-		"title": "空投轰炸！ (Bombs Away!)",
-		"contact": "普莱特阿姨 · 小海地木屋 [P]",
-		"reward": 2000,
-		"requires": ["juju_scramble"],
-		"start_pos": Vector3(-962.80, 5.10, -104.20),
-		"color": Color(0.58, 0.36, 0.96),
-		"desc": "操控遥控双翼轰炸机飞临海星岛泊位，投弹炸毁古巴帮走私快艇队与岸上留守人员。"
-	},
-	{
-		"id": "dirty_lickin_s",
-		"letter": "P",
-		"title": "暗箭难防 (Dirty Lickin's)",
-		"contact": "普莱特阿姨 · 小海地木屋 [P]",
-		"reward": 5000,
-		"requires": ["bombs_away"],
-		"start_pos": Vector3(-962.80, 5.10, -104.20),
-		"color": Color(0.58, 0.36, 0.96),
-		"desc": "登上小海地街对面天台狙击点，使用狙击步枪暗中射杀巷战中的古巴帮援军，助海地帮赢得街头斗殴。"
-	},
-	{
-		"id": "love_juice",
-		"letter": "LF",
-		"title": "迷情特饮 (Love Juice)",
-		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
-		"reward": 2000,
-		"requires": ["rub_out"],
-		"start_pos": Vector3(-866.50, 5.00, -1161.20),
-		"color": Color(1.0, 0.32, 0.68),
-		"desc": "替摇滚乐队前往市中心接头交易配方原料，追击卷款私逃的毒贩夺回手提箱，并接梅赛德斯赶赴录音棚。"
-	},
-	{
-		"id": "psycho_killer",
-		"letter": "LF",
-		"title": "狂热杀手 (Psycho Killer)",
-		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
-		"reward": 4000,
-		"requires": ["love_juice"],
-		"start_pos": Vector3(-866.50, 5.00, -1161.20),
-		"color": Color(1.0, 0.32, 0.68),
-		"desc": "驾驶乐队豪华礼车前往唱片行签售现场引出连环跟踪狂杀手，在市中心街道将其彻底截杀！"
-	},
-	{
-		"id": "alloy_wheels_of_steel",
-		"letter": "B",
-		"title": "钢铁轮毂 (Alloy Wheels of Steel)",
-		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
-		"reward": 1000,
-		"requires": ["psycho_killer"],
-		"start_pos": Vector3(-597.20, 5.00, -646.50),
-		"color": Color(0.88, 0.44, 0.24),
-		"desc": "跨上重型巡航机车沿市中心环线飞驰冲过全部赛段检查点，向飞车党老大米奇·贝克证明车技。"
-	},
-	{
-		"id": "messing_with_the_man",
-		"letter": "B",
-		"title": "大闹街头 (Messing with the Man)",
-		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
-		"reward": 2000,
-		"requires": ["alloy_wheels_of_steel"],
-		"start_pos": Vector3(-597.20, 5.00, -646.50),
-		"color": Color(0.88, 0.44, 0.24),
-		"desc": "限时 2 分钟在市中心街头痛击敌对帮派与巡逻力量打满混乱槽，向飞车党展示无所畏惧的狠劲！"
-	},
-	{
-		"id": "hog_tied",
-		"letter": "B",
-		"title": "夺回爱车 (Hog Tied)",
-		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
-		"reward": 4000,
-		"requires": ["messing_with_the_man"],
-		"start_pos": Vector3(-597.20, 5.00, -646.50),
-		"color": Color(0.88, 0.44, 0.24),
-		"desc": "飞车冲上阿莫科大楼天台杀入街头鲨鱼帮老巢，夺回米奇·贝克被盗的专属机车送回酒吧，赢得演出安保承诺。"
-	},
-	{
-		"id": "publicity_tour",
-		"letter": "LF",
-		"title": "巡回造势 (Publicity Tour)",
-		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
-		"reward": 8000,
-		"requires": ["psycho_killer", "hog_tied"],
-		"start_pos": Vector3(-866.50, 5.00, -1161.20),
-		"color": Color(1.0, 0.32, 0.68),
-		"desc": "疯狂粉丝在乐队豪华加长礼车上安装了减速炸弹！保持高速狂飙直至乐手拆弹完毕，随后安全护送至演唱会场！"
-	},
-	{
-		"id": "gun_runner",
-		"letter": "PH",
-		"title": "军火劫道 (Gun Runner)",
-		"contact": "菲尔·卡西迪 · 小海地军火大院 [PH]",
-		"reward": 2000,
-		"requires": ["the_job"],
-		"start_pos": Vector3(-1104.50, 5.20, -334.00),
-		"color": Color(0.56, 0.84, 0.32),
-		"desc": "在小海地与小哈瓦那干道追击墨西哥走私军火商车队，撞毁货车夺取散落重武器箱并歼灭残党。"
-	},
-	{
-		"id": "boomshine_saigon",
-		"letter": "PH",
-		"title": "烈酒惊魂 (Boomshine Saigon)",
-		"contact": "菲尔·卡西迪 · 小海地军火大院 [PH]",
-		"reward": 4000,
-		"requires": ["gun_runner"],
-		"start_pos": Vector3(-1104.50, 5.20, -334.00),
-		"color": Color(0.56, 0.84, 0.32),
-		"desc": "菲尔试爆自制烈酒炸弹时炸伤右臂！顶着眩晕视线火速驾车将失血不止的菲尔送往退休军医诊所抢救！"
-	},
-	{
-		"id": "road_kill",
-		"letter": "TEL",
-		"title": "街头截杀 (Road Kill)",
-		"contact": "神秘雇主 · 华盛顿公用电话 [TEL]",
-		"reward": 500,
-		"requires": ["back_alley_brawl"],
-		"start_pos": Vector3(-37.80, 4.40, 934.20),
-		"color": Color(0.32, 0.92, 1.0),
-		"desc": "接听街边公用电话暗杀委托：在披萨外卖员送完单前将其拦截铲除。"
-	},
-	{
-		"id": "waste_the_wife",
-		"letter": "TEL",
-		"title": "制造车祸 (Waste the Wife)",
-		"contact": "神秘雇主 · 罪恶角公用电话 [TEL]",
-		"reward": 2000,
-		"requires": ["road_kill", "jury_fury"],
-		"start_pos": Vector3(312.40, 4.50, -342.80),
-		"color": Color(0.32, 0.92, 1.0),
-		"desc": "伪装成意外交通事故：驾车猛烈撞击离开珠宝店的目标跑车直至起火报废，并在车毁前迅速撤离现场。"
-	},
-	{
-		"id": "autocide",
-		"letter": "TEL",
-		"title": "连环追猎 (Autocide)",
-		"contact": "神秘雇主 · 华盛顿海滩公用电话 [TEL]",
-		"reward": 4000,
-		"requires": ["waste_the_wife", "mall_shootout"],
-		"start_pos": Vector3(28.40, 4.50, 1026.50),
-		"color": Color(0.32, 0.92, 1.0),
-		"desc": "限时按雇主留下的武器补给，逐一猎杀潜伏在华盛顿与罪恶角的欧洲抢劫团伙成员。"
-	},
-	{
-		"id": "check_out_at_the_check_in",
-		"letter": "TEL",
-		"title": "登机口送行 (Check Out at the Check-In)",
-		"contact": "神秘雇主 · 国际机场公用电话 [TEL]",
-		"reward": 8000,
-		"requires": ["autocide", "phnom_penh_86"],
-		"start_pos": Vector3(-1432.50, 8.20, 822.40),
-		"color": Color(0.32, 0.92, 1.0),
-		"desc": "在国际机场航站楼取走狙击步枪远距离击毙目标与保镖，夺取手提箱顶着追兵送达市中心武装国度。"
-	},
-	{
-		"id": "loose_ends",
-		"letter": "TEL",
-		"title": "斩断后患 (Loose Ends)",
-		"contact": "神秘雇主 · 小哈瓦那公用电话 [TEL]",
-		"reward": 16000,
-		"requires": ["check_out_at_the_check_in", "rub_out"],
-		"start_pos": Vector3(-1042.50, 5.10, 294.00),
-		"color": Color(0.32, 0.92, 1.0),
-		"desc": "杀穿雪糕厂后院与天台重兵防线，夺取交易手提箱并驾驶天台直升机送往机场停机坪完成终极委托。"
-	},
-	{
-		"id": "v_i_p",
-		"letter": "KC",
-		"title": "贵宾专车 (V.I.P.)",
-		"contact": "多丽丝 · 考夫曼出租车行 [KC]",
-		"reward": 1000,
-		"requires": ["shakedown"],
-		"requires_property": "kaufman_cabs",
-		"start_pos": Vector3(-1008.20, 5.20, -198.50),
-		"color": Color(1.0, 0.84, 0.18),
-		"desc": "赶往海星岛豪宅抢回被死对头出租车公司截胡的贵宾乘客，撞毁对手出租车并将贵宾准时送达机场。"
-	},
-	{
-		"id": "friendly_rivalry",
-		"letter": "KC",
-		"title": "同行恶斗 (Friendly Rivalry)",
-		"contact": "多丽丝 · 考夫曼出租车行 [KC]",
-		"reward": 2000,
-		"requires": ["v_i_p"],
-		"requires_property": "kaufman_cabs",
-		"start_pos": Vector3(-1008.20, 5.20, -198.50),
-		"color": Color(1.0, 0.84, 0.18),
-		"desc": "敌对车队全城恶意抢客！前往西岛各主干道逐一截停并彻底摧毁 3 辆竞争对手出租车。"
-	},
-	{
-		"id": "cabmaggedon",
-		"letter": "KC",
-		"title": "出租车决战 (Cabmaggedon)",
-		"contact": "多丽丝 · 考夫曼出租车行 [KC]",
-		"reward": 5000,
-		"requires": ["friendly_rivalry"],
-		"requires_property": "kaufman_cabs",
-		"start_pos": Vector3(-1008.20, 5.20, -198.50),
-		"color": Color(1.0, 0.84, 0.18),
-		"desc": "在罪恶港空地迎战对手公司的疯狂出租车围攻并击毁斑马王牌首领车，彻底掌控考夫曼车行每日分红！"
-	},
-	{
-		"id": "checkpoint_charlie",
-		"letter": "BY",
-		"title": "乘风破浪 (Checkpoint Charlie)",
-		"contact": "罪恶港造船厂 · 快艇泊位 [BY]",
-		"reward": 5000,
-		"requires": ["shakedown"],
-		"requires_property": "boatyard",
-		"start_pos": Vector3(-646.50, 1.20, 1502.40),
-		"color": Color(0.24, 0.86, 1.0),
-		"desc": "驾驶船坞走私快艇限时冲过海湾全部水上包裹检查点，解锁罪恶港造船厂每日 $2,000 走私分红！"
-	},
-	{
-		"id": "recruitment_drive",
-		"letter": "FS",
-		"title": "星探招募 (Recruitment Drive)",
-		"contact": "史蒂夫·斯科特 · 虾岛电影制片厂 [FS]",
-		"reward": 1000,
-		"requires": ["shakedown"],
-		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
-		"color": Color(0.96, 0.42, 0.92),
-		"desc": "前往市中心击毙恶霸经纪人解救女主演坎蒂·苏克斯，再赴披萨店邀约梅赛德斯一同返回虾岛摄影棚。"
-	},
-	{
-		"id": "dildo_dodo",
-		"letter": "FS",
-		"title": "水上飞机传单 (Dildo Dodo)",
-		"contact": "史蒂夫·斯科特 · 虾岛电影制片厂 [FS]",
-		"reward": 2000,
-		"requires": ["recruitment_drive"],
-		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
-		"color": Color(0.96, 0.42, 0.92),
-		"desc": "驾驶制片厂后码头的水上飞机升空，在燃油耗尽前穿过全城各大街区上空播撒新片宣传单！"
-	},
-	{
-		"id": "martha_s_mug_shot",
-		"letter": "FS",
-		"title": "偷拍风云 (Martha's Mug Shot)",
-		"contact": "史蒂夫·斯科特 · 虾岛电影制片厂 [FS]",
-		"reward": 4000,
-		"requires": ["dildo_dodo"],
-		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
-		"color": Color(0.96, 0.42, 0.92),
-		"desc": "追踪坎蒂的礼车潜入海滨酒店对面套房，用长焦相机拍下政客阿历克斯·施拉布的把柄照片并突围送回电影厂！"
-	},
-	{
-		"id": "g_spotlight",
-		"letter": "FS",
-		"title": "摩天探照灯 (G-Spotlight)",
-		"contact": "史蒂夫·斯科特 · 虾岛电影制片厂 [FS]",
-		"reward": 8000,
-		"requires": ["martha_s_mug_shot"],
-		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
-		"color": Color(0.96, 0.42, 0.92),
-		"desc": "骑越野摩托飞跃市中心摩天楼天台，将顶楼巨型探照灯改装为新片宣传光束，解锁制片厂每日 $7,000 分红！"
-	},
-	{
-		"id": "sunshine_race_1",
-		"letter": "SA",
-		"title": "极速航站楼 (Terminal Velocity)",
-		"contact": "阳光名车展厅 · 街头赛事第 1 站 [SA]",
-		"reward": 400,
-		"entry_fee": 100,
-		"repeatable": true,
-		"requires": ["shakedown"],
-		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
-		"color": Color(1.0, 0.56, 0.20),
-		"desc": "报名费 $100：围绕国际机场与罪恶港高速直道展开短程街头冲刺赛，夺冠赢取 $400！"
-	},
-	{
-		"id": "sunshine_race_2",
-		"letter": "SA",
-		"title": "海洋大道狂飙 (Ocean Drive)",
-		"contact": "阳光名车展厅 · 街头赛事第 2 站 [SA]",
-		"reward": 2000,
-		"entry_fee": 500,
-		"repeatable": true,
-		"requires": ["shakedown"],
-		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
-		"color": Color(1.0, 0.56, 0.20),
-		"desc": "报名费 $500：纵贯海洋海滩与华盛顿海滨霓虹大道的高速竞速，夺冠赢取 $2,000！"
-	},
-	{
-		"id": "sunshine_race_3",
-		"letter": "SA",
-		"title": "西岛边界冲刺 (Border Run)",
-		"contact": "阳光名车展厅 · 街头赛事第 3 站 [SA]",
-		"reward": 4000,
-		"entry_fee": 1000,
-		"repeatable": true,
-		"requires": ["shakedown"],
-		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
-		"color": Color(1.0, 0.56, 0.20),
-		"desc": "报名费 $1,000：穿梭小哈瓦那与小海地街巷急弯的技术型赛道，夺冠赢取 $4,000！"
-	},
-	{
-		"id": "sunshine_race_4",
-		"letter": "SA",
-		"title": "金融城巡航 (Capital Cruise)",
-		"contact": "阳光名车展厅 · 街头赛事第 4 站 [SA]",
-		"reward": 8000,
-		"entry_fee": 2000,
-		"repeatable": true,
-		"requires": ["shakedown"],
-		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
-		"color": Color(1.0, 0.56, 0.20),
-		"desc": "报名费 $2,000：横跨市中心摩天楼大道与北大桥的高速巡航赛，夺冠赢取 $8,000！"
-	},
-	{
-		"id": "sunshine_race_5",
-		"letter": "SA",
-		"title": "东岛环游赛 (Tour!)",
-		"contact": "阳光名车展厅 · 街头赛事第 5 站 [SA]",
-		"reward": 20000,
-		"entry_fee": 5000,
-		"repeatable": true,
-		"requires": ["shakedown"],
-		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
-		"color": Color(1.0, 0.56, 0.20),
-		"desc": "报名费 $5,000：环绕罪恶角、北角商场与华盛顿海滩的全程超跑对抗赛，夺冠赢取 $20,000！"
-	},
-	{
-		"id": "sunshine_street_race",
-		"letter": "SA",
-		"title": "罪恶城耐力总决赛 (V.C. Endurance)",
-		"contact": "阳光名车展厅 · 街头赛事第 6 站 [SA]",
-		"reward": 40000,
-		"entry_fee": 10000,
-		"repeatable": true,
-		"requires": ["shakedown"],
-		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
-		"color": Color(1.0, 0.56, 0.20),
-		"desc": "报名费 $10,000：横跨东西双岛全境的最长距离街头耐力总决赛，夺冠赢取 $40,000 头奖！"
-	},
-	{
-		"id": "chopper_checkpoint_ocean",
-		"letter": "HC",
-		"title": "海洋海滩直升机赛 (Ocean Beach Chopper)",
-		"contact": "海洋海滩楼顶停机坪 [HC]",
-		"reward": 100,
-		"requires": ["rub_out"],
-		"start_pos": Vector3(92.00, 14.80, 1118.00),
-		"color": Color(0.38, 0.96, 0.78),
-		"desc": "驾驶麻雀轻型直升机限时穿越海洋海滩高空航线光环检查点。"
-	},
-	{
-		"id": "chopper_checkpoint_vp",
-		"letter": "HC",
-		"title": "罪恶角直升机赛 (Vice Point Chopper)",
-		"contact": "罪恶角公寓草坪停机坪 [HC]",
-		"reward": 100,
-		"requires": ["rub_out"],
-		"start_pos": Vector3(424.00, 5.20, -498.00),
-		"color": Color(0.38, 0.96, 0.78),
-		"desc": "驾驶麻雀轻型直升机限时穿越罪恶角与北角上空航线检查点。"
-	},
-	{
-		"id": "chopper_checkpoint_lh",
-		"letter": "HC",
-		"title": "小海地直升机赛 (Little Haiti Chopper)",
-		"contact": "小海地天台停机坪 [HC]",
-		"reward": 100,
-		"requires": ["rub_out"],
-		"start_pos": Vector3(-928.00, 14.60, -142.00),
-		"color": Color(0.38, 0.96, 0.78),
-		"desc": "驾驶麻雀轻型直升机限时穿越小海地与小哈瓦那低空走廊检查点。"
-	},
-	{
-		"id": "chopper_checkpoint_dt",
-		"letter": "HC",
-		"title": "市中心直升机赛 (Downtown Chopper)",
-		"contact": "市中心写字楼停机坪 [HC]",
-		"reward": 100,
-		"requires": ["rub_out"],
-		"start_pos": Vector3(-638.00, 18.50, -906.00),
-		"color": Color(0.38, 0.96, 0.78),
-		"desc": "驾驶麻雀轻型直升机穿梭市中心摩天大楼峡谷光环检查点。"
-	},
-	{
-		"id": "top_fun_rc_challenge",
-		"letter": "RC",
-		"title": "沙滩遥控赛车 (RC Bandit Race)",
-		"contact": "北角沙滩 Top Fun 竞技车 [RC]",
-		"reward": 100,
-		"requires": ["the_party"],
-		"start_pos": Vector3(558.00, 4.20, -165.00),
-		"color": Color(0.96, 0.88, 0.26),
-		"desc": "操控 RC Bandit 遥控越野车在北角海滩沙丘赛道限时冲过全部检查点。"
-	},
-	{
-		"id": "top_fun_rc_baron",
-		"letter": "RC",
-		"title": "商场天台遥控飞机赛 (RC Baron Race)",
-		"contact": "北角商场立体车库顶层 Top Fun [RC]",
-		"reward": 100,
-		"requires": ["the_party"],
-		"start_pos": Vector3(518.00, 21.50, -1108.00),
-		"color": Color(0.96, 0.88, 0.26),
-		"desc": "操控 RC Baron 遥控双翼飞机从北角商场楼顶起飞，沿东岛海岸线冲过空中检查点。"
-	},
-	{
-		"id": "top_fun_rc_raider",
-		"letter": "RC",
-		"title": "机场遥控直升机挑战 (RC Raider Pickup)",
-		"contact": "国际机场货运区 Top Fun [RC]",
-		"reward": 100,
-		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-1312.00, 5.40, 1084.00),
-		"color": Color(0.96, 0.88, 0.26),
-		"desc": "操控 RC Raider 遥控直升机限时穿越国际机场机库与货场全部高难度检查点。"
-	},
-	{
-		"id": "pcj_playground",
-		"letter": "OR",
-		"title": "街车游乐场 (PCJ Playground)",
-		"contact": "华盛顿海滩街车挑战 [OR]",
-		"reward": 1000,
-		"requires": ["the_party"],
-		"start_pos": Vector3(268.00, 4.50, 492.00),
-		"color": Color(0.36, 0.92, 0.44),
-		"desc": "跨上 PCJ-600 高转速街车，限时飞跃华盛顿后巷阶梯与天台斜坡收集全部检查点。"
-	},
-	{
-		"id": "cone_crazy",
-		"letter": "OR",
-		"title": "疯狂桩桶 (Cone Crazy)",
-		"contact": "海洋海滩多层车库顶楼 [OR]",
-		"reward": 200,
-		"requires": ["the_party"],
-		"start_pos": Vector3(156.00, 19.20, 1196.00),
-		"color": Color(0.36, 0.92, 0.44),
-		"desc": "驾驶敞篷跑车在多层停车场天台精准穿桩冲过全部检查点。"
-	},
-	{
-		"id": "trial_by_dirt",
-		"letter": "OR",
-		"title": "泥地越野试炼 (Trial By Dirt)",
-		"contact": "小海地北侧泥地越野场 [OR]",
-		"reward": 100,
-		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-924.00, 5.40, -522.00),
-		"color": Color(0.36, 0.92, 0.44),
-		"desc": "骑乘桑切斯越野摩托在泥地坡道赛场完成两圈极限计时挑战。"
-	},
-	{
-		"id": "test_track",
-		"letter": "OR",
-		"title": "四驱测试赛道 (Test Track)",
-		"contact": "小海地北侧越野测试场 [OR]",
-		"reward": 100,
-		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-938.00, 5.40, -536.00),
-		"color": Color(0.36, 0.92, 0.44),
-		"desc": "驾驶陆地巡洋越野车征服小海地泥泞陡坡测试环线。"
-	},
-	{
-		"id": "rifle_range_challenge",
-		"letter": "AR",
-		"title": "武装国度射击靶场挑战 (Rifle Range)",
-		"contact": "市中心武装国度靶场 [AR]",
-		"reward": 500,
-		"repeatable": true,
-		"requires": ["the_shootist"],
-		"start_pos": Vector3(-667.80, 4.30, -1219.50),
-		"color": Color(1.0, 0.44, 0.28),
-		"desc": "限时击碎靶场全部 45 积分目标！达成挑战即可赢取 $500 奖金并永久解锁【极速换弹】特技！"
-	}
-]
+const MISSION_CATALOG: Array[Dictionary] = MissionCatalogData.CATALOG
 
 const MISSION_VOICE_STREAMS: Dictionary = {
 	"the_party": "law_1a",
@@ -949,11 +89,10 @@ const MISSION_VOICE_STREAMS: Dictionary = {
 	"psycho_killer": "rok_2",
 	"publicity_tour": "rok_3a",
 	"alloy_wheels_of_steel": "bike_1",
-	"messing_with_the_man": "bike_2",
-	"hog_tied": "bike_3",
+	"messing_with_the_man": "bike_3",
+	"hog_tied": "bike_2",
 	"gun_runner": "phil_1",
 	"boomshine_saigon": "phil_2",
-	"v_i_p": "tax_1",
 	"recruitment_drive": "porn_1",
 	"dildo_dodo": "porn_2",
 	"martha_s_mug_shot": "porn_3",
@@ -1001,11 +140,10 @@ const MISSION_CUTSCENE_SCENES: Dictionary = {
 	"psycho_killer": "rok_2",
 	"publicity_tour": "rok_3a",
 	"alloy_wheels_of_steel": "bike_1",
-	"messing_with_the_man": "bike_2",
-	"hog_tied": "bike_3",
+	"messing_with_the_man": "bike_3",
+	"hog_tied": "bike_2",
 	"gun_runner": "phil_1",
 	"boomshine_saigon": "phil_2",
-	"v_i_p": "tax_1",
 	"recruitment_drive": "porn_1",
 	"dildo_dodo": "porn_2",
 	"martha_s_mug_shot": "porn_3",
@@ -1035,6 +173,7 @@ const PROPERTY_PURCHASE_CUTSCENES: Dictionary = {
 	"cherry_popper": "ice_1",
 	"pole_position": "stripa",
 	"boatyard": "drug_1",
+	"kaufman_cabs": "tax_1",
 }
 
 const RAMPAGE_SPOTS: Array[Dictionary] = PickupCatalog.RAMPAGES
@@ -1141,6 +280,12 @@ var _target_enemies: Array = []
 var _briefcase_node: Node3D = null
 var _objective_beacon: Node3D = null
 var _prop_refresh_timer: float = 0.0
+var _prop_purchase_cam_timer: float = 0.0
+var _prop_purchase_cam_dur: float = 3.6
+var _prop_purchase_cam_from: Vector3 = Vector3.ZERO
+var _prop_purchase_cam_to: Vector3 = Vector3.ZERO
+var _prop_purchase_cam_look: Vector3 = Vector3.ZERO
+var _prev_voice_stage: int = 0
 
 var _intro_boot_synced: bool = false
 var _cutscene_mode: String = "" # "", "opening", "hotel_call"
@@ -1185,6 +330,11 @@ var _retry_mission_title: String = ""
 var _retry_mission_pos: Vector3 = Vector3.ZERO
 var _sunshine_rearm_away: bool = true
 var _sunshine_input_cd: float = 0.0
+var _sunshine_cam: Camera3D = null
+var _sunshine_board_root: Node3D = null
+var _sunshine_route_mi: MeshInstance3D = null
+var _sunshine_prev_cam: Camera3D = null
+var _sunshine_last_drawn_idx: int = -1
 var _parked_challenge_vehicles: Dictionary = {}
 var _challenge_ignore_vehicle: VehicleActor = null
 var _challenge_poll_accum: float = 0.0
@@ -1207,6 +357,10 @@ var _side_job_criminals: Array = []
 var _side_job_criminal_car: VehicleActor = null
 var _side_job_return_timer: float = 0.0
 var _side_job_brake_hint: String = ""
+var _side_job_criminal_cars: Array[VehicleActor] = []
+var _taxi_passenger_npc: NpcActor = null
+var _taxi_boarding_timer: float = 0.0
+var _escort_ally_npc: NpcActor = null
 
 
 static var _repeatable_rearm_msec: int = 0
@@ -1303,6 +457,14 @@ func _process(delta: float) -> void:
 		_animate_coronas(delta)
 		return
 
+	if _prop_purchase_cam_timer > 0.0:
+		_prop_purchase_cam_timer = maxf(0.0, _prop_purchase_cam_timer - delta)
+		var alpha_p: float = clampf(1.0 - (_prop_purchase_cam_timer / maxf(0.1, _prop_purchase_cam_dur)), 0.0, 1.0)
+		var smooth_p: float = alpha_p * alpha_p * (3.0 - 2.0 * alpha_p)
+		GameState.cutscene_cam_pos = _prop_purchase_cam_from.lerp(_prop_purchase_cam_to, smooth_p)
+		GameState.cutscene_cam_look = _prop_purchase_cam_look
+		GameState.cutscene_cam_active = (_prop_purchase_cam_timer > 0.0)
+
 	_animate_coronas(delta)
 	_tick_retry_taxi(delta)
 	_check_hidden_packages()
@@ -1330,6 +492,10 @@ func _process(delta: float) -> void:
 			_check_corona_triggers()
 	else:
 		_update_active_mission(delta)
+		if active_id != "" and stage != _prev_voice_stage:
+			var stage_slot: int = maxi(1, stage - 1)
+			_prev_voice_stage = stage
+			AudioManager.play_mission_stage_dialogue(active_id, "stage_%d" % stage_slot)
 
 
 func _get_vc_world() -> ViceCityWorld:
@@ -1404,26 +570,152 @@ func _ensure_bespoke_director() -> Node3D:
 	return _bespoke_director
 
 
+func _ensure_sunshine_race_board_3d() -> void:
+	if _sunshine_board_root != null and is_instance_valid(_sunshine_board_root):
+		return
+	_sunshine_board_root = Node3D.new()
+	_sunshine_board_root.name = "SunshineRaceMapBoard3D"
+	_sunshine_board_root.position = Vector3(-1003.50, 3.75, 833.55)
+	add_child(_sunshine_board_root)
+
+	var backing := MeshInstance3D.new()
+	var back_box := BoxMesh.new()
+	back_box.size = Vector3(2.44, 1.84, 0.08)
+	backing.mesh = back_box
+	var wood_mat := StandardMaterial3D.new()
+	wood_mat.albedo_color = Color(0.12, 0.09, 0.11)
+	wood_mat.roughness = 0.65
+	backing.material_override = wood_mat
+	_sunshine_board_root.add_child(backing)
+
+	var poster := MeshInstance3D.new()
+	var qm := QuadMesh.new()
+	qm.size = Vector2(2.26, 1.68)
+	poster.mesh = qm
+	poster.position = Vector3(0.0, 0.0, 0.046)
+	var p_mat := StandardMaterial3D.new()
+	p_mat.albedo_texture = VCAssetLoader.load_texture("res://assets/vc/hud/vc_pause_map_neon.png")
+	p_mat.roughness = 0.42
+	p_mat.emission_enabled = true
+	p_mat.emission_texture = p_mat.albedo_texture
+	p_mat.emission_energy_multiplier = 0.45
+	poster.material_override = p_mat
+	_sunshine_board_root.add_child(poster)
+
+	_sunshine_route_mi = MeshInstance3D.new()
+	_sunshine_route_mi.position = Vector3(0.0, 0.0, 0.056)
+	var r_mat := StandardMaterial3D.new()
+	r_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	r_mat.vertex_color_use_as_albedo = true
+	_sunshine_route_mi.material_override = r_mat
+	_sunshine_board_root.add_child(_sunshine_route_mi)
+
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(0.0, 1.05, 1.15)
+	lamp.light_color = Color(1.0, 0.88, 0.96)
+	lamp.light_energy = 1.65
+	lamp.omni_range = 5.5
+	_sunshine_board_root.add_child(lamp)
+
+	_sunshine_cam = Camera3D.new()
+	_sunshine_cam.fov = 52.0
+	_sunshine_board_root.add_child(_sunshine_cam)
+	_sunshine_cam.position = Vector3(0.0, -0.06, 2.32)
+	_sunshine_cam.look_at(_sunshine_board_root.global_position + Vector3(0.0, -0.10, 0.0), Vector3.UP)
+
+
+func _refresh_sunshine_board_route(idx: int) -> void:
+	_ensure_sunshine_race_board_3d()
+	if _sunshine_route_mi == null or idx == _sunshine_last_drawn_idx:
+		return
+	_sunshine_last_drawn_idx = idx
+	var routes_uv: Array = [
+		[Vector2(0.24, 0.56), Vector2(0.18, 0.66), Vector2(0.26, 0.75), Vector2(0.35, 0.68), Vector2(0.24, 0.56)],
+		[Vector2(0.68, 0.82), Vector2(0.75, 0.62), Vector2(0.72, 0.44), Vector2(0.65, 0.60), Vector2(0.68, 0.82)],
+		[Vector2(0.34, 0.62), Vector2(0.30, 0.46), Vector2(0.40, 0.42), Vector2(0.42, 0.58), Vector2(0.34, 0.62)],
+		[Vector2(0.32, 0.36), Vector2(0.26, 0.20), Vector2(0.42, 0.18), Vector2(0.43, 0.34), Vector2(0.32, 0.36)],
+		[Vector2(0.64, 0.78), Vector2(0.76, 0.56), Vector2(0.70, 0.26), Vector2(0.58, 0.38), Vector2(0.60, 0.66), Vector2(0.64, 0.78)],
+		[Vector2(0.34, 0.64), Vector2(0.28, 0.22), Vector2(0.66, 0.26), Vector2(0.74, 0.76), Vector2(0.52, 0.62), Vector2(0.34, 0.64)],
+	]
+	var pts: Array = routes_uv[clampi(idx, 0, routes_uv.size() - 1)]
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var col := Color(1.0, 0.26, 0.76, 1.0)
+	for i: int in range(pts.size() - 1):
+		var u0: Vector2 = pts[i] as Vector2
+		var u1: Vector2 = pts[i + 1] as Vector2
+		var p0 := Vector2((u0.x - 0.5) * 2.20, (0.5 - u0.y) * 1.62)
+		var p1 := Vector2((u1.x - 0.5) * 2.20, (0.5 - u1.y) * 1.62)
+		var dir: Vector2 = (p1 - p0).normalized()
+		var nrm := Vector2(-dir.y, dir.x) * 0.022
+		im.surface_set_color(col)
+		im.surface_add_vertex(Vector3(p0.x - nrm.x, p0.y - nrm.y, 0.0))
+		im.surface_set_color(col)
+		im.surface_add_vertex(Vector3(p0.x + nrm.x, p0.y + nrm.y, 0.0))
+		im.surface_set_color(col)
+		im.surface_add_vertex(Vector3(p1.x + nrm.x, p1.y + nrm.y, 0.0))
+		im.surface_set_color(col)
+		im.surface_add_vertex(Vector3(p0.x - nrm.x, p0.y - nrm.y, 0.0))
+		im.surface_set_color(col)
+		im.surface_add_vertex(Vector3(p1.x + nrm.x, p1.y + nrm.y, 0.0))
+		im.surface_set_color(col)
+		im.surface_add_vertex(Vector3(p1.x - nrm.x, p1.y - nrm.y, 0.0))
+	im.surface_end()
+	_sunshine_route_mi.mesh = im
+
+
+func _open_sunshine_race_selector() -> void:
+	_ensure_sunshine_race_board_3d()
+	_sunshine_last_drawn_idx = -1
+	_refresh_sunshine_board_route(GameState.sunshine_race_selector_idx)
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var cur_c: Camera3D = vp.get_camera_3d()
+		if cur_c != null and cur_c != _sunshine_cam:
+			_sunshine_prev_cam = cur_c
+	if _sunshine_cam != null:
+		_sunshine_cam.current = true
+	if GameState.player != null and is_instance_valid(GameState.player):
+		GameState.player.visible = false
+	GameState.sunshine_race_selector_open = true
+	_sunshine_input_cd = 0.22
+
+
+func _close_sunshine_race_selector() -> void:
+	GameState.sunshine_race_selector_open = false
+	if GameState.player != null and is_instance_valid(GameState.player):
+		GameState.player.visible = true
+	if _sunshine_prev_cam != null and is_instance_valid(_sunshine_prev_cam):
+		_sunshine_prev_cam.current = true
+	elif GameState.player != null and is_instance_valid(GameState.player) and GameState.player.get("camera") is Camera3D:
+		(GameState.player.get("camera") as Camera3D).current = true
+	if _sunshine_cam != null:
+		_sunshine_cam.current = false
+
+
 func _tick_sunshine_race_selector(delta: float) -> void:
+	_refresh_sunshine_board_route(GameState.sunshine_race_selector_idx)
 	if _sunshine_input_cd > 0.0:
 		_sunshine_input_cd = maxf(0.0, _sunshine_input_cd - delta)
 		return
 	if Input.is_action_just_pressed("move_left") or Input.is_key_pressed(KEY_LEFT):
 		GameState.sunshine_race_selector_idx = posmod(GameState.sunshine_race_selector_idx - 1, SUNSHINE_RACE_IDS.size())
+		_refresh_sunshine_board_route(GameState.sunshine_race_selector_idx)
 		AudioManager.play_ui_sfx("ui_move")
 		_sunshine_input_cd = 0.18
 	elif Input.is_action_just_pressed("move_right") or Input.is_key_pressed(KEY_RIGHT):
 		GameState.sunshine_race_selector_idx = posmod(GameState.sunshine_race_selector_idx + 1, SUNSHINE_RACE_IDS.size())
+		_refresh_sunshine_board_route(GameState.sunshine_race_selector_idx)
 		AudioManager.play_ui_sfx("ui_move")
 		_sunshine_input_cd = 0.18
 	elif Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER) or Input.is_key_pressed(KEY_SPACE):
 		var chosen_id: String = SUNSHINE_RACE_IDS[clampi(GameState.sunshine_race_selector_idx, 0, SUNSHINE_RACE_IDS.size() - 1)]
-		GameState.sunshine_race_selector_open = false
+		_close_sunshine_race_selector()
 		_sunshine_rearm_away = false
 		_sunshine_input_cd = 0.25
 		start_mission(chosen_id)
-	elif Input.is_action_just_pressed("interact") or Input.is_key_pressed(KEY_BACKSPACE):
-		GameState.sunshine_race_selector_open = false
+	elif Input.is_action_just_pressed("interact") or Input.is_key_pressed(KEY_BACKSPACE) or Input.is_key_pressed(KEY_ESCAPE):
+		_close_sunshine_race_selector()
 		_sunshine_rearm_away = false
 		_sunshine_input_cd = 0.25
 		AudioManager.play_ui_sfx("ui_back")
@@ -2134,6 +1426,29 @@ func play_property_purchase_cutscene(prop_id: String) -> void:
 	if PROPERTY_PURCHASE_CUTSCENES.has(prop_id):
 		var sc_id: String = String(PROPERTY_PURCHASE_CUTSCENES[prop_id])
 		start_standalone_cutscene(sc_id, "")
+		return
+	var prop_info: Dictionary = GameState.get_property_by_id(prop_id)
+	if prop_info.is_empty():
+		return
+	var p_pos: Vector3 = prop_info.get("pos", Vector3.ZERO) as Vector3
+	var pl_ref: PlayerController = GameState.player as PlayerController
+	var view_dir := Vector3(0.72, 0.0, 0.69)
+	if pl_ref != null and is_instance_valid(pl_ref):
+		var raw_d: Vector3 = pl_ref.global_position - p_pos
+		raw_d.y = 0.0
+		if raw_d.length_squared() > 0.25:
+			view_dir = raw_d.normalized()
+	var side_dir := Vector3(-view_dir.z, 0.0, view_dir.x)
+	_prop_purchase_cam_look = p_pos + Vector3(0.0, 4.8, 0.0)
+	_prop_purchase_cam_from = p_pos + view_dir * 16.5 - side_dir * 6.0 + Vector3(0.0, 4.2, 0.0)
+	_prop_purchase_cam_to = p_pos + view_dir * 19.5 + side_dir * 6.0 + Vector3(0.0, 7.6, 0.0)
+	_prop_purchase_cam_dur = 3.6
+	_prop_purchase_cam_timer = _prop_purchase_cam_dur
+	GameState.cutscene_cam_pos = _prop_purchase_cam_from
+	GameState.cutscene_cam_look = _prop_purchase_cam_look
+	GameState.cutscene_cam_fov = 52.0
+	GameState.cutscene_cam_roll = 0.0
+	GameState.cutscene_cam_active = true
 
 
 func debug_enter_story_shot(shot_idx: int) -> void:
@@ -2205,11 +1520,7 @@ func _queue_story_phone_call(stream_key: String, subtitle_text: String, help_tex
 	if pman.has(stream_key):
 		_queue_mob_phone_call(stream_key, help_text, delay_sec)
 		return
-	_pending_story_calls.append({
-		"delay": delay_sec,
-		"lines": [{"ogg": stream_key, "dur": 6.5, "text": subtitle_text}],
-		"help": help_text,
-	})
+	_pending_story_calls.append({"delay": delay_sec, "lines": [{"ogg": stream_key, "dur": 6.5, "text": subtitle_text}], "help": help_text})
 
 
 func _end_active_phone_call(show_help: bool = true) -> void:
@@ -2280,13 +1591,7 @@ func _tick_pending_story_calls(delta: float) -> void:
 	_pending_story_calls.pop_front()
 	GameState.cell_phone_unlocked = true
 	AudioManager.play_sfx("phone", -2.8, 1.0)
-	_active_phone_call = {
-		"phase": "ring",
-		"timer": 1.15,
-		"line_idx": 0,
-		"lines": top.get("lines", []) as Array,
-		"help": String(top.get("help", "")),
-	}
+	_active_phone_call = {"phase": "ring", "timer": 1.15, "line_idx": 0, "lines": top.get("lines", []) as Array, "help": String(top.get("help", ""))}
 
 
 func _build_mission_coronas() -> void:
@@ -2300,19 +1605,14 @@ func _build_mission_coronas() -> void:
 		var cyl := CylinderMesh.new()
 		cyl.top_radius = 1.85
 		cyl.bottom_radius = 1.90
-		cyl.height = 0.72
+		cyl.height = 1.35
 		cyl.cap_top = false
 		cyl.cap_bottom = false
 		var beam := MeshInstance3D.new()
 		beam.mesh = cyl
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var bmat := StandardMaterial3D.new()
-		bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		bmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		bmat.albedo_color = Color(col.r, col.g, col.b, 0.24)
-		beam.material_override = bmat
-		beam.position = Vector3(0.0, 0.36, 0.0)
+		beam.material_override = VCAssetLoader.create_soft_corona_material(Color(col.r, col.g, col.b, 0.56), 0.675)
+		beam.position = Vector3(0.0, 0.675, 0.0)
 		holder.add_child(beam)
 
 		var ring := MeshInstance3D.new()
@@ -2461,9 +1761,6 @@ func _check_property_revenue_pickups() -> void:
 			var got_cash: int = GameState.collect_property_income(pid)
 			if got_cash > 0:
 				rev_holder.visible = false
-				var prop_d: Dictionary = GameState.get_property_by_id(pid)
-				var pname: String = String(prop_d.get("name", pid)).split(" (")[0]
-				GameState.push_feed("$ 营业分红入账", "%s 已收取现金收益 +$%d！" % [pname, got_cash], Color(0.32, 1.0, 0.68))
 
 
 func force_materialize_collectibles_near(center: Vector3, radius: float = 140.0) -> void:
@@ -2550,15 +1847,9 @@ func _check_hidden_packages() -> void:
 			entry["collected"] = true
 			pk_node.visible = false
 			GameState.collect_hidden_package(pkg_id)
-			var collected_n: int = GameState.hidden_packages_collected.size()
 			var spawner_ref: WorldSpawner = GameState.spawner as WorldSpawner
-			if spawner_ref != null:
-				if collected_n == 80 and GameState.is_property_owned("vercetti_estate"):
-					spawner_ref.spawn_vehicle("maverick", Vector3(-378.0, 22.4, 575.0), 0.0, "PARKED", Color(0.92, 0.96, 1.0))
-				elif collected_n == 90:
-					spawner_ref.spawn_vehicle("rhino", Vector3(-1695.0, 5.6, -238.0), 0.0, "PARKED", Color(0.38, 0.44, 0.34))
-				elif collected_n == 100:
-					spawner_ref.spawn_vehicle("hunter", Vector3(-1642.0, 6.2, -296.0), 0.0, "PARKED", Color(0.28, 0.34, 0.26))
+			if spawner_ref != null and spawner_ref.has_method("_sync_package_reward_vehicles"):
+				spawner_ref.call("_sync_package_reward_vehicles")
 
 
 func _build_rampage_pickups() -> void:
@@ -2761,12 +2052,7 @@ func _build_objective_beacon() -> void:
 	cm.cap_bottom = false
 	pillar.mesh = cm
 	pillar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var pmat := StandardMaterial3D.new()
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	pmat.albedo_color = Color(1.0, 0.30, 0.80, 0.20)
-	pillar.material_override = pmat
+	pillar.material_override = VCAssetLoader.create_soft_corona_material(Color(1.0, 0.30, 0.80, 0.54), 0.925)
 	pillar.position = Vector3(0.0, 0.94, 0.0)
 	_objective_beacon.add_child(pillar)
 
@@ -2898,8 +2184,7 @@ func _check_corona_triggers() -> void:
 		if Vector2(p_pos.x - spos.x, p_pos.z - spos.z).length() < 3.2 and absf(p_pos.y - spos.y) < 3.5:
 			if mid in SUNSHINE_RACE_IDS:
 				if _sunshine_rearm_away:
-					GameState.sunshine_race_selector_open = true
-					_sunshine_input_cd = 0.22
+					_open_sunshine_race_selector()
 					AudioManager.play_ui_sfx("ui_select")
 				return
 			start_mission(mid)
@@ -3003,6 +2288,7 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 
 	active_id = mission_id
 	stage = 1
+	_prev_voice_stage = 1
 	mission_timer = -1.0
 	_publicity_bomb_meter = 0.0
 	_publicity_defuse_progress = 0.0
@@ -3013,16 +2299,13 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 	var voice_key: String = String(MISSION_VOICE_STREAMS.get(active_id, ""))
 	if voice_key != "" and (not MISSION_CUTSCENE_SCENES.has(active_id) or GameState._cli_self_test_path != ""):
 		AudioManager.play_story_stream(voice_key)
+	AudioManager.play_mission_stage_dialogue(active_id, "start")
 	GameState.show_mission_title(String(chosen["title"]).split(" (")[0])
 	refresh_corona_visibility()
 
 	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
 	if spawner == null:
 		return
-
-	if active_id in ["guardian_angels", "phnom_penh_86", "supply_and_demand", "rub_out", "cop_land"]:
-		if GameState.partner_actor != null and is_instance_valid(GameState.partner_actor) and GameState.partner_actor.has_method("arrive_near_player"):
-			GameState.partner_actor.call("arrive_near_player", "汤米，兰斯·万斯就位，咱们动手吧！")
 
 	_clear_retry_taxi()
 	var col: Color = chosen["color"]
@@ -3031,256 +2314,71 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 		GameState.mission_state_changed.emit()
 		return
 
-	match active_id:
-		"the_party":
-			var rafael_pos := Vector3(97.50, 4.40, 1133.60)
-			_set_objective("前往海洋海滩的拉斐尔服装店换上晚宴西装", rafael_pos, col, true)
-			GameState.show_subtitle("肯：先去拉斐尔服装店换套体面的行头，再去二号码头见科尔特斯上校。", 6.0)
-
-		"back_alley_brawl":
-			var malibu_pos := Vector3(491.00, 4.40, 77.70)
-			_set_objective("前往罪恶角的马里布俱乐部找线人肯特·保罗打听消息", malibu_pos, col, true)
-			GameState.show_subtitle("肯：去马里布俱乐部找肯特·保罗，城里所有黑道风声都逃不过他的耳朵。", 6.0)
-
-		"jury_fury":
-			if GameState.player != null and GameState.player.has_method("give_weapon"):
-				GameState.player.call("give_weapon", "hammer", true)
-			var j1_pos := Vector3(191.40, 3.40, 1026.70)
-			var j2_pos := Vector3(536.40, 7.60, -217.40)
-			var car1: VehicleActor = spawner.spawn_vehicle("sentinel", _ground_pos(j1_pos, 0.14), 0.0, "PARKED", Color(0.76, 0.16, 0.22), "juror_car_1")
-			var car2: VehicleActor = spawner.spawn_vehicle("admiral", _ground_pos(j2_pos, 0.14), PI * 0.5, "PARKED", Color(0.18, 0.36, 0.68), "juror_car_2")
-			if car1 != null:
-				_secondary_vehicles.append(car1)
-				_mission_entities.append(car1)
-			if car2 != null:
-				_secondary_vehicles.append(car2)
-				_mission_entities.append(car2)
-			_set_objective("前往海洋海滩与罪恶角砸毁两名陪审员的座驾向其施压 (0/2)", j1_pos, col, false)
-			GameState.show_subtitle("肯：吓唬那两个陪审员就行，拿铁锤把他们的爱车砸个稀巴烂！", 6.0)
-
-		"riot":
-			var raf_r := Vector3(97.50, 4.40, 1133.60)
-			_set_objective("前往拉斐尔服装店换上货运工装服", raf_r, col, true)
-			GameState.show_subtitle("埃弗里：先去拉斐尔店里换身工装，再去斯潘德货运场站挑起罢工暴乱！", 6.0)
-
-		"treacherous_swine":
-			if GameState.player != null and GameState.player.has_method("give_weapon"):
-				GameState.player.call("give_weapon", "chainsaw", true)
-			var gonz_pos := Vector3(476.80, 5.00, -30.40)
-			_spawn_enemies_ring(spawner, gonz_pos, [Vector3(-3.5, 0.0, -3.0), Vector3(3.5, 0.0, -3.0)], "diaz", "gonzalez_guard", 170.0)
-			var gonz_npc: NpcActor = _spawn_gang_enemy(spawner, gonz_pos + Vector3(0.0, 0.0, 2.5), "gonzalez", "gonzalez_target")
-			if gonz_npc != null:
-				gonz_npc.max_hp = 195.0
-				gonz_npc.hp = 195.0
-				_target_enemies.append(gonz_npc)
-				_mission_entities.append(gonz_npc)
-			_set_objective("带上电锯前往罪恶角顶层公寓解决叛徒冈萨雷斯与保镖 (0/3)", gonz_pos, col, false)
-			GameState.show_subtitle("科尔特斯：冈萨雷斯出卖了你的码头交易，拿上这把电锯去处理掉他。", 6.0)
-
-		"mall_shootout":
-			var mall_meet := Vector3(6.10, 9.10, 937.10)
-			_set_objective("前往华盛顿购物中心二层与法国信使接头", mall_meet, col, true)
-			GameState.show_subtitle("科尔特斯：去华盛顿购物中心与信使会合，把制导芯片安全带回游艇。", 6.0)
-
-		"guardian_angels":
-			var garage_gun := Vector3(154.80, 4.20, 1193.60)
-			_set_objective("前往海洋海滩多层停车场取走科尔特斯预留的自动步枪", garage_gun, col, true)
-			GameState.show_subtitle("科尔特斯：我把一把重火力步枪留在了多层停车场，拿上它去保护迪亚兹交易。", 6.0)
-
-		"the_chase":
-			var apt_pos := Vector3(380.30, 4.00, -247.40)
-			_set_objective("前往罪恶角公寓搜查偷钱贼的藏身处", apt_pos, col, true)
-			GameState.show_subtitle("迪亚兹：有个混蛋敢偷我的货款！去罪恶角他的公寓盯住他，看他把钱藏哪了！", 6.0)
-
-		"phnom_penh_86":
-			_ensure_bespoke_director().call("start_bespoke", active_id, chosen, spawner, col)
-
-		"sir_yes_sir":
-			mission_timer = 210.0
-			var convoy_pos := Vector3(-760.40, 4.30, -101.90)
-			var vcw_t: ViceCityWorld = _get_vc_world()
-			if vcw_t != null:
-				vcw_t.force_load_around(convoy_pos, 220.0)
-			_target_vehicle = spawner.spawn_vehicle("rhino", _ground_pos(convoy_pos, 0.22), PI, "PARKED", Color(0.28, 0.34, 0.22), "convoy_rhino")
-			if _target_vehicle != null:
-				_mission_entities.append(_target_vehicle)
-			var t_offs: Array[Vector3] = [Vector3(-5.0, 0.0, -6.0), Vector3(5.0, 0.0, -6.0), Vector3(-5.0, 0.0, 6.0), Vector3(5.0, 0.0, 6.0)]
-			_spawn_enemies_ring(spawner, convoy_pos, t_offs, "forelli", "army_escort")
-			_set_objective("在小海地主干道夺取军方犀牛主战坦克", convoy_pos, col, false)
-			GameState.show_subtitle("科尔特斯：军方正在押运一辆犀牛主战坦克穿过西岛，替我把它抢进罪恶港车库！", 6.0)
-
-		"the_fastest_boat":
-			var boatyard_pos := Vector3(-643.20, 6.00, 1495.30)
-			var b_offs: Array[Vector3] = [Vector3(-6.0, 0.0, -5.0), Vector3(6.0, 0.0, -5.0), Vector3(-5.0, 0.0, 6.0), Vector3(5.0, 0.0, 6.0)]
-			_spawn_enemies_ring(spawner, boatyard_pos, b_offs, "cuban", "boatyard_guard")
-			_target_vehicle = spawner.spawn_vehicle("squalo", Vector3(-597.60, -0.22, 1507.70), 0.0, "PARKED", Color(0.96, 0.96, 0.98), "diaz_squalo")
-			if _target_vehicle != null:
-				_mission_entities.append(_target_vehicle)
-			_set_objective("杀入罪恶港造船厂肃清守卫，夺取码头上的高速快艇 (0/4)", boatyard_pos, col, false)
-			GameState.show_subtitle("迪亚兹：罪恶港船坞刚造好全城最快的双涡轮快艇，去把它给我开回豪宅码头！", 6.0)
-
-		"supply_and_demand":
-			_ensure_bespoke_director().call("start_bespoke", active_id, chosen, spawner, col)
-
-		"all_hands_on_deck":
-			var bay_def := Vector3(-332.60, 1.50, 1233.00)
-			var a_offs: Array[Vector3] = [
-				Vector3(-8.0, 0.0, -6.0), Vector3(8.0, 0.0, -6.0),
-				Vector3(-7.0, 0.0, 6.0), Vector3(7.0, 0.0, 6.0),
-				Vector3(0.0, 0.0, -10.0), Vector3(0.0, 0.0, 10.0),
-			]
-			_spawn_enemies_ring(spawner, Vector3(-246.60, 1.50, 1360.50), a_offs, "forelli", "french_boarder", 190.0)
-			_set_objective("守卫二号码头与游艇甲板，歼灭围剿科尔特斯上校的特工部队 (0/6)", bay_def, col, false)
-			GameState.show_subtitle("科尔特斯：特工舰队封锁了海湾，维尔切蒂先生，帮我杀出重围！", 6.0)
-
-		"death_row":
-			mission_timer = 195.0
-			var junkyard_pos := Vector3(-1240.30, 4.50, -7.50)
-			var d_offs: Array[Vector3] = [
-				Vector3(-8.0, 0.0, -6.0), Vector3(8.0, 0.0, -6.0),
-				Vector3(-6.0, 0.0, 6.0), Vector3(6.0, 0.0, 6.0),
-				Vector3(0.0, 0.0, 10.0),
-			]
-			_spawn_enemies_ring(spawner, junkyard_pos, d_offs, "diaz", "junkyard_guard", 175.0)
-			_target_vehicle = spawner.spawn_vehicle("sentinel", _ground_pos(junkyard_pos + Vector3(8.0, 0.0, -10.0), 0.16), 0.0, "PARKED", Color(0.92, 0.92, 0.96), "lance_escape_car")
-			if _target_vehicle != null:
-				_mission_entities.append(_target_vehicle)
-			_set_objective("赶在兰斯伤重毙命前杀入小海地废车场歼灭看守 (0/5)", junkyard_pos, col, false)
-			GameState.show_subtitle("肯特·保罗：迪亚兹的手下把兰斯关在小海地废车场严刑拷打，快去救他！", 6.0)
-
-		"rub_out":
-			if GameState.player != null and GameState.player.has_method("give_weapon"):
-				GameState.player.call("give_weapon", "carbine", true)
-			var mansion_pos := Vector3(-378.50, 12.50, 552.70)
-			var r_offs: Array[Vector3] = [
-				Vector3(-12.0, 0.0, -14.0), Vector3(12.0, 0.0, -14.0),
-				Vector3(-8.0, 0.0, -6.0), Vector3(8.0, 0.0, -6.0),
-				Vector3(-4.0, 0.0, 2.0), Vector3(4.0, 0.0, 2.0),
-				Vector3(0.0, 0.0, 7.0),
-			]
-			_spawn_enemies_ring(spawner, mansion_pos, r_offs, "diaz", "diaz_boss", 280.0)
-			_set_objective("与兰斯攻入海星岛迪亚兹豪宅，铲除迪亚兹与全部贴身护卫 (0/7)", mansion_pos, col, false)
-			GameState.show_subtitle("兰斯：拿好步枪，汤米！今晚咱们彻底拿下里卡多·迪亚兹和这座庄园！", 6.0)
-
-		"shakedown":
-			mission_timer = 300.0
-			var npm_pos := Vector3(425.10, 12.10, -1085.00)
-			var sh_offs: Array[Vector3] = [
-				Vector3(-10.0, 0.0, -6.0), Vector3(10.0, 0.0, -6.0),
-				Vector3(-8.0, 0.0, 8.0), Vector3(8.0, 0.0, 8.0),
-				Vector3(0.0, 0.0, 14.0),
-			]
-			_spawn_enemies_ring(spawner, npm_pos, sh_offs, "sharks", "mall_enforcer")
-			_set_objective("限时 5 分钟前往北角大型购物中心扫平拒交保护费的打手 (0/5)", npm_pos, col, false)
-			GameState.show_subtitle("汤米：必须让全城商铺立刻明白，现在海星岛庄园换谁当家了！", 6.0)
-
-		"bar_brawl":
-			var cafe_p := Vector3(240.90, 4.80, 1241.80)
-			_set_objective("前往海洋大道街角咖啡馆找店主算账", cafe_p, col, true)
-			GameState.show_subtitle("汤米：海滨咖啡馆敢拒交保护费？带人去问问是谁在背后撑腰！", 6.0)
-
-		"cop_land":
-			var lockup_p := Vector3(157.40, 3.40, 1277.00)
-			_set_objective("前往海洋海滩秘密车库换上警服并驾驶执勤警车", lockup_p, col, true)
-			GameState.show_subtitle("汤米：先去海滩车库把那两个巡警骗进来换上警服，再潜入北角商场引爆炸药。", 6.0)
-
-		"the_job":
-			if GameState.player != null and GameState.player.has_method("set_outfit_by_index"):
-				GameState.player.call("set_outfit_by_index", 8)
-			var bank_p := Vector3(-912.50, 6.50, 328.60)
-			var vcw_b: ViceCityWorld = _get_vc_world()
-			if vcw_b != null:
-				vcw_b.force_load_around(bank_p, 220.0)
-			_target_enemies.clear()
-			for b_off: Vector3 in [Vector3(6.0, 0.0, -6.0), Vector3(6.0, 0.0, 6.0), Vector3(12.0, 0.0, -8.0), Vector3(12.0, 0.0, 8.0)]:
-				var swat: NpcActor = spawner.spawn_npc("swat", _ground_pos(bank_p + b_off, 0.10), "bank_swat")
-				if swat != null:
-					_target_enemies.append(swat)
-					_mission_entities.append(swat)
-			var getaway: VehicleActor = spawner.spawn_vehicle("taxi", _ground_pos(bank_p + Vector3(16.0, 0.0, 0.0), 0.16), 0.0, "PARKED", Color(0.98, 0.82, 0.16), "heist_getaway")
-			if getaway != null:
-				_mission_entities.append(getaway)
-			_set_objective("攻入小哈瓦那腐败大银行，击退金库外的特警突击队 (0/4)", bank_p, col, false)
-			GameState.show_subtitle("菲尔：金库大门就绪！干掉围上来的特警，抢走金库现钞袋撤往安全屋！", 6.0)
-
-		"spilling_the_beans":
-			var malibu_info := Vector3(491.00, 4.40, 77.70)
-			_set_objective("前往马里布俱乐部向肯特·保罗打听假钞雕版情报", malibu_info, col, true)
-			GameState.show_subtitle("欧内斯特：听说三合会印钞集团把雕版运到了港口，先去马里布问问肯特·保罗。", 6.0)
-
-		"hit_the_courier":
-			var helipad_p := Vector3(-683.10, 5.40, 1567.00)
-			var c_offs: Array[Vector3] = [
-				Vector3(-7.0, 0.0, -6.0), Vector3(7.0, 0.0, -6.0),
-				Vector3(-6.0, 0.0, 6.0), Vector3(6.0, 0.0, 6.0),
-				Vector3(0.0, 0.0, 2.0),
-			]
-			_spawn_enemies_ring(spawner, helipad_p, c_offs, "sharks", "plates_courier", 180.0)
-			_set_objective("赶往罪恶港直升机停机坪截杀假钞印版信使与护卫队 (0/5)", helipad_p, col, false)
-			GameState.show_subtitle("欧内斯特：携带假钞雕版的女信使刚刚降落在罪恶港停机坪，快去截下印版箱！", 6.0)
-
-		"cap_the_collector":
-			var c1 := Vector3(-640.90, 6.80, 1491.80)
-			var c2 := Vector3(-1014.50, 6.00, 833.30)
-			var c3 := Vector3(499.80, 4.50, 63.80)
-			_target_enemies.clear()
-			for spot_c: Vector3 in [c1, c2, c3]:
-				for sub_off: Vector3 in [Vector3(-2.2, 0.0, 0.0), Vector3(2.2, 0.0, 0.0)]:
-					var mob_c: NpcActor = _spawn_gang_enemy(spawner, spot_c + sub_off, "forelli", "tax_collector")
-					if mob_c != null:
-						_target_enemies.append(mob_c)
-						_mission_entities.append(mob_c)
-			_set_objective("猎杀洗劫造船厂、阳光车行与马里布的弗雷利家族收账小队 (0/6)", c1, col, false)
-			GameState.show_subtitle("欧内斯特：桑尼派来的黑手党收账人打伤了我，正在挨个洗劫你的产业！宰了他们！", 6.5)
-
-		"keep_your_friends_close":
-			var estate_pos := Vector3(-378.50, 12.50, 552.70)
-			var f_offs: Array[Vector3] = [
-				Vector3(-12.0, 0.0, -12.0), Vector3(12.0, 0.0, -12.0),
-				Vector3(-9.0, 0.0, -4.0), Vector3(9.0, 0.0, -4.0),
-				Vector3(-14.0, 0.0, 6.0), Vector3(14.0, 0.0, 6.0),
-				Vector3(-4.0, 0.0, 8.0), Vector3(0.0, 0.0, 12.0),
-			]
-			_spawn_enemies_ring(spawner, estate_pos, f_offs, "forelli", "sonny_finale", 340.0)
-			if _target_enemies.size() >= 2:
-				var lance_boss: NpcActor = _target_enemies[_target_enemies.size() - 2] as NpcActor
-				var sonny_boss: NpcActor = _target_enemies[_target_enemies.size() - 1] as NpcActor
-				if lance_boss != null and lance_boss.visuals != null:
-					lance_boss.visuals.setup_style("lance", 77)
-					lance_boss.max_hp = 280.0
-					lance_boss.hp = 280.0
-				if sonny_boss != null and sonny_boss.visuals != null:
-					sonny_boss.visuals.setup_style("sonny", 88)
-			_set_objective("死守维尔切蒂庄园大厅，彻底消灭叛徒兰斯与桑尼·弗雷利 (0/8)", estate_pos, col, false)
-			GameState.show_subtitle("桑尼：汤米，你欠我的钱该连本带利拿命来抵了！", 6.5)
-
-		"publicity_tour":
-			var limo_pos := Vector3(-860.0, 5.0, -1155.0)
-			_target_vehicle = spawner.spawn_vehicle("love_fist", _ground_pos(limo_pos, 0.18), PI, "PARKED", Color(0.18, 0.10, 0.24), "love_fist_bomb_limo")
-			if _target_vehicle != null:
-				_mission_entities.append(_target_vehicle)
-			_set_objective("登上摇滚乐队加长礼车准备前往演唱会场", limo_pos, col, true)
-			GameState.show_subtitle("杰兹：汤米老兄，快开车送我们去会场，今晚全场爆满！", 6.0)
-
-		"waste_the_wife":
-			var comet_p := Vector3(328.50, 4.50, -328.00)
-			_target_vehicle = spawner.spawn_vehicle("comet", _ground_pos(comet_p, 0.16), 0.0, "TRAFFIC", Color(0.92, 0.18, 0.26), "mrs_dawson_comet")
-			if _target_vehicle != null:
-				_target_vehicle.max_hp = 850.0
-				_target_vehicle.hp = 850.0
-				_mission_entities.append(_target_vehicle)
-			_set_objective("驾车猛烈撞击目标跑车直至起火报废（禁止开枪射击）", comet_p, col, false)
-			GameState.show_subtitle("神秘雇主：记住，这必须看起来像一场纯粹的交通事故，绝不能留下弹孔！", 6.0)
-
-		"martha_s_mug_shot":
-			if GameState.player != null and GameState.player.has_method("give_weapon"):
-				GameState.player.call("give_weapon", "camera", true)
-			var vantage_p := Vector3(246.80, 11.40, 818.50)
-			_set_objective("携带相机潜入华盛顿海滨观景阳台锁定偷拍机位", vantage_p, col, true)
-			GameState.show_subtitle("史蒂夫：拿好这台长焦相机，去海滨酒店对面阳台把施拉布议员的丑态全拍下来！", 6.0)
-
-		_:
-			_start_extended_mission(active_id, chosen, spawner, col)
+	_escort_ally_npc = null
+	if active_id == "the_party":
+		var rafael_pos := Vector3(97.50, 4.40, 1133.60)
+		_set_objective("前往海洋海滩的拉斐尔服装店换上晚宴西装", rafael_pos, col, true)
+		AudioManager.play_mission_stage_dialogue("the_party", 1, "肯：先去拉斐尔服装店换套体面的行头，再去二号码头见科尔特斯上校。")
+	elif active_id == "back_alley_brawl":
+		var malibu_pos := Vector3(491.00, 4.40, 77.70)
+		_set_objective("前往罪恶角的马里布俱乐部找线人肯特·保罗打听消息", malibu_pos, col, true)
+		AudioManager.play_mission_stage_dialogue("back_alley_brawl", 1, "肯：去马里布俱乐部找肯特·保罗，城里所有黑道风声都逃不过他的耳朵。")
+	elif active_id == "the_fastest_boat":
+		var boatyard_pos := Vector3(-643.20, 5.20, 1495.30)
+		var b_offs: Array[Vector3] = [Vector3(-6.0, 0.0, -5.0), Vector3(6.0, 0.0, -5.0), Vector3(-5.0, 0.0, 6.0), Vector3(5.0, 0.0, 6.0)]
+		_spawn_enemies_ring(spawner, boatyard_pos, b_offs, "cuban", "boatyard_guard")
+		_target_vehicle = spawner.spawn_vehicle("squalo", Vector3(-636.00, 3.85, 1492.00), 0.0, "PARKED", Color(0.96, 0.96, 0.98), "diaz_squalo")
+		if _target_vehicle != null:
+			_target_vehicle.set_physics_process(false)
+			_mission_entities.append(_target_vehicle)
+		var hoist_switch := Vector3(-643.20, 5.20, 1488.60)
+		_set_objective("杀入罪恶港造船厂船坞，扳动绞盘开关将悬吊快艇放入水面", hoist_switch, col, true)
+		AudioManager.play_mission_stage_dialogue("the_fastest_boat", 1, "迪亚兹：罪恶港船坞吊架上正悬着全城最快的双涡轮快艇，去扳下开关把它给我开回豪宅码头！")
+	elif active_id == "publicity_tour":
+		var limo_pos := Vector3(-860.0, 5.0, -1155.0)
+		_target_vehicle = spawner.spawn_vehicle("love_fist", _ground_pos(limo_pos, 0.18), PI, "PARKED", Color(0.18, 0.10, 0.24), "love_fist_bomb_limo")
+		if _target_vehicle != null:
+			_mission_entities.append(_target_vehicle)
+			var band_styles: Array[String] = ["jezz", "dick", "percy"]
+			for bi_lf: int in range(band_styles.size()):
+				var band_m: NpcActor = spawner.spawn_npc("civ", _ground_pos(limo_pos + Vector3(1.5 + float(bi_lf), 0.0, 0.0), 0.1), "love_fist_member_%d" % bi_lf)
+				if band_m != null:
+					if band_m.visuals != null:
+						band_m.visuals.setup_style(band_styles[bi_lf], 60 + bi_lf)
+					band_m.force_board_vehicle_immediately(_target_vehicle, bi_lf)
+					_mission_entities.append(band_m)
+		_set_objective("登上摇滚乐队加长礼车护送乐队成员前往演唱会场", limo_pos, col, true)
+		AudioManager.play_mission_stage_dialogue("publicity_tour", 1, "杰兹：汤米老兄，快开车送我们去会场，今晚全场爆满！")
+	elif active_id == "waste_the_wife":
+		var comet_p := Vector3(328.50, 4.50, -328.00)
+		_target_vehicle = spawner.spawn_vehicle("comet", _ground_pos(comet_p, 0.16), 0.0, "TRAFFIC", Color(0.92, 0.18, 0.26), "mrs_dawson_comet")
+		if _target_vehicle != null:
+			_target_vehicle.max_hp = 850.0
+			_target_vehicle.hp = 850.0
+			_mission_entities.append(_target_vehicle)
+		_set_objective("驾车猛烈撞击目标跑车直至起火报废（禁止开枪射击）", comet_p, col, false)
+		AudioManager.play_mission_stage_dialogue("waste_the_wife", 1, "神秘雇主：记住，这必须看起来像一场纯粹的交通事故，绝不能留下弹孔！")
+	elif active_id == "martha_s_mug_shot":
+		if GameState.player != null and GameState.player.has_method("give_weapon"):
+			GameState.player.call("give_weapon", "camera", true)
+		var studio_heli: VehicleActor = spawner.spawn_vehicle("sparrow", _ground_pos(Vector3(-18.5, 4.9, -942.0), 0.18), PI, "PARKED", Color(0.94, 0.96, 0.98), "mugshot_sparrow")
+		if studio_heli != null:
+			_mission_entities.append(studio_heli)
+		_secondary_vehicles.clear()
+		var candy_limo: VehicleActor = spawner.spawn_vehicle("stretch", _ground_pos(Vector3(46.0, 4.6, -928.0), 0.16), PI, "PARKED", Color(0.96, 0.96, 0.98), "candy_stretch_limo")
+		if candy_limo != null:
+			candy_limo.has_ai_driver = true
+			candy_limo._sync_ai_driver_visual()
+			var candy_pax: NpcActor = spawner.spawn_npc("candy", _ground_pos(Vector3(47.2, 4.6, -928.0), 0.1), "limo_candy_pax")
+			if candy_pax != null:
+				candy_pax.force_board_vehicle_immediately(candy_limo, 1)
+				_mission_entities.append(candy_pax)
+			_secondary_vehicles.append(candy_limo)
+			_mission_entities.append(candy_limo)
+		_publicity_bomb_meter = 0.0
+		_publicity_defuse_progress = 0.0
+		_set_objective("驾驶制片厂麻雀直升机或汽车，保持距离秘密跟踪坎蒂的加长礼宾车前往幽会酒店", Vector3(46.0, 4.6, -928.0), col, false)
+		AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 1, "史蒂夫：坎蒂正乘加长礼宾车离开虾岛去见施拉布议员，开院里的麻雀直升机跟上她，别惊动他们！")
 
 	GameState.mission_state_changed.emit()
 
@@ -3290,6 +2388,7 @@ func _update_active_mission(delta: float) -> void:
 		return
 	var pl: PlayerController = GameState.player as PlayerController
 	if pl.is_wasted or pl.is_busted:
+		record_failed_mission_for_retry_taxi()
 		_fail_mission("汤米失去行动能力，任务失败")
 		return
 
@@ -3309,6 +2408,9 @@ func _update_active_mission(delta: float) -> void:
 
 	match active_id:
 		"the_party":
+			if stage >= 3 and (_escort_ally_npc == null or not is_instance_valid(_escort_ally_npc) or _escort_ally_npc.is_dead):
+				_fail_mission("梅赛德斯遇险受伤，护送失败")
+				return
 			if stage == 1:
 				var raf_p := Vector3(97.50, 4.40, 1133.60)
 				if Vector2(pl.global_position.x - raf_p.x, pl.global_position.z - raf_p.z).length() < 5.5:
@@ -3318,7 +2420,7 @@ func _update_active_mission(delta: float) -> void:
 					AudioManager.play_sfx("pickup", -3.8, 1.05)
 					var pier_p := Vector3(-246.60, 1.30, 1360.50)
 					_set_objective("已换上晚宴西装！前往二号码头登上科尔特斯上校的私人游艇", pier_p, Color(1.0, 0.36, 0.78), true)
-					GameState.show_subtitle("拉斐尔：这身剪裁堪称艺术品，先生！祝您晚宴愉快。", 4.5)
+					AudioManager.play_mission_stage_dialogue("the_party", 2, "拉斐尔：这身剪裁堪称艺术品，先生！祝您晚宴愉快。")
 			elif stage == 2:
 				var pier_p2 := Vector3(-246.60, 1.30, 1360.50)
 				if Vector2(pl.global_position.x - pier_p2.x, pl.global_position.z - pier_p2.z).length() < 9.5:
@@ -3327,18 +2429,37 @@ func _update_active_mission(delta: float) -> void:
 						var merc_car: VehicleActor = spawner.spawn_vehicle("cheetah", _ground_pos(Vector3(-240.0, 4.1, 1344.0), 0.14), 0.0, "PARKED", Color(0.95, 0.22, 0.42), "mercedes_car")
 						if merc_car != null:
 							_mission_entities.append(merc_car)
+						_escort_ally_npc = spawner.spawn_npc("mercedes", _ground_pos(Vector3(-242.5, 4.1, 1346.5), 0.10), "party_mercedes")
+						if _escort_ally_npc != null:
+							_escort_ally_npc.ai_state = "clerk_idle"
+							_mission_entities.append(_escort_ally_npc)
 					var pole_p := Vector3(97.20, 4.58, 1469.73)
-					_set_objective("驾车护送梅赛德斯前往海洋海滩的极点俱乐部", pole_p, Color(1.0, 0.36, 0.78), true)
+					_set_objective("让梅赛德斯登上座驾，护送她前往海洋海滩的极点俱乐部", Vector3(-241.5, 4.1, 1345.0), Color(1.0, 0.36, 0.78), true)
 					if GameState._cli_self_test_path == "":
 						start_standalone_cutscene("law_1b", "")
 					else:
-						GameState.show_subtitle("梅赛德斯：维尔切蒂先生，送我去海洋海滩的极点俱乐部吧。", 5.5)
+						AudioManager.play_mission_stage_dialogue("the_party", 3, "梅赛德斯：维尔切蒂先生，送我去海洋海滩的极点俱乐部吧。")
 			elif stage == 3:
+				if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc):
+					if pl.current_vehicle != null and not _escort_ally_npc.in_vehicle and _escort_ally_npc._boarding_vehicle == null:
+						if pl.global_position.distance_to(_escort_ally_npc.global_position) < 14.0:
+							_escort_ally_npc.board_vehicle_as_passenger(pl.current_vehicle, 0)
+							_set_objective("梅赛德斯已上车！驾车前往海洋海滩的极点俱乐部", Vector3(97.20, 4.58, 1469.73), Color(1.0, 0.36, 0.78), true)
+							AudioManager.play_mission_stage_dialogue("the_party", 3, "梅赛德斯：维尔切蒂先生，我喜欢你的驾驶风格。")
 				var pole_p2 := Vector3(97.20, 4.58, 1469.73)
-				if Vector2(pl.global_position.x - pole_p2.x, pl.global_position.z - pole_p2.z).length() < 8.0:
+				if Vector2(pl.global_position.x - pole_p2.x, pl.global_position.z - pole_p2.z).length() < 8.0 and (_escort_ally_npc == null or _escort_ally_npc.in_vehicle or _escort_ally_npc.global_position.distance_to(pole_p2) < 14.0):
+					if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc) and _escort_ally_npc.in_vehicle:
+						_escort_ally_npc.exit_passenger_vehicle()
 					_complete_mission(100)
 
 		"back_alley_brawl":
+			if stage >= 4:
+				if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc) and _escort_ally_npc.is_dead:
+					_fail_mission("兰斯·万斯在街头火并中阵亡")
+					return
+				if _target_vehicle != null and is_instance_valid(_target_vehicle) and _target_vehicle.is_destroyed:
+					_fail_mission("兰斯的白色地狱火超跑已被摧毁")
+					return
 			if stage == 1:
 				var mal_p := Vector3(491.00, 4.40, 77.70)
 				if Vector2(pl.global_position.x - mal_p.x, pl.global_position.z - mal_p.z).length() < 7.0:
@@ -3350,7 +2471,7 @@ func _update_active_mission(delta: float) -> void:
 					if GameState._cli_self_test_path == "":
 						start_standalone_cutscene("law_2b", "")
 					else:
-						GameState.show_subtitle("肯特·保罗：去海洋大道后面的小巷找大厨里奥，那家伙手头消息灵通得很！", 5.5)
+						AudioManager.play_mission_stage_dialogue("back_alley_brawl", 2, "肯特·保罗：去海洋大道后面的小巷找大厨里奥，那家伙手头消息灵通得很！")
 			elif stage == 2:
 				if _count_alive_targets() == 0:
 					stage = 3
@@ -3364,368 +2485,65 @@ func _update_active_mission(delta: float) -> void:
 					GameState.cell_phone_unlocked = true
 					if pl.has_method("give_weapon"):
 						pl.call("give_weapon", "pistol", true)
-					if GameState.partner_actor != null and is_instance_valid(GameState.partner_actor) and GameState.partner_actor.has_method("arrive_near_player"):
-						GameState.partner_actor.call("arrive_near_player", "拿着这把枪，跟我冲上我的白色跑车！")
 					if spawner != null:
-						var lance_car: VehicleActor = spawner.spawn_vehicle("infernus", _ground_pos(Vector3(382.5, 3.5, 636.0), 0.14), PI * 0.5, "PARKED", Color(0.96, 0.96, 0.98), "lance_infernus")
-						if lance_car != null:
-							_mission_entities.append(lance_car)
+						_target_vehicle = spawner.spawn_vehicle("infernus", _ground_pos(Vector3(382.5, 3.5, 636.0), 0.14), PI * 0.5, "PARKED", Color(0.96, 0.96, 0.98), "lance_infernus")
+						if _target_vehicle != null:
+							_mission_entities.append(_target_vehicle)
+						_escort_ally_npc = spawner.spawn_npc("lance", _ground_pos(Vector3(380.8, 3.5, 634.2), 0.10), "alley_lance")
+						if _escort_ally_npc != null:
+							if _escort_ally_npc.visuals != null:
+								_escort_ally_npc.visuals.set_loadout_visuals("pistol", "", "")
+							_escort_ally_npc.ai_state = "clerk_idle"
+							_mission_entities.append(_escort_ally_npc)
 						_spawn_enemies_ring(spawner, Vector3(374.0, 3.1, 626.0), [Vector3(-2.5, 0.0, 0.0), Vector3(2.5, 0.0, 0.0), Vector3(0.0, 0.0, -3.0)], "chef", "angry_chef")
+					AudioManager.play_mission_stage_dialogue("back_alley_brawl", 4, "兰斯：拿着这把枪，冲上我的白色地狱火跑车甩开他们！")
 					stage = 4
 					var ammu_p := Vector3(-56.50, 4.30, 1481.00)
-					_set_objective("登上兰斯的白色超跑，前往海洋海滩武装国度熟悉军火补给", ammu_p, Color(1.0, 0.36, 0.78), true)
+					_set_objective("与兰斯一同登上白色地狱火超跑，前往海洋海滩武装国度熟悉军火补给", ammu_p, Color(1.0, 0.36, 0.78), true)
 					GameState.show_help_message("已获得移动电话与 9mm 手枪！今后可接听各路大佬来电。", 6.5)
 			elif stage == 4:
+				if _escort_ally_npc != null and is_instance_valid(_escort_ally_npc) and pl.current_vehicle == _target_vehicle and not _escort_ally_npc.in_vehicle and _escort_ally_npc._boarding_vehicle == null:
+					_escort_ally_npc.board_vehicle_as_passenger(_target_vehicle, 0)
 				var ammu_p2 := Vector3(-56.50, 4.30, 1481.00)
 				if Vector2(pl.global_position.x - ammu_p2.x, pl.global_position.z - ammu_p2.z).length() < 9.0:
 					stage = 5
-					_set_objective("驾车返回海景酒店甩开尾巴", GameState.HOTEL_DRIVE_POS, Color(1.0, 0.36, 0.78), true)
-					GameState.show_subtitle("兰斯：想在城里活命就常来武装国度买家伙，现在先送你回海景酒店！", 5.5)
+					_set_objective("驾车返回海景酒店放兰斯下车", GameState.HOTEL_DRIVE_POS, Color(1.0, 0.36, 0.78), true)
+					AudioManager.play_mission_stage_dialogue("back_alley_brawl", 5, "兰斯：想在城里活命就常来武装国度买家伙，现在先送你回海景酒店！")
 			elif stage == 5:
 				if Vector2(pl.global_position.x - GameState.HOTEL_DRIVE_POS.x, pl.global_position.z - GameState.HOTEL_DRIVE_POS.z).length() < 9.0:
 					_complete_mission(200)
-
-		"jury_fury":
-			var smashed: int = 0
-			var next_car_pos: Vector3 = Vector3(191.40, 3.40, 1026.70)
-			for vc: VehicleActor in _secondary_vehicles:
-				if vc == null or not is_instance_valid(vc) or vc.is_destroyed or vc.hp < vc.max_hp * 0.45:
-					smashed += 1
-				else:
-					next_car_pos = vc.global_position
-			GameState.active_mission_objective = "砸毁两名陪审员的座驾向其施压 (%d/2)" % mini(smashed, 2)
-			if smashed < 2:
-				GameState.set_gps_target(next_car_pos, "陪审员座驾", Color(1.0, 0.36, 0.78))
-			else:
-				_complete_mission(400)
-
-		"riot":
-			if stage == 1:
-				var raf_r2 := Vector3(97.50, 4.40, 1133.60)
-				if Vector2(pl.global_position.x - raf_r2.x, pl.global_position.z - raf_r2.z).length() < 5.5:
-					stage = 2
-					if pl.has_method("set_outfit_by_index"):
-						pl.call("set_outfit_by_index", 2)
-					var depot_p := Vector3(299.00, 5.40, 314.60)
-					if spawner != null:
-						_spawn_enemies_ring(spawner, depot_p, [Vector3(-6.0, 0.0, -4.0), Vector3(6.0, 0.0, -4.0), Vector3(-5.0, 0.0, 5.0), Vector3(5.0, 0.0, 5.0)], "cuban", "spand_guard")
-						_secondary_vehicles.clear()
-						for v_off: Vector3 in [Vector3(-8.5, 0.0, 0.0), Vector3(0.0, 0.0, 8.5), Vector3(8.5, 0.0, 0.0)]:
-							var van: VehicleActor = spawner.spawn_vehicle("boxville", _ground_pos(depot_p + v_off, 0.18), 0.0, "PARKED", Color(0.94, 0.94, 0.92), "spand_van")
-							if van != null:
-								_secondary_vehicles.append(van)
-								_mission_entities.append(van)
-					_set_objective("前往斯潘德货运场站击退保安并炸毁全部 3 辆货运厢车", depot_p, Color(1.0, 0.36, 0.78), false)
-					GameState.show_subtitle("工装已换好！去斯潘德货运场站煽动混战，把院子里的货车全部炸上天！", 5.5)
-			elif stage == 2:
-				var vans_left: int = 0
-				for van_chk: VehicleActor in _secondary_vehicles:
-					if van_chk != null and is_instance_valid(van_chk) and not van_chk.is_destroyed:
-						vans_left += 1
-				var guards_left: int = _count_alive_targets()
-				GameState.active_mission_objective = "清除货运场保安 (%d/4) · 摧毁货运厢车 (%d/3)" % [4 - guards_left, 3 - vans_left]
-				if vans_left == 0 and guards_left == 0:
-					_complete_mission(1000)
-
-		"treacherous_swine":
-			if stage == 1:
-				var alive_g: int = _count_alive_targets()
-				GameState.active_mission_objective = "解决叛徒冈萨雷斯与贴身保镖 (%d/3)" % (3 - alive_g)
-				if alive_g == 0:
-					stage = 2
-					GameState.ensure_min_wanted_stars(2, 120.0, "罪恶角顶层公寓血案", pl.global_position, true)
-					var spray_vp := Vector3(327.20, 4.30, -429.90)
-					_set_objective("前往罪恶角喷漆房或设法消除警星通缉", spray_vp, Color(1.0, 0.72, 0.18), true)
-					GameState.show_subtitle("冈萨雷斯已除！快驾车冲进喷漆房洗掉通缉！", 5.0)
-			elif stage == 2:
-				var near_vp_spray: bool = Vector2(pl.global_position.x - 327.20, pl.global_position.z - (-429.90)).length() < 9.5
-				if GameState.wanted_level == 0 or near_vp_spray:
-					GameState.clear_wanted(false)
-					_complete_mission(250)
-
-		"mall_shootout":
-			if stage == 1:
-				var meet_p := Vector3(6.10, 9.10, 937.10)
-				if Vector2(pl.global_position.x - meet_p.x, pl.global_position.z - meet_p.z).length() < 9.0:
-					stage = 2
-					var ambush_p := Vector3(-10.30, 3.40, 938.00)
-					if spawner != null:
-						_spawn_enemies_ring(spawner, ambush_p, [Vector3(-5.0, 0.0, -5.0), Vector3(5.0, 0.0, -5.0), Vector3(-5.0, 0.0, 5.0), Vector3(5.0, 0.0, 5.0)], "forelli", "french_agent", 150.0)
-						var cour_npc: NpcActor = _spawn_gang_enemy(spawner, ambush_p + Vector3(0.0, 0.0, -8.0), "courier", "french_courier")
-						if cour_npc != null:
-							cour_npc.max_hp = 160.0
-							cour_npc.hp = 160.0
-							_target_enemies.append(cour_npc)
-							_mission_entities.append(cour_npc)
-					_set_objective("遭遇特工伏击！全歼伏击者夺回制导芯片 (0/5)", ambush_p, Color(1.0, 0.72, 0.18), false)
-					GameState.show_subtitle("信使：糟了，是特工埋伏！快拦住他们夺回芯片！", 5.0)
-			elif stage == 2:
-				var alive_ms: int = _count_alive_targets()
-				GameState.active_mission_objective = "歼灭华盛顿购物中心伏击特工 (%d/5)" % (5 - alive_ms)
-				if alive_ms == 0:
-					stage = 3
-					var chip_pos := _ground_pos(Vector3(-10.30, 3.40, 938.00), 0.12)
-					_spawn_briefcase(chip_pos)
-					_set_objective("拾取掉落的导弹制导芯片手提箱", chip_pos, Color(1.0, 0.72, 0.18), false)
-			elif stage == 3:
-				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 3.8:
-					_briefcase_node.queue_free()
-					_briefcase_node = null
-					stage = 4
-					var pier_ret := Vector3(-246.60, 1.30, 1360.50)
-					_set_objective("将制导芯片安全送回二号码头科尔特斯游艇", pier_ret, Color(1.0, 0.72, 0.18), true)
-			elif stage == 4:
-				if Vector2(pl.global_position.x - (-246.60), pl.global_position.z - 1360.50).length() < 9.5:
-					_complete_mission(500)
-
-		"guardian_angels":
-			if stage == 1:
-				var gun_p := Vector3(154.80, 4.20, 1193.60)
-				if Vector2(pl.global_position.x - gun_p.x, pl.global_position.z - gun_p.z).length() < 7.5:
-					stage = 2
-					if pl.has_method("give_weapon"):
-						pl.call("give_weapon", "carbine", true)
-					var deal_alley := Vector3(458.10, 3.80, 518.70)
-					if spawner != null:
-						_spawn_enemies_ring(spawner, deal_alley, [Vector3(-7.0, 0.0, -5.0), Vector3(7.0, 0.0, -5.0), Vector3(-6.0, 0.0, 5.5), Vector3(6.0, 0.0, 5.5), Vector3(0.0, 0.0, 8.5)], "haitian", "haitian_raider")
-					_set_objective("已拿到自动步枪！前往华盛顿海滩交易后巷掩护里卡多·迪亚兹 (0/5)", deal_alley, Color(1.0, 0.72, 0.18), false)
-					GameState.show_subtitle("兰斯：好枪！迪亚兹已经在后巷等着跟古巴帮交易了，快过去架枪！", 5.5)
-			elif stage == 2:
-				var alive_h: int = _count_alive_targets()
-				GameState.active_mission_objective = "击退偷袭交易现场的海地帮枪手 (%d/5)" % (5 - alive_h)
-				if alive_h == 0:
-					stage = 3
-					var case_p := _ground_pos(Vector3(458.10, 3.80, 518.70), 0.12)
-					_spawn_briefcase(case_p)
-					_set_objective("拾取夺回的交易货款手提箱交给迪亚兹", case_p, Color(1.0, 0.78, 0.24), false)
-			elif stage == 3:
-				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 4.0:
-					_complete_mission(1000)
-
-		"the_chase":
-			if stage == 1:
-				var apt_c := Vector3(380.30, 4.00, -247.40)
-				if Vector2(pl.global_position.x - apt_c.x, pl.global_position.z - apt_c.z).length() < 9.0:
-					stage = 2
-					var prawn_hide := Vector3(17.90, 4.50, -1035.50)
-					if spawner != null:
-						_spawn_enemies_ring(spawner, prawn_hide, [Vector3(-4.0, 0.0, 0.0), Vector3(4.0, 0.0, 0.0)], "sharks", "chase_thief")
-					_set_objective("小偷正逃往虾岛豪宅据点！火速追往虾岛查清老巢位置", prawn_hide, Color(0.98, 0.42, 0.22), true)
-					GameState.show_subtitle("小偷翻上车顶往北逃向虾岛了，追上去摸清他们的据点！", 5.5)
-			elif stage == 2:
-				var prawn_h2 := Vector3(17.90, 4.50, -1035.50)
-				if Vector2(pl.global_position.x - prawn_h2.x, pl.global_position.z - prawn_h2.z).length() < 18.0:
-					_complete_mission(1000)
-
-		"phnom_penh_86":
-			_ensure_bespoke_director().call("update_bespoke", delta, pl, spawner)
-
-		"sir_yes_sir":
-			if _target_vehicle == null or not is_instance_valid(_target_vehicle) or _target_vehicle.is_destroyed:
-				_fail_mission("犀牛主战坦克已被摧毁")
-				return
-			if stage == 1:
-				if pl.current_vehicle == _target_vehicle:
-					stage = 2
-					GameState.ensure_min_wanted_stars(3, 160.0, "劫持军方主战坦克", pl.global_position, true)
-					var lockup_vp := Vector3(-835.00, 4.30, 1315.00)
-					_set_objective("已夺取犀牛坦克！在自毁前驶入罪恶港秘密车库", lockup_vp, Color(1.0, 0.72, 0.18), true)
-					GameState.show_subtitle("车载警报：自毁程序已启动！全速开往罪恶港秘密车库！", 5.5)
-				else:
-					GameState.set_gps_target(_target_vehicle.global_position, "犀牛主战坦克", Color(1.0, 0.72, 0.18))
-			elif stage == 2:
-				var lockup_vp2 := Vector3(-835.00, 4.30, 1315.00)
-				if Vector2(_target_vehicle.global_position.x - lockup_vp2.x, _target_vehicle.global_position.z - lockup_vp2.z).length() < 11.0:
-					GameState.clear_wanted(false)
-					_complete_mission(2000)
 
 		"the_fastest_boat":
 			if _target_vehicle == null or not is_instance_valid(_target_vehicle) or _target_vehicle.is_destroyed:
 				_fail_mission("高速快艇已被损毁")
 				return
+			var hoist_sw := Vector3(-643.20, 5.20, 1488.60)
 			if stage == 1:
 				var alive_fb: int = _count_alive_targets()
-				GameState.active_mission_objective = "清除罪恶港造船厂守卫 (%d/4) 并登上码头快艇" % (4 - alive_fb)
-				if pl.current_vehicle == _target_vehicle or (alive_fb == 0 and pl.global_position.distance_to(_target_vehicle.global_position) < 12.0):
+				GameState.active_mission_objective = "突破船厂守卫 (%d/4)，踏入船坞绞盘开关放下悬吊快艇" % (4 - alive_fb)
+				if Vector2(pl.global_position.x - hoist_sw.x, pl.global_position.z - hoist_sw.z).length() < 4.5:
 					stage = 2
+					AudioManager.play_sfx("reload", -2.5, 0.85)
+					GameState.ensure_min_wanted_stars(3, 150.0, "盗放罪恶港造船厂快艇", pl.global_position, true)
+					if spawner != null:
+						_spawn_enemies_ring(spawner, hoist_sw, [Vector3(-7.5, 0.0, 6.0), Vector3(7.5, 0.0, 6.0)], "cuban", "boatyard_hoist_guard")
+					_set_objective("吊架正在降落快艇！跃入水中或码头登上 Squalo 双涡轮快艇", _target_vehicle.global_position, Color(0.28, 0.94, 0.88), false)
+					AudioManager.play_mission_stage_dialogue("the_fastest_boat", 2, "船厂警报：有人放下了吊架上的快艇！守住水门别让他开走！")
+			elif stage == 2:
+				var launch_target := Vector3(-632.00, -0.22, 1506.00)
+				_target_vehicle.global_position = _target_vehicle.global_position.move_toward(launch_target, delta * 5.2)
+				if _target_vehicle.global_position.distance_to(launch_target) < 0.15:
+					_target_vehicle.set_physics_process(true)
+				GameState.set_gps_target(_target_vehicle.global_position, "Squalo 快艇", Color(0.28, 0.94, 0.88))
+				if pl.current_vehicle == _target_vehicle:
+					_target_vehicle.set_physics_process(true)
+					stage = 3
 					var diaz_jetty := Vector3(-378.50, -0.22, 660.00)
 					_set_objective("驾驶高速快艇沿内海航道驶回海星岛豪宅南码头", diaz_jetty, Color(0.98, 0.42, 0.22), true)
-			elif stage == 2:
+			elif stage == 3:
 				var diaz_jetty2 := Vector3(-378.50, -0.22, 660.00)
 				if Vector2(pl.global_position.x - diaz_jetty2.x, pl.global_position.z - diaz_jetty2.z).length() < 16.0:
 					_complete_mission(4000)
-
-		"supply_and_demand":
-			_ensure_bespoke_director().call("update_bespoke", delta, pl, spawner)
-
-		"all_hands_on_deck":
-			var alive_ah: int = _count_alive_targets()
-			GameState.active_mission_objective = "击退围攻科尔特斯上校游艇的特工追兵 (%d/6)" % (6 - alive_ah)
-			if alive_ah == 0:
-				_complete_mission(5000)
-
-		"death_row":
-			if stage == 1:
-				var alive_dr: int = _count_alive_targets()
-				GameState.active_mission_objective = "杀入小海地废车场歼灭看守救出兰斯 (%d/5)" % (5 - alive_dr)
-				if alive_dr == 0:
-					stage = 2
-					mission_timer = 150.0
-					if GameState.partner_actor != null and is_instance_valid(GameState.partner_actor) and GameState.partner_actor.has_method("arrive_near_player"):
-						GameState.partner_actor.call("arrive_near_player", "汤米……我就知道你会来救我！快送我去市中心医院！")
-					var hosp_dt := Vector3(-871.00, 4.40, -1155.50)
-					_set_objective("已救出重伤的兰斯！火速驾车送往市中心医院急诊室", hosp_dt, Color(0.96, 0.34, 0.88), true)
-			elif stage == 2:
-				var hosp_dt2 := Vector3(-871.00, 4.40, -1155.50)
-				if Vector2(pl.global_position.x - hosp_dt2.x, pl.global_position.z - hosp_dt2.z).length() < 10.5:
-					_complete_mission(0)
-
-		"rub_out":
-			var alive_ro: int = _count_alive_targets()
-			GameState.active_mission_objective = "攻占海星岛豪宅：铲除里卡多·迪亚兹与护卫 (%d/7)" % (7 - alive_ro)
-			if alive_ro == 0:
-				GameState.buy_property("vercetti_estate", true)
-				_complete_mission(50000)
-
-		"shakedown":
-			var alive_sh: int = _count_alive_targets()
-			GameState.active_mission_objective = "横扫北角购物中心顽固打手重树家族威信 (%d/5)" % (5 - alive_sh)
-			if alive_sh == 0:
-				_complete_mission(2000)
-				_refresh_property_marker_labels()
-				GameState.property_state_changed.emit()
-
-		"bar_brawl":
-			if stage == 1:
-				var cafe_b := Vector3(240.90, 4.80, 1241.80)
-				if Vector2(pl.global_position.x - cafe_b.x, pl.global_position.z - cafe_b.z).length() < 8.5:
-					stage = 2
-					var dbp_hq := Vector3(346.80, 3.50, 727.10)
-					if spawner != null:
-						_spawn_enemies_ring(spawner, dbp_hq, [Vector3(-5.0, 0.0, -5.0), Vector3(5.0, 0.0, -5.0), Vector3(-5.0, 0.0, 5.0), Vector3(5.0, 0.0, 5.0), Vector3(0.0, 0.0, 8.0)], "forelli", "dbp_security", 160.0)
-					_set_objective("前往华盛顿街区全歼抢地盘的 DBP 安保公司打手 (0/5)", dbp_hq, Color(0.24, 0.94, 0.86), false)
-					GameState.show_subtitle("咖啡店主：是华盛顿街区的 DBP 安保公司逼我们交钱的！", 5.0)
-			elif stage == 2:
-				var alive_bb: int = _count_alive_targets()
-				GameState.active_mission_objective = "歼灭华盛顿街区 DBP 安保武装 (%d/5)" % (5 - alive_bb)
-				if alive_bb == 0:
-					_complete_mission(4000)
-
-		"cop_land":
-			if stage == 1:
-				var lock_c := Vector3(157.40, 3.40, 1277.00)
-				if Vector2(pl.global_position.x - lock_c.x, pl.global_position.z - lock_c.z).length() < 8.0:
-					stage = 2
-					if pl.has_method("set_outfit_by_index"):
-						pl.call("set_outfit_by_index", 5)
-					if spawner != null:
-						var cruiser: VehicleActor = spawner.spawn_vehicle("vcpd_cruiser", _ground_pos(lock_c + Vector3(5.5, 0.0, 0.0), 0.16), 0.0, "PARKED", Color(0.10, 0.42, 0.22), "copland_car")
-						if cruiser != null:
-							_target_vehicle = cruiser
-							_mission_entities.append(cruiser)
-					var tarbrush := Vector3(464.30, 11.20, -1010.90)
-					_set_objective("已换上警服！驾驶警车潜入北角购物中心咖啡厅安放定时炸药", tarbrush, Color(0.24, 0.94, 0.86), true)
-					GameState.show_subtitle("兰斯：警服很合身，汤米警官！开警车去北角商场咖啡厅埋炸弹！", 5.5)
-			elif stage == 2:
-				var tarbrush2 := Vector3(464.30, 11.20, -1010.90)
-				if Vector2(pl.global_position.x - tarbrush2.x, pl.global_position.z - tarbrush2.z).length() < 9.5:
-					stage = 3
-					WeaponSystem.spawn_explosion(get_parent(), tarbrush2 + Vector3(0.0, 1.0, 0.0), 10.0, 120.0, pl)
-					GameState.ensure_min_wanted_stars(4, 160.0, "北角购物中心爆破案", tarbrush2, true)
-					var estate_ret := Vector3(-378.50, 12.50, 552.70)
-					_set_objective("咖啡厅已引爆！顶着四星搜捕杀回海星岛维尔切蒂庄园", estate_ret, Color(0.24, 0.94, 0.86), true)
-			elif stage == 3:
-				if Vector2(pl.global_position.x - (-378.50), pl.global_position.z - 552.70).length() < 14.0:
-					GameState.clear_wanted(false)
-					_complete_mission(10000)
-
-		"the_job":
-			if stage == 1:
-				var alive_tj: int = _count_alive_targets()
-				GameState.active_mission_objective = "突破腐败大银行特警封锁线 (%d/4)" % (4 - alive_tj)
-				if alive_tj == 0:
-					stage = 2
-					var vault_p := _ground_pos(Vector3(-912.50, 6.50, 328.60), 0.12)
-					_spawn_briefcase(vault_p)
-					GameState.ensure_min_wanted_stars(4, 180.0, "抢劫小哈瓦那大银行金库", vault_p, true)
-					_set_objective("夺取银行金库巨额现钞袋", vault_p, Color(0.96, 0.24, 0.68), false)
-			elif stage == 2:
-				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 4.2:
-					_briefcase_node.queue_free()
-					_briefcase_node = null
-					stage = 3
-					var cam_hideout := Vector3(-833.00, 5.00, 348.00)
-					_set_objective("携款突围前往卡姆的藏身安全屋或冲进喷漆房洗掉通缉", cam_hideout, Color(0.96, 0.24, 0.68), true)
-			elif stage == 3:
-				var at_cam: bool = Vector2(pl.global_position.x - (-833.00), pl.global_position.z - 348.00).length() < 10.0
-				if at_cam or GameState.wanted_level == 0:
-					GameState.clear_wanted(false)
-					_complete_mission(50000)
-
-		"spilling_the_beans":
-			if stage == 1:
-				var mal_s := Vector3(491.00, 4.40, 77.70)
-				if Vector2(pl.global_position.x - mal_s.x, pl.global_position.z - mal_s.z).length() < 7.5:
-					stage = 2
-					var ship_p := Vector3(-662.10, 9.30, 1326.80)
-					if spawner != null:
-						_spawn_enemies_ring(spawner, ship_p, [Vector3(-6.0, 0.0, -5.0), Vector3(6.0, 0.0, -5.0), Vector3(-4.0, 0.0, 5.0), Vector3(4.0, 0.0, 5.0)], "sharks", "ship_security", 150.0)
-					_set_objective("前往罪恶港远洋货轮甲板击溃守卫逼问雕版下落 (0/4)", ship_p, Color(0.42, 0.96, 0.48), false)
-					GameState.show_subtitle("肯特·保罗：印钞集团的头子就在罪恶港那艘大货轮甲板上！", 5.5)
-			elif stage == 2:
-				var alive_sb: int = _count_alive_targets()
-				GameState.active_mission_objective = "清除远洋货轮甲板武装护卫 (%d/4)" % (4 - alive_sb)
-				if alive_sb == 0:
-					stage = 3
-					var pw_ret := Vector3(-1062.60, 5.00, 278.80)
-					_set_objective("已获知印版交接时间！返回小海地印钞厂向欧内斯特部署伏击", pw_ret, Color(0.42, 0.96, 0.48), true)
-			elif stage == 3:
-				if Vector2(pl.global_position.x - (-1062.60), pl.global_position.z - 278.80).length() < 9.5:
-					_complete_mission(2000)
-
-		"hit_the_courier":
-			if stage == 1:
-				var alive_hc: int = _count_alive_targets()
-				GameState.active_mission_objective = "截杀罪恶港停机坪假钞印版信使与护卫 (%d/5)" % (5 - alive_hc)
-				if alive_hc == 0:
-					stage = 2
-					var plate_p := _ground_pos(Vector3(-683.10, 5.40, 1567.00), 0.12)
-					_spawn_briefcase(plate_p)
-					_set_objective("拾取美钞精雕印版手提箱", plate_p, Color(0.42, 0.96, 0.48), false)
-			elif stage == 2:
-				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 4.0:
-					_briefcase_node.queue_free()
-					_briefcase_node = null
-					stage = 3
-					var pw_ret2 := Vector3(-1062.60, 5.00, 278.80)
-					_set_objective("将假钞雕版安全送回小海地印钞厂", pw_ret2, Color(0.42, 0.96, 0.48), true)
-			elif stage == 3:
-				if Vector2(pl.global_position.x - (-1062.60), pl.global_position.z - 278.80).length() < 9.5:
-					GameState.buy_property("print_works", true)
-					_complete_mission(5000)
-
-		"cap_the_collector":
-			var alive_cc: int = _count_alive_targets()
-			var focus_cc: Vector3 = pl.global_position
-			for raw_cc: Variant in _target_enemies:
-				if raw_cc != null and is_instance_valid(raw_cc):
-					var en_cc: NpcActor = raw_cc as NpcActor
-					if en_cc != null and not en_cc.is_dead:
-						focus_cc = en_cc.global_position
-						break
-			GameState.active_mission_objective = "猎杀弗雷利家族武装收账小队 (%d/6)" % (6 - alive_cc)
-			if alive_cc > 0:
-				GameState.set_gps_target(focus_cc, "弗雷利收账人", Color(0.42, 0.96, 0.48))
-			else:
-				_complete_mission(30000)
-
-		"keep_your_friends_close":
-			var alive_kf: int = _count_alive_targets()
-			GameState.active_mission_objective = "终局决战：肃清叛徒兰斯与桑尼·弗雷利黑手党 (%d/8)" % (8 - alive_kf)
-			if alive_kf == 0:
-				_complete_mission(30000)
-				AudioManager.play_story_stream("finale")
-				GameState.show_banner("MISSION PASSED · 罪恶都市之王", "桑尼·弗雷利已覆灭！汤米·维尔切蒂正式掌控整座罪恶都市！", Color(1.0, 0.42, 0.84))
 
 		"publicity_tour":
 			if _target_vehicle == null or not is_instance_valid(_target_vehicle) or _target_vehicle.is_destroyed:
@@ -3736,7 +2554,7 @@ func _update_active_mission(delta: float) -> void:
 					stage = 2
 					_publicity_bomb_meter = 18.0
 					_publicity_defuse_progress = 0.0
-					GameState.show_subtitle("杰兹：见鬼！油门踏板底下绑了减速炸弹！别松油门，一慢下来大家全得完蛋！", 6.0)
+					AudioManager.play_mission_stage_dialogue("publicity_tour", 2, "杰兹：见鬼！油门踏板底下绑了减速炸弹！别松油门，一慢下来大家全得完蛋！")
 			elif stage == 2:
 				if pl.current_vehicle != _target_vehicle:
 					_publicity_bomb_meter += delta * 42.0
@@ -3748,7 +2566,7 @@ func _update_active_mission(delta: float) -> void:
 						_publicity_bomb_meter = maxf(0.0, _publicity_bomb_meter - delta * 18.0)
 					_publicity_defuse_progress += delta
 				var bomb_pct: int = clampi(int(round(_publicity_bomb_meter)), 0, 100)
-				var def_left: int = maxi(0, ceili(38.0 - _publicity_defuse_progress))
+				var def_left: int = maxi(0, ceili(46.0 - _publicity_defuse_progress))
 				GameState.active_mission_meter_label = "DETONATION"
 				GameState.active_mission_meter_ratio = clampf(_publicity_bomb_meter / 100.0, 0.0, 1.0)
 				GameState.active_mission_meter_color = Color(1.0, 0.34, 0.36) if bomb_pct >= 65 else Color(1.0, 0.56, 0.78)
@@ -3759,16 +2577,17 @@ func _update_active_mission(delta: float) -> void:
 					_target_vehicle.apply_damage(9999.0, _target_vehicle.global_position, null)
 					_fail_mission("车速过低引爆了礼车减速炸弹")
 					return
-				if _publicity_defuse_progress >= 38.0:
+				if _publicity_defuse_progress >= 46.0:
 					stage = 3
 					GameState.active_mission_meter_ratio = -1.0
 					AudioManager.play_sfx("pickup", -3.0, 1.15)
 					var venue_p := Vector3(-764.00, 5.00, -1138.00)
 					_set_objective("炸弹引线已成功剪断！将乐队安全护送至市中心演唱会场", venue_p, Color(1.0, 0.32, 0.68), true)
-					GameState.show_subtitle("威利：引线拔掉了！呼……快送我们去会场登台！", 5.5)
+					AudioManager.play_mission_stage_dialogue("publicity_tour", 3, "威利：引线拔掉了！呼……快送我们去会场登台！")
 			elif stage == 3:
 				var venue_p2 := Vector3(-764.00, 5.00, -1138.00)
 				if Vector2(_target_vehicle.global_position.x - venue_p2.x, _target_vehicle.global_position.z - venue_p2.z).length() < 11.5:
+					AudioManager.play_mission_stage_dialogue("publicity_tour", 4)
 					_complete_mission(8000)
 
 		"waste_the_wife":
@@ -3798,9 +2617,54 @@ func _update_active_mission(delta: float) -> void:
 
 		"martha_s_mug_shot":
 			var vantage_m := Vector3(246.80, 11.40, 818.50)
+			var hotel_entry := Vector3(246.80, 4.40, 818.50)
 			if stage == 1:
-				if pl.global_position.distance_to(vantage_m) < 7.5:
-					stage = 2
+				var limo: VehicleActor = _secondary_vehicles[0] if not _secondary_vehicles.is_empty() else null
+				if limo == null or not is_instance_valid(limo) or limo.is_destroyed:
+					_fail_mission("坎蒂的加长礼宾车已被惊动损毁，偷拍行动败露")
+					return
+				var limo_wps: Array[Vector3] = [
+					Vector3(245.0, 4.5, -620.0),
+					Vector3(338.0, 4.5, -180.0),
+					Vector3(312.0, 4.5, 360.0),
+					Vector3(282.0, 4.4, 804.0),
+				]
+				var wp_i: int = clampi(int(_publicity_bomb_meter), 0, limo_wps.size() - 1)
+				var dst_wp: Vector3 = limo_wps[wp_i]
+				var to_wp: Vector3 = dst_wp - limo.global_position
+				if Vector2(to_wp.x, to_wp.z).length() < 16.0:
+					if wp_i + 1 < limo_wps.size():
+						_publicity_bomb_meter = float(wp_i + 1)
+					else:
+						limo.current_speed = 0.0
+						limo.velocity = Vector3.ZERO
+						stage = 2
+						_set_objective("坎蒂已步入海滨酒店！潜入街对面酒店大门登上顶层偷拍露台", hotel_entry, Color(0.96, 0.42, 0.92), true)
+						AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 2, "汤米：就是这家海滨酒店！去马路对面酒店顶楼阳台架好长焦相机。")
+						return
+				else:
+					var dist_pl_limo: float = pl.global_position.distance_to(limo.global_position)
+					if dist_pl_limo > 320.0:
+						_fail_mission("跟丢了坎蒂的加长礼宾车")
+						return
+					if dist_pl_limo < 12.0 and pl.current_vehicle != null and pl.current_vehicle.domain == "land":
+						_fail_mission("跟车距离过近惊动了坎蒂的保镖车队")
+						return
+					var yaw_l: float = atan2(-to_wp.x, -to_wp.z)
+					limo.rotation.y = lerp_angle(limo.rotation.y, yaw_l, clampf(delta * 3.5, 0.0, 1.0))
+					var cruise_spd: float = 21.0 if dist_pl_limo < 135.0 else 11.5
+					limo.current_speed = move_toward(limo.current_speed, cruise_spd, 12.0 * delta)
+					var fwd_l := Vector3(-sin(limo.rotation.y), 0.0, -cos(limo.rotation.y))
+					limo.velocity = Vector3(fwd_l.x * limo.current_speed, -0.5 if limo.is_on_floor() else limo.velocity.y - 18.0 * delta, fwd_l.z * limo.current_speed)
+					limo.move_and_slide()
+					GameState.set_gps_target(limo.global_position, "坎蒂的加长礼宾车", Color(0.96, 0.42, 0.92))
+			elif stage == 2:
+				if Vector2(pl.global_position.x - hotel_entry.x, pl.global_position.z - hotel_entry.z).length() < 6.5:
+					if pl.global_position.y < 9.0:
+						if pl.current_vehicle != null:
+							pl.exit_current_vehicle()
+						pl.teleport_to_world_pos(vantage_m, deg_to_rad(-90.0))
+					stage = 3
 					_publicity_bomb_meter = 0.0
 					_publicity_defuse_progress = 0.0
 					GameState.active_mission_counter_label = "PHOTOS"
@@ -3816,8 +2680,8 @@ func _update_active_mission(delta: float) -> void:
 							candy_npc.ai_state = "clerk_idle"
 							_mission_entities.append(candy_npc)
 					_set_objective("举起长焦相机对准对面酒店露台连拍 3 张清晰把柄照片 (0/3)", hotel_balcony, Color(0.96, 0.42, 0.92), false)
-					GameState.show_subtitle("阿历克斯·施拉布：坎蒂宝贝，没人会知道议员今晚在这儿……", 5.5)
-			elif stage == 2:
+					AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 3, "阿历克斯·施拉布：坎蒂宝贝，没人会知道议员今晚在这儿……")
+			elif stage == 3:
 				_publicity_defuse_progress = maxf(0.0, _publicity_defuse_progress - delta)
 				if pl._camera_shutter_flash > 0.05 and _publicity_defuse_progress <= 0.0:
 					var cam_fwd_m: Vector3 = -pl.camera.global_transform.basis.z.normalized() if pl.camera != null else Vector3.FORWARD
@@ -3829,22 +2693,27 @@ func _update_active_mission(delta: float) -> void:
 						GameState.active_mission_counter_text = "%d / 3" % p_cnt
 						AudioManager.play_sfx("pickup", -3.0, 1.15)
 						if p_cnt >= 3:
-							stage = 3
+							stage = 4
 							GameState.active_mission_counter_label = ""
 							GameState.active_mission_counter_text = ""
 							GameState.ensure_min_wanted_stars(5, 180.0, "联邦探员封锁偷拍现场", pl.global_position, true)
+							if spawner != null:
+								var fbi_suv: VehicleActor = spawner.spawn_vehicle("fbi_rancher", _ground_pos(Vector3(236.5, 4.4, 818.5), 0.16), 0.0, "PARKED", Color(0.08, 0.08, 0.10), "mugshot_fbi_blockade")
+								if fbi_suv != null:
+									_mission_entities.append(fbi_suv)
+								_spawn_enemies_ring(spawner, Vector3(239.0, 4.4, 818.5), [Vector3(-2.5, 0.0, -3.0), Vector3(2.5, 0.0, -3.0), Vector3(-2.5, 0.0, 3.0), Vector3(2.5, 0.0, 3.0)], "fbi", "mugshot_fbi_agent", 165.0)
 							var film_ret := Vector3(-8.40, 4.90, -958.50)
-							_set_objective("3 张关键底片全部到手！突破五星联邦封锁将胶卷送回虾岛电影制片厂", film_ret, Color(0.96, 0.42, 0.92), true)
+							_set_objective("3 张关键底片全部到手！突破楼下 FBI 探员封锁将胶卷送回虾岛电影制片厂", film_ret, Color(0.96, 0.42, 0.92), true)
+							AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 4)
 						else:
 							GameState.active_mission_objective = "继续对准露台抓拍剩余照片 (%d/3)" % p_cnt
-			elif stage == 3:
+			elif stage == 4:
 				if Vector2(pl.global_position.x - (-8.40), pl.global_position.z - (-958.50)).length() < 11.0:
 					GameState.clear_wanted(false)
 					_complete_mission(4000)
 
 		_:
-			_update_extended_mission(delta, pl, spawner)
-
+			pass
 
 func _count_alive_targets() -> int:
 	var alive: int = 0
@@ -3892,7 +2761,7 @@ func _complete_mission(reward: int) -> void:
 	_repeatable_rearm_msec = Time.get_ticks_msec() + 14000
 	if finished_id != "keep_your_friends_close":
 		AudioManager.stop_story_stream()
-	if finished_id == "rub_out":
+	if finished_id in ["rub_out", "phnom_penh_86"]:
 		GameState.bridges_unlocked = true
 	elif finished_id == "rifle_range_challenge" and not GameState.fast_reload_unlocked:
 		GameState.fast_reload_unlocked = true
@@ -3908,7 +2777,6 @@ func _complete_mission(reward: int) -> void:
 	_enqueue_post_mission_unlocks(finished_id)
 	refresh_corona_visibility()
 	GameState.mission_state_changed.emit()
-	GameState.trigger_autosave(finished_title.split(" (")[0])
 	if GameState._cli_self_test_path == "" and MISSION_OUTRO_SCENES.has(finished_id):
 		_cutscene_queued_scenes.clear()
 		_cutscene_roll_credits_after = false
@@ -3921,79 +2789,78 @@ func _complete_mission(reward: int) -> void:
 
 
 func _enqueue_post_mission_unlocks(finished_id: String) -> void:
-	match finished_id:
-		"the_party":
-			_queue_mob_phone_call("mob_01", "肯特·保罗在马里布俱乐部有新线报。")
-		"back_alley_brawl":
-			_queue_mob_phone_call("mob_40", "桑尼·弗雷利打来催债电话。")
-			_queue_mob_phone_call("mob_99", "华盛顿商场旁的神秘公用电话暗杀委托 [☏] 已在雷达上解锁。", 6.0)
-		"road_kill":
-			_queue_mob_phone_call("mob_98", "罪恶角的第二单公用电话暗杀委托 [☏] 已解锁。")
-		"waste_the_wife":
-			_queue_mob_phone_call("mob_95", "小哈瓦那的第三单公用电话暗杀委托 [☏] 已解锁。")
-		"autocide":
-			_queue_mob_phone_call("mob_96", "国际机场航站楼的第四单公用电话暗杀委托 [☏] 已解锁。")
-		"check_out_at_the_check_in":
-			_queue_mob_phone_call("mob_24", "小海地最终公用电话暗杀委托 [☏] 已解锁。")
-		"jury_fury":
-			_queue_mob_phone_call("mob_70", "二号码头科尔特斯游艇任务线 [C] 已在雷达上解锁。")
-		"riot":
-			_queue_mob_phone_call("mob_09", "埃弗里·卡林顿的地产开发任务线 [A] 已在罪恶角解锁。")
-		"treacherous_swine":
-			_queue_mob_phone_call("mob_25", "科尔特斯上校有后续委托，前往二号码头 [C] 查看。")
-		"guardian_angels":
-			_queue_mob_phone_call("mob_62", "海星岛迪亚兹豪宅任务线 [D] 已在雷达上解锁。")
-		"sir_yes_sir":
-			_queue_mob_phone_call("mob_41", "兰斯·万斯来电跟进海星岛动向。")
-		"phnom_penh_86":
-			_queue_mob_phone_call("mob_42", "科尔特斯游艇新任务 [C] 与迪亚兹豪宅任务 [D] 均已解锁。")
-		"the_fastest_boat":
-			_queue_mob_phone_call("mob_30", "小哈瓦那罗宾那咖啡馆古巴帮任务线 [U] 已解锁。")
-		"supply_and_demand":
-			_queue_mob_phone_call("mob_68", "马里布俱乐部紧急营救任务 [K] 已在雷达上解锁。")
-		"rub_out":
-			_queue_mob_phone_call("mob_08", "海星岛维尔切蒂庄园任务线 [V] 已开启。")
-			_queue_mob_phone_call("mob_43", "", 7.5)
-		"shakedown":
-			GameState.complete_property_asset("vercetti_estate")
-			_queue_mob_phone_call("mob_11", "维尔切蒂庄园已开始产出每日资产分红，全城商业地产现已开放购置。")
-			_queue_mob_phone_call("mob_18", "市中心摇滚乐队任务线 [LF] 已解锁。", 7.0)
-		"bar_brawl":
-			_queue_mob_phone_call("mob_72", "庄园后续任务【警界之地】已在海星岛 [V] 解锁。")
-		"cop_land":
-			_queue_mob_phone_call("mob_16", "购置商业资产即可开启各产业专属主线并解锁每日现金分红。")
-		"trojan_voodoo":
-			_queue_mob_phone_call("mob_06", "小海地波莱特阿姨任务线 [H] 已在雷达上解锁。")
-		"dirty_lickin_s":
-			_queue_mob_phone_call("mob_66", "古巴帮与海地帮街区火并愈演愈烈。")
-		"love_juice":
-			_queue_mob_phone_call("mob_05", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。")
-		"publicity_tour":
-			_queue_mob_phone_call("mob_14", "爱拳乐队巡演大获成功！")
-		"hog_tied":
-			_queue_mob_phone_call("mob_04", "大米奇飞车党委托已全部完成。")
-		"the_job":
-			GameState.complete_property_asset("malibu_club")
-			_queue_mob_phone_call("mob_33", "小海地军火商菲尔·卡西迪任务线 [P] 已在雷达上解锁。")
-		"gun_runner":
-			_queue_mob_phone_call("mob_34", "菲尔的后院私酒坊急需支援 [P]。")
-		"boomshine_saigon":
-			_queue_mob_phone_call("mob_36", "菲尔军火库现已长期供应重型军火。")
-		"hit_the_courier":
-			GameState.complete_property_asset("print_works")
-			_queue_mob_phone_call("mob_02", "小海地印钞厂反击任务【截杀收账人】已在雷达上解锁。")
-		"cabmaggedon":
-			GameState.complete_property_asset("kaufman_cabs")
-		"checkpoint_charlie":
-			GameState.complete_property_asset("boatyard")
-		"g_spotlight":
-			GameState.complete_property_asset("interglobal_films")
-			_queue_mob_phone_call("mob_73", "明虾岛电影制片厂现已开始产出每日高额票房分红。")
-		"cap_the_collector":
-			_queue_mob_phone_call("mob_47", "家族终局决战任务【枪下留人】已在维尔切蒂庄园 [V] 解锁。")
-		"keep_your_friends_close":
-			_queue_mob_phone_call("mob_63", "印钞厂与全城家族产业均已稳固运转。")
-			_queue_mob_phone_call("mob_17", "罪恶都市地下帝国现已尽归汤米·维尔切蒂执掌！", 6.0)
+	if finished_id == "the_party":
+		_queue_mob_phone_call("mob_01", "肯特·保罗在马里布俱乐部有新线报。")
+	elif finished_id == "back_alley_brawl":
+		_queue_mob_phone_call("mob_40", "桑尼·弗雷利打来催债电话。")
+		_queue_mob_phone_call("mob_99", "华盛顿商场旁的神秘公用电话暗杀委托 [☏] 已在雷达上解锁。", 6.0)
+	elif finished_id == "road_kill":
+		_queue_mob_phone_call("mob_98", "罪恶角的第二单公用电话暗杀委托 [☏] 已解锁。")
+	elif finished_id == "waste_the_wife":
+		_queue_mob_phone_call("mob_95", "小哈瓦那的第三单公用电话暗杀委托 [☏] 已解锁。")
+	elif finished_id == "autocide":
+		_queue_mob_phone_call("mob_96", "国际机场航站楼的第四单公用电话暗杀委托 [☏] 已解锁。")
+	elif finished_id == "check_out_at_the_check_in":
+		_queue_mob_phone_call("mob_24", "小海地最终公用电话暗杀委托 [☏] 已解锁。")
+	elif finished_id == "jury_fury":
+		_queue_mob_phone_call("mob_70", "二号码头科尔特斯游艇任务线 [C] 已在雷达上解锁。")
+	elif finished_id == "riot":
+		_queue_mob_phone_call("mob_09", "埃弗里·卡林顿的地产开发任务线 [A] 已在罪恶角解锁。")
+	elif finished_id == "treacherous_swine":
+		_queue_mob_phone_call("mob_25", "科尔特斯上校有后续委托，前往二号码头 [C] 查看。")
+	elif finished_id == "guardian_angels":
+		_queue_mob_phone_call("mob_62", "海星岛迪亚兹豪宅任务线 [D] 已在雷达上解锁。")
+	elif finished_id == "sir_yes_sir":
+		_queue_mob_phone_call("mob_41", "兰斯·万斯来电跟进海星岛动向。")
+	elif finished_id == "phnom_penh_86":
+		_queue_mob_phone_call("mob_42", "科尔特斯游艇新任务 [C] 与迪亚兹豪宅任务 [D] 均已解锁。")
+	elif finished_id == "the_fastest_boat":
+		_queue_mob_phone_call("mob_30", "小哈瓦那罗宾那咖啡馆古巴帮任务线 [U] 已解锁。")
+	elif finished_id == "supply_and_demand":
+		_queue_mob_phone_call("mob_68", "马里布俱乐部紧急营救任务 [K] 已在雷达上解锁。")
+	elif finished_id == "rub_out":
+		_queue_mob_phone_call("mob_08", "海星岛维尔切蒂庄园任务线 [V] 已开启。")
+		_queue_mob_phone_call("mob_43", "", 7.5)
+	elif finished_id == "shakedown":
+		GameState.complete_property_asset("vercetti_estate")
+		_queue_mob_phone_call("mob_11", "维尔切蒂庄园已开始产出每日资产分红，全城商业地产现已开放购置。")
+		_queue_mob_phone_call("mob_18", "市中心摇滚乐队任务线 [LF] 已解锁。", 7.0)
+	elif finished_id == "bar_brawl":
+		_queue_mob_phone_call("mob_72", "庄园后续任务【警界之地】已在海星岛 [V] 解锁。")
+	elif finished_id == "cop_land":
+		_queue_mob_phone_call("mob_16", "购置商业资产即可开启各产业专属主线并解锁每日现金分红。")
+	elif finished_id == "trojan_voodoo":
+		_queue_mob_phone_call("mob_06", "小海地波莱特阿姨任务线 [H] 已在雷达上解锁。")
+	elif finished_id == "dirty_lickin_s":
+		_queue_mob_phone_call("mob_66", "古巴帮与海地帮街区火并愈演愈烈。")
+	elif finished_id == "love_juice":
+		_queue_mob_phone_call("mob_05", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。")
+	elif finished_id == "publicity_tour":
+		_queue_mob_phone_call("mob_14", "爱拳乐队巡演大获成功！")
+	elif finished_id == "hog_tied":
+		_queue_mob_phone_call("mob_04", "大米奇飞车党委托已全部完成。")
+	elif finished_id == "the_job":
+		GameState.complete_property_asset("malibu_club")
+		_queue_mob_phone_call("mob_33", "小海地军火商菲尔·卡西迪任务线 [P] 已在雷达上解锁。")
+	elif finished_id == "gun_runner":
+		_queue_mob_phone_call("mob_34", "菲尔的后院私酒坊急需支援 [P]。")
+	elif finished_id == "boomshine_saigon":
+		_queue_mob_phone_call("mob_36", "菲尔军火库现已长期供应重型军火。")
+	elif finished_id == "hit_the_courier":
+		GameState.complete_property_asset("print_works")
+		_queue_mob_phone_call("mob_02", "小海地印钞厂反击任务【截杀收账人】已在雷达上解锁。")
+	elif finished_id == "cabmaggedon":
+		GameState.complete_property_asset("kaufman_cabs")
+	elif finished_id == "checkpoint_charlie":
+		GameState.complete_property_asset("boatyard")
+	elif finished_id == "g_spotlight":
+		GameState.complete_property_asset("interglobal_films")
+		_queue_mob_phone_call("mob_73", "明虾岛电影制片厂现已开始产出每日高额票房分红。")
+	elif finished_id == "cap_the_collector":
+		_queue_mob_phone_call("mob_47", "家族终局决战任务【枪下留人】已在维尔切蒂庄园 [V] 解锁。")
+	elif finished_id == "keep_your_friends_close":
+		_queue_mob_phone_call("mob_63", "印钞厂与全城家族产业均已稳固运转。")
+		_queue_mob_phone_call("mob_17", "罪恶都市地下帝国现已尽归汤米·维尔切蒂执掌！", 6.0)
 
 
 func refresh_world_markers_from_state() -> void:
@@ -4009,12 +2876,16 @@ func refresh_world_markers_from_state() -> void:
 	refresh_corona_visibility()
 
 
+func has_pending_retry_taxi() -> bool:
+	return _retry_mission_id != "" and _retry_mission_pos != Vector3.ZERO
+
+
 func record_failed_mission_for_retry_taxi() -> void:
 	if active_id == "":
 		return
 	for m: Dictionary in MISSION_CATALOG:
 		if String(m.get("id", "")) == active_id:
-			var m_pos: Vector3 = m.get("pos", Vector3.ZERO) as Vector3
+			var m_pos: Vector3 = m.get("start_pos", m.get("pos", Vector3.ZERO)) as Vector3
 			if m_pos.length_squared() < 1.0:
 				return
 			_retry_mission_id = active_id
@@ -4070,7 +2941,25 @@ func spawn_hospital_retry_taxi(respawn_pos: Vector3, respawn_yaw: float) -> void
 		add_child(cone)
 		cone.global_position = cab_pos + Vector3(0.0, 2.9, 0.0)
 		_retry_taxi_beacon = cone
-		GameState.show_help_message("门口停有考夫曼复赛专车：登上出租车（车费 $9）即可直返【%s】起点。" % _retry_mission_title, 7.0)
+		GameState.show_help_message("门口停有考夫曼复赛专车：登上出租车并按 [喇叭键 H / Shift]（车费 $9）即可直返【%s】起点。" % _retry_mission_title, 7.0)
+
+
+func trigger_retry_taxi_trip() -> bool:
+	var pl: PlayerController = GameState.player as PlayerController
+	if pl == null or not is_instance_valid(pl) or _retry_taxi == null or not is_instance_valid(_retry_taxi):
+		return false
+	var dest_pos: Vector3 = _ground_pos(_retry_mission_pos + Vector3(3.2, 0.0, 3.2), 0.10)
+	var dest_title: String = _retry_mission_title
+	if GameState.cash >= 9:
+		GameState.spend_cash(9)
+	if pl.current_vehicle == _retry_taxi:
+		pl.exit_current_vehicle()
+	_clear_retry_taxi()
+	GameState.trigger_screen_fade(0.55, Color(0.0, 0.0, 0.0, 1.0))
+	pl.teleport_to_world_pos(dest_pos)
+	AudioManager.play_sfx("cash", -4.0, 1.08)
+	GameState.show_help_message("已抵达【%s】任务起点（-$9）。" % dest_title, 4.0)
+	return true
 
 
 func _tick_retry_taxi(delta: float) -> void:
@@ -4088,16 +2977,9 @@ func _tick_retry_taxi(delta: float) -> void:
 		_clear_retry_taxi()
 		return
 	if pl.current_vehicle == _retry_taxi:
-		var dest_pos: Vector3 = _ground_pos(_retry_mission_pos + Vector3(3.2, 0.0, 3.2), 0.10)
-		var dest_title: String = _retry_mission_title
-		if GameState.cash >= 9:
-			GameState.spend_cash(9)
-		pl.exit_current_vehicle()
-		_clear_retry_taxi()
-		GameState.trigger_screen_fade(0.55, Color(0.0, 0.0, 0.0, 1.0))
-		pl.teleport_to_world_pos(dest_pos)
-		AudioManager.play_sfx("cash", -4.0, 1.08)
-		GameState.show_subtitle("考夫曼复赛专车已送达【%s】（车费 $9）。" % dest_title, 4.5)
+		GameState.interaction_prompt = "按 [H / 左Shift] 鸣笛支付 $9 车费直返【%s】任务起点" % _retry_mission_title
+		if Input.is_action_just_pressed("horn") or Input.is_key_pressed(KEY_H) or Input.is_key_pressed(KEY_SHIFT):
+			trigger_retry_taxi_trip()
 
 
 func _fail_mission(reason: String) -> void:
@@ -4240,16 +3122,8 @@ func try_toggle_vehicle_side_job(veh: VehicleActor) -> void:
 		GameState.show_banner("PIZZA BOY · 热披萨速递", "每次限载 6 份 · 按 [Q/E] 侧视 + 鼠标左键向顾客投递，售罄回披萨店补货！", Color(1.0, 0.74, 0.22))
 		_start_next_pizza_delivery()
 	elif veh.vehicle_type == "mr_whoopee":
-		_side_job_type = "icecream"
-		_side_job_level = 0
-		_icecream_deal_accum = 0.0
-		_side_job_vehicle = veh
-		_side_job_timer = 9999.0
-		GameState.active_mission_id = "side_icecream"
-		GameState.active_mission_title = "雪糕车街头配送 (Distribution)"
-		GameState.active_mission_objective = "在街区慢速停靠吸引路人交易 (0 / 50 单)"
-		AudioManager.play_sfx("phone", -4.0, 1.32)
-		GameState.show_banner("DISTRIBUTION · 雪糕车配送", "停稳吸引街边顾客交易 · 连续完成 50 单解锁雪糕厂每日 $3,000 分红！", Color(1.0, 0.62, 0.86))
+		if veh.has_method("toggle_mr_whoopee_jingle"):
+			veh.call("toggle_mr_whoopee_jingle")
 
 
 func stop_vehicle_side_job(notify: bool = true) -> void:
@@ -4274,6 +3148,14 @@ func stop_vehicle_side_job(notify: bool = true) -> void:
 	if _side_job_criminal_car != null and is_instance_valid(_side_job_criminal_car):
 		_side_job_criminal_car.queue_free()
 	_side_job_criminal_car = null
+	for vc_c: VehicleActor in _side_job_criminal_cars:
+		if vc_c != null and is_instance_valid(vc_c):
+			vc_c.queue_free()
+	_side_job_criminal_cars.clear()
+	if _taxi_passenger_npc != null and is_instance_valid(_taxi_passenger_npc):
+		_taxi_passenger_npc.queue_free()
+	_taxi_passenger_npc = null
+	_taxi_boarding_timer = 0.0
 	if active_id == "":
 		GameState.active_mission_id = ""
 		GameState.active_mission_title = ""
@@ -4287,6 +3169,10 @@ func stop_vehicle_side_job(notify: bool = true) -> void:
 
 
 func _start_next_taxi_fare() -> void:
+	if _taxi_passenger_npc != null and is_instance_valid(_taxi_passenger_npc):
+		_taxi_passenger_npc.queue_free()
+	_taxi_passenger_npc = null
+	_taxi_boarding_timer = 0.0
 	var pl_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else GameState.HOTEL_DRIVE_POS
 	var cands: Array[Dictionary] = []
 	for d: Dictionary in TAXI_DESTINATIONS:
@@ -4297,9 +3183,14 @@ func _start_next_taxi_fare() -> void:
 	_side_job_stage = 1
 	_side_job_target_pos = _ground_pos(pick["pos"], 0.04)
 	_side_job_target_name = String(pick["name"])
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	if spawner != null:
+		_taxi_passenger_npc = spawner.spawn_npc("civilian", _ground_pos(_side_job_target_pos + Vector3(1.6, 0.0, 0.8), 0.10), "taxi_fare_ped_%d" % _side_job_level)
+		if _taxi_passenger_npc != null:
+			_taxi_passenger_npc.ai_state = "clerk_idle"
 	_side_job_timer = clampf(45.0 + pl_pos.distance_to(_side_job_target_pos) * 0.14, 55.0, 150.0)
 	GameState.active_mission_timer = _side_job_timer
-	_set_objective("第 %d 单：前往【%s】接载乘客（减速停进光圈）" % [_side_job_level, _side_job_target_name], _side_job_target_pos, Color(1.0, 0.84, 0.16), true)
+	_set_objective("第 %d 单：前往【%s】接载招手乘客（减速停稳让乘客上车）" % [_side_job_level, _side_job_target_name], _side_job_target_pos, Color(1.0, 0.84, 0.16), true)
 
 
 func _start_next_vigilante_wave() -> void:
@@ -4310,6 +3201,10 @@ func _start_next_vigilante_wave() -> void:
 	if _side_job_criminal_car != null and is_instance_valid(_side_job_criminal_car):
 		_side_job_criminal_car.queue_free()
 		_side_job_criminal_car = null
+	for vc_old: VehicleActor in _side_job_criminal_cars:
+		if vc_old != null and is_instance_valid(vc_old):
+			vc_old.queue_free()
+	_side_job_criminal_cars.clear()
 	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
 	if spawner == null:
 		stop_vehicle_side_job(false)
@@ -4329,15 +3224,33 @@ func _start_next_vigilante_wave() -> void:
 			best_sp = sp
 			break
 	best_sp = _ground_pos(best_sp, 0.10)
-	var count_c: int = mini(4, 1 + _side_job_level)
-	for i: int in range(count_c):
-		var en: NpcActor = spawner.spawn_npc("gang", _ground_pos(best_sp + Vector3(float(i) * 2.4, 0.0, float(i % 2) * 2.0), 0.10), "vigilante_crim")
-		if en != null:
-			_side_job_criminals.append(en)
-	_side_job_criminal_car = spawner.spawn_vehicle("sabre_muscle", _ground_pos(best_sp + Vector3(0.0, 0.0, -4.5), 0.16), 0.0, "PARKED", Color(0.95, 0.16, 0.24), "vigilante_crim")
-	_side_job_timer = 115.0
+	var total_crims: int = mini(12, _side_job_level)
+	var car_count: int = clampi(int(ceil(float(total_crims) / 4.0)), 1, 3)
+	var crim_models: Array[String] = ["sentinel", "admiral", "washington", "esperanto", "rancher"]
+	var spawned_c: int = 0
+	for ci_v: int in range(car_count):
+		var car_p: Vector3 = _ground_pos(best_sp + Vector3(0.0, 0.0, -float(ci_v) * 9.5), 0.16)
+		var c_car: VehicleActor = spawner.spawn_vehicle(crim_models[(ci_v + _side_job_level) % crim_models.size()], car_p, 0.0, "TRAFFIC", Color(0.78, 0.18, 0.22), "vigilante_crim_car_%d" % ci_v)
+		if c_car != null:
+			c_car.current_speed = 18.0
+			_side_job_criminal_cars.append(c_car)
+			if ci_v == 0:
+				_side_job_criminal_car = c_car
+		var seats_this_car: int = mini(4, total_crims - spawned_c)
+		for si_c: int in range(seats_this_car):
+			var en: NpcActor = spawner.spawn_npc("gang", _ground_pos(car_p + Vector3(1.6 + float(si_c) * 0.8, 0.0, 0.0), 0.10), "vigilante_crim")
+			if en != null:
+				var wep_v: String = "carbine" if _side_job_level >= 8 else ("uzi" if _side_job_level >= 3 else "pistol")
+				if en.visuals != null:
+					en.visuals.set_loadout_visuals(wep_v, "", "")
+				en._carried_weapons[wep_v] = WeaponCatalog.get_ped_initial_ammo(wep_v)
+				if c_car != null:
+					en.force_board_vehicle_immediately(c_car, si_c)
+				_side_job_criminals.append(en)
+				spawned_c += 1
+	_side_job_timer = 120.0
 	GameState.active_mission_timer = _side_job_timer
-	_set_objective("义警第 %d 级：全歼在逃武装通缉犯 (0/%d)" % [_side_job_level, count_c], best_sp, Color(1.0, 0.24, 0.34), false)
+	_set_objective("义警第 %d 级：截停在逃匪车并全歼车内武装通缉犯 (0/%d)" % [_side_job_level, _side_job_criminals.size()], best_sp, Color(1.0, 0.24, 0.34), false)
 
 
 func _update_vehicle_side_job(delta: float) -> void:
@@ -4351,8 +3264,9 @@ func _update_vehicle_side_job(delta: float) -> void:
 		return
 	if pl.current_vehicle != _side_job_vehicle:
 		if _side_job_return_timer <= 0.0:
-			_side_job_return_timer = 20.0
-			GameState.show_subtitle("请在 20 秒内返回执勤车辆驾驶座！", 4.0)
+			var grace_sec: float = 60.0 if _side_job_type == "vigilante" else 30.0
+			_side_job_return_timer = grace_sec
+			GameState.show_subtitle("请在 %d 秒内返回执勤车辆驾驶座！" % int(grace_sec), 4.0)
 		else:
 			_side_job_return_timer -= delta
 			if _side_job_return_timer <= 0.0:
@@ -4368,13 +3282,26 @@ func _update_vehicle_side_job(delta: float) -> void:
 		return
 
 	if _side_job_type == "taxi":
+		if _taxi_passenger_npc != null and is_instance_valid(_taxi_passenger_npc) and _taxi_passenger_npc.is_dead:
+			GameState.show_subtitle("乘客遇袭身亡，正在为您改派下一单叫车点！", 4.0)
+			_start_next_taxi_fare()
+			return
 		var dist_t: float = Vector2(pl.global_position.x - _side_job_target_pos.x, pl.global_position.z - _side_job_target_pos.z).length()
 		var slow_enough: bool = absf(_side_job_vehicle.current_speed) < 6.5
 		if _side_job_stage == 1:
 			if dist_t < 8.5 and not slow_enough:
-				_side_job_brake_hint = "踩刹车减速停稳进光圈，让乘客上车！"
+				_side_job_brake_hint = "踩刹车减速停稳进光圈，让街边乘客拉门上车！"
 			if dist_t < 7.5 and slow_enough and pl.current_vehicle == _side_job_vehicle:
-				AudioManager.play_sfx("horn", -5.0, 1.1)
+				if _taxi_passenger_npc != null and is_instance_valid(_taxi_passenger_npc) and not _taxi_passenger_npc.in_vehicle:
+					if _taxi_passenger_npc._boarding_vehicle == null:
+						AudioManager.play_sfx("horn", -5.0, 1.1)
+						_taxi_passenger_npc.board_vehicle_as_passenger(_side_job_vehicle, 0)
+						_taxi_boarding_timer = 0.0
+					_taxi_boarding_timer += delta
+					if _taxi_boarding_timer >= 1.6 and not _taxi_passenger_npc.in_vehicle:
+						_taxi_passenger_npc.force_board_vehicle_immediately(_side_job_vehicle, 0)
+					if not _taxi_passenger_npc.in_vehicle:
+						return
 				var cands: Array[Dictionary] = []
 				for d: Dictionary in TAXI_DESTINATIONS:
 					if (d["pos"] as Vector3).distance_to(pl.global_position) > 140.0:
@@ -4384,20 +3311,33 @@ func _update_vehicle_side_job(delta: float) -> void:
 				_side_job_target_pos = _ground_pos(drop["pos"], 0.04)
 				_side_job_target_name = String(drop["name"])
 				_side_job_timer = clampf(52.0 + pl.global_position.distance_to(_side_job_target_pos) * 0.14, 60.0, 160.0)
-				_set_objective("乘客已上车！速送至【%s】" % _side_job_target_name, _side_job_target_pos, Color(0.24, 0.98, 0.56), true)
-				GameState.show_subtitle("乘客：师傅麻烦快点去 %s，到了重重有赏！" % _side_job_target_name, 5.0)
+				_set_objective("乘客已落座！速送至【%s】" % _side_job_target_name, _side_job_target_pos, Color(0.24, 0.98, 0.56), true)
+				GameState.show_subtitle("乘客：师傅麻烦快点去 %s，赶时间有小费！" % _side_job_target_name, 5.0)
 		elif _side_job_stage == 2:
 			if dist_t < 9.5 and not slow_enough:
-				_side_job_brake_hint = "已到目的地！请减速停稳让乘客下车结账！"
+				_side_job_brake_hint = "已到目的地！请减速停稳让乘客开门下车结账！"
 			if dist_t < 8.5 and slow_enough and pl.current_vehicle == _side_job_vehicle:
-				var fare: int = 160 + _side_job_level * 65 + int(_side_job_timer * 2.0)
+				if _taxi_passenger_npc != null and is_instance_valid(_taxi_passenger_npc):
+					if _taxi_passenger_npc.in_vehicle:
+						_taxi_passenger_npc.exit_passenger_vehicle()
+					_taxi_passenger_npc.ai_state = "wander"
+					var leaving_ped: NpcActor = _taxi_passenger_npc
+					_taxi_passenger_npc = null
+					get_tree().create_timer(8.0).timeout.connect(func() -> void:
+						if leaving_ped != null and is_instance_valid(leaving_ped):
+							leaving_ped.queue_free()
+					)
+				var fare: int = 120 + _side_job_level * 45 + int(_side_job_timer * 2.0)
+				if (_side_job_level % 5) == 0:
+					fare += 500 * (_side_job_level / 5)
 				GameState.add_cash(fare, "考夫曼出租车第 %d 单车费" % _side_job_level)
 				AudioManager.play_sfx("cash", -3.5, 1.1)
 				GameState.taxi_fares_completed += 1
 				GameState.taxi_cash_earned += fare
-				if GameState.taxi_fares_completed >= 100 and not GameState.taxi_boost_unlocked:
+				if GameState.taxi_fares_completed >= 100 and not GameState.taxi_boost_jump_unlocked:
 					GameState.taxi_boost_unlocked = true
-					GameState.show_banner("100 TAXI FARES!", "累计送达 100 位乘客 · 所有出租车永久解锁【液压弹跳氮气增压】！", Color(1.0, 0.88, 0.22))
+					GameState.taxi_boost_jump_unlocked = true
+					GameState.show_banner("100 TAXI FARES!", "累计送达 100 位乘客 · 全城出租车永久解锁【喇叭液压弹跳增压】！", Color(1.0, 0.88, 0.22))
 				else:
 					GameState.show_banner("FARE DELIVERED!", "第 %d 单送达【%s】· 累计 %d/100 单 · +$%d" % [_side_job_level, _side_job_target_name, GameState.taxi_fares_completed, fare], Color(1.0, 0.84, 0.18))
 				if not GameState.side_jobs_completed.has("taxi"):
@@ -4407,32 +3347,48 @@ func _update_vehicle_side_job(delta: float) -> void:
 	elif _side_job_type == "vigilante":
 		var alive_cnt: int = 0
 		var focus_pos: Vector3 = pl.global_position
+		for vc_chk: VehicleActor in _side_job_criminal_cars:
+			if vc_chk != null and is_instance_valid(vc_chk) and not vc_chk.is_destroyed:
+				if vc_chk.is_on_fire or vc_chk.hp < vc_chk.max_hp * 0.42:
+					vc_chk.current_speed = 0.0
 		for raw_cr: Variant in _side_job_criminals:
 			if raw_cr == null or not is_instance_valid(raw_cr):
 				continue
 			var cr: NpcActor = raw_cr as NpcActor
 			if cr != null and not cr.is_dead:
+				if cr.in_vehicle and cr._passenger_vehicle != null and is_instance_valid(cr._passenger_vehicle):
+					var host_car: VehicleActor = cr._passenger_vehicle
+					if host_car.is_on_fire or host_car.is_destroyed or (absf(host_car.current_speed) < 2.2 and host_car.global_position.distance_to(pl.global_position) < 24.0):
+						cr.exit_passenger_vehicle()
+						cr.ai_state = "combat"
+						cr._combat_enemy = pl
+					else:
+						focus_pos = host_car.global_position
+						alive_cnt += 1
+						continue
+				cr.ai_state = "combat"
+				cr._combat_enemy = pl
 				alive_cnt += 1
 				focus_pos = cr.global_position
 		var total_c: int = maxi(1, _side_job_criminals.size())
-		GameState.active_mission_objective = "义警第 %d 级：消灭在逃武装通缉犯 (%d/%d)" % [_side_job_level, total_c - alive_cnt, total_c]
+		GameState.active_mission_objective = "义警第 %d 级：截停逃犯车辆并消灭在逃通缉犯 (%d/%d)" % [_side_job_level, total_c - alive_cnt, total_c]
 		if alive_cnt > 0:
 			GameState.set_gps_target(focus_pos, "在逃罪犯 (第%d级)" % _side_job_level, Color(1.0, 0.24, 0.34))
 		else:
-			var bounty: int = 250 * _side_job_level
-			GameState.highest_vigilante_level = maxi(GameState.highest_vigilante_level, _side_job_level)
-			GameState.add_cash(bounty, "VCPD 义警第 %d 级悬赏" % _side_job_level)
+			var level: int = _side_job_level
+			var bounty: int = 50 * level * level
+			GameState.highest_vigilante_level = maxi(GameState.highest_vigilante_level, level)
+			GameState.add_cash(bounty, "VCPD 义警第 %d 级悬赏" % level)
 			AudioManager.play_sfx("mission_pass", -3.5, 1.08)
-			if _side_job_level >= 12 and not GameState.max_armor_bonus_unlocked:
+			if level >= 12 and not GameState.max_armor_bonus_unlocked:
 				GameState.max_armor_bonus_unlocked = true
 				if not GameState.side_jobs_completed.has("vigilante_12"):
 					GameState.side_jobs_completed.append("vigilante_12")
-				GameState.add_cash(15000, "义警第 12 级满级奖金")
 				pl.sync_completion_perks()
 				pl.armor = pl.max_armor
-				GameState.show_banner("VIGILANTE COMPLETE!", "义警第 12 级达成 · 永久解锁【防弹护甲上限 150】+$15,000！", Color(0.28, 0.86, 1.0))
+				GameState.show_banner("VIGILANTE COMPLETE!", "义警第 12 级达成 · 永久解锁【防弹护甲上限 150】+$%d！" % bounty, Color(0.28, 0.86, 1.0))
 			else:
-				GameState.show_banner("CRIMINALS ELIMINATED!", "VCPD 义警第 %d 级完成 · 悬赏 +$%d" % [_side_job_level, bounty], Color(0.28, 0.78, 1.0))
+				GameState.show_banner("CRIMINALS ELIMINATED!", "VCPD 义警第 %d 级完成 · 悬赏 +$%d" % [level, bounty], Color(0.28, 0.78, 1.0))
 			if not GameState.side_jobs_completed.has("vigilante"):
 				GameState.side_jobs_completed.append("vigilante")
 			_side_job_level += 1
@@ -4577,6 +3533,7 @@ func _update_vehicle_side_job(delta: float) -> void:
 						_side_job_timer = minf(300.0, _side_job_timer + 12.0)
 						GameState.add_cash(10, "送达热披萨单份提成")
 						AudioManager.play_sfx("cash", -4.0, 1.18)
+						AudioManager.play_mission_voice(MissionDialogueCatalog.pick_pizza_bark())
 						break
 		_refresh_pizza_blips_and_objective(pl, nearest_shop)
 		if _pizza_waiting_customers.is_empty():
@@ -4602,27 +3559,6 @@ func _update_vehicle_side_job(delta: float) -> void:
 				GameState.side_jobs_completed.append("pizza")
 			_side_job_level += 1
 			_start_next_pizza_delivery()
-	elif _side_job_type == "icecream":
-		_side_job_timer = 9999.0
-		GameState.active_mission_timer = -1.0
-		if absf(_side_job_vehicle.current_speed) < 2.2:
-			_icecream_deal_accum += delta
-			if _icecream_deal_accum >= 2.2:
-				_icecream_deal_accum = 0.0
-				_side_job_level += 1
-				GameState.add_cash(20, "雪糕车配送第 %d 单" % _side_job_level)
-				AudioManager.play_sfx("cash", -5.0, 1.16)
-				GameState.active_mission_objective = "雪糕车街头交易进度：%d / 50 单" % _side_job_level
-				if (_side_job_level % 5) == 0:
-					GameState.ensure_min_wanted_stars(mini(3, 1 + _side_job_level / 18), 45.0, "可疑雪糕车街头交易", pl.global_position, false)
-				if _side_job_level == 50:
-					if not GameState.side_jobs_completed.has("icecream"):
-						GameState.side_jobs_completed.append("icecream")
-					if GameState.is_property_owned("cherry_popper"):
-						GameState.complete_property_asset("cherry_popper")
-		else:
-			_side_job_brake_hint = "在人行道旁慢速停稳即可吸引顾客上前购买。"
-
 
 func _clear_paramedic_entities() -> void:
 	for pat: NpcActor in _paramedic_waiting_patients:
@@ -4879,342 +3815,6 @@ func _on_global_property_changed() -> void:
 	refresh_corona_visibility()
 
 
-const EXTENDED_MISSION_CONFIGS: Dictionary = {
-	"four_iron": {
-		"mode": "combat", "faction": "forelli", "hp": 150.0, "timer": 0.0, "weapon": "golf_club",
-		"pos": Vector3(95.0, 5.2, -262.0), "count": 4,
-		"line": "埃弗里：去绿叶乡村俱乐部换上球场行头，用高尔夫球杆教那个顽固的地产商做人！",
-		"obj": "前往绿叶高尔夫球场铲除地产商及其贴身保镖"
-	},
-	"demolition_man": {
-		"mode": "checkpoints", "veh": "rcgoblin", "timer": 240.0,
-		"veh_pos": Vector3(236.5, 4.8, -206.0),
-		"pts": [Vector3(176.0, 5.2, -218.0), Vector3(178.0, 11.4, -226.0), Vector3(172.0, 17.6, -214.0), Vector3(180.0, 23.8, -222.0)],
-		"line": "埃弗里：操控 RC Goblin 遥控直升机把隔壁工地那栋违建大楼逐层炸塌！",
-		"obj": "操控遥控直升机依次在建高楼 4 处承重柱安放定时炸药"
-	},
-	"no_escape": {
-		"mode": "combat_return", "faction": "forelli", "hp": 150.0, "timer": 0.0, "wanted": 4,
-		"pos": Vector3(394.0, 4.7, 476.0), "count": 4, "ret": Vector3(-833.0, 5.0, 348.0),
-		"line": "肯：保险箱开锁专家卡姆·琼斯正关在华盛顿警局看守所里，去把他捞出来！",
-		"obj": "突入华盛顿海滩警署救出卡姆·琼斯并撤往小海地藏身屋"
-	},
-	"the_shootist": {
-		"mode": "combat", "faction": "forelli", "hp": 95.0, "timer": 120.0, "weapon": "pistol",
-		"pos": Vector3(-675.5, 5.0, -1212.0), "count": 8,
-		"line": "菲尔·卡西迪：想拉我入伙抢银行？先在武装国度靶场让我见识一下你的准头！",
-		"obj": "在市中心武装国度靶场限时击破全部移动标靶"
-	},
-	"the_driver": {
-		"mode": "checkpoints", "veh": "sentinel", "timer": 165.0, "wanted": 2,
-		"veh_pos": Vector3(482.0, 4.4, 72.0),
-		"pts": [Vector3(410.0, 4.6, 360.0), Vector3(235.0, 4.6, 780.0), Vector3(88.0, 4.4, 985.0), Vector3(165.0, 4.5, 420.0), Vector3(468.0, 4.4, 65.0)],
-		"line": "希拉里·金：我只替开得比我还快的老大卖命！有本事在东岛环线跑赢我的涡轮军刀！",
-		"obj": "顶着警车追堵跑完东岛街头环线击败希拉里·金"
-	},
-	"naval_engagement": {
-		"mode": "combat_return", "faction": "haitian", "hp": 175.0, "timer": 0.0, "wanted": 3, "veh": "speeder",
-		"veh_pos": Vector3(-612.0, -0.22, 1485.0),
-		"pos": Vector3(-378.5, 2.2, 652.0), "count": 6, "ret": Vector3(-1168.5, 4.9, 616.2),
-		"line": "乌贝托：里科会开快艇载你杀去海星岛码头，把那批货和海地帮杂碎一块儿办了！",
-		"obj": "突袭海星岛码头交易现场歼灭敌帮并携货返回咖啡屋"
-	},
-	"bombs_away": {
-		"mode": "checkpoints", "veh": "rcbaron", "timer": 180.0,
-		"veh_pos": Vector3(-768.0, 5.5, -142.0),
-		"pts": [Vector3(-485.0, 14.0, 420.0), Vector3(-455.0, 12.0, 465.0), Vector3(-425.0, 12.0, 495.0)],
-		"line": "普莱特阿姨：古巴小子把快艇停在海星岛岸边，开遥控轰炸机把他们的船全炸沉！",
-		"obj": "操控 RC Baron 遥控飞机飞抵海星岛泊位投弹摧毁古巴快艇队"
-	},
-	"psycho_killer": {
-		"mode": "combat", "faction": "forelli", "hp": 220.0, "timer": 180.0, "veh": "love_fist",
-		"veh_pos": Vector3(-860.0, 5.0, -1155.0),
-		"pos": Vector3(-712.0, 5.0, -1042.0), "count": 2,
-		"line": "杰兹：有个疯子扬言要在签售会上干掉爱拳乐队！开我们的礼车去把他引出来宰了！",
-		"obj": "驾驶乐队礼车赶赴唱片行签售现场追歼疯狂连环杀手"
-	},
-	"messing_with_the_man": {
-		"mode": "combat", "faction": "sharks", "hp": 140.0, "timer": 120.0, "wanted": 2,
-		"pos": Vector3(-625.0, 5.0, -760.0), "count": 6,
-		"line": "米奇·贝克：整座城市都快忘了谁才是街霸！给你两分钟去把市中心闹个天翻地覆！",
-		"obj": "限时 2 分钟横扫市中心街头武装打满混乱槽"
-	},
-	"check_out_at_the_check_in": {
-		"mode": "combat_return", "faction": "forelli", "hp": 175.0, "timer": 0.0, "wanted": 3, "weapon": "sniper",
-		"pos": Vector3(-1418.0, 8.2, 845.0), "count": 3, "ret": Vector3(-675.5, 5.0, -1206.0),
-		"line": "神秘雇主：狙击枪藏在航站楼植物后面，等女人在大厅问完路，把目标连保镖一并干掉并把手提箱送到市中心枪店。",
-		"obj": "在航站楼狙杀目标夺取手提箱并突破追捕送达市中心武装国度"
-	},
-	"friendly_rivalry": {
-		"mode": "combat", "faction": "sharks", "hp": 165.0, "timer": 210.0, "veh": "kaufman_cab",
-		"veh_pos": Vector3(-1002.0, 5.1, -192.0),
-		"pos": Vector3(-925.0, 5.1, 165.0), "count": 3,
-		"line": "多丽丝：对手车队一次派了三辆车抢我们的客源！去把那三辆黑心出租车全给我废了！",
-		"obj": "在西岛街区拦截并彻底摧毁 3 股恶意抢客的对手车组"
-	},
-	"dildo_dodo": {
-		"mode": "checkpoints", "veh": "skimmer", "timer": 240.0,
-		"veh_pos": Vector3(-48.0, -0.18, -942.0),
-		"pts": [Vector3(-420.0, 36.0, -880.0), Vector3(-760.0, 42.0, -980.0), Vector3(-880.0, 38.0, -180.0), Vector3(-860.0, 36.0, 420.0), Vector3(220.0, 36.0, 620.0), Vector3(380.0, 38.0, -320.0)],
-		"line": "史蒂夫·斯科特：后码头停着水上飞机，在油箱见底前把新片宣传单撒遍全城上空！",
-		"obj": "驾驶水上飞机穿过全城高空宣传单投放点"
-	},
-	"two_bit_hit": {
-		"mode": "combat", "faction": "haitian", "hp": 170.0, "timer": 0.0,
-		"pos": Vector3(-962.0, 5.2, -168.0), "count": 5,
-		"line": "埃弗里：混进小海地的帮派葬礼把海地帮老大干掉，让古巴帮和海地帮狗咬狗！",
-		"obj": "突袭小海地葬礼车队，击毙海地帮首领与护卫"
-	},
-	"stunt_boat_challenge": {
-		"mode": "checkpoints", "veh": "speeder", "timer": 180.0,
-		"veh_pos": Vector3(168.0, -0.22, -296.0),
-		"pts": [Vector3(65.0, 0.2, -420.0), Vector3(-110.0, 0.2, -520.0), Vector3(-245.0, 0.2, -210.0), Vector3(-165.0, 0.2, 185.0), Vector3(45.0, 0.2, 340.0)],
-		"line": "乌贝托：想替古巴人办事？先开快艇冲过内海湾全部浪头让我看看你的种！",
-		"obj": "驾驶古巴帮高速快艇限时冲过内海航道检查点"
-	},
-	"cannon_fodder": {
-		"mode": "combat_return", "faction": "haitian", "hp": 165.0, "timer": 0.0,
-		"pos": Vector3(-1118.0, 5.1, 72.0), "count": 6, "ret": Vector3(-1166.0, 4.9, 614.0),
-		"line": "乌贝托：跟古巴弟兄们杀进小海地大院，把海地帮那车白粉给我抢回来！",
-		"obj": "强攻小海地仓库肃清海地帮枪手"
-	},
-	"trojan_voodoo": {
-		"mode": "combat_return", "faction": "haitian", "hp": 185.0, "timer": 210.0,
-		"pos": Vector3(-1135.0, 5.2, 65.0), "count": 7, "ret": Vector3(-1065.0, 5.1, 145.0),
-		"line": "乌贝托：今天就是决战！杀进海地帮制毒总厂安放炸药，把整座厂房炸上天！",
-		"obj": "攻入海地帮制毒总厂肃清守卫并引爆炸药"
-	},
-	"juju_scramble": {
-		"mode": "checkpoints", "veh": "", "timer": 165.0, "wanted": 2,
-		"pts": [Vector3(-925.0, 5.2, -62.0), Vector3(-864.0, 5.2, -148.0), Vector3(-988.0, 5.2, -195.0), Vector3(-962.8, 5.1, -104.2)],
-		"line": "普莱特阿姨：条子收到风声来搜街了，快替老太太把三包草药粉收回来！",
-		"obj": "顶着警方搜捕依次取回小海地巫毒药粉箱并撤回木屋"
-	},
-	"dirty_lickin_s": {
-		"mode": "combat", "faction": "cuban", "hp": 145.0, "timer": 0.0, "weapon": "sniper",
-		"pos": Vector3(-932.0, 5.1, -48.0), "count": 6,
-		"line": "普莱特阿姨：拿好这把狙击步枪，别让街对面那群古巴小伙赢了这场架。",
-		"obj": "使用狙击步枪远程肃清巷战中的古巴帮援军"
-	},
-	"love_juice": {
-		"mode": "combat_return", "faction": "sharks", "hp": 150.0, "timer": 180.0,
-		"pos": Vector3(-745.0, 5.0, -1020.0), "count": 3, "ret": Vector3(-866.5, 5.0, -1161.2),
-		"line": "杰兹：汤米老兄！快帮乐队弄到今晚演出的特调原料，再顺路把梅赛德斯接过来！",
-		"obj": "追截黑吃黑的毒贩夺回原料箱并返回摇滚录音棚"
-	},
-	"alloy_wheels_of_steel": {
-		"mode": "checkpoints", "veh": "angel", "timer": 150.0,
-		"veh_pos": Vector3(-590.0, 5.0, -642.0),
-		"pts": [Vector3(-585.0, 5.0, -890.0), Vector3(-760.0, 5.0, -1140.0), Vector3(-895.0, 5.0, -910.0), Vector3(-740.0, 5.0, -650.0), Vector3(-595.0, 5.0, -645.0)],
-		"line": "米奇·贝克：想让飞车党替演唱会看场子？先跨上重机跑赢我们兄弟再说！",
-		"obj": "驾驶重型机车限时冲过市中心环线全部赛段检查点"
-	},
-	"hog_tied": {
-		"mode": "combat_return", "faction": "sharks", "hp": 175.0, "timer": 0.0,
-		"pos": Vector3(-518.0, 5.2, -812.0), "count": 6, "ret": Vector3(-597.2, 5.0, -646.5),
-		"line": "米奇·贝克：街头鲨鱼帮那帮杂碎偷走了我的爱车！帮我夺回来，演出安保包在我身上！",
-		"obj": "杀入鲨鱼帮据点夺回米奇的专属机车并送回酒吧"
-	},
-	"publicity_tour": {
-		"mode": "checkpoints", "veh": "love_fist", "timer": 170.0,
-		"veh_pos": Vector3(-860.0, 5.0, -1155.0),
-		"pts": [Vector3(-862.0, 5.2, -620.0), Vector3(-875.0, 5.2, 120.0), Vector3(-888.0, 5.2, 680.0), Vector3(-865.0, 5.0, -1120.0)],
-		"line": "杰兹：车上有炸弹！一减速就会爆炸！踩死油门往南大道狂飙直到我们剪断引线！",
-		"obj": "驾驶摇滚乐队豪华礼车高速狂飙完成拆弹并护送抵达会场"
-	},
-	"gun_runner": {
-		"mode": "combat", "faction": "sharks", "hp": 180.0, "timer": 0.0,
-		"pos": Vector3(-1035.0, 5.2, -52.0), "count": 6,
-		"line": "菲尔·卡西迪：墨西哥军火贩子的车队正经过西岛干道，把他们的货车和重火器全截下来！",
-		"obj": "拦截走私军火商车队并歼灭全部武装押运员"
-	},
-	"boomshine_saigon": {
-		"mode": "checkpoints", "veh": "patriot", "timer": 135.0,
-		"veh_pos": Vector3(-1096.0, 5.2, -328.0),
-		"pts": [Vector3(-871.0, 4.6, -1155.5), Vector3(-956.0, 5.1, -412.0)],
-		"line": "菲尔·卡西迪：呃啊……我的胳膊！别去大医院，送我去小海地老军医的私人诊所！",
-		"obj": "限时驾车将重伤失血的菲尔护送至医院与老军医诊所"
-	},
-	"road_kill": {
-		"mode": "combat", "faction": "forelli", "hp": 135.0, "timer": 150.0,
-		"pos": Vector3(112.0, 4.5, 985.0), "count": 1,
-		"line": "神秘雇主：目标是一名叫卡尔的披萨外送员，在他送完这一趟货前让他永远闭嘴。",
-		"obj": "在华盛顿街区截杀目标外卖员卡尔"
-	},
-	"autocide": {
-		"mode": "combat", "faction": "forelli", "hp": 175.0, "timer": 300.0, "weapon": "sniper",
-		"pos": Vector3(186.0, 4.6, 512.0), "count": 5,
-		"line": "神秘雇主：一支欧洲职业劫匪团伙刚潜入华盛顿海滩，限时五分钟把名单上的人逐一抹除。",
-		"obj": "限时 5 分钟猎杀潜伏在东岛的欧洲劫匪团伙全员"
-	},
-	"loose_ends": {
-		"mode": "combat_return", "faction": "forelli", "hp": 210.0, "timer": 0.0, "weapon": "carbine",
-		"pos": Vector3(-892.0, 5.2, 565.0), "count": 7, "ret": Vector3(-1412.0, 8.5, 835.0),
-		"line": "神秘雇主：雪糕厂天台正在进行一笔危险交易，杀进去夺走货箱并送往机场停机坪。",
-		"obj": "攻克雪糕厂重兵防线夺取手提箱并撤往机场停机坪"
-	},
-	"v_i_p": {
-		"mode": "combat_return", "faction": "sharks", "hp": 140.0, "timer": 180.0, "veh": "kaufman_cab",
-		"veh_pos": Vector3(-1002.0, 5.1, -192.0),
-		"pos": Vector3(-542.0, 8.5, 534.0), "count": 2, "ret": Vector3(-1512.0, 6.2, 782.0),
-		"line": "多丽丝：去海星岛接一位贵宾去机场！要是死对头公司的车敢抢客，直接撞烂它！",
-		"obj": "前往海星岛击败抢客对手并将贵宾安全送达国际机场"
-	},
-	"cabmaggedon": {
-		"mode": "combat", "faction": "sharks", "hp": 220.0, "timer": 0.0, "veh": "kaufman_cab",
-		"veh_pos": Vector3(-1002.0, 5.1, -192.0),
-		"pos": Vector3(-738.0, 5.2, 1285.0), "count": 6,
-		"line": "多丽丝：大单子在罪恶港仓库区……小心！那是对手出租车公司设下的鸿门宴！",
-		"obj": "在罪恶港迎战并全歼对手出租车公司的围攻车队"
-	},
-	"checkpoint_charlie": {
-		"mode": "checkpoints", "veh": "squalo", "timer": 165.0,
-		"veh_pos": Vector3(-632.0, -0.22, 1506.0),
-		"pts": [Vector3(-420.0, 0.2, 1420.0), Vector3(-215.0, 0.2, 1180.0), Vector3(-125.0, 0.2, 760.0), Vector3(-285.0, 0.2, 320.0), Vector3(-560.0, 0.2, 1120.0), Vector3(-632.0, 0.2, 1506.0)],
-		"line": "船工杰斯罗：想在这片码头立威，就开这艘双引擎走私艇限时捞完海湾里所有空投货包！",
-		"obj": "驾驶走私快艇限时冲过海湾全部水上货包检查点"
-	},
-	"recruitment_drive": {
-		"mode": "combat_return", "faction": "forelli", "hp": 160.0, "timer": 0.0,
-		"pos": Vector3(-695.0, 5.0, -965.0), "count": 4, "ret": Vector3(-8.4, 4.9, -958.5),
-		"line": "史蒂夫·斯科特：我的新大片急需女主角！去市中心帮坎蒂摆平那个凶神恶煞的经纪人！",
-		"obj": "前往市中心铲除恶霸经纪人护卫并接女主演返回电影厂"
-	},
-	"g_spotlight": {
-		"mode": "checkpoints", "veh": "pcj_600", "timer": 195.0,
-		"veh_pos": Vector3(-16.0, 4.9, -952.0),
-		"pts": [Vector3(-492.0, 5.2, -918.0), Vector3(-565.0, 5.2, -1085.0), Vector3(-685.0, 5.2, -1195.0), Vector3(-795.0, 5.2, -1245.0)],
-		"line": "史蒂夫·斯科特：骑上这辆高转速街车冲向市中心高楼区，把顶楼巨型探照灯打满整片夜空！",
-		"obj": "驾驶街车限时冲过市中心大楼街区点亮巨型电影探照灯"
-	},
-	"sunshine_race_1": {
-		"mode": "checkpoints", "veh": "infernus", "timer": 115.0,
-		"veh_pos": Vector3(-996.0, 5.2, 832.0),
-		"pts": [Vector3(-1210.0, 5.2, 920.0), Vector3(-1380.0, 5.4, 820.0), Vector3(-1185.0, 5.2, 680.0), Vector3(-996.0, 5.2, 832.0)],
-		"line": "街头赛事发令员：第一站【极速航站楼】正式发车！拿下头名赢走四倍彩池！",
-		"obj": "驾驶超级跑车限时冲过机场高速环线检查点"
-	},
-	"sunshine_race_2": {
-		"mode": "checkpoints", "veh": "cheetah", "timer": 140.0,
-		"veh_pos": Vector3(212.0, 4.5, 1180.0),
-		"pts": [Vector3(265.0, 4.5, 760.0), Vector3(355.0, 4.5, 220.0), Vector3(445.0, 4.5, -340.0), Vector3(245.0, 4.5, 420.0), Vector3(212.0, 4.5, 1180.0)],
-		"line": "街头赛事发令员：第二站【海洋大道狂飙】发车！踩死油门横扫东海岸霓虹长街！",
-		"obj": "沿海洋大道与罪恶角海滨赛道限时冲线"
-	},
-	"sunshine_race_3": {
-		"mode": "checkpoints", "veh": "banshee", "timer": 150.0,
-		"veh_pos": Vector3(-996.0, 5.2, 832.0),
-		"pts": [Vector3(-1120.0, 5.1, 480.0), Vector3(-1085.0, 5.1, -120.0), Vector3(-885.0, 5.1, -240.0), Vector3(-885.0, 5.1, 360.0), Vector3(-996.0, 5.2, 832.0)],
-		"line": "街头赛事发令员：第三站【西岛边界冲刺】发车！征服小哈瓦那与小海地连续急弯！",
-		"obj": "限时跑完西岛街巷边界环线全部检查点"
-	},
-	"sunshine_race_4": {
-		"mode": "checkpoints", "veh": "comet", "timer": 165.0,
-		"veh_pos": Vector3(-865.0, 5.0, -620.0),
-		"pts": [Vector3(-865.0, 5.0, -1160.0), Vector3(-565.0, 5.0, -1120.0), Vector3(-590.0, 5.0, -640.0), Vector3(-865.0, 5.0, -620.0)],
-		"line": "街头赛事发令员：第四站【金融城巡航】发车！在摩天大楼长街拉爆最高转速！",
-		"obj": "限时冲过市中心金融大道全部赛段检查点"
-	},
-	"sunshine_race_5": {
-		"mode": "checkpoints", "veh": "stinger", "timer": 185.0,
-		"veh_pos": Vector3(465.0, 4.5, 45.0),
-		"pts": [Vector3(485.0, 4.8, -680.0), Vector3(365.0, 4.8, -1080.0), Vector3(165.0, 4.6, -420.0), Vector3(185.0, 4.5, 520.0), Vector3(465.0, 4.5, 45.0)],
-		"line": "街头赛事发令员：第五站【东岛环游赛】发车！跑赢全程赢取 $20,000 巨额奖金！",
-		"obj": "限时跑完东岛全境高速环线检查点"
-	},
-	"sunshine_street_race": {
-		"mode": "checkpoints", "veh": "hotring_racer", "timer": 240.0,
-		"veh_pos": Vector3(-996.0, 5.2, 832.0),
-		"pts": [Vector3(-885.0, 5.2, 220.0), Vector3(-865.0, 5.2, -620.0), Vector3(-310.0, 5.2, -960.0), Vector3(385.0, 5.2, -620.0), Vector3(245.0, 4.8, 720.0), Vector3(-385.0, 8.2, 545.0), Vector3(-996.0, 5.2, 832.0)],
-		"line": "地下赛事主办人：全城最疯的环岛耐力总决赛发车！冲过全部检查点拿走 $40,000 总冠军头奖！",
-		"obj": "驾驶总决赛赛车限时跑完双岛高速环线全部赛段检查点"
-	},
-	"chopper_checkpoint_ocean": {
-		"mode": "checkpoints", "veh": "sparrow", "timer": 195.0,
-		"veh_pos": Vector3(92.0, 15.2, 1112.0),
-		"pts": [Vector3(215.0, 34.0, 1280.0), Vector3(310.0, 38.0, 860.0), Vector3(380.0, 42.0, 320.0), Vector3(185.0, 36.0, 520.0), Vector3(92.0, 22.0, 1112.0)],
-		"line": "飞行教官：拉起总距杆！沿海洋海滩高空光环航线完成低空特技巡航！",
-		"obj": "驾驶麻雀直升机限时穿过海洋海滩高空检查点"
-	},
-	"chopper_checkpoint_vp": {
-		"mode": "checkpoints", "veh": "sparrow", "timer": 195.0,
-		"veh_pos": Vector3(424.0, 5.6, -498.0),
-		"pts": [Vector3(495.0, 34.0, -780.0), Vector3(395.0, 38.0, -1120.0), Vector3(215.0, 34.0, -760.0), Vector3(315.0, 32.0, -260.0), Vector3(424.0, 18.0, -498.0)],
-		"line": "飞行教官：沿罪恶角与北角海岸高空航线精准穿过全部检查点！",
-		"obj": "驾驶麻雀直升机限时穿过罪恶角高空检查点"
-	},
-	"chopper_checkpoint_lh": {
-		"mode": "checkpoints", "veh": "sparrow", "timer": 195.0,
-		"veh_pos": Vector3(-928.0, 15.0, -142.0),
-		"pts": [Vector3(-1080.0, 34.0, 120.0), Vector3(-1060.0, 36.0, 520.0), Vector3(-860.0, 34.0, 380.0), Vector3(-880.0, 32.0, -320.0), Vector3(-928.0, 22.0, -142.0)],
-		"line": "飞行教官：贴紧西岛屋脊高度，限时穿过小海地与小哈瓦那空中走廊！",
-		"obj": "驾驶麻雀直升机限时穿过小海地空中检查点"
-	},
-	"chopper_checkpoint_dt": {
-		"mode": "checkpoints", "veh": "sparrow", "timer": 210.0,
-		"veh_pos": Vector3(-638.0, 19.0, -906.0),
-		"pts": [Vector3(-585.0, 44.0, -1140.0), Vector3(-785.0, 48.0, -1210.0), Vector3(-890.0, 42.0, -880.0), Vector3(-720.0, 38.0, -660.0), Vector3(-638.0, 26.0, -906.0)],
-		"line": "飞行教官：注意高楼侧风！在市中心摩天大楼峡谷间完成特技穿环！",
-		"obj": "驾驶麻雀直升机限时穿过市中心摩天楼检查点"
-	},
-	"top_fun_rc_challenge": {
-		"mode": "checkpoints", "veh": "rcbandit", "timer": 150.0,
-		"veh_pos": Vector3(564.0, 4.2, -158.0),
-		"pts": [Vector3(585.0, 4.0, -320.0), Vector3(602.0, 4.0, -540.0), Vector3(545.0, 4.2, -460.0), Vector3(564.0, 4.2, -158.0)],
-		"line": "Top Fun 遥控频道：RC Bandit 沙滩越野赛正式发车，全速冲过全部沙丘弯道！",
-		"obj": "操控 RC Bandit 遥控赛车限时冲过北角沙滩赛道检查点"
-	},
-	"top_fun_rc_baron": {
-		"mode": "checkpoints", "veh": "rcbaron", "timer": 180.0,
-		"veh_pos": Vector3(518.0, 22.0, -1104.0),
-		"pts": [Vector3(495.0, 32.0, -760.0), Vector3(465.0, 30.0, -320.0), Vector3(385.0, 28.0, 180.0), Vector3(245.0, 26.0, 680.0)],
-		"line": "Top Fun 遥控频道：RC Baron 双翼遥控飞机起飞，沿东海岸空中走廊冲向终点！",
-		"obj": "操控 RC Baron 遥控飞机限时冲过东岛空中航线检查点"
-	},
-	"top_fun_rc_raider": {
-		"mode": "checkpoints", "veh": "rcraider", "timer": 210.0,
-		"veh_pos": Vector3(-1308.0, 5.8, 1084.0),
-		"pts": [Vector3(-1385.0, 12.0, 1180.0), Vector3(-1490.0, 14.0, 980.0), Vector3(-1360.0, 12.0, 820.0), Vector3(-1245.0, 12.0, 960.0)],
-		"line": "Top Fun 遥控频道：RC Raider 遥控直升机升空，精准掠过国际机场货场全部检查点！",
-		"obj": "操控 RC Raider 遥控直升机限时穿过机场停机坪检查点"
-	},
-	"pcj_playground": {
-		"mode": "checkpoints", "veh": "pcj_600", "timer": 135.0,
-		"veh_pos": Vector3(268.0, 4.5, 488.0),
-		"pts": [Vector3(248.0, 4.6, 620.0), Vector3(218.0, 4.6, 780.0), Vector3(185.0, 4.6, 960.0), Vector3(145.0, 4.6, 1140.0)],
-		"line": "越野计时赛：跨上 PCJ-600 飞跃华盛顿后巷全部检查点，用速度刷新纪录！",
-		"obj": "骑乘 PCJ-600 限时冲过华盛顿街巷特技检查点"
-	},
-	"cone_crazy": {
-		"mode": "checkpoints", "veh": "stallion", "timer": 120.0,
-		"veh_pos": Vector3(156.0, 19.3, 1192.0),
-		"pts": [Vector3(172.0, 19.3, 1212.0), Vector3(138.0, 19.3, 1216.0), Vector3(140.0, 19.3, 1176.0), Vector3(174.0, 19.3, 1174.0)],
-		"line": "天台穿桩挑战：在不坠落天台的前提下精准吃满顶层全部桩桶检查点！",
-		"obj": "驾驶敞篷跑车限时通过多层车库天台全部穿桩点"
-	},
-	"trial_by_dirt": {
-		"mode": "checkpoints", "veh": "sanchez", "timer": 140.0,
-		"veh_pos": Vector3(-924.0, 5.5, -518.0),
-		"pts": [Vector3(-965.0, 5.8, -555.0), Vector3(-992.0, 6.0, -512.0), Vector3(-952.0, 5.6, -478.0), Vector3(-916.0, 5.5, -512.0)],
-		"line": "泥地摩托计时赛：拧满桑切斯油门，征服小海地泥泞土坡赛道！",
-		"obj": "骑乘桑切斯越野摩托限时跑完泥地坡道检查点"
-	},
-	"test_track": {
-		"mode": "checkpoints", "veh": "landstalker", "timer": 150.0,
-		"veh_pos": Vector3(-938.0, 5.5, -532.0),
-		"pts": [Vector3(-916.0, 5.5, -512.0), Vector3(-952.0, 5.6, -478.0), Vector3(-992.0, 6.0, -512.0), Vector3(-965.0, 5.8, -555.0)],
-		"line": "四驱越野测试赛：挂上四驱挡位翻越小海地北侧全部陡坡检查点！",
-		"obj": "驾驶四驱越野车限时征服泥地测试环线检查点"
-	},
-	"rifle_range_challenge": {
-		"mode": "combat", "faction": "forelli", "hp": 80.0, "timer": 90.0, "weapon": "carbine",
-		"pos": Vector3(-675.5, 5.0, -1214.0), "count": 9,
-		"line": "武装国度靶场教官：预备——开火！限时清空全部高分标靶即可解锁极速换弹绝技！",
-		"obj": "在武装国度靶场限时击破全部 45 分标靶组"
-	},
-}
-
-
 func start_stadium_arena_event() -> void:
 	if active_id != "" or GameState.intro_stage < 4:
 		return
@@ -5229,119 +3829,3 @@ func start_stadium_arena_event() -> void:
 	_cleanup_mission_entities()
 	_ensure_bespoke_director().call("start_stadium_event", event_idx, spawner, pl, vcw)
 
-
-func _start_extended_mission(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: Color) -> void:
-	if BespokeMissionDirectorScript.handles_mission(mid):
-		_ensure_bespoke_director().call("start_bespoke", mid, chosen, spawner, col)
-		return
-	if not EXTENDED_MISSION_CONFIGS.has(mid):
-		_complete_mission(int(chosen.get("reward", 1000)))
-		return
-	var cfg: Dictionary = EXTENDED_MISSION_CONFIGS[mid] as Dictionary
-	var t_lim: float = float(cfg.get("timer", 0.0))
-	mission_timer = t_lim if t_lim > 0.0 else -1.0
-	var w_give: String = String(cfg.get("weapon", ""))
-	if w_give != "" and GameState.player != null and GameState.player.has_method("give_weapon"):
-		GameState.player.call("give_weapon", w_give, true)
-	var min_w: int = int(cfg.get("wanted", 0))
-	if min_w > 0 and GameState.player != null:
-		GameState.ensure_min_wanted_stars(min_w, 85.0, "警方布控拦截", GameState.player.global_position, true)
-	var veh_t: String = String(cfg.get("veh", ""))
-	if veh_t != "" and spawner != null:
-		if VehicleCatalog.LEGACY_ALIASES.has(veh_t):
-			veh_t = String(VehicleCatalog.LEGACY_ALIASES[veh_t])
-		if not VehicleCatalog.VEHICLES.has(veh_t):
-			veh_t = "sentinel"
-		var vp: Vector3 = cfg.get("veh_pos", chosen.get("start_pos", Vector3.ZERO)) as Vector3
-		var v_spawn_p: Vector3 = vp if vp.y < 0.2 or vp.y > 12.0 else _ground_pos(vp, 0.18)
-		_target_vehicle = spawner.spawn_vehicle(veh_t, v_spawn_p, 0.0, "PARKED", col, "ext_veh_" + mid)
-		if _target_vehicle != null:
-			_mission_entities.append(_target_vehicle)
-
-	var mode: String = String(cfg.get("mode", "combat"))
-	if mode == "checkpoints":
-		_mission_checkpoints.clear()
-		for raw_pt: Variant in (cfg.get("pts", []) as Array):
-			_mission_checkpoints.append(raw_pt as Vector3)
-		var first_pt: Vector3 = _mission_checkpoints[0] if not _mission_checkpoints.is_empty() else (chosen["start_pos"] as Vector3)
-		_set_objective("%s (0/%d)" % [String(cfg.get("obj", "")), _mission_checkpoints.size()], first_pt, col, true)
-	else:
-		var cpos: Vector3 = cfg.get("pos", Vector3.ZERO) as Vector3
-		var cnt: int = maxi(1, int(cfg.get("count", 4)))
-		var offs: Array[Vector3] = []
-		for i_e: int in range(cnt):
-			var ang: float = TAU * float(i_e) / float(cnt)
-			offs.append(Vector3(cos(ang) * 5.8, 0.0, sin(ang) * 5.8))
-		if spawner != null:
-			_spawn_enemies_ring(spawner, cpos, offs, String(cfg.get("faction", "forelli")), "ext_foe_" + mid, float(cfg.get("hp", 160.0)))
-		_set_objective("%s (0/%d)" % [String(cfg.get("obj", "")), cnt], cpos, col, false)
-	GameState.show_subtitle(String(cfg.get("line", "")), 6.0)
-
-
-func _update_extended_mission(_delta: float, pl: PlayerController, _spawner: WorldSpawner) -> void:
-	if BespokeMissionDirectorScript.handles_mission(active_id):
-		_ensure_bespoke_director().call("update_bespoke", _delta, pl, _spawner)
-		return
-	if active_id.begins_with("stadium_"):
-		if _mission_checkpoints.is_empty():
-			if not GameState.side_jobs_completed.has(active_id):
-				GameState.side_jobs_completed.append(active_id)
-			if not GameState.completed_missions.has("hyman_memorial_arena"):
-				GameState.completed_missions.append("hyman_memorial_arena")
-			_complete_mission(5000)
-			return
-		var cur_st_pt: Vector3 = _mission_checkpoints[0]
-		if pl.global_position.distance_to(cur_st_pt) < 13.5:
-			AudioManager.play_sfx("pickup", -3.0, 1.18)
-			_mission_checkpoints.remove_at(0)
-			if _mission_checkpoints.is_empty():
-				if not GameState.side_jobs_completed.has(active_id):
-					GameState.side_jobs_completed.append(active_id)
-				if not GameState.completed_missions.has("hyman_memorial_arena"):
-					GameState.completed_missions.append("hyman_memorial_arena")
-				_complete_mission(5000)
-			else:
-				_set_objective("竞技场挑战：冲向下个检查点（剩余 %d 处）" % _mission_checkpoints.size(), _mission_checkpoints[0], Color(1.0, 0.42, 0.82), true)
-		return
-
-	if not EXTENDED_MISSION_CONFIGS.has(active_id):
-		return
-	var cfg: Dictionary = EXTENDED_MISSION_CONFIGS[active_id] as Dictionary
-	var reward: int = 2000
-	for m_row: Dictionary in MISSION_CATALOG:
-		if String(m_row.get("id", "")) == active_id:
-			reward = int(m_row.get("reward", 2000))
-			break
-	var mode: String = String(cfg.get("mode", "combat"))
-	if mode == "checkpoints":
-		if _mission_checkpoints.is_empty():
-			_complete_mission(reward)
-			return
-		var nxt_p: Vector3 = _mission_checkpoints[0]
-		var rad_chk: float = 16.5 if nxt_p.y > 16.0 or nxt_p.y < 0.8 else 11.5
-		if pl.global_position.distance_to(nxt_p) < rad_chk:
-			AudioManager.play_sfx("pickup", -3.2, 1.15)
-			_mission_checkpoints.remove_at(0)
-			if _mission_checkpoints.is_empty():
-				_complete_mission(reward)
-			else:
-				_set_objective("%s（剩余 %d 处检查点）" % [String(cfg.get("obj", "")), _mission_checkpoints.size()], _mission_checkpoints[0], Color(0.98, 0.76, 0.24), true)
-	elif mode == "combat":
-		var total_c: int = maxi(1, int(cfg.get("count", 4)))
-		var alive_c: int = _count_alive_targets()
-		GameState.active_mission_objective = "%s (%d/%d)" % [String(cfg.get("obj", "")), total_c - alive_c, total_c]
-		if alive_c == 0:
-			_complete_mission(reward)
-	elif mode == "combat_return":
-		if stage == 1:
-			var total_cr: int = maxi(1, int(cfg.get("count", 4)))
-			var alive_cr: int = _count_alive_targets()
-			GameState.active_mission_objective = "%s (%d/%d)" % [String(cfg.get("obj", "")), total_cr - alive_cr, total_cr]
-			if alive_cr == 0:
-				stage = 2
-				var ret_p: Vector3 = cfg.get("ret", Vector3.ZERO) as Vector3
-				_set_objective("目标已肃清！立即撤往交付地点完成任务", ret_p, Color(0.38, 0.96, 0.56), true)
-		elif stage == 2:
-			var ret_p2: Vector3 = cfg.get("ret", Vector3.ZERO) as Vector3
-			if Vector2(pl.global_position.x - ret_p2.x, pl.global_position.z - ret_p2.z).length() < 11.0:
-				_complete_mission(reward)

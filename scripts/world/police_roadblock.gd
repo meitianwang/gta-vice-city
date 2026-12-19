@@ -96,7 +96,7 @@ func _build_barricades_and_spike_strip() -> void:
 	cone_orange_mat.emission = Color(1.0, 0.32, 0.04)
 	cone_orange_mat.emission_energy_multiplier = 0.55
 
-	# 1. 三具可高速撞飞的 VCPD 警用防暴拒马护栏 (BreakableProp, Layer 16)
+	# 1. 三具可高速撞飞的 VCPD 警用防暴拒马护栏 (BreakableProp, Layer 16, sub_roadbarrier.glb)
 	var world_parent: Node = get_parent() if get_parent() != null else self
 	var bar_x_list: Array[float] = [-8.5 * s, -3.2 * s, 2.05 * s]
 	for b_idx: int in range(bar_x_list.size()):
@@ -105,47 +105,17 @@ func _build_barricades_and_spike_strip() -> void:
 		prop.collision_mask = 0
 		var cs := CollisionShape3D.new()
 		var bshape := BoxShape3D.new()
-		bshape.size = Vector3(1.85, 1.02, 0.48)
+		bshape.size = Vector3(2.95, 1.08, 0.48)
 		cs.shape = bshape
-		cs.position = Vector3(0.0, 0.51, 0.0)
+		cs.position = Vector3(0.0, 0.54, 0.0)
 		prop.add_child(cs)
 
-		# 横梁蓝白反光条纹板 + A 字钢架支腿 + 顶部红蓝爆闪警灯球
-		var top_plank := MeshInstance3D.new()
-		var tpm := BoxMesh.new()
-		tpm.size = Vector3(1.82, 0.22, 0.10)
-		top_plank.mesh = tpm
-		top_plank.position = Vector3(0.0, 0.84, 0.0)
-		top_plank.material_override = police_blue_mat
-		prop.add_child(top_plank)
-
-		for st_i: int in [-2, 0, 2]:
-			var stripe := MeshInstance3D.new()
-			var stm := BoxMesh.new()
-			stm.size = Vector3(0.24, 0.225, 0.115)
-			stripe.mesh = stm
-			stripe.position = Vector3(float(st_i) * 0.30, 0.84, 0.0)
-			stripe.material_override = white_refl_mat
-			prop.add_child(stripe)
-
-		var low_plank := MeshInstance3D.new()
-		var lpm := BoxMesh.new()
-		lpm.size = Vector3(1.72, 0.13, 0.08)
-		low_plank.mesh = lpm
-		low_plank.position = Vector3(0.0, 0.46, 0.0)
-		low_plank.material_override = hazard_yellow_mat
-		prop.add_child(low_plank)
-
-		for leg_x: float in [-0.72, 0.72]:
-			for leg_ang: float in [-16.0, 16.0]:
-				var leg := MeshInstance3D.new()
-				var lbox := BoxMesh.new()
-				lbox.size = Vector3(0.07, 0.98, 0.07)
-				leg.mesh = lbox
-				leg.position = Vector3(leg_x, 0.47, -sin(deg_to_rad(leg_ang)) * 0.42)
-				leg.rotation_degrees.x = leg_ang
-				leg.material_override = dark_steel_mat
-				prop.add_child(leg)
+		var barrier_mesh: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/sub_roadbarrier.glb", true)
+		if barrier_mesh != null:
+			barrier_mesh.name = "RoadBarrierMesh"
+			barrier_mesh.scale = Vector3(0.32, 0.82, 1.0)
+			barrier_mesh.position = Vector3(0.0, 0.69, 0.0)
+			prop.add_child(barrier_mesh)
 
 		for lamp_side: int in [-1, 1]:
 			var dome := MeshInstance3D.new()
@@ -153,7 +123,7 @@ func _build_barricades_and_spike_strip() -> void:
 			dm.radius = 0.085
 			dm.height = 0.15
 			dome.mesh = dm
-			dome.position = Vector3(float(lamp_side) * 0.68, 1.02, 0.0)
+			dome.position = Vector3(float(lamp_side) * 0.92, 1.08, 0.0)
 			dome.material_override = red_beacon if ((lamp_side + b_idx) % 2 == 0) else blue_beacon
 			prop.add_child(dome)
 
@@ -186,55 +156,19 @@ func _build_barricades_and_spike_strip() -> void:
 		band.material_override = white_refl_mat
 		add_child(band)
 
-	# 3. 铺设在唯一空旷逃生车道上的 6.8m 伸缩折叠钢刺破胎带 (SpikeStripRoot)
+	# 3. 铺设在唯一空旷逃生车道上的 6.8m 伸缩折叠钢刺破胎带 (SpikeStripRoot, plc_stinger.glb)
 	spike_strip_node = Node3D.new()
 	spike_strip_node.name = "SpikeStripRoot"
 	spike_strip_node.position = Vector3(5.85 * s, 0.02, 0.25)
 	add_child(spike_strip_node)
 
-	# 端头黄黑手提战术投掷箱
-	var deploy_case := MeshInstance3D.new()
-	var dcm := BoxMesh.new()
-	dcm.size = Vector3(0.56, 0.22, 0.42)
-	deploy_case.mesh = dcm
-	deploy_case.position = Vector3(-STRIP_HALF_WIDTH * s - 0.32 * s, 0.11, 0.0)
-	deploy_case.material_override = hazard_yellow_mat
-	spike_strip_node.add_child(deploy_case)
-
-	# 贴地重型金属折叠底垫 + 双侧黄黑反光警戒边条
-	var base_bar := MeshInstance3D.new()
-	var bbm := BoxMesh.new()
-	bbm.size = Vector3(STRIP_HALF_WIDTH * 2.0, 0.048, 0.44)
-	base_bar.mesh = bbm
-	base_bar.position = Vector3(0.0, 0.024, 0.0)
-	base_bar.material_override = dark_steel_mat
-	spike_strip_node.add_child(base_bar)
-
-	for edge_z: float in [-0.20, 0.20]:
-		var haz_strip := MeshInstance3D.new()
-		var hsm := BoxMesh.new()
-		hsm.size = Vector3(STRIP_HALF_WIDTH * 1.98, 0.054, 0.055)
-		haz_strip.mesh = hsm
-		haz_strip.position = Vector3(0.0, 0.028, edge_z)
-		haz_strip.material_override = hazard_yellow_mat
-		spike_strip_node.add_child(haz_strip)
-
-	# 28 根双排交错朝向来车方向倾斜 18° 的镀铬中空破胎钢刺
-	var spike_mesh := CylinderMesh.new()
-	spike_mesh.top_radius = 0.004
-	spike_mesh.bottom_radius = 0.030
-	spike_mesh.height = 0.165
-	spike_mesh.radial_segments = 6
-	for sp_idx: int in range(28):
-		var frac: float = (float(sp_idx) + 0.5) / 28.0
-		var sx: float = lerpf(-STRIP_HALF_WIDTH + 0.14, STRIP_HALF_WIDTH - 0.14, frac)
-		var sz_off: float = -0.085 if (sp_idx % 2 == 0) else 0.085
-		var tooth := MeshInstance3D.new()
-		tooth.mesh = spike_mesh
-		tooth.position = Vector3(sx, 0.10, sz_off)
-		tooth.rotation_degrees = Vector3(18.0, 0.0, 0.0)
-		tooth.material_override = chrome_spike_mat
-		spike_strip_node.add_child(tooth)
+	for st_off: float in [-2.60, -0.87, 0.87, 2.60]:
+		var stinger_seg: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/plc_stinger.glb", true)
+		if stinger_seg != null:
+			stinger_seg.name = "StingerSeg"
+			stinger_seg.position = Vector3(st_off, 0.11, 0.0)
+			stinger_seg.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+			spike_strip_node.add_child(stinger_seg)
 
 	# 钉刺带两端地面红色爆闪战术警示灯饼 + 点光源映亮钢刺寒光
 	for puck_x: float in [-STRIP_HALF_WIDTH + 0.08, 0.0, STRIP_HALF_WIDTH - 0.08]:

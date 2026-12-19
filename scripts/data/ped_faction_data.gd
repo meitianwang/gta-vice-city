@@ -252,7 +252,7 @@ static func is_faction_hostile_to_player(faction_id: String) -> bool:
 	if faction_id in ["sharks", "forelli"]:
 		return true
 	if faction_id == "diaz_cartel":
-		return not GameState.is_property_owned("vercetti_estate")
+		return not GameState.is_property_owned("vercetti_estate") and not GameState.completed_missions.has("rub_out")
 	return false
 
 
@@ -398,7 +398,8 @@ static func sample_zone_ped_spec(pos: Vector3, hour: float, seed_val: int, verce
 		return {}
 	var fac: String = String(pdef.get("faction", "civ"))
 	var mod_file: String = String(pdef.get("model", "civ_m1.glb"))
-	if fac == "diaz_cartel" and vercetti_owned:
+	var estate_owned: bool = vercetti_owned or GameState.vercetti_estate_owned or GameState.completed_missions.has("rub_out")
+	if fac == "diaz_cartel" and estate_owned:
 		fac = "vercetti_gang"
 		mod_file = "vercetti.glb" if (absi(seed_val) % 2 == 0) else "vercetti_gang2.glb"
 	return {
@@ -452,6 +453,7 @@ static func pick_district_faction(district_name: String, vercetti_owned: bool = 
 			break
 	var pool: Array = DISTRICT_PED_POOLS.get(key, ["civ"])
 	var picked: String = String(pool[randi() % pool.size()])
-	if picked == "diaz_cartel" and vercetti_owned:
+	var estate_owned: bool = vercetti_owned or GameState.vercetti_estate_owned or GameState.completed_missions.has("rub_out")
+	if picked == "diaz_cartel" and estate_owned:
 		return "vercetti_gang"
 	return picked

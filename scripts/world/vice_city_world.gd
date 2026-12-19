@@ -447,14 +447,17 @@ func _set_chunk_active(root: Node3D, active: bool) -> void:
 
 
 func _is_standalone_interior_active() -> bool:
-	return GameState.active_interior_id != "" and WorldGameplayCatalog.INTERIOR_CHUNKS.has(GameState.active_interior_id)
+	return (
+		GameState.active_interior_id != ""
+		and WorldGameplayCatalog.INTERIOR_CHUNKS.has(GameState.active_interior_id)
+		and not WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS.has(GameState.active_interior_id)
+	)
 
 
 func set_active_interior(int_id: String) -> void:
 	GameState.active_interior_id = int_id
 	var has_chunk: bool = (int_id != "" and WorldGameplayCatalog.INTERIOR_CHUNKS.has(int_id))
 	var hide_ext: bool = (has_chunk and not WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS.has(int_id))
-	var embedded_col: bool = (int_id in ["int_polhq", "int_bar"])
 	if has_chunk and not _interior_chunks.has(int_id):
 		var ipath: String = String(WorldGameplayCatalog.INTERIOR_CHUNKS[int_id])
 		var inode: Node3D = VCAssetLoader.load_gltf_node(ipath, false)
@@ -464,13 +467,6 @@ func set_active_interior(int_id: String) -> void:
 			add_child(inode)
 			VCAssetLoader.attach_district_collision(inode, int_id)
 			_interior_chunks[int_id] = inode
-	elif embedded_col and not _interior_chunks.has(int_id):
-		var col_holder := Node3D.new()
-		col_holder.name = "EmbeddedInteriorCol_" + int_id
-		col_holder.position = Vector3(0.0, WORLD_Y_OFFSET, 0.0)
-		add_child(col_holder)
-		VCAssetLoader.attach_district_collision(col_holder, int_id)
-		_interior_chunks[int_id] = col_holder
 
 	for k_int: Variant in _interior_chunks.keys():
 		var in_nd: Node3D = _interior_chunks[k_int] as Node3D
@@ -489,6 +485,8 @@ func set_active_interior(int_id: String) -> void:
 		_apply_dynamic_landmark_to_chunk("oceandn", _loaded_chunks["oceandn"] as Node3D)
 	if _loaded_chunks.has("haitin"):
 		_apply_dynamic_landmark_to_chunk("haitin", _loaded_chunks["haitin"] as Node3D)
+	if _loaded_chunks.has("downtows"):
+		_apply_dynamic_landmark_to_chunk("downtows", _loaded_chunks["downtows"] as Node3D)
 
 
 func _spawn_vc_interactive_props() -> void:
@@ -826,12 +824,17 @@ func _apply_dynamic_landmark_to_chunk(nm: String, root: Node3D) -> void:
 		for ch4: Node in root.get_children():
 			if ch4 is Node3D and ch4.name.to_lower().begins_with("haitaxidr"):
 				(ch4 as Node3D).visible = not in_kauf
+	elif nm == "downtows":
+		var in_bar: bool = (GameState.active_interior_id == "int_bar")
+		for ch5: Node in root.get_children():
+			if ch5 is Node3D and ch5.name.to_lower().begins_with("dwn_bikerbarfrnt"):
+				(ch5 as Node3D).visible = not in_bar
 
 
 func _sync_all_dynamic_landmarks() -> void:
 	for nm_k: Variant in _loaded_chunks.keys():
 		var nm_s: String = String(nm_k)
-		if nm_s in ["int_yacht", "haitin", "nbeachw", "oceandn"]:
+		if nm_s in ["int_yacht", "haitin", "nbeachw", "oceandn", "downtows"]:
 			_apply_dynamic_landmark_to_chunk(nm_s, _loaded_chunks[nm_k] as Node3D)
 	if GameState.completed_missions.has("all_hands_on_deck") and GameState.active_mission_id != "all_hands_on_deck":
 		if _hlod_nodes.has("int_yacht"):

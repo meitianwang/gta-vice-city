@@ -589,16 +589,15 @@ func _load_cull_zones() -> void:
 			_cull_cells = d["cells"] as Dictionary
 
 
-func is_in_no_rain_cull_zone(pos: Vector3) -> bool:
-	if GameState.active_interior_id != "" or _indoor_cutscene_active:
-		return true
+func get_cull_zone_flags_at(pos: Vector3) -> int:
 	if _cull_zones.is_empty():
-		return false
+		return 0
 	var cx: int = int(floor(pos.x / _cull_cell_size))
 	var cz: int = int(floor(pos.z / _cull_cell_size))
 	var key: String = "%d,%d" % [cx, cz]
 	if not _cull_cells.has(key):
-		return false
+		return 0
+	var flags: int = 0
 	var bucket: Array = _cull_cells[key] as Array
 	for idx_v: Variant in bucket:
 		var zi: int = int(idx_v)
@@ -607,11 +606,15 @@ func is_in_no_rain_cull_zone(pos: Vector3) -> bool:
 		var z: Array = _cull_zones[zi] as Array
 		if z.size() < 7:
 			continue
-		if (int(z[6]) & 8) == 0:
-			continue
 		if pos.x >= float(z[0]) and pos.x <= float(z[3]) and pos.y >= float(z[1]) - 0.8 and pos.y <= float(z[4]) + 1.2 and pos.z >= float(z[2]) and pos.z <= float(z[5]):
-			return true
-	return false
+			flags |= int(z[6])
+	return flags
+
+
+func is_in_no_rain_cull_zone(pos: Vector3) -> bool:
+	if GameState.active_interior_id != "" or _indoor_cutscene_active:
+		return true
+	return (get_cull_zone_flags_at(pos) & 8) != 0
 
 
 func _has_overhead_roof(pos: Vector3, delta: float) -> bool:
@@ -649,7 +652,11 @@ func _update_rain_rig(delta: float) -> void:
 	var r_amt: float = GameState.rain_intensity
 	var indoor_active: bool = (GameState.active_interior_id != "" or _indoor_cutscene_active)
 	var check_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3.ZERO
-	var sheltered: bool = indoor_active or is_in_no_rain_cull_zone(check_pos) or (r_amt > 0.05 and _has_overhead_roof(check_pos, delta))
+	var cur_cull_flags: int = 0 if indoor_active else get_cull_zone_flags_at(check_pos)
+	if cur_cull_flags != GameState.active_cull_zone_flags:
+		GameState.active_cull_zone_flags = cur_cull_flags
+		_apply_time(GameState.time_of_day, delta, true)
+	var sheltered: bool = indoor_active or ((cur_cull_flags & 8) != 0) or (r_amt > 0.05 and _has_overhead_roof(check_pos, delta))
 	var audio_rain: float = r_amt * (0.18 if indoor_active else (0.55 if sheltered else 1.0))
 	AudioManager.update_rain_ambience(audio_rain)
 	var active: bool = (r_amt > 0.05) and not sheltered
@@ -834,9 +841,10 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		env.glow_intensity = 0.42
 	else:
 		sun_light.visible = true
+		var tunnel_boost: float = 1.18 if ((GameState.active_cull_zone_flags & 32) != 0 and night_weight < 0.45) else 1.0
 		env.ambient_light_sky_contribution = lerpf(0.66, 0.18, night_weight)
 		env.ambient_light_color = amb_col
-		env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15)
+		env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15) * tunnel_boost
 		env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
 		env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
 

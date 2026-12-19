@@ -35,6 +35,9 @@ var _collector_route: Array[Dictionary] = []
 var _collector_idx: int = 0
 var _chaos_prev_kills: int = 0
 var _chaos_prev_veh_dmg: float = 0.0
+var _prev_sub_stage: int = 1
+var _gspot_reveal_timer: float = 0.0
+var _stadium_pa_cd: float = 8.0
 
 const BESPOKE_IDS: Array[String] = [
 	"four_iron", "demolition_man", "no_escape", "the_shootist", "the_driver",
@@ -66,7 +69,7 @@ class CardboardTargetPart extends StaticBody3D:
 	var part_idx: int = 0
 	var points_worth: int = 1
 	var broken: bool = false
-	var mesh_inst: MeshInstance3D = null
+	var mesh_inst: Node3D = null
 
 	func apply_damage(_dmg: float, hit_pos: Vector3, _attacker: Node = null) -> void:
 		if broken:
@@ -78,6 +81,68 @@ class CardboardTargetPart extends StaticBody3D:
 		AudioManager.play_sfx_3d("crash_light", hit_pos, -6.5, randf_range(1.15, 1.35), 28.0)
 		if director != null and is_instance_valid(director):
 			director._on_range_part_hit(lane_idx, part_idx, points_worth)
+
+
+const DIRTRING_CHECKPOINT_COUNT: int = 32
+
+const RACE_AND_CHOPPER_CONFIGS: Dictionary = {
+	"sunshine_race_1": {
+		"entry_fee": 100, "reward": 400,
+		"veh_pos": Vector3(-996.0, 5.2, 832.0),
+		"pts": [Vector3(-1210.0, 5.2, 920.0), Vector3(-1380.0, 5.4, 820.0), Vector3(-1185.0, 5.2, 680.0), Vector3(-996.0, 5.2, 832.0)],
+		"line": "街头赛事发令员：第一站【极速航站楼】报名费 $100 已缴清，驾驶自备赛车驶上起跑格夺取 $400 头奖！",
+	},
+	"sunshine_race_2": {
+		"entry_fee": 500, "reward": 2000,
+		"veh_pos": Vector3(212.0, 4.5, 1180.0),
+		"pts": [Vector3(265.0, 4.5, 760.0), Vector3(355.0, 4.5, 220.0), Vector3(445.0, 4.5, -340.0), Vector3(245.0, 4.5, 420.0), Vector3(212.0, 4.5, 1180.0)],
+		"line": "街头赛事发令员：第二站【海洋大道狂飙】报名费 $500 已缴清，踩死油门横扫东海岸赢走 $2,000！",
+	},
+	"sunshine_race_3": {
+		"entry_fee": 1000, "reward": 4000,
+		"veh_pos": Vector3(-996.0, 5.2, 832.0),
+		"pts": [Vector3(-1120.0, 5.1, 480.0), Vector3(-1085.0, 5.1, -120.0), Vector3(-885.0, 5.1, -240.0), Vector3(-885.0, 5.1, 360.0), Vector3(-996.0, 5.2, 832.0)],
+		"line": "街头赛事发令员：第三站【西岛边界冲刺】报名费 $1,000 已缴清，征服连续急弯赢取 $4,000！",
+	},
+	"sunshine_race_4": {
+		"entry_fee": 2000, "reward": 8000,
+		"veh_pos": Vector3(-865.0, 5.0, -620.0),
+		"pts": [Vector3(-865.0, 5.0, -1160.0), Vector3(-565.0, 5.0, -1120.0), Vector3(-590.0, 5.0, -640.0), Vector3(-865.0, 5.0, -620.0)],
+		"line": "街头赛事发令员：第四站【金融城巡航】报名费 $2,000 已缴清，在摩天大楼长街冲线赢取 $8,000！",
+	},
+	"sunshine_race_5": {
+		"entry_fee": 5000, "reward": 20000,
+		"veh_pos": Vector3(465.0, 4.5, 45.0),
+		"pts": [Vector3(485.0, 4.8, -680.0), Vector3(365.0, 4.8, -1080.0), Vector3(165.0, 4.6, -420.0), Vector3(185.0, 4.5, 520.0), Vector3(465.0, 4.5, 45.0)],
+		"line": "街头赛事发令员：第五站【东岛环游赛】报名费 $5,000 已缴清，跑赢全程赢取 $20,000 巨额奖金！",
+	},
+	"sunshine_street_race": {
+		"entry_fee": 10000, "reward": 40000,
+		"veh_pos": Vector3(-996.0, 5.2, 832.0),
+		"pts": [Vector3(-885.0, 5.2, 220.0), Vector3(-865.0, 5.2, -620.0), Vector3(-310.0, 5.2, -960.0), Vector3(385.0, 5.2, -620.0), Vector3(245.0, 4.8, 720.0), Vector3(-385.0, 8.2, 545.0), Vector3(-996.0, 5.2, 832.0)],
+		"line": "地下赛事主办人：环岛耐力总决赛报名费 $10,000 已缴清，击败群雄拿走 $40,000 总冠军头奖！",
+	},
+	"chopper_checkpoint_ocean": {
+		"timer": 195.0, "veh_pos": Vector3(92.0, 15.2, 1112.0),
+		"pts": [Vector3(215.0, 34.0, 1280.0), Vector3(310.0, 38.0, 860.0), Vector3(380.0, 42.0, 320.0), Vector3(185.0, 36.0, 520.0), Vector3(92.0, 22.0, 1112.0)],
+		"obj": "驾驶麻雀直升机限时穿过海洋海滩高空检查点",
+	},
+	"chopper_checkpoint_vp": {
+		"timer": 195.0, "veh_pos": Vector3(424.0, 5.6, -498.0),
+		"pts": [Vector3(495.0, 34.0, -780.0), Vector3(395.0, 38.0, -1120.0), Vector3(215.0, 34.0, -760.0), Vector3(315.0, 32.0, -260.0), Vector3(424.0, 18.0, -498.0)],
+		"obj": "驾驶麻雀直升机限时穿过罪恶角高空检查点",
+	},
+	"chopper_checkpoint_lh": {
+		"timer": 195.0, "veh_pos": Vector3(-928.0, 15.0, -142.0),
+		"pts": [Vector3(-1080.0, 34.0, 120.0), Vector3(-1060.0, 36.0, 520.0), Vector3(-860.0, 34.0, 380.0), Vector3(-880.0, 32.0, -120.0), Vector3(-928.0, 22.0, -142.0)],
+		"obj": "驾驶麻雀直升机限时穿过小海地空中检查点",
+	},
+	"chopper_checkpoint_dt": {
+		"timer": 210.0, "veh_pos": Vector3(-638.0, 19.0, -906.0),
+		"pts": [Vector3(-585.0, 44.0, -1140.0), Vector3(-785.0, 48.0, -1210.0), Vector3(-890.0, 42.0, -880.0), Vector3(-720.0, 38.0, -660.0), Vector3(-638.0, 26.0, -906.0)],
+		"obj": "驾驶麻雀直升机限时穿过市中心摩天楼检查点",
+	},
+}
 
 
 static func handles_mission(mid: String) -> bool:
@@ -92,6 +157,9 @@ func cleanup() -> void:
 		GameState.rail_shooter_active = false
 		GameState.rail_carrier_node = null
 		pl.collision_layer = 2
+	if _gspot_reveal_timer > 0.0:
+		_gspot_reveal_timer = 0.0
+		GameState.cutscene_cam_active = false
 	GameState.clear_mission_hud_extras()
 	for p: Node3D in _props:
 		if p != null and is_instance_valid(p):
@@ -161,7 +229,8 @@ func _spawn_veh(spawner: WorldSpawner, vtype: String, pos: Vector3, yaw: float, 
 	if VehicleCatalog.LEGACY_ALIASES.has(vt):
 		vt = String(VehicleCatalog.LEGACY_ALIASES[vt])
 	if not VehicleCatalog.VEHICLES.has(vt):
-		vt = "sentinel"
+		push_error("BespokeMissionDirector._spawn_veh: unregistered vehicle_type '%s'" % vtype)
+		return null
 	var p_use: Vector3 = pos if (pos.y < 0.3 or pos.y > 14.0) else _ground(pos, 0.18)
 	var v: VehicleActor = spawner.spawn_vehicle(vt, p_use, yaw, mode, col, tag)
 	if v != null:
@@ -170,10 +239,11 @@ func _spawn_veh(spawner: WorldSpawner, vtype: String, pos: Vector3, yaw: float, 
 
 
 func _adopt_or_spawn_veh(pl: PlayerController, spawner: WorldSpawner, vtype: String, pos: Vector3, yaw: float, col: Color, tag: String) -> VehicleActor:
-	if pl != null and pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.vehicle_type == vtype:
+	var vt: String = String(VehicleCatalog.LEGACY_ALIASES[vtype]) if VehicleCatalog.LEGACY_ALIASES.has(vtype) else vtype
+	if pl != null and pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.vehicle_type == vt:
 		pl.current_vehicle.mission_tag = tag
 		return pl.current_vehicle
-	return _spawn_veh(spawner, vtype, pos, yaw, "PARKED", col, tag)
+	return _spawn_veh(spawner, vt, pos, yaw, "PARKED", col, tag)
 
 
 func _spawn_foe(spawner: WorldSpawner, pos: Vector3, preset: String, wep: String, hp_val: float = 135.0, tag: String = "bespoke_foe") -> NpcActor:
@@ -203,21 +273,18 @@ func _spawn_glow_marker(pos: Vector3, col: Color, rad: float = 1.25, height: flo
 	cyl.top_radius = rad
 	cyl.bottom_radius = rad
 	cyl.height = height
+	cyl.cap_top = false
+	cyl.cap_bottom = false
 	mi.mesh = cyl
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(col.r, col.g, col.b, 0.36)
-	mi.material_override = mat
+	mi.material_override = VCAssetLoader.create_soft_corona_material(Color(col.r, col.g, col.b, 0.62), height * 0.5)
 	add_child(mi)
 	mi.global_position = pos + Vector3(0.0, height * 0.5, 0.0)
 	_props.append(mi)
 	return mi
 
 
-func _spawn_ramp_prop(pos: Vector3, yaw: float, width: float = 4.2, length: float = 7.5, pitch_deg: float = 20.0, water_wood: bool = false) -> StaticBody3D:
+func _spawn_ramp_prop(pos: Vector3, yaw: float, width: float = 4.2, length: float = 7.5, pitch_deg: float = 20.0, water_wood: bool = false, use_tall_water: bool = false) -> StaticBody3D:
 	var sb := StaticBody3D.new()
 	sb.collision_layer = 1
 	sb.collision_mask = 0
@@ -226,20 +293,29 @@ func _spawn_ramp_prop(pos: Vector3, yaw: float, width: float = 4.2, length: floa
 	bx.size = Vector3(width, 0.36, length)
 	cs.shape = bx
 	sb.add_child(cs)
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = bx.size
-	mi.mesh = bm
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.54, 0.36, 0.18) if water_wood else Color(0.42, 0.43, 0.46)
-	mat.roughness = 0.88
-	mi.material_override = mat
-	sb.add_child(mi)
+	var glb_path: String = ("res://assets/vc/props/waterjump2.glb" if use_tall_water else "res://assets/vc/props/waterjump1.glb") if water_wood else "res://assets/vc/props/landjump.glb"
+	var vis: Node3D = VCAssetLoader.load_gltf_node(glb_path)
+	if vis != null:
+		vis.rotation.x = -deg_to_rad(pitch_deg)
+		sb.add_child(vis)
 	add_child(sb)
 	sb.global_position = pos
 	sb.rotation = Vector3(deg_to_rad(pitch_deg), yaw, 0.0)
 	_props.append(sb)
 	return sb
+
+
+func _spawn_roof_stairs_prop(pos: Vector3, yaw: float) -> Node3D:
+	var holder := Node3D.new()
+	var vis: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/dt_gspot_stairs.glb")
+	if vis != null:
+		vis.position.y = 0.91
+		holder.add_child(vis)
+	add_child(holder)
+	holder.global_position = pos
+	holder.rotation.y = yaw
+	_props.append(holder)
+	return holder
 
 
 func _build_range_lanes(round_idx: int = 1) -> void:
@@ -248,20 +324,26 @@ func _build_range_lanes(round_idx: int = 1) -> void:
 		if h != null and is_instance_valid(h):
 			h.queue_free()
 	_range_lanes.clear()
-	# 5-part breakable human silhouette targets (head, torso, left arm, right arm, lower body)
-	var part_offsets: Array[Vector3] = [
-		Vector3(0.0, 1.58, 0.0),
-		Vector3(0.0, 1.12, 0.0),
-		Vector3(-0.34, 1.14, 0.0),
-		Vector3(0.34, 1.14, 0.0),
-		Vector3(0.0, 0.52, 0.0),
+	var part_glbs: Array[String] = [
+		"res://assets/vc/props/tar_top.glb",
+		"res://assets/vc/props/tar_upleft.glb",
+		"res://assets/vc/props/tar_upright.glb",
+		"res://assets/vc/props/tar_downleft.glb",
+		"res://assets/vc/props/tar_downright.glb",
+	]
+	var part_col_centers: Array[Vector3] = [
+		Vector3(0.005, 0.873, 0.010),
+		Vector3(0.403, 0.284, 0.029),
+		Vector3(-0.403, 0.284, 0.009),
+		Vector3(0.411, -0.317, 0.025),
+		Vector3(-0.397, -0.317, 0.025),
 	]
 	var part_sizes: Array[Vector3] = [
-		Vector3(0.28, 0.30, 0.06),
-		Vector3(0.46, 0.56, 0.06),
-		Vector3(0.18, 0.46, 0.06),
-		Vector3(0.18, 0.46, 0.06),
-		Vector3(0.44, 0.52, 0.06),
+		Vector3(0.44, 0.63, 0.34),
+		Vector3(0.80, 0.54, 0.34),
+		Vector3(0.80, 0.54, 0.34),
+		Vector3(0.80, 0.66, 0.34),
+		Vector3(0.80, 0.66, 0.34),
 	]
 	var lane_specs: Array[Dictionary] = []
 	if round_idx == 1:
@@ -291,8 +373,12 @@ func _build_range_lanes(round_idx: int = 1) -> void:
 		add_child(holder)
 		_props.append(holder)
 		holder.global_position = p0
+		var frame_vis: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/tar_frame.glb")
+		if frame_vis != null:
+			frame_vis.position = Vector3(0.0, 0.73, 0.0)
+			holder.add_child(frame_vis)
 		var target_parts: Array[CardboardTargetPart] = []
-		for pi: int in range(part_offsets.size()):
+		for pi: int in range(part_glbs.size()):
 			var cp := CardboardTargetPart.new()
 			cp.director = self
 			cp.lane_idx = li
@@ -300,22 +386,17 @@ func _build_range_lanes(round_idx: int = 1) -> void:
 			cp.points_worth = int(sp_d["pts"])
 			cp.collision_layer = 16
 			cp.collision_mask = 0
-			cp.position = part_offsets[pi]
+			cp.position = Vector3(0.0, 0.73, 0.0)
 			var cs := CollisionShape3D.new()
 			var bs := BoxShape3D.new()
-			bs.size = part_sizes[pi] + Vector3(0.08, 0.06, 0.14)
+			bs.size = part_sizes[pi]
 			cs.shape = bs
+			cs.position = part_col_centers[pi]
 			cp.add_child(cs)
-			var mi := MeshInstance3D.new()
-			var bm := BoxMesh.new()
-			bm.size = part_sizes[pi]
-			mi.mesh = bm
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.92, 0.34, 0.26) if pi == 0 else Color(0.84, 0.68, 0.46)
-			mat.roughness = 0.92
-			mi.material_override = mat
-			cp.add_child(mi)
-			cp.mesh_inst = mi
+			var part_vis: Node3D = VCAssetLoader.load_gltf_node(part_glbs[pi])
+			if part_vis != null:
+				cp.add_child(part_vis)
+				cp.mesh_inst = part_vis
 			holder.add_child(cp)
 			target_parts.append(cp)
 		_range_lanes.append({
@@ -486,45 +567,19 @@ func _tick_ai_racers(delta: float, pl_pos: Vector3, player_chk_done: int, total_
 
 func _spawn_traffic_cones(positions: Array[Vector3]) -> void:
 	_cones.clear()
+	var proto_cone: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/trafficcone.glb")
 	for cp: Vector3 in positions:
 		var holder := Node3D.new()
 		add_child(holder)
 		holder.global_position = cp
-		var base_mi := MeshInstance3D.new()
-		var base_bm := BoxMesh.new()
-		base_bm.size = Vector3(0.42, 0.05, 0.42)
-		base_mi.mesh = base_bm
-		var mat_o := StandardMaterial3D.new()
-		mat_o.albedo_color = Color(0.98, 0.36, 0.08)
-		mat_o.roughness = 0.65
-		base_mi.material_override = mat_o
-		base_mi.position.y = 0.025
-		holder.add_child(base_mi)
-
-		var cone_mi := MeshInstance3D.new()
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.05
-		cm.bottom_radius = 0.17
-		cm.height = 0.68
-		cone_mi.mesh = cm
-		cone_mi.material_override = mat_o
-		cone_mi.position.y = 0.38
-		holder.add_child(cone_mi)
-
-		var band_mi := MeshInstance3D.new()
-		var band_cm := CylinderMesh.new()
-		band_cm.top_radius = 0.09
-		band_cm.bottom_radius = 0.12
-		band_cm.height = 0.16
-		band_mi.mesh = band_cm
-		var mat_w := StandardMaterial3D.new()
-		mat_w.albedo_color = Color(0.96, 0.96, 0.98)
-		band_mi.material_override = mat_w
-		band_mi.position.y = 0.44
-		holder.add_child(band_mi)
-
+		var cone_vis: Node3D = (proto_cone.duplicate() as Node3D) if proto_cone != null else VCAssetLoader.load_gltf_node("res://assets/vc/props/trafficcone.glb")
+		if cone_vis != null:
+			cone_vis.position.y = 0.31
+			holder.add_child(cone_vis)
 		_props.append(holder)
 		_cones.append(holder)
+	if proto_cone != null:
+		proto_cone.free()
 
 
 func _check_any_cone_hit(veh: VehicleActor) -> bool:
@@ -648,16 +703,16 @@ func start_stadium_event(event_idx: int, spawner: WorldSpawner, pl: PlayerContro
 		_pending_targets = oval_pts.duplicate()
 		var sp0 := Vector3(-1395.0, 256.4, -1314.0)
 		pl.teleport_to_world_pos(sp0, deg_to_rad(-90.0))
-		var p_car: VehicleActor = _spawn_veh(spawner, "hotring_racer", sp0, deg_to_rad(-90.0), "PARKED", Color(0.98, 0.24, 0.32), "stadium_hotring_player")
+		var p_car: VehicleActor = _spawn_veh(spawner, "hotring", sp0, deg_to_rad(-90.0), "PARKED", Color(0.98, 0.24, 0.32), "stadium_hotring_player")
 		if p_car != null:
 			mm.set("_target_vehicle", p_car)
 			pl.enter_vehicle(p_car)
 		var ai_models: Array[String] = [
-			"hotring_racer", "hotring_racer_a", "hotring_racer_b",
-			"hotring_racer", "hotring_racer_a", "hotring_racer_b",
-			"hotring_racer", "hotring_racer_a", "hotring_racer_b",
-			"hotring_racer", "hotring_racer_a", "hotring_racer_b",
-			"hotring_racer", "hotring_racer_a", "hotring_racer_b",
+			"hotring", "hotring_a", "hotring_b",
+			"hotring", "hotring_a", "hotring_b",
+			"hotring", "hotring_a", "hotring_b",
+			"hotring", "hotring_a", "hotring_b",
+			"hotring", "hotring_a", "hotring_b",
 		]
 		_spawn_ai_racers(spawner, sp0, oval_pts, ai_models, 31.0, lap_total)
 		_spawn_glow_marker(Vector3(-1395.0, 256.1, -1322.5), Color(0.24, 0.96, 0.48), 2.8, 2.2)
@@ -670,7 +725,7 @@ func start_stadium_event(event_idx: int, spawner: WorldSpawner, pl: PlayerContro
 		# 2. 血环破坏王：碗形竞技场 vs 6 辆狂暴撞击车，初始 30s，每次冲过随机光柱 +15s，累积冲上 60s 夺冠
 		var bowl_sp := Vector3(-1395.0, 256.4, -1062.0)
 		pl.teleport_to_world_pos(bowl_sp, 0.0)
-		var b_car: VehicleActor = _spawn_veh(spawner, "bloodring_banger", bowl_sp, 0.0, "PARKED", Color(0.92, 0.28, 0.16), "stadium_bloodring_player")
+		var b_car: VehicleActor = _spawn_veh(spawner, "bloodring", bowl_sp, 0.0, "PARKED", Color(0.92, 0.28, 0.16), "stadium_bloodring_player")
 		if b_car != null:
 			mm.set("_target_vehicle", b_car)
 			pl.enter_vehicle(b_car)
@@ -680,19 +735,24 @@ func start_stadium_event(event_idx: int, spawner: WorldSpawner, pl: PlayerContro
 			Vector3(-1442.0, 256.2, -1028.0), Vector3(-1400.0, 256.2, -1000.0),
 		]
 		_pending_targets = [bowl_spots[0]]
-		for bi: int in range(6):
-			var ang: float = TAU * float(bi) / 6.0
-			var bp := Vector3(-1400.0 + cos(ang) * 44.0, 256.4, -1000.0 + sin(ang) * 44.0)
-			var foe_b: VehicleActor = _spawn_veh(spawner, "bloodring_banger" if bi % 2 == 0 else "bloodring_banger_b", bp, ang + PI, "PARKED", Color(0.56, 0.18, 0.18), "bloodring_foe_%d" % bi)
+		for bi: int in range(15):
+			var ring_rad: float = 34.0 if bi < 7 else 52.0
+			var ring_cnt: float = 7.0 if bi < 7 else 8.0
+			var ring_idx: float = float(bi) if bi < 7 else float(bi - 7)
+			var ang: float = TAU * ring_idx / ring_cnt
+			var bp := Vector3(-1400.0 + cos(ang) * ring_rad, 256.4, -1000.0 + sin(ang) * (ring_rad * 0.78))
+			var foe_b: VehicleActor = _spawn_veh(spawner, "bloodring" if bi % 2 == 0 else "bloodring_b", bp, ang + PI, "PARKED", Color(0.56, 0.18, 0.18), "bloodring_foe_%d" % bi)
 			if foe_b != null:
 				foe_b.has_ai_driver = true
 				foe_b._sync_ai_driver_visual()
 				_rival_vehicles.append(foe_b)
 		mm.set("mission_timer", 30.0)
-		target_goal = 60
+		target_goal = maxi(60, GameState.bloodring_goal_sec)
+		var goal_mm: int = target_goal / 60
+		var goal_ss: int = target_goal % 60
 		GameState.active_mission_counter_label = "GOAL"
-		GameState.active_mission_counter_text = "01:00"
-		_set_obj("血环破坏王：躲避并撞开疯车，连续抢吃随机光柱将剩余时间推升至 60 秒！", _pending_targets[0], Color(1.0, 0.32, 0.28), true)
+		GameState.active_mission_counter_text = "%02d:%02d" % [goal_mm, goal_ss]
+		_set_obj("血环破坏王：躲避并撞开疯车，连续抢吃随机光柱将剩余时间推升至 %d 秒！" % target_goal, _pending_targets[0], Color(1.0, 0.32, 0.28), true)
 	else:
 		# 3. 泥地摩托特技赛：无倒计时淘汰，收集场内全部 12 处跳台/独木桥检查点，按完赛耗时分三档奖金
 		var dirt_sp := Vector3(-1409.5, 294.8, -1489.4)
@@ -721,11 +781,15 @@ func start_stadium_event(event_idx: int, spawner: WorldSpawner, pl: PlayerContro
 		]
 		score_pts = 0
 		target_goal = _pending_targets.size()
+		_cones.clear()
+		for dt_pt: Vector3 in _pending_targets:
+			_cones.append(_spawn_glow_marker(dt_pt - Vector3(0.0, 0.8, 0.0), Color(0.98, 0.78, 0.24), 1.6, 2.2))
+		_sync_multi_blips(_pending_targets, Color(0.98, 0.78, 0.24))
 		stage_clock = 0.0
 		mm.set("mission_timer", -1.0)
 		GameState.active_mission_counter_label = "RINGS"
 		GameState.active_mission_counter_text = "0 / %d" % target_goal
-		_set_obj("泥地摩托障碍赛：骑桑切斯吃满全场全部 %d 处特技光环（5 分钟内完赛赢 $50,000 头奖）" % target_goal, _pending_targets[0], Color(0.98, 0.78, 0.24), true)
+		_set_obj("泥地摩托障碍赛：骑桑切斯按任意顺序收集全场全部 %d 处特技光环（5 分钟内完赛赢 $50,000 头奖）" % target_goal, _pending_targets[0], Color(0.98, 0.78, 0.24), false)
 
 	GameState.push_mission_title(titles[event_idx])
 	mm.call("refresh_corona_visibility")
@@ -739,6 +803,8 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 	stage_clock = 0.0
 	var pl: PlayerController = GameState.player as PlayerController
 	var vcw: ViceCityWorld = mm.call("_get_vc_world") if mm != null and mm.has_method("_get_vc_world") else null
+	_prev_sub_stage = 1
+	_gspot_reveal_timer = 0.0
 
 	match mid:
 		"the_shootist":
@@ -818,7 +884,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 				Vector3(-425.0, -0.22, 495.0),
 			]
 			for i_b: int in range(boat_pts.size()):
-				var cb: VehicleActor = _spawn_veh(spawner, "cuban_jetmax", boat_pts[i_b], float(i_b) * 0.6, "PARKED", Color(0.94, 0.34, 0.18), "cuban_boat_%d" % i_b)
+				var cb: VehicleActor = _spawn_veh(spawner, "jetmax", boat_pts[i_b], float(i_b) * 0.6, "PARKED", Color(0.94, 0.34, 0.18), "cuban_boat_%d" % i_b)
 				if cb != null:
 					_rival_vehicles.append(cb)
 			var esc_car: VehicleActor = _spawn_veh(spawner, "cuban_hermes", Vector3(-448.0, 4.5, 476.0), 0.0, "PARKED", Color(0.92, 0.24, 0.16), "cuban_getaway")
@@ -921,21 +987,13 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			GameState.show_subtitle("米奇·贝克：只准骑 Angel 或 Freeway 重机！跑赢我们三个弟兄才算有种！", 6.0)
 
 		"sunshine_race_1", "sunshine_race_2", "sunshine_race_3", "sunshine_race_4", "sunshine_race_5", "sunshine_street_race":
-			var cfg_sr: Dictionary = mm.get("EXTENDED_MISSION_CONFIGS")[mid]
+			var cfg_sr: Dictionary = RACE_AND_CHOPPER_CONFIGS[mid]
 			var sr_start: Vector3 = cfg_sr["veh_pos"] as Vector3
 			if vcw != null:
 				vcw.force_load_around(sr_start, 240.0)
 			_pending_targets.clear()
 			for pt_v: Variant in (cfg_sr["pts"] as Array):
 				_pending_targets.append(pt_v as Vector3)
-			if pl != null:
-				if pl.current_vehicle == null:
-					var def_sr: VehicleActor = _spawn_veh(spawner, String(cfg_sr.get("veh", "infernus")), sr_start, 0.0, "PARKED", col, "sr_player_" + mid)
-					if def_sr != null:
-						pl.teleport_to_world_pos(sr_start, 0.0)
-						pl.enter_vehicle(def_sr)
-				else:
-					pl.current_vehicle.global_position = _ground(sr_start, 0.22)
 			var sr_rivals: Array[String] = ["infernus", "cheetah", "banshee"]
 			var sr_spd: float = 28.5 + float(int(mid.right(1)) if mid != "sunshine_street_race" else 6) * 1.15
 			_spawn_ai_racers(spawner, sr_start, _pending_targets, sr_rivals, sr_spd, 1)
@@ -943,7 +1001,14 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			lap_total = 1
 			score_pts = 0
 			mm.set("mission_timer", -1.0)
-			_set_obj("%s：击败 3 辆对手超跑率先冲过终点线夺冠！" % String(chosen.get("title", "")).split(" (")[0], _pending_targets[0], col, true)
+			if pl != null and pl.current_vehicle != null and pl.current_vehicle.domain == "land":
+				pl.current_vehicle.global_position = _ground(sr_start, 0.22)
+				sub_stage = 2
+				_set_obj("%s：击败 3 辆对手超跑率先冲过终点线夺取 $%d 头奖！" % [String(chosen.get("title", "")).split(" (")[0], int(cfg_sr.get("reward", 400))], _pending_targets[0], col, true)
+			else:
+				sub_stage = 1
+				_spawn_glow_marker(sr_start, col, 2.8, 2.8)
+				_set_obj("请自备一辆陆地赛车或摩托驶上起跑格发车（已缴报名费 $%d）" % int(cfg_sr.get("entry_fee", 100)), sr_start, col, true)
 			GameState.show_subtitle(String(cfg_sr.get("line", "")), 5.5)
 
 		"phnom_penh_86":
@@ -1093,7 +1158,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"pcj_playground":
 			var pcj_sp := Vector3(268.0, 4.5, 488.0)
-			var pcj_v: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "pcj600", pcj_sp, 0.0, Color(0.18, 0.56, 0.94), "playground_pcj")
+			var pcj_v: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "pcj_600", pcj_sp, 0.0, Color(0.18, 0.56, 0.94), "playground_pcj")
 			mm.set("_target_vehicle", pcj_v)
 			_spawn_ramp_prop(Vector3(248.0, 4.6, 595.0), 0.0, 3.6, 6.8, -18.0, false)
 			_spawn_ramp_prop(Vector3(202.0, 4.6, 865.0), 0.0, 3.6, 6.8, -18.0, false)
@@ -1161,30 +1226,45 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			mm.set("_target_vehicle", b_veh)
 			if is_cc:
 				_pending_targets = [
-					Vector3(-420.0, 0.2, 1420.0), Vector3(-285.0, 2.6, 1265.0),
-					Vector3(-215.0, 0.2, 1120.0), Vector3(-125.0, 2.6, 760.0),
-					Vector3(-285.0, 0.2, 320.0), Vector3(-480.0, 0.2, 860.0),
-					Vector3(-560.0, 0.2, 1180.0), Vector3(-632.0, 0.2, 1506.0),
+					Vector3(-565.0, 0.2, 1465.0), Vector3(-495.0, 0.2, 1445.0),
+					Vector3(-420.0, 0.2, 1420.0), Vector3(-355.0, 0.2, 1345.0),
+					Vector3(-285.0, 2.6, 1265.0), Vector3(-245.0, 0.2, 1190.0),
+					Vector3(-215.0, 0.2, 1120.0), Vector3(-185.0, 0.2, 995.0),
+					Vector3(-155.0, 0.2, 880.0), Vector3(-125.0, 2.6, 760.0),
+					Vector3(-145.0, 0.2, 640.0), Vector3(-175.0, 0.2, 520.0),
+					Vector3(-225.0, 0.2, 415.0), Vector3(-285.0, 0.2, 320.0),
+					Vector3(-350.0, 0.2, 410.0), Vector3(-415.0, 0.2, 525.0),
+					Vector3(-455.0, 0.2, 685.0), Vector3(-480.0, 0.2, 860.0),
+					Vector3(-515.0, 0.2, 975.0), Vector3(-540.0, 0.2, 1080.0),
+					Vector3(-560.0, 0.2, 1180.0), Vector3(-585.0, 0.2, 1275.0),
+					Vector3(-605.0, 0.2, 1355.0), Vector3(-620.0, 0.2, 1425.0),
+					Vector3(-638.0, 0.2, 1475.0), Vector3(-632.0, 0.2, 1506.0),
 				]
-				_spawn_ramp_prop(Vector3(-295.0, 0.15, 1280.0), deg_to_rad(25.0), 4.8, 8.2, -16.0, true)
-				_spawn_ramp_prop(Vector3(-135.0, 0.15, 780.0), deg_to_rad(10.0), 4.8, 8.2, -16.0, true)
+				_spawn_ramp_prop(Vector3(-295.0, 0.15, 1280.0), deg_to_rad(25.0), 4.8, 8.2, -16.0, true, false)
+				_spawn_ramp_prop(Vector3(-135.0, 0.15, 780.0), deg_to_rad(10.0), 4.8, 8.2, -16.0, true, true)
+				_cones.clear()
+				for cc_pt: Vector3 in _pending_targets:
+					_cones.append(_spawn_glow_marker(cc_pt, Color(0.24, 0.94, 0.86), 1.9, 2.5))
+				_sync_multi_blips(_pending_targets, Color(0.24, 0.94, 0.86))
 			else:
 				_pending_targets = [
 					Vector3(65.0, 0.2, -420.0), Vector3(-45.0, 2.5, -485.0),
 					Vector3(-110.0, 0.2, -520.0), Vector3(-245.0, 0.2, -210.0),
 					Vector3(-165.0, 2.5, 185.0), Vector3(45.0, 0.2, 340.0),
 				]
-				_spawn_ramp_prop(Vector3(-32.0, 0.15, -475.0), deg_to_rad(60.0), 4.8, 8.2, -16.0, true)
-				_spawn_ramp_prop(Vector3(-175.0, 0.15, 168.0), deg_to_rad(-25.0), 4.8, 8.2, -16.0, true)
+				_spawn_ramp_prop(Vector3(-32.0, 0.15, -475.0), deg_to_rad(60.0), 4.8, 8.2, -16.0, true, false)
+				_spawn_ramp_prop(Vector3(-175.0, 0.15, 168.0), deg_to_rad(-25.0), 4.8, 8.2, -16.0, true, true)
 			score_pts = 0
 			target_goal = _pending_targets.size()
-			mm.set("mission_timer", 170.0 if is_cc else 180.0)
+			var cc_lvl: int = clampi(GameState.boatyard_cc_level, 1, 6)
+			var cc_timers: Array[float] = [150.0, 140.0, 130.0, 125.0, 120.0, 115.0]
+			mm.set("mission_timer", cc_timers[cc_lvl - 1] if is_cc else 180.0)
 			GameState.active_mission_counter_label = "PACKS"
 			GameState.active_mission_counter_text = "0 / %d" % target_goal
-			_set_obj("驾驶高速快艇飞跃水上木跳台，限时捞取全部海湾空投包裹 (0/%d)" % target_goal, b_sp, col, true)
+			_set_obj("驾驶高速快艇飞跃水上木跳台，限时捞取海湾全部 %d 份包裹 (第 %d 级)" % [target_goal, cc_lvl] if is_cc else "驾驶高速快艇飞跃水上木跳台，限时冲过全部 %d 处检查点" % target_goal, _pending_targets[0], col, not is_cc)
 
 		"chopper_checkpoint_ocean", "chopper_checkpoint_vp", "chopper_checkpoint_lh", "chopper_checkpoint_dt":
-			var cfg_hc: Dictionary = mm.get("EXTENDED_MISSION_CONFIGS")[mid]
+			var cfg_hc: Dictionary = RACE_AND_CHOPPER_CONFIGS[mid]
 			var hc_sp: Vector3 = cfg_hc["veh_pos"] as Vector3
 			var sp_heli: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "sparrow", hc_sp, 0.0, Color(0.36, 0.94, 0.78), "hc_sparrow_" + mid)
 			mm.set("_target_vehicle", sp_heli)
@@ -1203,7 +1283,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 		"g_spotlight":
 			# 骑 PCJ-600 进入市中心写字楼升降梯 -> 升至高层飞跃连环天台斜坡 -> 抵达顶楼调整巨型探照灯投射女郎广告牌
 			var gs_sp := Vector3(-16.0, 4.9, -952.0)
-			var gs_bike: VehicleActor = _spawn_veh(spawner, "pcj600", gs_sp, deg_to_rad(90.0), "PARKED", Color(0.96, 0.28, 0.74), "spotlight_pcj")
+			var gs_bike: VehicleActor = _spawn_veh(spawner, "pcj_600", gs_sp, deg_to_rad(90.0), "PARKED", Color(0.96, 0.28, 0.74), "spotlight_pcj")
 			mm.set("_target_vehicle", gs_bike)
 			_pending_targets = [
 				Vector3(-492.0, 5.2, -918.0),
@@ -1220,6 +1300,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 				_spawn_ramp_prop(rp_cur, yaw_r, 5.2, 9.0, 0.0, false)
 				_spawn_ramp_prop(rp_cur + dir_r.normalized() * 5.2 + Vector3(0.0, 1.1, 0.0), yaw_r, 4.6, 5.6, -19.0, false)
 			_spawn_ramp_prop(_pending_targets[4], 0.0, 8.0, 8.0, 0.0, false)
+			_spawn_roof_stairs_prop(_pending_targets[4] + Vector3(3.2, -8.2, -2.0), 0.0)
 			_spawn_glow_marker(_pending_targets[4], Color(1.0, 0.44, 0.92), 1.8, 3.2)
 			mm.set("mission_timer", 240.0)
 			_set_obj("骑乘 PCJ-600 赶往市中心写字楼升降梯入口，飞跃摩天楼天台点亮巨型探照灯", gs_sp, col, true)
@@ -1246,20 +1327,42 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			GameState.show_subtitle("埃弗里：先穿上古巴帮的衣服再去大闹海地帮老大的葬礼，让他们两家拼个你死我活！", 6.0)
 
 		"cannon_fodder":
-			# 第 1 阶段：驾车搭载古巴帮弟兄赶赴小海地窄巷；第 2 阶段：清除巷尾路障车与屋顶狙击手；第 3 阶段：夺取满载白粉的 Pony 厢货顶着 2★ 撤回咖啡屋
-			var cf_car_p := Vector3(-1162.0, 4.9, 606.0)
-			var cf_car: VehicleActor = _spawn_veh(spawner, "taxi", cf_car_p, 0.0, "PARKED", Color(0.94, 0.76, 0.22), "cuban_squad_car")
+			for ci_cf: int in range(3):
+				var cb_ally: NpcActor = spawner.spawn_npc("gang", _ground(Vector3(-1164.0 + float(ci_cf) * 1.4, 4.9, 610.0), 0.1), "cuban_squad_%d" % ci_cf)
+				if cb_ally != null:
+					if cb_ally.visuals != null:
+						cb_ally.visuals.setup_style("cuban", 31 + ci_cf)
+						cb_ally.visuals.set_loadout_visuals("carbine" if ci_cf == 0 else "uzi", "", "")
+					cb_ally.ai_state = "clerk_idle"
+					_ally_npcs.append(cb_ally)
+					_reg_entity(cb_ally)
+			var cf_car_p := Vector3(-1160.0, 4.9, 605.0)
+			var cf_car: VehicleActor = _spawn_veh(spawner, "esperanto", cf_car_p, 0.0, "PARKED", Color(0.94, 0.76, 0.22), "cuban_squad_car")
 			mm.set("_target_vehicle", cf_car)
-			_set_obj("搭载古巴帮突击小队驾车前往小海地工厂外巷支援", Vector3(-1088.0, 5.1, 84.0), col, true)
-			GameState.show_subtitle("乌贝托：带上三个古巴好汉杀去小海地窄巷，把海地帮的货车给我抢回来！", 6.0)
+			score_pts = 0
+			_set_obj("找一辆四门轿车停在罗宾娜咖啡馆门口，搭载 3 名古巴帮弟兄赶赴小海地窄巷", cf_car_p, col, true)
+			GameState.show_subtitle("乌贝托：找辆能坐下四个人的车，带上三个古巴好汉杀去小海地窄巷抢货车！", 6.0)
 
 		"trojan_voodoo":
-			# 第 1 阶段：先在街区抢一辆完好的海地帮 Voodoo 轿车；第 2 阶段：混入海地制毒厂院内；第 3 阶段：在厂房 3 处支架安放定时炸药；第 4 阶段：45s 内冲出后巷大门，实时引爆坍塌为废墟！
+			var pepe_npc: NpcActor = spawner.spawn_npc("gang", _ground(Vector3(-1163.5, 4.9, 611.0), 0.1), "pepe_ally")
+			if pepe_npc != null:
+				if pepe_npc.visuals != null:
+					pepe_npc.visuals.setup_style("cuban", 55)
+					pepe_npc.visuals.set_loadout_visuals("pistol", "", "")
+				pepe_npc.ai_state = "clerk_idle"
+				_ally_npcs.append(pepe_npc)
+				_reg_entity(pepe_npc)
 			var voo_sp := Vector3(-1024.0, 5.1, 188.0)
 			var h_voo: VehicleActor = _spawn_veh(spawner, "voodoo", voo_sp, 0.0, "PARKED", Color(0.58, 0.14, 0.22), "trojan_voodoo_car")
 			mm.set("_target_vehicle", h_voo)
-			_set_obj("夺取一辆海地帮专属 Voodoo 低底盘轿车混入海地帮制毒总厂", voo_sp, col, true)
-			GameState.show_subtitle("佩佩：先弄一辆海地帮的巫毒轿车，大摇大摆混进他们制毒厂大门再安炸药！", 6.0)
+			for cv_i: int in range(2):
+				var c_voo: VehicleActor = _spawn_veh(spawner, "voodoo", Vector3(-1096.0 + float(cv_i) * 6.5, 5.1, 92.0), 0.0, "PARKED", Color(0.58, 0.14, 0.22), "cuban_convoy_voodoo_%d" % cv_i)
+				if c_voo != null:
+					c_voo.has_ai_driver = true
+					c_voo._sync_ai_driver_visual()
+					_rival_vehicles.append(c_voo)
+			_set_obj("带上佩佩夺取一辆海地帮 Voodoo 轿车，与古巴车队汇合混入海地制毒总厂", voo_sp, col, true)
+			GameState.show_subtitle("佩佩：弄一辆海地帮的巫毒轿车，咱们跟兄弟们的车队一块大摇大摆混进他们大院！", 6.0)
 
 		"juju_scramble":
 			# 依次回收 3 只巫毒药箱：第 1 箱触发 2★ 警伏，第 2 箱升至 4★ 特警围捕，第 3 箱升至 5★ 联邦追缉，限时逃回普莱特木屋
@@ -1327,7 +1430,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 		"hog_tied":
 			# 骑高速摩托借阶梯飞跃上阿莫科天台潜入鲨鱼帮大院 -> 夺回米奇专属 Angel 机车 -> 冲上大院木跳台飞返飞车党酒吧
 			var jump_ht := Vector3(-548.0, 5.0, -792.0)
-			var fast_b: VehicleActor = _spawn_veh(spawner, "pcj600", Vector3(-588.0, 5.0, -650.0), 0.0, "PARKED", Color(0.88, 0.24, 0.18), "ht_jump_bike")
+			var fast_b: VehicleActor = _spawn_veh(spawner, "pcj_600", Vector3(-588.0, 5.0, -650.0), 0.0, "PARKED", Color(0.88, 0.24, 0.18), "ht_jump_bike")
 			_spawn_ramp_prop(jump_ht, deg_to_rad(-45.0), 4.2, 8.0, -21.0, false)
 			var compound_p := Vector3(-518.0, 5.2, -812.0)
 			var mitch_angel: VehicleActor = _spawn_veh(spawner, "angel", compound_p, PI, "PARKED", Color(0.76, 0.12, 0.14), "mitch_stolen_angel")
@@ -1591,9 +1694,9 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			var convoy_pos := Vector3(-760.4, 4.3, -101.9)
 			if vcw != null:
 				vcw.force_load_around(convoy_pos, 220.0)
-			var tank_v: VehicleActor = _spawn_veh(spawner, "rhino", convoy_pos, 0.0, "PARKED", Color(0.28, 0.34, 0.22), "convoy_rhino")
+			var tank_v: VehicleActor = _spawn_veh(spawner, "rhino_tank", convoy_pos, 0.0, "PARKED", Color(0.28, 0.34, 0.22), "convoy_rhino")
 			mm.set("_target_vehicle", tank_v)
-			var escort_b: VehicleActor = _spawn_veh(spawner, "barracks", convoy_pos + Vector3(0.0, 0.0, -14.0), 0.0, "PARKED", Color(0.28, 0.34, 0.22), "convoy_barracks")
+			var escort_b: VehicleActor = _spawn_veh(spawner, "barracks_ol", convoy_pos + Vector3(0.0, 0.0, -14.0), 0.0, "PARKED", Color(0.28, 0.34, 0.22), "convoy_barracks")
 			var escort_p: VehicleActor = _spawn_veh(spawner, "patriot", convoy_pos + Vector3(0.0, 0.0, 12.0), 0.0, "PARKED", Color(0.28, 0.34, 0.22), "convoy_patriot")
 			if escort_b != null:
 				_rival_vehicles.append(escort_b)
@@ -1704,8 +1807,11 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 					vcw.call("set_active_interior", "int_mansion")
 			if pl != null:
 				pl.teleport_to_world_pos(safe_office, PI)
+				if spawner != null and spawner.has_method("spawn_dropped_weapon_pickup"):
+					spawner.call("spawn_dropped_weapon_pickup", "shotgun", 21, safe_office + Vector3(-2.1, -0.1, 1.3))
+					spawner.call("spawn_dropped_weapon_pickup", "carbine", 90, safe_office + Vector3(2.1, -0.1, 1.3))
 				pl.give_weapon("carbine", true)
-				pl.give_weapon("spas12", false)
+				pl.give_weapon("shotgun", false)
 			custom_meter = 1.0
 			score_pts = 0
 			GameState.active_mission_meter_label = "SAFE"
@@ -1778,7 +1884,7 @@ func _spawn_autocide_wave(wave_idx: int, spawner: WorldSpawner, col: Color) -> v
 			var p5 := Vector3(145.0, 4.5, 885.0)
 			if vcw != null:
 				vcw.force_load_around(p5, 180.0)
-			var pcj_d: VehicleActor = _spawn_veh(spawner, "pcj600", p5, 0.0, "TRAFFIC", Color(0.18, 0.72, 0.34), "autocide_dilson_bike")
+			var pcj_d: VehicleActor = _spawn_veh(spawner, "pcj_600", p5, 0.0, "TRAFFIC", Color(0.18, 0.72, 0.34), "autocide_dilson_bike")
 			if pcj_d != null:
 				_rival_vehicles.append(pcj_d)
 			_spawn_foe(spawner, p5 + Vector3(0.7, 0.0, 0.0), "forelli", "uzi", 145.0, "autocide_dilson")
@@ -1791,8 +1897,14 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 	if active_mid == "" or pl == null or not is_instance_valid(pl):
 		return
 	stage_clock += delta
+	if sub_stage != _prev_sub_stage:
+		var prev_s: int = maxi(1, sub_stage - 1)
+		_prev_sub_stage = sub_stage
+		AudioManager.play_mission_stage_dialogue(active_mid, "stage_%d" % prev_s)
 	if _rc_drop_cd > 0.0:
 		_rc_drop_cd = maxf(0.0, _rc_drop_cd - delta)
+	if _stadium_pa_cd > 0.0:
+		_stadium_pa_cd = maxf(0.0, _stadium_pa_cd - delta)
 	var reward: int = _mission_reward(active_mid)
 
 	# ── 1. 海曼纪念体育馆三套独立赛事 ──
@@ -1810,6 +1922,9 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		if pl.global_position.distance_to(cur_pt) < 15.0:
 			AudioManager.play_sfx("pickup", -3.2, 1.18)
 			score_pts += 1
+			if (score_pts % 4) == 0 and _stadium_pa_cd <= 0.0:
+				_stadium_pa_cd = 6.5
+				AudioManager.play_mission_voice(MissionDialogueCatalog.pick_stadium_pa("hotring", score_pts / 4))
 			lap_current = mini(lap_total, 1 + (score_pts / 4))
 			if score_pts >= total_chks:
 				var rk: int = int(race_st["rank"])
@@ -1844,14 +1959,23 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		var cur_bp: Vector3 = _pending_targets[0]
 		if pl.global_position.distance_to(cur_bp) < 12.0:
 			AudioManager.play_sfx("pickup", -2.8, 1.22)
+			if _stadium_pa_cd <= 0.0:
+				_stadium_pa_cd = 5.5
+				AudioManager.play_mission_voice(MissionDialogueCatalog.pick_stadium_pa("bloodring"))
 			var new_t: float = float(mm.get("mission_timer")) + 15.0
 			mm.set("mission_timer", new_t)
 			if new_t >= float(target_goal):
-				if not GameState.side_jobs_completed.has("stadium_bloodring"):
+				var first_br_win: bool = not GameState.side_jobs_completed.has("stadium_bloodring")
+				if first_br_win:
 					GameState.side_jobs_completed.append("stadium_bloodring")
+					if spawner != null:
+						spawner.spawn_vehicle("bloodring", _ground(Vector3(-1118.0, 14.0, -1318.0), 0.22), 0.0, "PARKED", Color(0.92, 0.28, 0.16), "stadium_prize_bloodring_a")
+						spawner.spawn_vehicle("bloodring_b", _ground(Vector3(-1118.0, 14.0, -1326.0), 0.22), 0.0, "PARKED", Color(0.24, 0.56, 0.92), "stadium_prize_bloodring_b")
 				if not GameState.completed_missions.has("hyman_memorial_arena"):
 					GameState.completed_missions.append("hyman_memorial_arena")
-				_win(1000)
+				var br_prize: int = maxi(1, target_goal / 60) * 1000
+				GameState.bloodring_goal_sec = mini(360, target_goal + 60)
+				_win(br_prize)
 				return
 			var next_bp := Vector3(-1400.0 + randf_range(-74.0, 74.0), 256.2, -1000.0 + randf_range(-56.0, 56.0))
 			_pending_targets[0] = next_bp
@@ -1862,6 +1986,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		GameState.active_mission_counter_label = "RINGS"
 		GameState.active_mission_counter_text = "%d / %d" % [score_pts, target_goal]
 		if _pending_targets.is_empty():
+			GameState.mission_blips.clear()
 			if not GameState.side_jobs_completed.has("stadium_dirtring"):
 				GameState.side_jobs_completed.append("stadium_dirtring")
 			if not GameState.completed_missions.has("hyman_memorial_arena"):
@@ -1869,11 +1994,26 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 			var dr_prize: int = 50000 if stage_clock < 300.0 else (10000 if stage_clock < 600.0 else 5000)
 			_win(dr_prize)
 			return
-		if pl.global_position.distance_to(_pending_targets[0]) < 8.5:
+		var hit_dr_idx: int = -1
+		for di_r: int in range(_pending_targets.size()):
+			if pl.global_position.distance_to(_pending_targets[di_r]) < 7.8:
+				hit_dr_idx = di_r
+				break
+		if hit_dr_idx >= 0:
 			AudioManager.play_sfx("pickup", -3.0, 1.2)
-			_pending_targets.remove_at(0)
+			if _stadium_pa_cd <= 0.0:
+				_stadium_pa_cd = 5.0
+				AudioManager.play_mission_voice(MissionDialogueCatalog.pick_stadium_pa("cheer" if (score_pts % 2 == 0) else "ooh", score_pts))
+			_pending_targets.remove_at(hit_dr_idx)
+			if hit_dr_idx < _cones.size():
+				var rm_c: Node3D = _cones[hit_dr_idx]
+				_cones.remove_at(hit_dr_idx)
+				if rm_c != null and is_instance_valid(rm_c):
+					rm_c.queue_free()
 			score_pts += 1
+			_sync_multi_blips(_pending_targets, Color(0.98, 0.78, 0.24))
 			if _pending_targets.is_empty():
+				GameState.mission_blips.clear()
 				if not GameState.side_jobs_completed.has("stadium_dirtring"):
 					GameState.side_jobs_completed.append("stadium_dirtring")
 				if not GameState.completed_missions.has("hyman_memorial_arena"):
@@ -1881,7 +2021,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				var dr_prize2: int = 50000 if stage_clock < 300.0 else (10000 if stage_clock < 600.0 else 5000)
 				_win(dr_prize2)
 			else:
-				_set_obj("泥地摩托障碍赛：已收集 %d/%d 处特技光环（耗时 %ds）" % [score_pts, target_goal, int(stage_clock)], _pending_targets[0], Color(0.98, 0.78, 0.24), true)
+				_set_obj("泥地摩托障碍赛：已收集 %d/%d 处特技光环（耗时 %ds）" % [score_pts, target_goal, int(stage_clock)], _pending_targets[0], Color(0.98, 0.78, 0.24), false)
 		return
 
 	# ── 2. 室内三轮人形滑轨与立体巷战靶场 ──
@@ -1936,9 +2076,15 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 					AudioManager.play_sfx("pickup", -3.0, 1.1)
 					if float(mm.get("mission_timer")) < 0.0:
 						mm.set("mission_timer", 420.0)
-					_set_obj("已挂载炸药！飞入在建大楼目标油桶上方投下炸药 (%d/4)" % score_pts, _pending_targets[0], Color(1.0, 0.36, 0.22), true)
+					_sync_multi_blips(_pending_targets, Color(1.0, 0.36, 0.22))
+					_set_obj("已挂载炸药！可按任意顺序飞往工地任意楼层红圈油桶投弹 (%d/4)" % score_pts, _pending_targets[0], Color(1.0, 0.36, 0.22), false)
 			else:
-				var drop_want: bool = Input.is_action_just_pressed("fire") or Input.is_key_pressed(KEY_SPACE) or _rc_unit.global_position.distance_to(_pending_targets[0]) < 3.6
+				var near_any_barrel: bool = false
+				for bp_chk: Vector3 in _pending_targets:
+					if _rc_unit.global_position.distance_to(bp_chk) < 3.6:
+						near_any_barrel = true
+						break
+				var drop_want: bool = Input.is_action_just_pressed("fire") or Input.is_key_pressed(KEY_SPACE) or near_any_barrel
 				if drop_want:
 					for bi: int in range(_pending_targets.size()):
 						if _rc_unit.global_position.distance_to(_pending_targets[bi]) < 5.5:
@@ -1948,7 +2094,9 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 							score_pts += 1
 							AudioManager.play_sfx("pickup", -2.5, 1.25)
 							WeaponSystem.spawn_explosion(get_parent(), planted_p, 4.5, 140.0, null)
+							_sync_multi_blips(_pending_targets, Color(1.0, 0.36, 0.22))
 							if _pending_targets.is_empty():
+								GameState.mission_blips.clear()
 								pl.end_rc_remote_session()
 								var vcw_d: ViceCityWorld = mm.call("_get_vc_world") if mm.has_method("_get_vc_world") else null
 								if not GameState.completed_missions.has("demolition_man"):
@@ -2071,6 +2219,13 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 			if pl.current_vehicle != null and pl.current_vehicle.vehicle_type in ["angel", "freeway"]:
 				sub_stage = 2
 				GameState.show_subtitle("米奇·贝克：好车！三、二、一——拧满油门冲！", 4.5)
+			else:
+				return
+		if active_mid.begins_with("sunshine_") and sub_stage == 1:
+			var grid_p: Vector3 = RACE_AND_CHOPPER_CONFIGS[active_mid]["veh_pos"] as Vector3
+			if pl.current_vehicle != null and pl.current_vehicle.domain == "land" and pl.global_position.distance_to(grid_p) < 12.0:
+				sub_stage = 2
+				_set_obj("正式发车！击败 3 辆对手超跑率先冲过终点线夺取 $%d 头奖！" % int(RACE_AND_CHOPPER_CONFIGS[active_mid].get("reward", reward)), _pending_targets[0], Color(1.0, 0.56, 0.22), true)
 			else:
 				return
 		var tot_sr: int = _pending_targets.size()
@@ -2283,12 +2438,22 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 			return
 		if pl.global_position.distance_to(_pending_targets[0]) < 4.6:
 			AudioManager.play_sfx("pickup", -2.8, 1.22)
+			if score_pts == 0:
+				aux_timer = 0.0
 			_pending_targets.remove_at(0)
 			score_pts += 1
 			var cur_tm: float = float(mm.get("mission_timer"))
 			mm.set("mission_timer", 12.0 if cur_tm < 0.0 else cur_tm + 12.0)
+			if score_pts > 1:
+				aux_timer += 0.0
 			if _pending_targets.is_empty():
-				_win(reward)
+				var elapsed_whole: int = maxi(1, int(ceil(stage_clock)))
+				var cc_payout: int = 200
+				if elapsed_whole < GameState.cone_crazy_best_sec:
+					GameState.cone_crazy_best_sec = elapsed_whole
+					cc_payout = 200 * (1 << mini(12, GameState.cone_crazy_records_count))
+					GameState.cone_crazy_records_count += 1
+				_win(cc_payout)
 			else:
 				_set_obj("完美穿桩 (+12s)！继续小心绕开雪糕筒吃下剩余光圈 (%d/%d)" % [score_pts, target_goal], _pending_targets[0], Color(0.36, 0.92, 0.44), true)
 		return
@@ -2310,7 +2475,41 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				_set_obj("PCJ 街车游乐场：飞跃街巷斜坡收集检查点 (%d/%d)" % [score_pts, target_goal], _pending_targets[0], Color(0.36, 0.92, 0.44), true)
 		return
 
-	if active_mid in ["trial_by_dirt", "test_track", "checkpoint_charlie", "stunt_boat_challenge", "chopper_checkpoint_ocean", "chopper_checkpoint_vp", "chopper_checkpoint_lh", "chopper_checkpoint_dt"]:
+	if active_mid == "checkpoint_charlie":
+		if _pending_targets.is_empty():
+			GameState.mission_blips.clear()
+			var cc_lv_done: int = clampi(GameState.boatyard_cc_level, 1, 6)
+			var cc_rewards: Array[int] = [5000, 6000, 7500, 9000, 11000, 15000]
+			GameState.boatyard_cc_level = mini(6, cc_lv_done + 1)
+			_win(cc_rewards[cc_lv_done - 1])
+			return
+		var hit_cc_idx: int = -1
+		for ci_p: int in range(_pending_targets.size()):
+			if pl.global_position.distance_to(_pending_targets[ci_p]) < 13.5:
+				hit_cc_idx = ci_p
+				break
+		if hit_cc_idx >= 0:
+			AudioManager.play_sfx("pickup", -3.0, 1.18)
+			_pending_targets.remove_at(hit_cc_idx)
+			if hit_cc_idx < _cones.size():
+				var rm_pk: Node3D = _cones[hit_cc_idx]
+				_cones.remove_at(hit_cc_idx)
+				if rm_pk != null and is_instance_valid(rm_pk):
+					rm_pk.queue_free()
+			score_pts += 1
+			GameState.active_mission_counter_text = "%d / %d" % [score_pts, target_goal]
+			_sync_multi_blips(_pending_targets, Color(0.24, 0.94, 0.86))
+			if _pending_targets.is_empty():
+				GameState.mission_blips.clear()
+				var cc_lv_w: int = clampi(GameState.boatyard_cc_level, 1, 6)
+				var cc_rw: Array[int] = [5000, 6000, 7500, 9000, 11000, 15000]
+				GameState.boatyard_cc_level = mini(6, cc_lv_w + 1)
+				_win(cc_rw[cc_lv_w - 1])
+			else:
+				_set_obj("船厂走私线（第 %d 级）：已捞取包裹 %d/%d" % [clampi(GameState.boatyard_cc_level, 1, 6), score_pts, target_goal], _pending_targets[0], Color(0.24, 0.94, 0.86), false)
+		return
+
+	if active_mid in ["trial_by_dirt", "test_track", "stunt_boat_challenge", "chopper_checkpoint_ocean", "chopper_checkpoint_vp", "chopper_checkpoint_lh", "chopper_checkpoint_dt"]:
 		if _pending_targets.is_empty():
 			_win(reward)
 			return
@@ -2351,12 +2550,60 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		elif sub_stage == 2:
 			if pl.global_position.distance_to(_pending_targets[0]) < 8.5:
 				AudioManager.play_sfx("pickup", -3.0, 1.2)
+				var last_roof_pos: Vector3 = _pending_targets[0]
 				_pending_targets.remove_at(0)
 				if _pending_targets.is_empty():
-					GameState.show_banner("SPOTLIGHT ON!", "巨型探照灯已点亮市中心夜空！", Color(1.0, 0.46, 0.92))
-					_win(reward)
+					if GameState._cli_self_test_path != "":
+						GameState.show_banner("SPOTLIGHT ON!", "巨型探照灯已点亮市中心夜空！", Color(1.0, 0.46, 0.92))
+						_win(reward)
+						return
+					sub_stage = 3
+					_gspot_reveal_timer = 4.2
+					mm.set("mission_timer", -1.0)
+					if GameState.time_of_day > 5.5 and GameState.time_of_day < 20.5:
+						GameState.set_clock_time(21, 30, 0)
+					var tower_facade: Vector3 = last_roof_pos + Vector3(-52.0, 18.0, -44.0)
+					var beam_holder := Node3D.new()
+					add_child(beam_holder)
+					_props.append(beam_holder)
+					var beam_mi := MeshInstance3D.new()
+					var beam_cyl := CylinderMesh.new()
+					beam_cyl.top_radius = 11.5
+					beam_cyl.bottom_radius = 1.15
+					beam_cyl.height = last_roof_pos.distance_to(tower_facade)
+					beam_mi.mesh = beam_cyl
+					var beam_mat := StandardMaterial3D.new()
+					beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+					beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+					beam_mat.albedo_color = Color(1.0, 0.56, 0.92, 0.34)
+					beam_mi.material_override = beam_mat
+					beam_mi.look_at_from_position((last_roof_pos + tower_facade) * 0.5, tower_facade, Vector3.UP)
+					beam_mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
+					beam_holder.add_child(beam_mi)
+					var proj_light := OmniLight3D.new()
+					proj_light.light_color = Color(1.0, 0.46, 0.90)
+					proj_light.light_energy = 7.5
+					proj_light.omni_range = 42.0
+					proj_light.position = tower_facade
+					beam_holder.add_child(proj_light)
+					GameState.cutscene_cam_pos = last_roof_pos + Vector3(14.0, 6.5, 16.0)
+					GameState.cutscene_cam_look = tower_facade
+					GameState.cutscene_cam_fov = 50.0
+					GameState.cutscene_cam_roll = 0.0
+					GameState.cutscene_cam_active = true
+					GameState.show_subtitle("坎蒂·苏克斯的巨幅霓虹光影已投映在市中心摩天大楼外墙上！", 4.2)
 				else:
 					_set_obj("继续飞跃下一座摩天楼天台跳台（剩余 %d 处）" % _pending_targets.size(), _pending_targets[0], Color(0.96, 0.42, 0.92), true)
+		elif sub_stage == 3:
+			_gspot_reveal_timer = maxf(0.0, _gspot_reveal_timer - delta)
+			var t_a: float = clampf(1.0 - (_gspot_reveal_timer / 4.2), 0.0, 1.0)
+			GameState.cutscene_cam_pos = GameState.cutscene_cam_pos.lerp(GameState.cutscene_cam_look + Vector3(44.0, -8.0, 38.0), delta * 0.45)
+			GameState.cutscene_cam_fov = lerpf(50.0, 44.0, t_a)
+			if _gspot_reveal_timer <= 0.0:
+				GameState.cutscene_cam_active = false
+				GameState.show_banner("SPOTLIGHT ON!", "巨型探照灯已点亮市中心夜空！", Color(1.0, 0.46, 0.92))
+				_win(reward)
 		return
 
 	# ── 7. 帮派、资产、考夫曼出租车与电话暗杀独立剧本 ──
@@ -2465,8 +2712,23 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 
 	if active_mid == "cannon_fodder":
 		if sub_stage == 1:
-			if pl.global_position.distance_to(Vector3(-1088.0, 5.1, 84.0)) < 14.0:
+			if score_pts == 0:
+				if pl.current_vehicle != null and pl.current_vehicle.domain == "land" and not pl.current_vehicle.is_motorcycle() and pl.global_position.distance_to(Vector3(-1162.0, 4.9, 608.0)) < 14.0:
+					if int(pl.current_vehicle.max_passenger_seats) < 3:
+						GameState.show_subtitle("古巴头目：这车坐不下咱们四兄弟，换辆四门轿车过来！", 3.5)
+					else:
+						score_pts = 1
+						for ci_b: int in range(_ally_npcs.size()):
+							var al_c: NpcActor = _ally_npcs[ci_b]
+							if al_c != null and is_instance_valid(al_c) and not al_c.is_dead:
+								al_c.board_vehicle_as_passenger(pl.current_vehicle, ci_b)
+						_set_obj("古巴突击小队已登车！驾车前往小海地工厂外巷支援", Vector3(-1088.0, 5.1, 84.0), Color(0.98, 0.48, 0.18), true)
+			elif pl.global_position.distance_to(Vector3(-1088.0, 5.1, 84.0)) < 14.0:
 				sub_stage = 2
+				score_pts = 0
+				for al_exit: NpcActor in _ally_npcs:
+					if al_exit != null and is_instance_valid(al_exit) and al_exit.in_vehicle:
+						al_exit.exit_passenger_vehicle()
 				var alley_c := Vector3(-1118.0, 5.1, 72.0)
 				var blk_car: VehicleActor = _spawn_veh(spawner, "stallion", alley_c, deg_to_rad(90.0), "PARKED", Color(0.52, 0.14, 0.22), "haitian_blockade")
 				if blk_car != null:
@@ -2477,9 +2739,16 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				_spawn_foe(spawner, Vector3(-1126.0, 10.8, 68.0), "haitian", "sniper", 120.0, "cf_roof_sniper")
 				var drug_van: VehicleActor = _spawn_veh(spawner, "pony", Vector3(-1136.0, 5.1, 66.0), 0.0, "PARKED", Color(0.86, 0.86, 0.90), "haitian_drug_pony")
 				mm.set("_target_vehicle", drug_van)
-				_set_obj("肃清巷口路障卫兵与屋顶狙击手，杀入内院夺取装满白粉的 Pony 厢货！", alley_c, Color(0.98, 0.48, 0.18), false)
+				_set_obj("掩护古巴弟兄肃清巷口路障卫兵与屋顶狙击手，杀入内院夺取 Pony 厢货！", alley_c, Color(0.98, 0.48, 0.18), false)
 				GameState.show_subtitle("古巴头目：小心厂房屋顶上有狙击手！先把狙击手和路障车干掉！", 5.5)
 		elif sub_stage == 2:
+			if score_pts == 0 and _count_alive() <= 1:
+				score_pts = 1
+				var reinf_cab: VehicleActor = _spawn_veh(spawner, "kaufman_cab", Vector3(-1096.0, 5.1, 78.0), deg_to_rad(90.0), "PARKED", Color(0.94, 0.76, 0.18), "cf_reinf_cab")
+				if reinf_cab != null:
+					_rival_vehicles.append(reinf_cab)
+				for ri_c: int in range(3):
+					_spawn_foe(spawner, Vector3(-1098.0 - float(ri_c) * 2.0, 5.1, 76.0 + float(ri_c) * 1.8), "haitian", "uzi", 120.0, "cf_reinf_gunman")
 			var van_cf: VehicleActor = mm.get("_target_vehicle") as VehicleActor
 			if van_cf == null or not is_instance_valid(van_cf) or van_cf.is_destroyed:
 				_fail("满载货物的厢式车已被炸毁")
@@ -2499,39 +2768,67 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		return
 
 	if active_mid == "trojan_voodoo":
+		if not _ally_npcs.is_empty() and (_ally_npcs[0] == null or not is_instance_valid(_ally_npcs[0]) or _ally_npcs[0].is_dead):
+			_fail("佩佩在行动中阵亡！")
+			return
 		if sub_stage == 1:
 			if pl.current_vehicle != null and pl.current_vehicle.vehicle_type == "voodoo":
+				if not _ally_npcs.is_empty() and not _ally_npcs[0].in_vehicle:
+					_ally_npcs[0].force_board_vehicle_immediately(pl.current_vehicle, 0)
 				sub_stage = 2
 				var fac_gate := Vector3(-1115.0, 5.1, 72.0)
-				_set_obj("驾驶海地帮 Voodoo 轿车混入小海地制毒总厂内院停稳", fac_gate, Color(0.98, 0.48, 0.18), true)
+				_set_obj("驾驶海地帮 Voodoo 轿车携佩佩混入小海地制毒总厂内院停稳", fac_gate, Color(0.98, 0.48, 0.18), true)
 		elif sub_stage == 2:
 			if pl.global_position.distance_to(Vector3(-1115.0, 5.1, 72.0)) < 12.0:
 				sub_stage = 3
+				if not _ally_npcs.is_empty() and _ally_npcs[0].in_vehicle:
+					_ally_npcs[0].exit_passenger_vehicle()
 				_pending_targets = [
 					Vector3(-1132.0, 5.2, 65.0),
 					Vector3(-1142.0, 5.2, 72.0),
 					Vector3(-1136.0, 9.2, 58.0),
 				]
+				_cones.clear()
 				for bp_t: Vector3 in _pending_targets:
-					_spawn_glow_marker(bp_t, Color(1.0, 0.32, 0.22), 1.1, 2.0)
+					_cones.append(_spawn_glow_marker(bp_t, Color(1.0, 0.32, 0.22), 1.1, 2.0))
+				_sync_multi_blips(_pending_targets, Color(1.0, 0.32, 0.22))
 				mm.get("_target_enemies").clear()
 				for gi_t: int in range(6):
 					_spawn_foe(spawner, Vector3(-1134.0 + float(gi_t % 3) * 5.0, 5.2, 62.0 + float(gi_t / 3) * 8.0), "haitian", "uzi", 135.0, "factory_guard")
 				score_pts = 0
-				_set_obj("下车杀入海地制毒厂车间，在 3 处设备支架安放烈性定时炸药 (0/3)", _pending_targets[0], Color(1.0, 0.36, 0.22), true)
+				_set_obj("下车杀入海地制毒厂车间，按任意顺序在 3 处设备支架安放定时炸药 (0/3)", _pending_targets[0], Color(1.0, 0.36, 0.22), false)
 		elif sub_stage == 3:
-			if pl.global_position.distance_to(_pending_targets[0]) < 3.6:
+			var hit_tv: int = -1
+			for bi_tv: int in range(_pending_targets.size()):
+				if pl.global_position.distance_to(_pending_targets[bi_tv]) < 3.8:
+					hit_tv = bi_tv
+					break
+			if hit_tv >= 0:
 				AudioManager.play_sfx("pickup", -2.6, 1.2)
-				_pending_targets.remove_at(0)
+				_pending_targets.remove_at(hit_tv)
+				if hit_tv < _cones.size():
+					var mk_tv: Node3D = _cones[hit_tv]
+					_cones.remove_at(hit_tv)
+					if mk_tv != null and is_instance_valid(mk_tv):
+						mk_tv.queue_free()
+				_sync_multi_blips(_pending_targets, Color(1.0, 0.32, 0.22))
 				score_pts += 1
 				if score_pts == 1:
 					mm.set("mission_timer", 45.0)
 					GameState.show_subtitle("定时引信已激活！45 秒后全厂起爆，快安完剩下炸药冲出大院！", 5.5)
 				if _pending_targets.is_empty():
+					GameState.mission_blips.clear()
 					sub_stage = 4
-					_set_obj("3 枚炸药全部就位！立即在引爆前冲出制毒厂东侧外巷逃生点！", Vector3(-1065.0, 5.1, 145.0), Color(0.36, 0.96, 0.54), true)
+					var gate_closed: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/comgate2_closed.glb")
+					if gate_closed != null:
+						add_child(gate_closed)
+						gate_closed.global_position = Vector3(-1102.0, 6.3, 72.0)
+						gate_closed.rotation.y = deg_to_rad(90.0)
+						_props.append(gate_closed)
+					_spawn_roof_stairs_prop(Vector3(-1106.0, 5.1, 82.0), deg_to_rad(-90.0))
+					_set_obj("正门铁闸已锁死！沿东侧墙边天台铁梯翻越屋顶冲出逃生点！", Vector3(-1065.0, 5.1, 145.0), Color(0.36, 0.96, 0.54), true)
 				else:
-					_set_obj("继续安放下一处定时炸药 (%d/3)" % score_pts, _pending_targets[0], Color(1.0, 0.36, 0.22), true)
+					_set_obj("继续安放剩余定时炸药 (%d/3)" % score_pts, _pending_targets[0], Color(1.0, 0.36, 0.22), false)
 		elif sub_stage == 4:
 			if pl.global_position.distance_to(Vector3(-1065.0, 5.1, 145.0)) < 14.0:
 				for ex_i: int in range(3):
@@ -2626,7 +2923,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		if sub_stage == 1:
 			if pl.global_position.distance_to(Vector3(-745.0, 5.0, -1020.0)) < 10.5 and (pl.current_vehicle == null or Input.is_action_pressed("horn") or stage_clock > 4.0):
 				sub_stage = 2
-				var d_bike: VehicleActor = _spawn_veh(spawner, "pcj600", Vector3(-738.0, 5.0, -1012.0), 0.0, "TRAFFIC", Color(0.18, 0.78, 0.42), "dealer_thief_pcj")
+				var d_bike: VehicleActor = _spawn_veh(spawner, "pcj_600", Vector3(-738.0, 5.0, -1012.0), 0.0, "TRAFFIC", Color(0.18, 0.78, 0.42), "dealer_thief_pcj")
 				if d_bike != null:
 					_rival_vehicles.append(d_bike)
 				mm.get("_target_enemies").clear()
@@ -3106,7 +3403,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 				sub_stage = 4
 				for bi_f: int in range(2):
 					var fp := Vector3(138.0 + float(bi_f) * 4.5, 4.5, 1038.0 + float(bi_f) * 6.0)
-					var bike_f: VehicleActor = _spawn_veh(spawner, "pcj600", fp, 0.0, "TRAFFIC", Color(0.16, 0.28, 0.62), "dbp_flee_bike_%d" % bi_f)
+					var bike_f: VehicleActor = _spawn_veh(spawner, "pcj_600", fp, 0.0, "TRAFFIC", Color(0.16, 0.28, 0.62), "dbp_flee_bike_%d" % bi_f)
 					if bike_f != null:
 						_rival_vehicles.append(bike_f)
 					_spawn_foe(spawner, fp + Vector3(0.8, 0.0, 0.0), "security", "uzi", 140.0, "dbp_flee_rider")
@@ -3157,22 +3454,46 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 		return
 
 	if active_mid == "the_job":
+		if _ally_npcs.size() >= 2:
+			if (_ally_npcs[0] == null or not is_instance_valid(_ally_npcs[0]) or _ally_npcs[0].is_dead) and sub_stage < 5:
+				_fail("保险库爆破专家卡姆·琼斯阵亡，银行劫案失败！")
+				return
+			if _ally_npcs[1] == null or not is_instance_valid(_ally_npcs[1]) or _ally_npcs[1].is_dead:
+				_fail("重火力掩护手菲尔·卡西迪阵亡，银行劫案失败！")
+				return
+			if sub_stage >= 2 and sub_stage <= 5 and _ally_npcs[0] != null and is_instance_valid(_ally_npcs[0]):
+				GameState.active_mission_meter_label = "CAM"
+				GameState.active_mission_meter_color = Color(0.36, 0.88, 0.98)
+				GameState.active_mission_meter_ratio = clampf(_ally_npcs[0].hp / maxf(1.0, _ally_npcs[0].max_hp), 0.0, 1.0)
 		var bank_door := Vector3(-896.5, 7.0, 341.0)
 		var vault_pos := Vector3(-918.0, 6.5, 331.5)
 		var mgr_office := Vector3(-916.5, 10.8, 346.5)
 		var pns_lh := Vector3(-1108.5, 5.2, 392.0)
 		var cam_home := Vector3(-862.0, 5.0, 295.0)
 		if sub_stage == 1:
+			var heist_v: VehicleActor = mm.get("_target_vehicle") as VehicleActor
+			if pl.current_vehicle != null and pl.current_vehicle == heist_v:
+				for ci_j2: int in range(_ally_npcs.size()):
+					var cr_a: NpcActor = _ally_npcs[ci_j2]
+					if cr_a != null and is_instance_valid(cr_a) and not cr_a.in_vehicle and cr_a._boarding_vehicle == null:
+						cr_a.board_vehicle_as_passenger(heist_v, ci_j2)
 			if pl.global_position.distance_to(bank_door) < 13.0:
 				sub_stage = 2
+				for cr_ex: NpcActor in _ally_npcs:
+					if cr_ex != null and is_instance_valid(cr_ex) and cr_ex.in_vehicle:
+						cr_ex.exit_passenger_vehicle()
 				if pl.current_vehicle != null:
 					pl.exit_current_vehicle()
 				if pl.has_method("set_outfit_by_index"):
 					pl.set_outfit_by_index(8)
-				_set_obj("已换上劫案面具服！步入大腐败银行大厅，保护开锁专家卡姆攻向金库大门", bank_door, Color(0.98, 0.78, 0.24), true)
+				_set_obj("已换上劫案面具服！步入大腐败银行大厅，保护开锁专家卡姆与菲尔攻向金库大门", bank_door, Color(0.98, 0.78, 0.24), true)
 				AudioManager.play_mission_voice("bk4_12a", "汤米：希拉里在街区兜圈接应，卡姆、菲尔，戴好面具进银行！")
 		elif sub_stage == 2:
 			if GameState.active_interior_id == "int_bank":
+				for ci_in: int in range(mini(2, _ally_npcs.size())):
+					var cr_in: NpcActor = _ally_npcs[ci_in]
+					if cr_in != null and is_instance_valid(cr_in) and cr_in.global_position.distance_to(pl.global_position) > 25.0:
+						cr_in.global_position = pl.global_position + Vector3(-1.4 + float(ci_in) * 2.8, 0.0, 1.2)
 				if mm.get("_target_enemies").is_empty():
 					for bi_g: int in range(3):
 						_spawn_foe(spawner, Vector3(-909.0 - float(bi_g) * 3.0, 6.5, 336.0 + float(bi_g) * 3.0), "security", "pistol", 130.0, "bank_guard")
@@ -3286,7 +3607,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 					vcw.force_load_around(depot_p, 180.0)
 				mm.get("_target_enemies").clear()
 				for wi_r: int in range(6):
-					_spawn_foe(spawner, depot_p + Vector3(-6.0 + float(wi_r) * 2.4, 0.0, -3.0 + float(wi_r % 2) * 4.5), "worker", "", 100.0, "striking_worker")
+					_spawn_foe(spawner, depot_p + Vector3(-6.0 + float(wi_r) * 2.4, 0.0, -3.0 + float(wi_r % 2) * 4.5), "spandex", "", 100.0, "striking_worker")
 				for ti_r: int in range(3):
 					var trk: VehicleActor = _spawn_veh(spawner, "spand_express", depot_p + Vector3(-10.0 + float(ti_r) * 10.0, 0.2, 14.0), 0.0, "PARKED", Color(0.88, 0.90, 0.96), "riot_truck_%d" % ti_r)
 					if trk != null:
@@ -3343,7 +3664,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 			if pl.global_position.distance_to(mall_meet) < 8.5:
 				sub_stage = 2
 				mm.get("_target_enemies").clear()
-				var pierre_bike: VehicleActor = _spawn_veh(spawner, "pcj600", Vector3(24.0, 4.3, 912.0), 0.0, "TRAFFIC", Color(0.22, 0.44, 0.86), "pierre_escape_bike")
+				var pierre_bike: VehicleActor = _spawn_veh(spawner, "pcj_600", Vector3(24.0, 4.3, 912.0), 0.0, "TRAFFIC", Color(0.22, 0.44, 0.86), "pierre_escape_bike")
 				if pierre_bike != null:
 					_rival_vehicles.append(pierre_bike)
 				_vip_npc = _spawn_foe(spawner, Vector3(22.5, 4.3, 912.0), "forelli", "pistol", 165.0, "french_courier_pierre")

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/day_night_controller.gd" id="1_daynight"]
 [ext_resource type="Script" path="res://scripts/world/city_builder.gd" id="2_city"]
@@ -6,7 +6,6 @@
 [ext_resource type="Script" path="res://scripts/player/player_controller.gd" id="4_player"]
 [ext_resource type="Script" path="res://scripts/missions/mission_manager.gd" id="5_mission"]
 [ext_resource type="Script" path="res://scripts/ui/hud_controller.gd" id="6_hud"]
-[ext_resource type="Script" path="res://scripts/player/partner_actor.gd" id="7_partner"]
 
 [node name="ViceCityWorld" type="Node3D"]
 
@@ -22,10 +21,6 @@ script = ExtResource("3_spawner")
 [node name="Player" type="CharacterBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 138.2, 3.55, 819.6)
 script = ExtResource("4_player")
-
-[node name="Partner" type="CharacterBody3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 134.0, 3.65, 819.0)
-script = ExtResource("7_partner")
 
 [node name="MissionManager" type="Node3D" parent="."]
 script = ExtResource("5_mission")

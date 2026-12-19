@@ -26,7 +26,7 @@ var mission_meter_bar_fill: ColorRect = null
 var mission_counter_row: HBoxContainer = null
 var mission_counter_title_label: Label = null
 var mission_counter_val_label: Label = null
-var sunshine_race_panel: PanelContainer = null
+var sunshine_race_panel: Control = null
 var sunshine_race_title_label: Label = null
 var sunshine_race_body_label: Label = null
 var media_level_row: HBoxContainer = null
@@ -88,7 +88,7 @@ const VC_WEAPON_ICON_FILES: Dictionary = {
 	"sniper": "T_hud_sniper_BC.png",
 	"laserscope": "T_hud_sniper2_BC.png",
 	"camera": "T_hud_camera_BC.png",
-	"remote_grenade": "T_hud_grenade_BC.png",
+	"remote_grenade": "T_hud_detonator_grenade_BC1.png",
 	"detonator": "T_hud_detonator_BC.png",
 }
 
@@ -453,32 +453,33 @@ func _build_hud_tree() -> void:
 	stars_row.alignment = BoxContainer.ALIGNMENT_END
 	stars_row.add_theme_constant_override("separation", 3)
 	stars_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stars_row.visible = false
+	stars_row.visible = true
 	player_info_root.add_child(stars_row)
 
-	var star_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_hud_Star_BC.png")
+	var star_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_hud_StarIcon_BC.png")
+	var star_outline_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/hud/icons/T_hud_StarIcon_Outline_BC.png")
 	star_fill_rects.clear()
 	for _si: int in range(6):
 		var s_box := Control.new()
 		s_box.custom_minimum_size = Vector2(28.0, 28.0)
 		s_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if star_tex != null:
-			var sb_bg := TextureRect.new()
-			sb_bg.position = Vector2(2.0, 2.0)
-			sb_bg.size = Vector2(27.0, 27.0)
-			sb_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			sb_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			sb_bg.texture = star_tex
-			sb_bg.modulate = Color(0.0, 0.0, 0.0, 0.86)
-			s_box.add_child(sb_bg)
 		var sf := TextureRect.new()
 		sf.position = Vector2.ZERO
-		sf.size = Vector2(27.0, 27.0)
+		sf.size = Vector2(28.0, 28.0)
 		sf.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sf.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		sf.texture = star_tex
-		sf.modulate = Color(0.18, 0.34, 0.56, 0.58)
+		sf.modulate = Color(0.11, 0.22, 0.34, 0.88)
 		s_box.add_child(sf)
+		if star_outline_tex != null:
+			var so := TextureRect.new()
+			so.position = Vector2.ZERO
+			so.size = Vector2(28.0, 28.0)
+			so.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			so.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			so.texture = star_outline_tex
+			so.modulate = Color(0.0, 0.0, 0.0, 1.0)
+			s_box.add_child(so)
 		stars_row.add_child(s_box)
 		star_fill_rects.append(sf)
 
@@ -504,14 +505,16 @@ func _build_hud_tree() -> void:
 	weapon_card_panel.add_child(weapon_icon_rect)
 
 	weapon_ammo_label = Label.new()
-	weapon_ammo_label.position = Vector2(5.0, 88.5)
-	weapon_ammo_label.size = Vector2(111.0, 26.5)
+	weapon_ammo_label.position = Vector2(4.0, 88.0)
+	weapon_ammo_label.size = Vector2(113.0, 28.0)
 	weapon_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	weapon_ammo_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if ThemeDB.fallback_font != null:
-		weapon_ammo_label.add_theme_font_override("font", ThemeDB.fallback_font)
-	weapon_ammo_label.add_theme_font_size_override("font_size", 15)
-	weapon_ammo_label.add_theme_color_override("font_color", Color(0.0, 0.0, 0.0, 1.0))
+	if _font_num != null:
+		weapon_ammo_label.add_theme_font_override("font", _font_num)
+	weapon_ammo_label.add_theme_font_size_override("font_size", 18)
+	weapon_ammo_label.add_theme_color_override("font_color", Color(0.95, 0.78, 0.98, 1.0))
+	weapon_ammo_label.add_theme_constant_override("outline_size", 5)
+	weapon_ammo_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
 	weapon_card_panel.add_child(weapon_ammo_label)
 
 	mission_timer_row = HBoxContainer.new()
@@ -598,31 +601,36 @@ func _build_hud_tree() -> void:
 	_style_vc_hud_number(mission_counter_val_label, Color(0.980, 0.780, 0.320, 1.0), 24)
 	mission_counter_row.add_child(mission_counter_val_label)
 
-	sunshine_race_panel = PanelContainer.new()
-	var sr_sb := StyleBoxFlat.new()
-	sr_sb.bg_color = Color(0.04, 0.09, 0.11, 0.92)
-	sr_sb.border_color = Color(0.98, 0.44, 0.78, 0.95)
-	sr_sb.set_border_width_all(3)
-	sr_sb.content_margin_left = 24
-	sr_sb.content_margin_right = 24
-	sr_sb.content_margin_top = 18
-	sr_sb.content_margin_bottom = 18
-	sunshine_race_panel.add_theme_stylebox_override("panel", sr_sb)
-	sunshine_race_panel.position = Vector2(510.0, 250.0)
-	sunshine_race_panel.size = Vector2(580.0, 310.0)
+	sunshine_race_panel = Control.new()
+	sunshine_race_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	sunshine_race_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sunshine_race_panel.visible = false
 	add_child(sunshine_race_panel)
 	var sr_vb := VBoxContainer.new()
-	sr_vb.add_theme_constant_override("separation", 12)
+	sr_vb.position = Vector2(360.0, 628.0)
+	sr_vb.size = Vector2(880.0, 232.0)
+	sr_vb.alignment = BoxContainer.ALIGNMENT_END
+	sr_vb.add_theme_constant_override("separation", 6)
+	sr_vb.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sunshine_race_panel.add_child(sr_vb)
 	sunshine_race_title_label = Label.new()
-	_style_vc_hud_number(sunshine_race_title_label, Color(1.0, 0.56, 0.84, 1.0), 28)
+	if _font_script != null:
+		sunshine_race_title_label.add_theme_font_override("font", _font_script)
+	sunshine_race_title_label.add_theme_font_size_override("font_size", 42)
+	sunshine_race_title_label.add_theme_color_override("font_color", Color(1.0, 0.48, 0.84, 1.0))
+	sunshine_race_title_label.add_theme_constant_override("outline_size", 7)
+	sunshine_race_title_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
 	sunshine_race_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sr_vb.add_child(sunshine_race_title_label)
 	sunshine_race_body_label = Label.new()
+	sunshine_race_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sunshine_race_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sunshine_race_body_label.add_theme_font_size_override("font_size", 20)
-	sunshine_race_body_label.add_theme_color_override("font_color", Color(0.92, 0.97, 0.98, 1.0))
+	if _font_help != null:
+		sunshine_race_body_label.add_theme_font_override("font", _font_help)
+	sunshine_race_body_label.add_theme_font_size_override("font_size", 22)
+	sunshine_race_body_label.add_theme_color_override("font_color", Color(0.95, 0.96, 0.98, 1.0))
+	sunshine_race_body_label.add_theme_constant_override("outline_size", 6)
+	sunshine_race_body_label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 1.0))
 	sr_vb.add_child(sunshine_race_body_label)
 
 	# 3. 左上角半透明纯黑直角帮助框（无圆角、无彩色霓虹边框）
@@ -959,7 +967,7 @@ func _update_top_right(_delta: float) -> void:
 	if player_info_root != null:
 		player_info_root.visible = not ui_blocked
 	if radar_container != null:
-		radar_container.visible = not ui_blocked
+		radar_container.visible = (not ui_blocked) and (GameState.active_interior_id == "")
 	if district_box != null and ui_blocked:
 		district_box.visible = false
 	if ui_blocked:
@@ -971,14 +979,13 @@ func _update_top_right(_delta: float) -> void:
 	var stars: int = clampi(GameState.wanted_level, 0, 6)
 	var prob_mode: bool = (stars == 0 and GameState.wanted_probation_timer > 0.0 and GameState.wanted_probation_stars > 0)
 	var disp_stars: int = clampi(GameState.wanted_probation_stars, 0, 6) if prob_mode else stars
-	stars_row.visible = (disp_stars > 0)
-	if disp_stars > 0:
-		var blink_dim: bool = (GameState.wanted_flashing or prob_mode) and (fmod(_wanted_blink_clock, 0.44) >= 0.24)
-		var lit_col := Color(0.36, 0.62, 0.88, 0.14 if prob_mode else 0.45) if blink_dim else Color(0.44, 0.78, 0.99, 0.82 if prob_mode else 1.0)
-		var unlit_col := Color(0.14, 0.24, 0.40, 0.42)
-		for idx_s: int in range(6):
-			var star_rank_from_right: int = 6 - idx_s
-			star_fill_rects[idx_s].modulate = lit_col if (star_rank_from_right <= disp_stars) else unlit_col
+	stars_row.visible = true
+	var unlit_col := Color(0.11, 0.22, 0.34, 0.88)
+	var blink_dim: bool = (disp_stars > 0) and (GameState.wanted_flashing or prob_mode) and (fmod(_wanted_blink_clock, 0.44) >= 0.24)
+	var lit_col := (Color(0.11, 0.22, 0.34, 0.65) if prob_mode else Color(0.24, 0.48, 0.70, 1.0)) if blink_dim else Color(0.455, 0.808, 1.0, 0.90 if prob_mode else 1.0)
+	for idx_s: int in range(6):
+		var star_rank_from_right: int = 6 - idx_s
+		star_fill_rects[idx_s].modulate = lit_col if (star_rank_from_right <= disp_stars) else unlit_col
 
 	if mission_timer_row != null:
 		var m_sec: float = GameState.active_mission_timer

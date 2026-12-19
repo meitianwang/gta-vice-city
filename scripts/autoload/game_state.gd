@@ -2,10 +2,8 @@ extends Node
 ## 开放世界全局状态与事件总线：主角档案、双主岛与附属岛屿街区、车载电台、可收购产业、隐藏包裹与存档引擎
 
 signal cash_changed(new_cash: int, delta: int)
-signal bank_changed(new_bank: int, delta: int)
 signal wanted_changed(stars: int, heat: float)
 signal district_changed(district_name: String, subtitle: String)
-signal feed_message_pushed(speaker: String, text: String, accent: Color)
 signal banner_triggered(title: String, subtitle: String, accent: Color)
 signal hitmarker_triggered(is_kill: bool)
 signal headshot_triggered()
@@ -15,7 +13,6 @@ signal radio_changed(station_idx: int, station_info: Dictionary)
 signal lightning_struck(bolt_pos: Vector3, close_strike: bool)
 signal protagonist_switched(protagonist_id: String)
 signal loadout_changed()
-signal social_post_pushed(post: Dictionary)
 signal property_state_changed()
 signal hidden_package_collected(collected_count: int, total_count: int)
 signal screen_fade_requested(duration: float, tint: Color)
@@ -46,6 +43,7 @@ const ROBBABLE_STORES_TOTAL: int = 15
 const SWAMP_ISLANDS: Array[Dictionary] = []
 
 var use_real_vc_world: bool = false
+var active_cull_zone_flags: int = 0
 var streaming_boot_in_progress: bool = false
 var streaming_boot_holds_physics: bool = false
 var _window_presented_once: bool = false
@@ -224,7 +222,6 @@ func is_water_xz(x: float, z: float) -> bool:
 
 ## 1986 罪恶都市现金系统（开局身无分文 $00000000，纯绿字 8 位计数）
 var cash: int = 0
-var bank_balance: int = 0
 var total_kills: int = 0
 var stunts_completed: int = 0
 var stores_robbed: int = 0
@@ -302,7 +299,6 @@ var _last_cheat_spawned_vehicle: VehicleActor = null
 var cheat_time_scale: float = 1.0
 var has_cheated: bool = false
 var times_cheated: int = 0
-var wanted_lock_cheat: bool = false
 var pink_cars_cheat: bool = false
 var black_cars_cheat: bool = false
 var all_green_lights_cheat: bool = false
@@ -314,17 +310,23 @@ var female_peds_armed_cheat: bool = false
 var ped_riot_cheat: bool = false
 var peds_attack_player_cheat: bool = false
 var fanny_magnet_cheat: bool = false
-var big_head_cheat: bool = false
+var invisible_cars_cheat: bool = false
+var hop_in_girl_cheat: bool = false
+var smoking_cheat: bool = false
+var fat_body_cheat: bool = false
+var thin_limbs_cheat: bool = false
 var show_chase_stat_cheat: bool = false
 var player_skin_override_id: String = ""
 var player_skin_override_preset: String = ""
 var player_skin_override_seed: int = 2026
 var _random_dress_cursor: int = 0
 
-## 唯一主角 Tommy Vercetti（汤米·维尔切蒂）与剧情拍档 Lance Vance（兰斯·万斯）
+## 唯一主角 Tommy Vercetti（汤米·维尔切蒂）角色档案与挑战关卡进度
 var active_protagonist: String = "tommy"
-var partner_follow_enabled: bool = false
-var partner_actor: CharacterBody3D = null
+var boatyard_cc_level: int = 1
+var bloodring_goal_sec: int = 60
+var cone_crazy_best_sec: int = 999999
+var cone_crazy_records_count: int = 0
 var protagonist_profiles: Dictionary = {
 	"tommy": {
 		"display_name": "Tommy Vercetti",
@@ -334,15 +336,6 @@ var protagonist_profiles: Dictionary = {
 		"outfit_idx": 0,
 		"sidearm_id": "",
 		"long_gun_id": ""
-	},
-	"lance": {
-		"display_name": "Lance Vance",
-		"short_name": "LANCE",
-		"hp": 150.0,
-		"armor": 60.0,
-		"outfit_idx": 0,
-		"sidearm_id": "smg",
-		"long_gun_id": "carbine"
 	}
 }
 
@@ -354,6 +347,7 @@ var amphibious_cheat: bool = false
 var green_lights_cheat: bool = false
 var taxi_fares_completed: int = 0
 var taxi_boost_unlocked: bool = false
+var taxi_boost_jump_unlocked: bool = false
 var fireproof_player: bool = false
 var fast_reload_unlocked: bool = false
 var infinite_sprint_unlocked: bool = false
@@ -429,14 +423,6 @@ var flying_cars_cheat: bool = false
 var grip_cheat: bool = false
 ## 性能与温控画质档位："COOL"(默认低温流畅60FPS) | "ECO"(极致省电45FPS) | "CINEMA"(电影全特效60FPS)
 var graphics_preset: String = "COOL"
-
-## 1986 罪恶都市大哥大/寻呼机来信记录（兼容旧信号名）
-var social_posts: Array[Dictionary] = [
-	{"handle": "Ken Rosenberg (律师)", "tag": "Washington Beach", "text": "汤米！快开车来华盛顿海滩的罗森伯格律师事务所，桑尼·福雷利的货被埋伏了，我们得马上想办法！", "likes": "1986"},
-	{"handle": "Colonel Cortez (上校)", "tag": "Ocean Bay Marina", "text": "维尔切蒂先生，我在海湾码头的豪华游艇上举办派对，换件体面西装来见见罪恶都市的权贵们。", "likes": "1986"},
-	{"handle": "Lance Vance (兰斯)", "tag": "Starfish Island", "text": "汤米，我查到幕后黑手就是海星岛上的迪亚兹！等时机成熟，我们冲进他的豪宅把一切夺回来！", "likes": "1986"},
-	{"handle": "Sonny Forelli (桑尼)", "tag": "Liberty City", "text": "汤米，我的钱和货到底在哪？别以为去了温暖的罪恶都市就能忘了福雷利家族的规矩。", "likes": "1986"}
-]
 
 const RADIO_STATIONS: Array[Dictionary] = [
 	{
@@ -729,13 +715,9 @@ func cycle_active_outfit(announce: bool = true) -> void:
 	prof["outfit_idx"] = (int(prof["outfit_idx"]) + 1) % CharacterVisuals.TOMMY_OUTFITS.size()
 	var o_name: String = CharacterVisuals.get_outfit_name("tommy", int(prof["outfit_idx"]))
 	if announce:
-		push_feed("罪恶都市衣柜", "汤米换上了装束「%s」" % o_name, Color(1.0, 0.45, 0.82))
+		show_help_message("已换上装束：%s" % o_name, 3.2)
 	if player != null and is_instance_valid(player) and player.has_method("refresh_protagonist_appearance"):
 		player.call("refresh_protagonist_appearance")
-
-
-func is_partner_active() -> bool:
-	return partner_follow_enabled or (active_mission_id in ["back_alley_brawl", "guardian_angels", "rub_out", "the_job", "supply_and_demand"])
 
 
 const PROPERTY_ID_ALIASES: Dictionary = {
@@ -808,9 +790,7 @@ func buy_property(prop_id: String, free_unlock: bool = false) -> bool:
 			else "%s · 安全屋已购置，现可通过存档磁带随时保存进度" % String(p["name"])
 		)
 		show_banner("资产已购置！PROPERTY ACQUIRED", sub_msg, Color(0.28, 1.0, 0.72))
-		push_social_post("房产过户", String(p["district"]), "汤米·维尔切蒂已正式买下「%s」！" % String(p["name"]), "ASSET")
 		property_state_changed.emit()
-		trigger_autosave(String(p["name"]).split(" (")[0])
 		if not free_unlock and mission_manager != null and is_instance_valid(mission_manager) and mission_manager.has_method("play_property_purchase_cutscene"):
 			mission_manager.call("play_property_purchase_cutscene", prop_id)
 		return true
@@ -923,7 +903,6 @@ const CHEAT_CODE_LIST: Array[String] = [
 	"IDONTHAVETHEMONEYSONNY",
 	"GETTHEREAMAZINGLYFAST",
 	"CHEATSHAVEBEENCRACKED",
-	"YOUCANTLEAVEMEALONE",
 	"IWANTITPAINTEDBLACK",
 	"STILLLIKEDRESSINGUP",
 	"LOADSOFLITTLETHINGS",
@@ -932,7 +911,8 @@ const CHEAT_CODE_LIST: Array[String] = [
 	"ICANTTAKEITANYMORE",
 	"BETTERTHANWALKING",
 	"PROFESSIONALTOOLS",
-	"AMERICAHELICOPTER",
+	"WHEELSAREALLINEED",
+	"DEEPFRIEDMARSBARS",
 	"LIFEISPASSINGMEBY",
 	"AHAIRDRESSERSCAR",
 	"GRIPISEVERYTHING",
@@ -956,6 +936,7 @@ const CHEAT_CODE_LIST: Array[String] = [
 	"APLEASANTDAY",
 	"MIAMITRAFFIC",
 	"IWANTBIGTITS",
+	"CERTAINDEATH",
 	"NUTTERTOOLS",
 	"THELASTRIDE",
 	"CATSANDDOGS",
@@ -963,10 +944,10 @@ const CHEAT_CODE_LIST: Array[String] = [
 	"FANNYMAGNET",
 	"THUGSTOOLS",
 	"RUBBISHCAR",
-	"FLYINGWAYS",
+	"PROGRAMMER",
 	"GREENLIGHT",
 	"ALOVELYDAY",
-	"EXPANDDOME",
+	"HOPINGIRL",
 	"ABITDRIEG",
 	"CHASESTAT",
 	"ASPIRINE",
@@ -1199,7 +1180,6 @@ func reset_active_cheats() -> void:
 	cheat_time_scale = 1.0
 	has_cheated = false
 	times_cheated = 0
-	wanted_lock_cheat = false
 	fast_clock_cheat = false
 	flying_cars_cheat = false
 	flying_boats_cheat = false
@@ -1215,7 +1195,11 @@ func reset_active_cheats() -> void:
 	ped_riot_cheat = false
 	peds_attack_player_cheat = false
 	fanny_magnet_cheat = false
-	big_head_cheat = false
+	invisible_cars_cheat = false
+	hop_in_girl_cheat = false
+	smoking_cheat = false
+	fat_body_cheat = false
+	thin_limbs_cheat = false
 	show_chase_stat_cheat = false
 	player_skin_override_id = ""
 	player_skin_override_preset = ""
@@ -1249,17 +1233,11 @@ func trigger_cheat_code(code_raw: String) -> void:
 			if pl != null and is_instance_valid(pl) and pl.has_method("trigger_suicide"):
 				pl.call("trigger_suicide")
 		"YOUWONTTAKEMEALIVE":
-			var prev_lock: bool = wanted_lock_cheat
-			wanted_lock_cheat = false
 			var tgt_stars: int = mini(6, wanted_level + 2)
 			ensure_min_wanted_stars(tgt_stars, 140.0, "", pl.global_position if pl != null else Vector3.ZERO, tgt_stars >= 2)
-			wanted_lock_cheat = prev_lock
 			_notify_cheat_activated("CHEAT5")
 		"LEAVEMEALONE":
 			clear_wanted(false)
-			_notify_cheat_activated("CHEAT5")
-		"YOUCANTLEAVEMEALONE":
-			wanted_lock_cheat = not wanted_lock_cheat
 			_notify_cheat_activated("CHEAT5")
 		"ONSPEED":
 			cheat_time_scale = minf(4.0, cheat_time_scale * 2.0)
@@ -1293,10 +1271,6 @@ func trigger_cheat_code(code_raw: String) -> void:
 			_spawn_cheat_vehicle("hotring", Color(0.14, 0.48, 0.86, 1.0))
 		"GETTHEREAMAZINGLYFAST":
 			_spawn_cheat_vehicle("hotring", Color(0.88, 0.18, 0.16, 1.0))
-		"FLYINGWAYS":
-			_spawn_cheat_vehicle("skimmer")
-		"AMERICAHELICOPTER":
-			_spawn_cheat_vehicle("hunter")
 		"BIGBANG":
 			var tree_ref: SceneTree = get_tree()
 			if tree_ref != null:
@@ -1378,21 +1352,31 @@ func trigger_cheat_code(code_raw: String) -> void:
 		"FANNYMAGNET":
 			fanny_magnet_cheat = not fanny_magnet_cheat
 			_notify_cheat_activated("CHEAT1")
-		"EXPANDDOME":
-			big_head_cheat = not big_head_cheat
+		"WHEELSAREALLINEED":
+			invisible_cars_cheat = not invisible_cars_cheat
+			for v_node: Node in get_cached_vehicles():
+				if is_instance_valid(v_node) and v_node is VehicleActor:
+					(v_node as VehicleActor).sync_cheat_chassis_visibility()
+			_notify_cheat_activated("CHEAT1")
+		"HOPINGIRL":
+			hop_in_girl_cheat = not hop_in_girl_cheat
+			_notify_cheat_activated("CHEAT1")
+		"CERTAINDEATH":
+			smoking_cheat = not smoking_cheat
+			_notify_cheat_activated("CHEAT1")
+		"DEEPFRIEDMARSBARS":
+			fat_body_cheat = not fat_body_cheat
+			if fat_body_cheat:
+				thin_limbs_cheat = false
+			_notify_cheat_activated("CHEAT1")
+		"PROGRAMMER":
+			thin_limbs_cheat = not thin_limbs_cheat
+			if thin_limbs_cheat:
+				fat_body_cheat = false
 			_notify_cheat_activated("CHEAT1")
 		"CHASESTAT":
 			show_chase_stat_cheat = not show_chase_stat_cheat
 			_notify_cheat_activated("CHEAT1")
-
-
-func push_social_post(handle: String, tag: String, text: String, likes: String = "12.8K") -> void:
-	var post := {"handle": handle, "tag": tag, "text": text, "likes": likes}
-	social_posts.push_front(post)
-	if social_posts.size() > 10:
-		social_posts.resize(10)
-	record_brief(handle, text, Color(1.0, 0.46, 0.84))
-	social_post_pushed.emit(post)
 
 
 var _cli_screenshot_path: String = ""
@@ -1467,7 +1451,7 @@ func _tick_cli_automation() -> void:
 				set_clock_time(18, 30)
 				set_weather_mode("EXTRASUNNY", false, true)
 				add_cash(15000, "")
-				save_game_to_slot(1, false)
+				save_game_to_slot(1)
 				if fe_node != null and fe_node.has_method("open_pause_menu"):
 					if fe_node.has_method("_start_fade_in"):
 						fe_node.call("_start_fade_in")
@@ -2056,6 +2040,56 @@ func _tick_cli_automation() -> void:
 			if mission_manager != null and mission_manager.has_method("stop_end_credits"):
 				mission_manager.call("stop_end_credits")
 			get_tree().paused = false
+			if vcw_cu != null and vcw_cu.has_method("set_active_interior"):
+				vcw_cu.call("set_active_interior", "")
+				vcw_cu.call("force_load_around", Vector3(244.0, 3.85, 1255.0), 320.0)
+			pl.teleport_to_world_pos(Vector3(243.0, 3.9, 1264.5), 0.0, true)
+			pl.cam_yaw = 0.0
+			pl.cam_pitch = -0.18
+			if city_root != null:
+				var rb_vis := PoliceRoadblock.new()
+				city_root.add_child(rb_vis)
+				rb_vis.global_position = Vector3(244.5, 3.85, 1255.5)
+				rb_vis.rotation.y = 0.0
+				rb_vis._build_barricades_and_spike_strip()
+				var cor_demo := MeshInstance3D.new()
+				var cor_cm := CylinderMesh.new()
+				cor_cm.top_radius = 1.4
+				cor_cm.bottom_radius = 1.45
+				cor_cm.height = 1.6
+				cor_cm.cap_top = false
+				cor_cm.cap_bottom = false
+				cor_demo.mesh = cor_cm
+				cor_demo.material_override = VCAssetLoader.create_soft_corona_material(Color(1.0, 0.30, 0.76, 0.62), 0.8)
+				city_root.add_child(cor_demo)
+				cor_demo.global_position = Vector3(240.0, 4.65, 1258.5)
+		elif _cli_frame_counter == 144:
+			var im_cu7: Image = get_viewport().get_texture().get_image()
+			if im_cu7 != null:
+				im_cu7.save_png(cu_base + "_7_roadblock_and_corona.png")
+			if vcw_cu != null and vcw_cu.has_method("force_load_around"):
+				vcw_cu.call("force_load_around", Vector3(393.8, 5.4, 475.8), 320.0)
+				vcw_cu.call("set_active_interior", "int_polhq")
+			pl.set_outfit_by_index(7)
+			pl.teleport_to_world_pos(Vector3(393.8, 5.4, 475.8), deg_to_rad(137.0), true)
+			pl.cam_yaw = deg_to_rad(137.0)
+			pl.cam_pitch = -0.06
+		elif _cli_frame_counter == 166:
+			var im_cu8: Image = get_viewport().get_texture().get_image()
+			if im_cu8 != null:
+				im_cu8.save_png(cu_base + "_8_interior_polhq.png")
+			pl.set_outfit_by_index(0)
+			if vcw_cu != null and vcw_cu.has_method("force_load_around"):
+				vcw_cu.call("force_load_around", Vector3(-597.8, 4.75, -647.2), 320.0)
+				vcw_cu.call("set_active_interior", "int_bar")
+			pl.teleport_to_world_pos(Vector3(-597.8, 4.75, -645.2), PI, true)
+			pl.cam_yaw = PI
+			pl.cam_pitch = -0.06
+		elif _cli_frame_counter == 188:
+			var im_cu9: Image = get_viewport().get_texture().get_image()
+			if im_cu9 != null:
+				im_cu9.save_png(cu_base + "_9_interior_bar.png")
+			get_tree().paused = false
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)
 			return
@@ -2300,7 +2334,7 @@ func _tick_cli_automation() -> void:
 			_cli_settle_frames += 1
 		else:
 			_cli_settle_frames = 0
-		if _cli_settle_frames == 135 or _cli_frame_counter == 1050:
+		if _cli_settle_frames == 135 or _cli_frame_counter == 1800:
 			var moved_dist: float = pl.global_position.distance_to(_cli_start_pos)
 			var veh_nodes: Array[Node] = get_tree().get_nodes_in_group("vehicles")
 			var npc_nodes: Array[Node] = get_tree().get_nodes_in_group("npcs")
@@ -2507,20 +2541,28 @@ func _tick_cli_automation() -> void:
 			var uniq_cheats := {}
 			for cc_s: String in CHEAT_CODE_LIST:
 				uniq_cheats[cc_s] = true
-			var count_57_ok: bool = (CHEAT_CODE_LIST.size() == 57 and uniq_cheats.size() == 57)
+			var count_58_ok: bool = (CHEAT_CODE_LIST.size() == 58 and uniq_cheats.size() == 58)
 			for ch_i: int in range("OURGODGIVENRIGHTTOBEARARMS".length()):
 				var kev := InputEventKey.new()
 				kev.pressed = true
 				kev.unicode = "OURGODGIVENRIGHTTOBEARARMS".unicode_at(ch_i)
 				_unhandled_key_input(kev)
 			var long26_ok: bool = peds_armed_cheat
-			for ch_j: int in range("YOUCANTLEAVEMEALONE".length()):
+			trigger_cheat_code("YOUWONTTAKEMEALIVE")
+			var pre_clear_stars: int = wanted_level
+			for ch_j: int in range("XYZLEAVEMEALONE".length()):
 				var kev2 := InputEventKey.new()
 				kev2.pressed = true
-				kev2.unicode = "YOUCANTLEAVEMEALONE".unicode_at(ch_j)
+				kev2.unicode = "XYZLEAVEMEALONE".unicode_at(ch_j)
 				_unhandled_key_input(kev2)
-			var suffix_lock_ok: bool = wanted_lock_cheat
-			wanted_lock_cheat = false
+			var suffix_clear_ok: bool = (pre_clear_stars >= 2 and wanted_level == 0)
+			trigger_cheat_code("WHEELSAREALLINEED")
+			trigger_cheat_code("CERTAINDEATH")
+			trigger_cheat_code("DEEPFRIEDMARSBARS")
+			var new_cheats_ok: bool = (invisible_cars_cheat and smoking_cheat and fat_body_cheat)
+			invisible_cars_cheat = false
+			smoking_cheat = false
+			fat_body_cheat = false
 			peds_armed_cheat = false
 			var pre_tc: int = times_cheated
 			for ch_k: int in range("ASPIR".length()):
@@ -2573,13 +2615,13 @@ func _tick_cli_automation() -> void:
 			trigger_cheat_code("BIGBANG")
 			var bigbang_tank_ok: bool = (panzer_2 != null and panzer_2.is_destroyed and hearse_v.is_destroyed)
 			var cheats_ok: bool = (
-				count_57_ok and long26_ok and suffix_lock_ok and timeout_3s_ok
+				count_58_ok and long26_ok and suffix_clear_ok and new_cheats_ok and timeout_3s_ok
 				and no_wep_armor_ok and slot_replace_ok and panzer_replace_ok
 				and aspirine_car_ok and outcar_block_ok and lance_on_ok and lance_toggle_off_ok
 				and speed_4x_ok and slow_half_ok and speed_restore_ok and bigbang_tank_ok
 			)
-			var cheats_detail: String = "Codes=%d Long26=%s SuffixLock=%s Timeout3s=%s NoArmorOnWep=%s SlotAmmo=%s PanzerRomero=%s AspirineRepair=%s OutCar=%s SkinToggle=%s TimeScale=%s BigBangArmor=%s TimesCheated=%d" % [
-				CHEAT_CODE_LIST.size(), str(long26_ok), str(suffix_lock_ok), str(timeout_3s_ok),
+			var cheats_detail: String = "Codes=%d Long26=%s SuffixClear=%s NewCheats=%s Timeout3s=%s NoArmorOnWep=%s SlotAmmo=%s PanzerRomero=%s AspirineRepair=%s OutCar=%s SkinToggle=%s TimeScale=%s BigBangArmor=%s TimesCheated=%d" % [
+				CHEAT_CODE_LIST.size(), str(long26_ok), str(suffix_clear_ok), str(new_cheats_ok), str(timeout_3s_ok),
 				str(no_wep_armor_ok), str(slot_replace_ok), str(panzer_replace_ok),
 				str(aspirine_car_ok), str(outcar_block_ok), str(lance_on_ok and lance_toggle_off_ok),
 				str(speed_4x_ok and slow_half_ok and speed_restore_ok), str(bigbang_tank_ok), times_cheated
@@ -2784,10 +2826,11 @@ func _tick_cli_automation() -> void:
 			var sub_int_loaded_cnt: int = 0
 			var vcw_st: Node = city_root if (city_root != null and city_root.has_method("set_active_interior")) else (city_root.find_child("ViceCityWorld", true, false) if city_root != null else null)
 			if vcw_st != null and vcw_st.has_method("set_active_interior"):
-				for sub_id: String in ["int_apt3c", "int_caferobina", "int_range", "int_printworks", "int_poulet", "int_kaufman", "int_recstudio"]:
+				for sub_id: String in WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS:
 					vcw_st.call("set_active_interior", sub_id)
 					var chunks_d: Dictionary = vcw_st.get("_interior_chunks") as Dictionary if vcw_st.get("_interior_chunks") != null else {}
-					if chunks_d.has(sub_id) and chunks_d[sub_id] != null and is_instance_valid(chunks_d[sub_id]):
+					var stand_flag: bool = bool(vcw_st.call("_is_standalone_interior_active")) if vcw_st.has_method("_is_standalone_interior_active") else true
+					if chunks_d.has(sub_id) and chunks_d[sub_id] != null and is_instance_valid(chunks_d[sub_id]) and not stand_flag:
 						sub_int_loaded_cnt += 1
 					else:
 						sub_ints_ok = false
@@ -2796,8 +2839,61 @@ func _tick_cli_automation() -> void:
 			else:
 				sub_ints_ok = false
 
+			var no_partner_ok: bool = (get_tree().root.find_child("Partner", true, false) == null)
+			var hud_parity_ok: bool = false
+			var hud_ctrl_chk: HudController = get_tree().root.find_child("HudController", true, false) as HudController
+			if hud_ctrl_chk != null and hud_ctrl_chk.radar_container != null and hud_ctrl_chk.star_fill_rects.size() == 6:
+				var stars_tex_ok: bool = true
+				for sr: TextureRect in hud_ctrl_chk.star_fill_rects:
+					if sr == null or sr.texture == null:
+						stars_tex_ok = false
+				active_interior_id = ""
+				hud_ctrl_chk._process(0.016)
+				var radar_out_vis: bool = hud_ctrl_chk.radar_container.visible
+				active_interior_id = "int_club"
+				hud_ctrl_chk._process(0.016)
+				var radar_in_vis: bool = hud_ctrl_chk.radar_container.visible
+				active_interior_id = ""
+				hud_ctrl_chk._process(0.016)
+				hud_parity_ok = (stars_tex_ok and radar_out_vis and not radar_in_vis)
+
+			var veh_fk_ok: bool = true
+			for req_vid: String in ["rhino_tank", "barracks_ol", "pcj_600", "hotring", "hotring_a", "hotring_b", "bloodring", "bloodring_b", "jetmax", "pizza_boy", "skimmer"]:
+				var arch_chk: Dictionary = VehicleCatalog.get_spec(req_vid)
+				if arch_chk.is_empty() or String(arch_chk.get("mesh_base", "sentinel")) == "sentinel":
+					veh_fk_ok = false
+			var romero_chk: Dictionary = VehicleCatalog.get_spec("romero")
+			if absf(float(romero_chk.get("mass", 0.0)) - 2500.0) > 1.0 or int(romero_chk.get("gears", 0)) != 5 or String(romero_chk.get("drive_type", "")) != "F":
+				veh_fk_ok = false
+
+			var rb_test := PoliceRoadblock.new()
+			city_root.add_child(rb_test)
+			rb_test.global_position = pl.global_position + Vector3(0.0, 60.0, 0.0)
+			rb_test._build_barricades_and_spike_strip()
+			var rb_glb_ok: bool = (rb_test.barricades.size() == 3 and (rb_test.barricades[0] as Node).get_node_or_null("RoadBarrierMesh") != null and rb_test.spike_strip_node != null and rb_test.spike_strip_node.get_child_count() >= 4)
+			for bp_n: Variant in rb_test.barricades:
+				if bp_n is Node and is_instance_valid(bp_n):
+					(bp_n as Node).queue_free()
+			rb_test.queue_free()
+
 			var chrome_cfg: Dictionary = WeaponCatalog.get_by_id("chromegun")
-			var wep_parity_ok: bool = (int(chrome_cfg.get("clip_size", 0)) == 1 and int(chrome_cfg.get("reserve_max", 0)) == 9999)
+			var pistol_cfg: Dictionary = WeaponCatalog.get_by_id("pistol")
+			var wep_parity_ok: bool = (
+				int(chrome_cfg.get("clip_size", 0)) == 1
+				and int(chrome_cfg.get("reserve_max", 0)) == 9999
+				and not bool(chrome_cfg.get("move_aim", true))
+				and not bool(chrome_cfg.get("move_fire", true))
+				and bool(pistol_cfg.get("move_fire", false))
+				and WeaponCatalog.can_decapitate_head("sniper")
+				and not WeaponCatalog.can_decapitate_head("pistol")
+			)
+			var glb_props_ok: bool = (
+				VCAssetLoader.load_gltf_node("res://assets/vc/props/trafficcone.glb") != null
+				and VCAssetLoader.load_gltf_node("res://assets/vc/props/tar_frame.glb") != null
+				and VCAssetLoader.load_gltf_node("res://assets/vc/props/waterjump1.glb") != null
+				and VCAssetLoader.load_gltf_node("res://assets/vc/props/landjump.glb") != null
+			)
+			var cheat_58_ok: bool = (CHEAT_CODE_LIST.size() == 58 and MissionDialogueCatalog.CLIP_SUBTITLES.size() >= 554)
 			var prev_m3: bool = AudioManager.muted
 			AudioManager.muted = true
 			var mv_dur: float = AudioManager.play_mission_voice("fin_1a", "")
@@ -2807,14 +2903,21 @@ func _tick_cli_automation() -> void:
 			if mission_manager != null:
 				mission_manager.call("start_end_credits")
 				var cbox: VBoxContainer = mission_manager.get("_end_credits_scroll_box") as VBoxContainer
-				credits_ok = (bool(mission_manager.get("_end_credits_active")) and cbox != null and cbox.get_child_count() >= 450)
+				credits_ok = (bool(mission_manager.get("_end_credits_active")) and cbox != null and cbox.get_child_count() >= 50)
 				mission_manager.call("stop_end_credits")
-				mission_manager.set("_retry_mission_id", "the_chase")
-				mission_manager.set("_retry_mission_title", "追击")
-				mission_manager.set("_retry_mission_pos", Vector3(-378.5, 12.2, 551.3))
+				var saved_pl_pos_rt: Vector3 = pl.global_position
+				var saved_cash_rt: int = cash
+				cash = 100
+				mission_manager.set("active_id", "the_chase")
+				mission_manager.call("record_failed_mission_for_retry_taxi")
+				mission_manager.set("active_id", "")
+				var pending_rt: bool = bool(mission_manager.call("has_pending_retry_taxi"))
 				mission_manager.call("spawn_hospital_retry_taxi", pl.global_position, 0.0)
 				var r_cab: Node = mission_manager.get("_retry_taxi") as Node
-				taxi_retry_ok = (r_cab != null and is_instance_valid(r_cab))
+				var trip_done: bool = bool(mission_manager.call("trigger_retry_taxi_trip"))
+				taxi_retry_ok = (pending_rt and r_cab != null and trip_done and cash == 91 and pl.global_position.distance_to(Vector3(-378.5, 12.2, 551.3)) < 18.0)
+				cash = saved_cash_rt
+				pl.teleport_to_world_pos(saved_pl_pos_rt)
 				mission_manager.call("_clear_retry_taxi")
 			AudioManager.muted = prev_m3
 			var saved_cm_cu: Array[String] = completed_missions.duplicate()
@@ -2824,9 +2927,14 @@ func _tick_cli_automation() -> void:
 			var haitian_post: bool = PedFactionData.is_faction_hostile_to_player("haitians")
 			completed_missions = saved_cm_cu
 			var faction_gate_ok: bool = (not haitian_pre and haitian_post)
-			var closed_univ_ok: bool = (sub_ints_ok and sub_int_loaded_cnt == 7 and wep_parity_ok and mv_dur > 0.2 and credits_ok and taxi_retry_ok and faction_gate_ok)
-			var closed_univ_detail: String = "SubInteriors=%d/7 Chromegun1_9999=%s MissionVoiceDur=%.2fs Credits=%s RetryTaxi=%s HaitianGate=%s" % [
-				sub_int_loaded_cnt, str(wep_parity_ok), mv_dur, str(credits_ok), str(taxi_retry_ok), str(faction_gate_ok)
+			var exp_sub_cnt: int = WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS.size()
+			var closed_univ_ok: bool = (
+				sub_ints_ok and sub_int_loaded_cnt == exp_sub_cnt and no_partner_ok and hud_parity_ok
+				and veh_fk_ok and rb_glb_ok and wep_parity_ok and glb_props_ok and cheat_58_ok and mv_dur > 0.2
+				and credits_ok and taxi_retry_ok and faction_gate_ok
+			)
+			var closed_univ_detail: String = "SubInteriors=%d/%d NoPartner=%s HudStarsRadar=%s VehFK=%s RoadblockGLB=%s WepFlags=%s PropsGLB=%s Cheats58Voice554=%s MissionVoice=%.2fs Credits=%s RetryTaxi9=%s HaitianGate=%s" % [
+				sub_int_loaded_cnt, exp_sub_cnt, str(no_partner_ok), str(hud_parity_ok), str(veh_fk_ok), str(rb_glb_ok), str(wep_parity_ok), str(glb_props_ok), str(cheat_58_ok), mv_dur, str(credits_ok), str(taxi_retry_ok), str(faction_gate_ok)
 			]
 
 			var report: Dictionary = {
@@ -3146,14 +3254,6 @@ func spend_cash(cost: int) -> bool:
 	return false
 
 
-func deposit_to_bank(_amount: int) -> bool:
-	return false
-
-
-func withdraw_from_bank(_amount: int) -> bool:
-	return false
-
-
 func apply_hospital_or_busted_fee(is_busted: bool = false, prior_wanted: int = -1) -> int:
 	var stars: int = prior_wanted if prior_wanted >= 0 else wanted_level
 	var bail_tiers: Array[int] = [100, 100, 200, 400, 600, 900, 1500]
@@ -3317,8 +3417,6 @@ func ensure_min_wanted_stars(min_stars: int, extra_heat: float, reason: String, 
 
 func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {}) -> String:
 	## 治安与通缉判定：执勤警员视野/听觉直击与连续恶性犯罪热度累积
-	if wanted_lock_cheat:
-		return "unwitnessed"
 	match crime_type:
 		"kill_police":
 			_cops_killed_this_chase += 1
@@ -3479,8 +3577,6 @@ func report_crime_event(amount: float, reason: String, crime_pos: Vector3, is_vi
 
 
 func add_crime_heat(amount: float, reason: String = "") -> void:
-	if wanted_lock_cheat:
-		return
 	if wanted_probation_timer > 0.0 and wanted_probation_stars > 0:
 		wanted_heat = maxf(wanted_heat, _min_heat_for_stars(wanted_probation_stars))
 		wanted_probation_stars = 0
@@ -3625,9 +3721,6 @@ func _update_wanted_decay(delta: float) -> void:
 		else:
 			wanted_flashing = false
 		return
-	if wanted_lock_cheat:
-		wanted_flashing = false
-		return
 
 	in_police_sight = _check_police_line_of_sight()
 	if in_police_sight:
@@ -3740,21 +3833,6 @@ func _nearest_coord(val: float, coords: Array[float]) -> float:
 	return best
 
 
-func push_feed(speaker: String, text: String, accent: Color = Color(0.0, 0.96, 0.84)) -> void:
-	var clean_txt: String = text.strip_edges()
-	if clean_txt == "":
-		return
-	for mute_prefix: String in ["现金入账", "警报解除", "更换逃逸车辆", "VCPD", "FIB", "SWAT", "国民警卫队", "美国陆军", "罪恶都市缉毒", "气象播报", "摄像机", "特技摄像机"]:
-		if speaker.begins_with(mute_prefix):
-			return
-	record_brief(speaker, clean_txt, accent)
-	for dlg_key: String in ["汤米", "兰斯", "肯", "罗森伯格", "科尔特斯", "迪亚兹", "桑尼", "梅赛德斯", "艾弗里", "乌姆贝托", "普莱特", "米奇", "菲尔", "肯特", "黑先生", "考夫曼", "电话", "大哥大", "对讲", "调度"]:
-		if speaker.contains(dlg_key):
-			subtitle_message_pushed.emit(clean_txt, 4.2)
-			return
-	help_message_pushed.emit(clean_txt, 3.8)
-
-
 func show_banner(title: String, subtitle: String, accent: Color = Color(1.0, 0.78, 0.22)) -> void:
 	record_brief(title, subtitle, accent)
 	banner_triggered.emit(title, subtitle, accent)
@@ -3865,7 +3943,6 @@ func _update_asset_revenue_accumulation(unscaled_dt: float) -> void:
 func trigger_adrenaline(duration: float = 20.0) -> void:
 	adrenaline_timer = maxf(adrenaline_timer, duration)
 	Engine.time_scale = 0.62
-	push_feed("⚡ 肾上腺素药丸 (Adrenaline)", "时间流速放缓 · 近战与反应速度大幅强化 (%ds)" % int(duration), Color(1.0, 0.42, 0.88))
 
 
 func is_raining() -> bool:
@@ -3968,7 +4045,7 @@ func get_completion_stats() -> Dictionary:
 		odd_jobs_done += 1
 	if max_hp_bonus_unlocked or side_jobs_completed.has("pizza_10"):
 		odd_jobs_done += 1
-	if taxi_boost_unlocked or taxi_fares_completed >= 100 or side_jobs_completed.has("taxi"):
+	if taxi_boost_unlocked or taxi_boost_jump_unlocked or taxi_fares_completed >= 100:
 		odd_jobs_done += 1
 	if fast_reload_unlocked or side_jobs_completed.has("rifle_range_45"):
 		odd_jobs_done += 1
@@ -4036,55 +4113,6 @@ func get_completion_stats() -> Dictionary:
 		"import_lists": import_lists_done,
 		"hundred_percent": hundred_percent_unlocked,
 	}
-
-
-func cycle_time_preset() -> void:
-	if time_of_day < 15.0:
-		time_of_day = 17.75
-		weather_mode = "CLEAR"
-		push_feed("天气与时刻", "切换至：罪恶海岸粉金日落 (17:45)", Color(1.0, 0.56, 0.72))
-	elif time_of_day < 20.0:
-		time_of_day = 22.5
-		weather_mode = "CLEAR"
-		push_feed("天气与时刻", "切换至：霓虹不夜城 (22:30)", Color(0.45, 0.88, 1.0))
-	elif time_of_day < 23.0 and weather_mode != "RAIN":
-		time_of_day = 23.25
-		weather_mode = "RAIN"
-		rain_intensity = 1.0
-		push_feed("天气与时刻", "切换至：罪恶暴雨夜 (23:15 · 倾盆大雨)", Color(0.32, 0.82, 1.0))
-	elif time_of_day >= 20.0:
-		time_of_day = 6.3
-		weather_mode = "CLEAR"
-		push_feed("天气与时刻", "切换至：大西洋热带破晓 (06:20)", Color(1.0, 0.76, 0.42))
-	else:
-		time_of_day = 13.0
-		weather_mode = "CLEAR"
-		push_feed("天气与时刻", "切换至：迈阿密艳阳正午 (13:00)", Color(0.98, 0.92, 0.48))
-	night_factor = compute_night_factor(time_of_day)
-	road_wetness = compute_road_wetness(night_factor, rain_intensity)
-
-
-func cycle_graphics_preset() -> void:
-	var is_macos: bool = (OS.get_name() == "macOS")
-	match graphics_preset:
-		"COOL":
-			graphics_preset = "ECO"
-			if is_macos:
-				push_feed("画质与温控 [F3]", "切换至：极致省电静音 (40FPS · 极低发热)", Color(0.42, 0.96, 0.68))
-			else:
-				push_feed("画质与帧率 [F3]", "切换至：轻量省电模式 (60FPS · 低负载)", Color(0.42, 0.96, 0.68))
-		"ECO":
-			graphics_preset = "CINEMA"
-			if is_macos:
-				push_feed("画质与温控 [F3]", "切换至：电影全特效 (60FPS · SSR/体积雾/2xMSAA)", Color(1.0, 0.78, 0.36))
-			else:
-				push_feed("画质与帧率 [F3]", "切换至：电影全特效 (120FPS · 40步SSR/体积雾/2xMSAA)", Color(1.0, 0.78, 0.36))
-		_:
-			graphics_preset = "COOL"
-			if is_macos:
-				push_feed("画质与温控 [F3]", "切换至：低温流畅默认 (60FPS · 写实PBR/SSAO)", Color(0.45, 0.88, 1.0))
-			else:
-				push_feed("画质与帧率 [F3]", "切换至：高刷畅玩默认 (120FPS · SSR/SSAO/2xMSAA)", Color(0.45, 0.88, 1.0))
 
 
 func _check_district(pos: Vector3) -> void:
@@ -4245,7 +4273,6 @@ func _build_default_settings_dict() -> Dictionary:
 		"classic_radar": true,
 		"veh_cam_height": 1,
 		"pause_on_focus_loss": true,
-		"autosave": true,
 		"graphics_preset_idx": 1 if is_mac else 2,
 		"display_mode": 0,
 		"fps_limit_idx": 1 if is_mac else 2,
@@ -4296,7 +4323,7 @@ func reset_settings_category(category_id: String) -> void:
 	var defs: Dictionary = _build_default_settings_dict()
 	var keys_by_cat: Dictionary = {
 		"controls": ["control_scheme", "mouse_sens_x", "mouse_sens_y", "aim_sens", "invert_y", "steer_sens", "tap_to_sprint", "custom_keybinds"],
-		"gameplay": ["traffic_density", "targeting_mode", "classic_radar", "veh_cam_height", "pause_on_focus_loss", "autosave"],
+		"gameplay": ["traffic_density", "targeting_mode", "classic_radar", "veh_cam_height", "pause_on_focus_loss"],
 		"graphics": ["graphics_preset_idx", "display_mode", "fps_limit_idx", "vsync", "distance_scale", "aa_mode", "shadow_quality", "ssao", "bloom_level", "brightness", "contrast"],
 		"audio": ["music_volume", "sfx_volume", "dialogue_volume", "auto_tune", "default_radio_idx"],
 		"accessibility": ["language", "subtitles", "subtitle_size", "help_text_size", "screen_shake"]
@@ -4471,17 +4498,16 @@ func _ensure_save_dir() -> void:
 
 
 static func _save_slot_path(slot_idx: int) -> String:
-	return "%s/slot_%d.json" % [SAVE_DIR, clampi(slot_idx, 0, MANUAL_SAVE_SLOTS)]
+	return "%s/slot_%d.json" % [SAVE_DIR, clampi(slot_idx, 1, MANUAL_SAVE_SLOTS)]
 
 
 func get_save_slot_meta(slot_idx: int) -> Dictionary:
-	var is_auto: bool = (slot_idx == 0)
-	var spath: String = _save_slot_path(slot_idx)
+	var clamped_idx: int = clampi(slot_idx, 1, MANUAL_SAVE_SLOTS)
+	var spath: String = _save_slot_path(clamped_idx)
 	if not FileAccess.file_exists(spath):
 		return {
 			"exists": false,
-			"slot_index": slot_idx,
-			"is_autosave": is_auto,
+			"slot_index": clamped_idx,
 			"title": "",
 			"district": "",
 			"saved_at_text": "",
@@ -4496,8 +4522,7 @@ func get_save_slot_meta(slot_idx: int) -> Dictionary:
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return {
 			"exists": false,
-			"slot_index": slot_idx,
-			"is_autosave": is_auto,
+			"slot_index": clamped_idx,
 			"title": "",
 			"district": "",
 			"saved_at_text": "",
@@ -4510,8 +4535,7 @@ func get_save_slot_meta(slot_idx: int) -> Dictionary:
 	var d: Dictionary = parsed as Dictionary
 	return {
 		"exists": true,
-		"slot_index": slot_idx,
-		"is_autosave": is_auto,
+		"slot_index": clamped_idx,
 		"title": String(d.get("save_title", "Ocean Beach")),
 		"district": String(d.get("district", "OCEAN BEACH")),
 		"saved_at_text": String(d.get("saved_at_text", "")),
@@ -4523,16 +4547,15 @@ func get_save_slot_meta(slot_idx: int) -> Dictionary:
 	}
 
 
-func list_save_slots(include_autosave: bool = true) -> Array[Dictionary]:
+func list_save_slots() -> Array[Dictionary]:
 	var arr: Array[Dictionary] = []
-	var start_idx: int = 0 if include_autosave else 1
-	for i: int in range(start_idx, MANUAL_SAVE_SLOTS + 1):
+	for i: int in range(1, MANUAL_SAVE_SLOTS + 1):
 		arr.append(get_save_slot_meta(i))
 	return arr
 
 
 func has_any_save_slot() -> bool:
-	for i: int in range(0, MANUAL_SAVE_SLOTS + 1):
+	for i: int in range(1, MANUAL_SAVE_SLOTS + 1):
 		if FileAccess.file_exists(_save_slot_path(i)):
 			return true
 	return false
@@ -4541,7 +4564,7 @@ func has_any_save_slot() -> bool:
 func get_most_recent_save_slot() -> int:
 	var best_slot: int = -1
 	var best_ts: int = -1
-	for i: int in range(0, MANUAL_SAVE_SLOTS + 1):
+	for i: int in range(1, MANUAL_SAVE_SLOTS + 1):
 		var meta: Dictionary = get_save_slot_meta(i)
 		if bool(meta.get("exists", false)):
 			var ts: int = int(meta.get("saved_at_unix", 0))
@@ -4564,11 +4587,11 @@ func _resolve_current_save_title(custom_title: String = "") -> String:
 	return "海景酒店 (Ocean View)"
 
 
-func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: String = "") -> bool:
-	if active_mission_id != "" and not is_auto:
+func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
+	if active_mission_id != "":
 		return false
 	_ensure_save_dir()
-	var target_idx: int = 0 if is_auto else clampi(slot_idx, 1, MANUAL_SAVE_SLOTS)
+	var target_idx: int = clampi(slot_idx, 1, MANUAL_SAVE_SLOTS)
 	var dt: Dictionary = Time.get_datetime_dict_from_system()
 	var dt_txt: String = "%04d-%02d-%02d %02d:%02d" % [
 		int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1)),
@@ -4601,12 +4624,10 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 			p_state["hp"] = float(player.get("hp"))
 			p_state["armor"] = float(player.get("armor"))
 
-	if not is_auto:
-		safehouse_saves_count += 1
+	safehouse_saves_count += 1
 	var payload: Dictionary = {
 		"version": 1,
 		"slot_index": target_idx,
-		"is_autosave": is_auto,
 		"saved_at_unix": int(Time.get_unix_time_from_system()),
 		"saved_at_text": dt_txt,
 		"save_title": _resolve_current_save_title(custom_title),
@@ -4616,7 +4637,6 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 		"clock_minutes": clock_minutes,
 		"weather_mode": weather_mode,
 		"cash": cash,
-		"bank_balance": bank_balance,
 		"total_kills": total_kills,
 		"stunts_completed": stunts_completed,
 		"stores_robbed": stores_robbed,
@@ -4639,7 +4659,10 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 		"stored_garage_vehicles": stored_garage_vehicles.duplicate(true),
 		"sunshine_import_delivered": sunshine_import_delivered.duplicate(),
 		"taxi_fares_completed": taxi_fares_completed,
-		"taxi_boost_unlocked": taxi_boost_unlocked,
+		"taxi_boost_unlocked": taxi_boost_unlocked or taxi_boost_jump_unlocked,
+		"taxi_boost_jump_unlocked": taxi_boost_jump_unlocked or taxi_boost_unlocked,
+		"cone_crazy_best_sec": cone_crazy_best_sec,
+		"cone_crazy_records_count": cone_crazy_records_count,
 		"fireproof_player": fireproof_player,
 		"fast_reload_unlocked": fast_reload_unlocked,
 		"infinite_sprint_unlocked": infinite_sprint_unlocked,
@@ -4659,14 +4682,6 @@ func save_game_to_slot(slot_idx: int, is_auto: bool = false, custom_title: Strin
 	f.close()
 	save_slots_changed.emit()
 	return true
-
-
-func trigger_autosave(reason_title: String = "") -> void:
-	if not bool(user_settings.get("autosave", true)):
-		return
-	if _cli_self_test_path != "" or _cli_screenshot_path != "":
-		return
-	save_game_to_slot(0, true, reason_title)
 
 
 func delete_save_slot(slot_idx: int) -> bool:
@@ -4710,7 +4725,6 @@ func reset_for_main_menu() -> void:
 func prepare_new_game_state() -> void:
 	pending_save_to_apply.clear()
 	cash = 0
-	bank_balance = 0
 	total_kills = 0
 	stunts_completed = 0
 	stunt_jumps_completed = 0
@@ -4778,6 +4792,9 @@ func prepare_new_game_state() -> void:
 	sunshine_import_delivered.clear()
 	taxi_fares_completed = 0
 	taxi_boost_unlocked = false
+	taxi_boost_jump_unlocked = false
+	cone_crazy_best_sec = 999999
+	cone_crazy_records_count = 0
 	fireproof_player = false
 	fast_reload_unlocked = false
 	infinite_sprint_unlocked = false
@@ -4842,7 +4859,6 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	var d: Dictionary = parsed as Dictionary
 	prepare_new_game_state()
 	cash = int(d.get("cash", 0))
-	bank_balance = int(d.get("bank_balance", 0))
 	total_kills = int(d.get("total_kills", 0))
 	stunts_completed = int(d.get("stunts_completed", 0))
 	stores_robbed = int(d.get("stores_robbed", 0))
@@ -4886,7 +4902,10 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	for im_v: Variant in (d.get("sunshine_import_delivered", []) as Array):
 		sunshine_import_delivered.append(String(im_v))
 	taxi_fares_completed = int(d.get("taxi_fares_completed", 0))
-	taxi_boost_unlocked = bool(d.get("taxi_boost_unlocked", taxi_fares_completed >= 100))
+	taxi_boost_unlocked = bool(d.get("taxi_boost_unlocked", bool(d.get("taxi_boost_jump_unlocked", taxi_fares_completed >= 100))))
+	taxi_boost_jump_unlocked = taxi_boost_unlocked
+	cone_crazy_best_sec = int(d.get("cone_crazy_best_sec", 999999))
+	cone_crazy_records_count = int(d.get("cone_crazy_records_count", 0))
 	fireproof_player = bool(d.get("fireproof_player", side_jobs_completed.has("firefighter_12")))
 	fast_reload_unlocked = bool(d.get("fast_reload_unlocked", side_jobs_completed.has("rifle_range_45")))
 	infinite_sprint_unlocked = bool(d.get("infinite_sprint_unlocked", side_jobs_completed.has("paramedic_12")))

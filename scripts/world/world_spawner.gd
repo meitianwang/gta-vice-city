@@ -17,6 +17,7 @@ var _fort_baxter_guards: Array[NpcActor] = []
 var _pickups: Array[Dictionary] = []
 var _world_pickups: Array[Dictionary] = []
 var _active_cargens: Dictionary = {} # gen_idx -> VehicleActor
+var _package_reward_vehicles: Dictionary = {} # reward_key -> VehicleActor
 var _seed_counter: int = 100
 var _hud_cache: HudController = null
 var _boot_pop_complete: bool = true
@@ -54,6 +55,7 @@ func _ready() -> void:
 	_boot_pop_complete = true
 	_spawn_signature_parked_cars()
 	_spawn_marina_vessels_and_helicopters()
+	_sync_package_reward_vehicles()
 	_spawn_vice_city_world_pickups()
 	_spawn_vice_bay_wildlife()
 	_populate_initial_traffic_and_peds()
@@ -74,7 +76,6 @@ func _prepare_streaming_boot_queues() -> void:
 			{"type": "speeder", "pos": Vector3(685.0, -0.22, 1260.0), "yaw": 0.0, "col": Color(0.08, 0.92, 0.88), "mode": "PARKED", "tag": "marina"},
 			{"type": "marquis", "pos": Vector3(715.0, -0.22, 1220.0), "yaw": PI, "col": Color(0.96, 0.95, 0.92), "mode": "PARKED", "tag": "marina"},
 			{"type": "maverick", "pos": Vector3(-378.0, 22.0, 575.0), "yaw": 0.0, "col": Color(0.96, 0.96, 0.98), "mode": "PARKED", "tag": "helipad"},
-			{"type": "hunter", "pos": Vector3(-1355.0, 6.2, 1294.0), "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18), "mode": "PARKED", "tag": "helipad"},
 			{"type": "police_maverick", "pos": Vector3(500.6, 18.0, -513.4), "yaw": PI * 0.5, "col": Color(0.14, 0.22, 0.38), "mode": "PARKED", "tag": "helipad"},
 		]
 	_boot_wildlife_done = false
@@ -168,6 +169,7 @@ func step_streaming_boot() -> bool:
 		return false
 
 	_boot_pop_complete = true
+	_sync_package_reward_vehicles()
 	return true
 
 
@@ -194,6 +196,7 @@ func _process(delta: float) -> void:
 	if _spawn_tick >= 0.9:
 		_spawn_tick = 0.0
 		_maintain_world_population()
+		_sync_package_reward_vehicles()
 
 	if _police_tick >= 2.4:
 		_police_tick = 0.0
@@ -357,7 +360,6 @@ func _spawn_signature_parked_cars() -> void:
 		{"type": "deluxo",       "pos": Vector3(-303.0, 0.22, 222.0), "yaw": PI * 0.5, "col": Color(0.82, 0.85, 0.88)},
 		{"type": "cuban_hermes", "pos": Vector3(-262.0, 0.22, 162.0), "yaw": 0.0,      "col": Color(0.14, 0.14, 0.16)},
 		{"type": "mr_whoopee",   "pos": Vector3(-262.0, 0.22, 256.0), "yaw": 0.0,      "col": Color(0.98, 0.72, 0.84)},
-		{"type": "rhino_tank",   "pos": Vector3(-465.0, 0.26, 616.0), "yaw": -PI * 0.5,"col": Color(0.28, 0.34, 0.22)},
 		{"type": "barracks_ol",  "pos": Vector3(-455.0, 0.22, 598.0), "yaw": -PI * 0.5,"col": Color(0.28, 0.34, 0.22)},
 		{"type": "skimmer",      "pos": Vector3(-16.0, -0.22, -315.0),"yaw": PI * 0.5, "col": Color(0.96, 0.94, 0.90)},
 	]
@@ -377,7 +379,6 @@ func _spawn_marina_vessels_and_helicopters() -> void:
 			spawn_vehicle(String(vb["type"]), vb["pos"], float(vb["yaw"]), "PARKED", vb["col"], "marina")
 		var vc_helis: Array[Dictionary] = [
 			{"type": "maverick",       "pos": Vector3(-378.0, 22.0, 575.0),  "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
-			{"type": "hunter",         "pos": Vector3(-1355.0, 6.2, 1294.0), "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)},
 			{"type": "police_maverick","pos": Vector3(500.6, 18.0, -513.4),  "yaw": PI * 0.5,  "col": Color(0.14, 0.22, 0.38)},
 		]
 		for vh: Dictionary in vc_helis:
@@ -411,7 +412,6 @@ func _spawn_marina_vessels_and_helicopters() -> void:
 	# 3. 七大停机坪直升机：维尔切蒂庄园屋顶 Maverick、巴克斯特空军基地阿帕奇 Hunter、VCPD警局楼顶警直、VCN新闻大楼与埃斯科巴机场
 	var helis: Array[Dictionary] = [
 		{"type": "maverick_heli", "pos": Vector3(10.0, 18.28, -62.0),    "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
-		{"type": "hunter",        "pos": Vector3(-495.0, 0.30, 625.0),   "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)},
 		{"type": "vcpd_heli",     "pos": Vector3(242.0, 14.28, -65.0),   "yaw": PI * 0.5,  "col": Color(0.14, 0.22, 0.38)},
 		{"type": "maverick_heli", "pos": Vector3(322.0, 0.28, 225.0),    "yaw": PI * 0.5,  "col": Color(1.0, 0.24, 0.68)},
 		{"type": "maverick_heli", "pos": Vector3(-315.0, 96.28, -350.0), "yaw": -PI * 0.5, "col": Color(1.0, 0.30, 0.74)},
@@ -420,6 +420,37 @@ func _spawn_marina_vessels_and_helicopters() -> void:
 	]
 	for h: Dictionary in helis:
 		spawn_vehicle(String(h["type"]), h["pos"], float(h["yaw"]), "PARKED", h["col"], "helipad")
+
+
+func _sync_package_reward_vehicles() -> void:
+	var pkg_count: int = GameState.hidden_packages_collected.size()
+	var finale_done: bool = GameState.completed_missions.has("keep_your_friends_close")
+	var specs: Array[Dictionary] = []
+	if pkg_count >= 80:
+		specs.append({"key": "pkg80_sea_sparrow", "type": "sea_sparrow", "pos": Vector3(-376.5, 4.8, 632.0), "yaw": PI, "col": Color(0.94, 0.94, 0.96)})
+	if pkg_count >= 90:
+		specs.append({"key": "pkg90_rhino", "type": "rhino_tank", "pos": Vector3(-1695.0, 5.2, -205.0), "yaw": -PI * 0.5, "col": Color(0.28, 0.34, 0.22)})
+	if pkg_count >= 100 or finale_done:
+		specs.append({"key": "pkg100_hunter_base", "type": "hunter", "pos": Vector3(-1355.0, 6.2, 1294.0), "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)})
+	if pkg_count >= 100 and finale_done:
+		specs.append({"key": "pkg100_hunter_ocean", "type": "hunter", "pos": Vector3(64.5, 7.6, 1742.0), "yaw": 0.0, "col": Color(0.24, 0.30, 0.18)})
+
+	var p_pos: Vector3 = GameState.NEW_GAME_SPAWN_POS
+	var has_pl: bool = (GameState.player != null and is_instance_valid(GameState.player))
+	if has_pl:
+		p_pos = GameState.player.global_position
+
+	for sp: Dictionary in specs:
+		var rkey: String = String(sp["key"])
+		var existing: Variant = _package_reward_vehicles.get(rkey, null)
+		if existing is VehicleActor and is_instance_valid(existing) and not (existing as VehicleActor).is_destroyed:
+			continue
+		var rpos: Vector3 = sp["pos"] as Vector3
+		if has_pl and rpos.distance_squared_to(p_pos) < 625.0 and _package_reward_vehicles.has(rkey):
+			continue
+		var spawned: VehicleActor = spawn_vehicle(String(sp["type"]), rpos, float(sp["yaw"]), "PARKED", sp["col"], "package_reward")
+		if spawned != null:
+			_package_reward_vehicles[rkey] = spawned
 
 
 func _populate_initial_traffic_and_peds() -> void:
@@ -577,7 +608,7 @@ func _maintain_world_population() -> void:
 
 func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> VehicleActor:
 	var stars: int = GameState.wanted_level
-	if stars < 3 or GameState.player == null or not is_instance_valid(GameState.player):
+	if stars < 3 or GameState.player == null or not is_instance_valid(GameState.player) or (GameState.active_cull_zone_flags & 16) != 0:
 		return null
 
 	var desired_helis: int = 2 if stars >= 4 else 1
@@ -613,7 +644,7 @@ func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> Vehi
 		h_pos.z = clampf(h_pos.z, -470.0, 470.0)
 	h_pos.y = spawn_alt
 
-	var heli_Type: String = "hunter" if stars >= 6 else "police_maverick"
+	var heli_Type: String = "police_maverick"
 	var face_yaw: float = atan2(-(p_pos.x - h_pos.x), -(p_pos.z - h_pos.z))
 	var cop_heli: VehicleActor = spawn_vehicle(heli_Type, h_pos, face_yaw, "POLICE_HELI")
 	cop_heli.has_ai_driver = true
@@ -624,13 +655,12 @@ func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> Vehi
 		launch_dir = launch_dir.normalized()
 		cop_heli.velocity = launch_dir * 46.0
 		cop_heli.current_speed = 46.0
-	GameState.push_feed("VCPD 空中支援", "猎鹰警用直升机已升空锁定目标，开启强光探照灯搜捕！", Color(0.38, 0.76, 1.0))
 	return cop_heli
 
 
 func _maintain_police_response() -> void:
 	var stars: int = GameState.wanted_level
-	if stars <= 0 or GameState.player == null or not is_instance_valid(GameState.player):
+	if stars <= 0 or GameState.player == null or not is_instance_valid(GameState.player) or (GameState.active_cull_zone_flags & 16) != 0:
 		return
 
 	if stars >= 3:
@@ -703,7 +733,7 @@ func _maintain_police_response() -> void:
 				cop_arch_vc = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 				cop_paint_vc = Color(0.28, 0.34, 0.22)
 			elif stars == 5:
-				cop_arch_vc = "fbi_rancher" if randf() < 0.72 else "fbi_washington"
+				cop_arch_vc = "fbi_rancher"
 				cop_paint_vc = Color(0.08, 0.10, 0.14)
 			elif stars == 4:
 				cop_arch_vc = "enforcer" if randf() < 0.65 else "police"
@@ -753,7 +783,7 @@ func _maintain_police_response() -> void:
 			cop_arch = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 			cop_paint = Color(0.28, 0.34, 0.22)
 		elif stars == 5:
-			cop_arch = "fbi_rancher" if randf() < 0.72 else "fbi_washington"
+			cop_arch = "fbi_rancher"
 			cop_paint = Color(0.08, 0.10, 0.14)
 		elif stars == 4:
 			cop_arch = "enforcer" if randf() < 0.65 else "police"
@@ -1167,7 +1197,6 @@ func deploy_police_roadblock_ahead(immediate_for_test: bool = false) -> Node3D:
 			var rb_vc := PoliceRoadblock.new()
 			add_child(rb_vc)
 			rb_vc.setup_roadblock(self, rb_pos_vc, app_yaw_vc, 1.0)
-			GameState.push_feed("VCPD 前方封路", "特警已在前方干道架设双警车横排路障与破胎钉刺带！", Color(1.0, 0.42, 0.28))
 			return rb_vc
 		return null
 
@@ -1239,22 +1268,21 @@ func deploy_police_roadblock_ahead(immediate_for_test: bool = false) -> Node3D:
 			var rb := PoliceRoadblock.new()
 			add_child(rb)
 			rb.setup_roadblock(self, rb_pos, approach_yaw, mirror_s)
-			GameState.push_feed(
-				"VCPD 封路拦截",
-				"警方已在前方干道布设双警车路障与 6.8m 破胎钉刺带！小心避让钢钉或撞开拒马冲卡！",
-				Color(1.0, 0.36, 0.32)
-			)
 			return rb
 	return null
 
 
 func spawn_vehicle(arch_id: String, pos: Vector3, yaw: float, mode: String = "TRAFFIC", col: Color = Color(0, 0, 0, 0), tag: String = "") -> VehicleActor:
+	var canonical_id: String = String(VehicleCatalog.LEGACY_ALIASES[arch_id]) if VehicleCatalog.LEGACY_ALIASES.has(arch_id) else arch_id
+	if not VehicleCatalog.VEHICLES.has(canonical_id):
+		push_error("WorldSpawner.spawn_vehicle: unregistered vehicle arch_id '%s'" % arch_id)
+		return null
 	var v := VehicleActor.new()
 	v.mission_tag = tag
 	add_child(v)
 	v.global_position = pos
 	v.rotation.y = yaw
-	v.setup_vehicle(arch_id, col, mode)
+	v.setup_vehicle(canonical_id, col, mode)
 	return v
 
 
@@ -1511,107 +1539,6 @@ class BeachBallProp extends Node3D:
 				kick_d.y = 0.0
 				vel = kick_d.normalized() * 5.6 + Vector3(0.0, 4.2, 0.0)
 				AudioManager.play_sfx_3d("fist_hit", global_position, -8.0, 1.35, 22.0, 4.0)
-
-
-func spawn_player_supercar_drop() -> VehicleActor:
-	if GameState.player == null or not is_instance_valid(GameState.player):
-		return null
-	var p: CharacterBody3D = GameState.player
-	var fwd := -Basis(Vector3.UP, p.call("get_camera_yaw") if p.has_method("get_camera_yaw") else p.rotation.y).z
-	var flat_fwd: Vector3 = Vector3(fwd.x, 0.0, fwd.z).normalized()
-	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
-	var box := BoxShape3D.new()
-	box.size = Vector3(2.4, 1.2, 5.1)
-
-	var drop_pos: Vector3 = p.global_position + flat_fwd * 6.5 + Vector3(0.0, 0.25, 0.0)
-	var found_clear: bool = false
-	for angle_deg: float in [0.0, 35.0, -35.0, 75.0, -75.0, 130.0, -130.0, 180.0]:
-		var dir: Vector3 = flat_fwd.rotated(Vector3.UP, deg_to_rad(angle_deg))
-		for dist: float in [6.5, 9.5]:
-			var cand: Vector3 = p.global_position + dir * dist
-			if not GameState.use_real_vc_world:
-				cand.x = clampf(cand.x, -560.0, 392.0)
-				cand.z = clampf(cand.z, -460.0, 460.0)
-			if GameState.is_water_xz(cand.x, cand.z):
-				continue
-			var gq := PhysicsRayQueryParameters3D.create(cand + Vector3(0.0, 2.0, 0.0), cand + Vector3(0.0, -0.6, 0.0), 1)
-			var ghit: Dictionary = space.intersect_ray(gq)
-			if ghit.is_empty() or float(ghit["position"].y) < -0.08:
-				continue
-			var sq := PhysicsShapeQueryParameters3D.new()
-			sq.shape = box
-			sq.transform = Transform3D(Basis(Vector3.UP, p.rotation.y), Vector3(cand.x, float(ghit["position"].y) + 0.95, cand.z))
-			sq.collision_mask = 1 | 4 | 16
-			if space.intersect_shape(sq, 1).is_empty():
-				drop_pos = Vector3(cand.x, float(ghit["position"].y) + 0.22, cand.z)
-				found_clear = true
-				break
-		if found_clear:
-			break
-	if not found_clear:
-		var best_rx: float = _nearest_road_x(p.global_position.x)
-		var fallback_z: float = clampf(p.global_position.z, -420.0, 420.0)
-		var fb_y: float = _sample_dry_ground(best_rx + 4.4, fallback_z)
-		drop_pos = Vector3(best_rx + 4.4, maxf(0.22, fb_y + 0.22), fallback_z)
-		if GameState.is_water_xz(p.global_position.x, p.global_position.z):
-			GameState.set_gps_target(drop_pos, "空投超跑停放点", Color(0.08, 0.96, 0.88))
-			var car_shore: VehicleActor = spawn_vehicle("vipera_gt", drop_pos, 0.0, "PARKED", Color(0.06, 0.96, 0.88))
-			AudioManager.play_sfx("phone", -4.0, 1.1)
-			GameState.push_feed("街头车库空投", "当前在海面！超跑已送达最近岸边大道并标定 GPS（海上可按 K 呼叫快艇）", Color(0.08, 0.96, 0.88))
-			return car_shore
-
-	var car: VehicleActor = spawn_vehicle("vipera_gt", drop_pos, p.rotation.y, "PARKED", Color(0.06, 0.96, 0.88))
-	AudioManager.play_sfx("phone", -4.0, 1.1)
-	GameState.push_feed("街头车库空投", "已将 Infernus 地狱火超跑送达空旷路面！按 F 驾驶", Color(0.08, 0.96, 0.88))
-	return car
-
-
-func spawn_player_heli_drop(heli_type: String = "hunter") -> VehicleActor:
-	if GameState.player == null or not is_instance_valid(GameState.player):
-		return null
-	var p: CharacterBody3D = GameState.player
-	var cam_y: float = float(p.call("get_camera_yaw")) if p.has_method("get_camera_yaw") else p.rotation.y
-	var flat_fwd: Vector3 = Vector3(-sin(cam_y), 0.0, -cos(cam_y)).normalized()
-	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
-	var drop_pos: Vector3 = p.global_position + flat_fwd * 8.5 + Vector3(0.0, 0.35, 0.0)
-	for ang_d: float in [0.0, 40.0, -40.0, 90.0, -90.0, 180.0]:
-		var dir: Vector3 = flat_fwd.rotated(Vector3.UP, deg_to_rad(ang_d))
-		var cand: Vector3 = p.global_position + dir * 8.8
-		var gq := PhysicsRayQueryParameters3D.create(cand + Vector3(0.0, 8.0, 0.0), cand + Vector3(0.0, -6.0, 0.0), 1)
-		var ghit: Dictionary = space.intersect_ray(gq)
-		if not ghit.is_empty() and float(ghit["position"].y) >= -0.15:
-			drop_pos = Vector3(cand.x, float(ghit["position"].y) + 0.30, cand.z)
-			break
-	var heli: VehicleActor = spawn_vehicle(heli_type, drop_pos, cam_y, "PARKED")
-	AudioManager.play_sfx("phone", -4.0, 1.2)
-	GameState.push_feed("海湾航空调度", "已将 %s 送达前方空地/楼顶！按 F 登机起飞" % heli.display_name, Color(1.0, 0.72, 0.20))
-	return heli
-
-
-func spawn_player_boat_drop(boat_type: String = "jet_speedboat") -> VehicleActor:
-	if GameState.player == null or not is_instance_valid(GameState.player):
-		return null
-	var p: CharacterBody3D = GameState.player
-	var p_pos: Vector3 = p.global_position
-	# 自动匹配距离玩家最近的海湾、大西洋或大沼泽地泊位（若在大沼泽地则直接召唤水陆两栖飓风气垫船！）
-	if p_pos.z > 480.0 and boat_type == "jet_speedboat":
-		boat_type = "swamp_airboat"
-	var water_spots: Array[Vector3] = [
-		Vector3(422.0, -0.28, clampf(p_pos.z, -420.0, 420.0)),
-		Vector3(134.0, -0.28, clampf(p_pos.z, -420.0, 420.0)),
-		Vector3(92.0, -0.28, clampf(p_pos.z, -90.0, 90.0)),
-		Vector3(-114.0, -0.28, clampf(p_pos.z, -420.0, 220.0)),
-		Vector3(-380.0, -0.22, 690.0),
-	]
-	var best_spot: Vector3 = water_spots[0]
-	for ws: Vector3 in water_spots:
-		if ws.distance_to(p_pos) < best_spot.distance_to(p_pos):
-			best_spot = ws
-	var boat: VehicleActor = spawn_vehicle(boat_type, best_spot, 0.0, "PARKED", Color(0.06, 0.96, 0.90))
-	GameState.set_gps_target(best_spot, boat.display_name + " 泊位", Color(0.08, 0.96, 0.92))
-	AudioManager.play_sfx("phone", -4.0, 1.05)
-	GameState.push_feed("海湾游艇俱乐部", "已将 %s 停靠至最近海岸水面并开启雷达导航！" % boat.display_name, Color(0.08, 0.96, 0.92))
-	return boat
 
 
 func _get_world_pickup_spots() -> Array[Dictionary]:
@@ -1889,13 +1816,11 @@ func _update_world_pickups(delta: float) -> void:
 		elif kind == "health":
 			if pl.hp < pl.max_hp - 0.2:
 				pl.hp = pl.max_hp
-				GameState.push_feed("♥ 医疗补给", "生命值已完全恢复！", Color(1.0, 0.36, 0.72))
 				AudioManager.play_sfx("pickup", -4.0, 1.12)
 				consumed = true
 		elif kind == "armor":
 			if pl.armor < pl.max_armor - 0.2:
 				pl.armor = pl.max_armor
-				GameState.push_feed("🛡 防弹护甲", "防弹护甲已补满！", Color(0.18, 0.96, 0.98))
 				AudioManager.play_sfx("reload", -4.2, 1.15)
 				consumed = true
 		elif kind == "adrenaline":
@@ -1913,8 +1838,6 @@ func _update_world_pickups(delta: float) -> void:
 			pl.set_outfit_by_index(o_idx)
 			if GameState.wanted_level > 0 and GameState.wanted_level <= 2:
 				GameState.clear_wanted(false)
-			var o_lbl: String = String(wp.get("label", CharacterVisuals.get_outfit_name("tommy", o_idx)))
-			GameState.push_feed("👔 更换服装", "已换上：%s" % o_lbl, Color(1.0, 0.72, 0.34))
 			AudioManager.play_sfx("pickup", -3.4, 1.08)
 			consumed = true
 		elif kind == "save_icon":
@@ -1927,7 +1850,7 @@ func _update_world_pickups(delta: float) -> void:
 					pl.hp = pl.max_hp
 					GameState.time_of_day = GameState.time_of_day + 6.0
 					GameState.clear_wanted(false)
-					GameState.save_game_to_slot(1, false)
+					GameState.save_game_to_slot(1)
 					GameState.show_help_message("进度已保存，时间推进 6 小时，生命值已恢复。", 4.2)
 				consumed = true
 		elif kind == "weapon":
@@ -1968,7 +1891,6 @@ func _apply_bribe_pickup_effect() -> void:
 		GameState.wanted_level = new_w
 		GameState.wanted_heat = maxf(0.0, GameState.wanted_heat - 95.0)
 		GameState.wanted_changed.emit(GameState.wanted_level, GameState.wanted_heat)
-	GameState.push_feed("★ 消星警徽", "拾取警徽成功，通缉星级下降 1 星！", Color(0.28, 0.78, 1.0))
 	AudioManager.play_sfx("pickup", -3.4, 1.22)
 
 

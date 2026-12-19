@@ -869,7 +869,10 @@ func _process_on_foot_state(delta: float) -> void:
 		group_run_spd = 5.55
 
 	var gun_aiming: bool = is_reticle_visible() and not is_drowning
-	var can_aim_move: bool = bool(wcfg_foot.get("aim_move", false))
+	var can_move_aim: bool = bool(wcfg_foot.get("move_aim", wcfg_foot.get("aim_move", false)))
+	var can_move_fire: bool = bool(wcfg_foot.get("move_fire", false))
+	var firing_now: bool = fire_cooldown > 0.0 or Input.is_action_pressed("fire")
+	var can_aim_move: bool = can_move_fire if firing_now else (can_move_aim or can_move_fire)
 	var can_crouch_fire: bool = bool(wcfg_foot.get("crouch_fire", false))
 	if is_crouching:
 		if has_move_input or w_group in ["heavy", "chainsaw"]:
@@ -1881,7 +1884,6 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 		fire_cooldown = float(wcfg["fire_rate"])
 		_camera_shutter_flash = 0.92
 		AudioManager.play_sfx("ui_click", -3.0, 1.35)
-		GameState.push_feed("胶片照相机", "咔嚓！已定格街头瞬间（胶片剩余 %d 张）" % maxi(0, clip_ammo[weapon_index] - 1), Color(0.95, 0.92, 0.72))
 		clip_ammo[weapon_index] = maxi(0, clip_ammo[weapon_index] - 1)
 		return true
 	if fire_type == "DETONATOR":
@@ -2476,8 +2478,6 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 			if bool(prop["owned"]):
 				if int(prop["pending_income"]) > 0:
 					GameState.collect_property_income(pid)
-				else:
-					GameState.push_feed("产业帝国", "%s 正在持续创收，当前收益池尚未累积新现金" % String(prop["name"]), Color(0.32, 0.96, 0.72))
 			else:
 				GameState.buy_property(pid)
 			return
@@ -2531,7 +2531,7 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 			hp = max_hp
 			GameState.time_of_day = GameState.time_of_day + 6.0
 			GameState.clear_wanted(false)
-			GameState.save_game_to_slot(1, false)
+			GameState.save_game_to_slot(1)
 			GameState.show_help_message("游戏进度已保存，生命值已恢复。", 4.2)
 
 
@@ -2897,7 +2897,8 @@ func _update_camera(delta: float) -> void:
 			anchor = vis_pos + (car_fwd * 0.20 if side_glance_active else car_fwd * 1.35) + Vector3(0.0, base_car_y, 0.0)
 			var lengths_car: Array[float] = [6.8, 5.1, 9.6, 15.6]
 			var g_pullback: float = clampf(current_vehicle.longitudinal_g * 0.42, -0.35, 0.68)
-			desired_len = 5.6 if (_vehicle_look_side == -1 or _vehicle_look_side == 1) else (lengths_car[cam_mode] + g_pullback)
+			var cull_car_scale: float = 0.72 if ((GameState.active_cull_zone_flags & 5) != 0) else 1.0
+			desired_len = 5.6 if (_vehicle_look_side == -1 or _vehicle_look_side == 1) else ((lengths_car[cam_mode] + g_pullback) * cull_car_scale)
 			shoulder_x = 0.0
 			var spd_norm: float = clampf(absf(current_vehicle.current_speed) / current_vehicle.max_speed, 0.0, 1.0)
 			desired_fov = 65.0 if side_glance_active else (65.0 + spd_norm * 13.5)
@@ -2914,7 +2915,10 @@ func _update_camera(delta: float) -> void:
 				cam_pitch = lerpf(cam_pitch, -0.78 if cam_mode == 3 else -0.12, clampf(delta * 3.2, 0.0, 1.0))
 	else:
 		var lengths_foot: Array[float] = [4.6, 3.2, 6.4, 11.5]
-		desired_len = lengths_foot[cam_mode]
+		var cull_foot_scale: float = 0.62 if ((GameState.active_cull_zone_flags & 5) != 0) else (0.78 if ((GameState.active_cull_zone_flags & 2) != 0) else 1.0)
+		desired_len = lengths_foot[cam_mode] * cull_foot_scale
+		if (GameState.active_cull_zone_flags & 2) != 0 and _mouse_look_idle > 0.85:
+			cam_pitch = lerpf(cam_pitch, -0.26, clampf(delta * 2.5, 0.0, 1.0))
 		var sight_now_c: String = get_active_sight_mode()
 		var fp_aim_c: bool = sight_now_c in ["ring_fp", "rocket", "sniper", "laserscope", "camera"]
 		is_sniper_scoped = sight_now_c in ["sniper", "laserscope"]
@@ -3145,6 +3149,8 @@ func _respawn_at_clinic() -> void:
 				GameState.mission_manager.call("record_failed_mission_for_retry_taxi")
 			if GameState.mission_manager.has_method("_fail_mission"):
 				GameState.mission_manager.call("_fail_mission", "汤米失去行动能力，任务失败")
+		elif GameState.mission_manager.has_method("has_pending_retry_taxi") and bool(GameState.mission_manager.call("has_pending_retry_taxi")):
+			failed_for_retry_taxi = true
 		if String(GameState.mission_manager.get("_side_job_type")) != "" and GameState.mission_manager.has_method("stop_vehicle_side_job"):
 			GameState.mission_manager.call("stop_vehicle_side_job", false)
 	AudioManager.flush_world_audio_for_respawn()
