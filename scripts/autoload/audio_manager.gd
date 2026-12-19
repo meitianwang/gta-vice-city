@@ -30,6 +30,20 @@ var _rain_player: AudioStreamPlayer = null
 var _radio_player: AudioStreamPlayer = null
 var _menu_radio_player: AudioStreamPlayer = null
 var _thunder_player: AudioStreamPlayer = null
+var _thunder_echo_player: AudioStreamPlayer = null
+var _thunder_echo_timer: float = -1.0
+var _thunder_echo_stream: AudioStream = null
+var _thunder_echo_pitch: float = 0.65
+var _thunder_echo_db: float = -8.5
+var _car_rain_cd: float = 0.0
+var _police_scanner_player: AudioStreamPlayer = null
+var _police_scanner_clips: Dictionary = {}
+var _police_scanner_queue: Array[String] = []
+var _police_scanner_gap_cd: float = 0.0
+var _police_scanner_cd: float = 5.5
+var _last_scanner_wanted: int = 0
+var police_dispatch_count: int = 0
+var last_police_dispatch_tokens: Array[String] = []
 var _story_player: AudioStreamPlayer = null
 var _ambience_player: AudioStreamPlayer = null
 var _story_streams: Dictionary = {}
@@ -38,7 +52,10 @@ var _active_ambience_key: String = ""
 var _ambience_fade_db: float = -36.0
 var _active_story_key: String = ""
 var _radio_streams: Dictionary = {}
-var _radio_playlists: Dictionary = {} # station_id -> Array[Dictionary] {"stream": AudioStream, "len": float}
+var _radio_playlists: Dictionary = {} # station_id -> Array[Dictionary] {"stream": AudioStream, "file": String, "len": float}
+var _radio_manifest_cache: Dictionary = {}
+var _radio_lru_keys: Array[String] = []
+var _radio_lru_map: Dictionary = {}
 var _active_radio_seg_idx: int = -1
 var _menu_radio_seg_idx: int = -1
 var _bclosed_stream: AudioStream = null
@@ -266,6 +283,14 @@ func _ready() -> void:
 	_thunder_player.volume_db = -3.0
 	add_child(_thunder_player)
 
+	_thunder_echo_player = AudioStreamPlayer.new()
+	_thunder_echo_player.volume_db = -8.5
+	add_child(_thunder_echo_player)
+
+	_police_scanner_player = AudioStreamPlayer.new()
+	_police_scanner_player.volume_db = -6.5
+	add_child(_police_scanner_player)
+
 	_ambience_player = AudioStreamPlayer.new()
 	_ambience_player.volume_db = -36.0
 	add_child(_ambience_player)
@@ -289,6 +314,11 @@ func _exit_tree() -> void:
 	_voice_banks.clear()
 	_radio_streams.clear()
 	_radio_playlists.clear()
+	_radio_manifest_cache.clear()
+	_radio_lru_keys.clear()
+	_radio_lru_map.clear()
+	_police_scanner_clips.clear()
+	_police_scanner_queue.clear()
 	_ambience_streams.clear()
 	_bclosed_stream = null
 	_story_streams.clear()
@@ -311,6 +341,16 @@ func _process(delta: float) -> void:
 		_ped_voice_cd -= delta
 	if _radio_tune_duck > 0.0:
 		_radio_tune_duck = maxf(0.0, _radio_tune_duck - delta * 5.2)
+	if _car_rain_cd > 0.0:
+		_car_rain_cd = maxf(0.0, _car_rain_cd - delta)
+	if _thunder_echo_timer > 0.0:
+		_thunder_echo_timer -= delta
+		if _thunder_echo_timer <= 0.0 and _thunder_echo_player != null and _thunder_echo_stream != null and not muted and sfx_volume > 0.005:
+			_thunder_echo_player.stream = _thunder_echo_stream
+			_thunder_echo_player.volume_db = _thunder_echo_db + _vol_offset_db(sfx_volume)
+			_thunder_echo_player.pitch_scale = _thunder_echo_pitch
+			_thunder_echo_player.play()
+	_update_police_scanner(delta)
 	_update_spatial_ambience(delta)
 	var fade_a: float = _get_gameplay_blackout_alpha()
 	var fade_db: float = -34.0 * fade_a
@@ -568,7 +608,18 @@ func update_rain_ambience(intensity: float) -> void:
 	if intensity > 0.03:
 		if not _rain_player.playing:
 			_rain_player.play()
-		_rain_player.volume_db = lerpf(-28.0, -13.5, clampf(intensity, 0.0, 1.0))
+		_rain_player.volume_db = lerpf(-28.0, -13.5, clampf(intensity, 0.0, 1.0)) + _vol_offset_db(sfx_volume)
+		if intensity > 0.14 and _car_rain_cd <= 0.0 and _sfx_variants.has("car_rain"):
+			var pl_n: Node = GameState.player
+			if pl_n != null and is_instance_valid(pl_n):
+				var cv: Node = pl_n.get("current_vehicle") as Node
+				if cv != null and is_instance_valid(cv):
+					var dom: String = String(cv.get("vehicle_domain"))
+					var is_b: bool = bool(cv.get("is_bike"))
+					var open_t: bool = String(cv.get("vehicle_type")) in ["stinger", "banshee", "caddy", "bf_injection", "sandking", "rc_bandit", "rc_baron", "rc_raider", "rc_goblin"]
+					if dom == "land" and not is_b and not open_t:
+						_car_rain_cd = randf_range(0.38, 0.72)
+						play_sfx("car_rain", lerpf(-22.5, -14.5, clampf(intensity, 0.0, 1.0)), randf_range(0.94, 1.06))
 	elif _rain_player.playing:
 		_rain_player.stop()
 
@@ -602,8 +653,11 @@ func _resolve_station_clock_entry(station_id: String) -> Dictionary:
 				var d_seg: Dictionary = plist[i] as Dictionary
 				var seg_len: float = float(d_seg["len"])
 				if cur_t < acc + seg_len or i == plist.size() - 1:
+					var st_seg: AudioStream = _get_or_load_radio_segment_stream(d_seg)
+					if st_seg == null and _radio_streams.has(station_id):
+						st_seg = _radio_streams[station_id] as AudioStream
 					return {
-						"stream": d_seg["stream"] as AudioStream,
+						"stream": st_seg,
 						"offset": clampf(cur_t - acc, 0.0, maxf(0.0, seg_len - 0.08)),
 						"seg_idx": i,
 					}
@@ -725,16 +779,9 @@ func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: S
 		if is_law_veh or is_cab_veh:
 			_dispatch_chatter_cd -= get_process_delta_time()
 			if _dispatch_chatter_cd <= 0.0:
-				_dispatch_chatter_cd = randf_range(9.5, 17.5) if is_law_veh else randf_range(16.0, 26.0)
+				_dispatch_chatter_cd = randf_range(11.0, 18.5) if is_law_veh else randf_range(16.0, 26.0)
 				if is_law_veh:
-					play_sfx("radio_tune", -16.5, randf_range(1.12, 1.28))
-					if _voice_banks.has("cop"):
-						var arr_c: Array = _voice_banks["cop"] as Array
-						if not arr_c.is_empty() and _tommy_voice_player != null and not _tommy_voice_player.playing:
-							_tommy_voice_player.stream = arr_c[randi() % arr_c.size()]
-							_tommy_voice_player.volume_db = -9.5 + _vol_offset_db(dialogue_volume)
-							_tommy_voice_player.pitch_scale = randf_range(0.96, 1.05)
-							_tommy_voice_player.play()
+					trigger_police_dispatch_for_player(false)
 				elif is_cab_veh:
 					play_sfx("phone", -15.5, randf_range(1.22, 1.34))
 	if not in_vehicle or station_id == "" or station_id == "off" or music_volume <= 0.005 or (not _radio_streams.has(station_id) and not _radio_playlists.has(station_id)):
@@ -790,27 +837,41 @@ func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: S
 func play_story_stream(stream_key: String, from_sec: float = 0.0) -> float:
 	if stream_key == "":
 		return 0.0
-	var stream_obj: AudioStreamOggVorbis = _story_streams.get(stream_key) as AudioStreamOggVorbis
+	var norm_key: String = stream_key.strip_edges().to_lower()
+	var stream_obj: AudioStreamOggVorbis = _story_streams.get(norm_key) as AudioStreamOggVorbis
 	if stream_obj == null:
-		var res_p: String = VC_AUDIO_DIR + "story/" + stream_key + ".ogg"
-		var abs_p: String = ProjectSettings.globalize_path(res_p)
-		if FileAccess.file_exists(abs_p):
-			stream_obj = AudioStreamOggVorbis.load_from_file(abs_p)
-		elif FileAccess.file_exists(res_p):
-			stream_obj = AudioStreamOggVorbis.load_from_file(res_p)
+		for sub_folder: String in ["story/", "phone/", "mission_voice/"]:
+			for cand_name: String in [norm_key, stream_key]:
+				var res_p: String = VC_AUDIO_DIR + sub_folder + cand_name + ".ogg"
+				var abs_p: String = ProjectSettings.globalize_path(res_p)
+				if FileAccess.file_exists(abs_p):
+					stream_obj = AudioStreamOggVorbis.load_from_file(abs_p)
+				elif FileAccess.file_exists(res_p):
+					stream_obj = AudioStreamOggVorbis.load_from_file(res_p)
+				if stream_obj != null:
+					break
+			if stream_obj != null:
+				break
 		if stream_obj != null:
 			stream_obj.loop = false
-			_story_streams[stream_key] = stream_obj
+			_story_streams[norm_key] = stream_obj
 	if stream_obj == null:
 		return 0.0
 	var dur: float = stream_obj.get_length()
-	_active_story_key = stream_key
+	_active_story_key = norm_key
 	if _story_player != null and not muted and dialogue_volume > 0.005:
 		_story_player.stream_paused = false
 		_story_player.stream = stream_obj
 		_story_player.volume_db = -1.5 + _vol_offset_db(dialogue_volume)
 		_story_player.pitch_scale = 1.0
 		_story_player.play(maxf(0.0, from_sec))
+	return dur
+
+
+func play_mission_voice(cue_id: String, subtitle_text: String = "") -> float:
+	var dur: float = play_story_stream(cue_id)
+	if subtitle_text != "":
+		GameState.show_subtitle(subtitle_text, clampf(maxf(dur, 3.2) + 1.1, 4.0, 7.5))
 	return dur
 
 
@@ -837,7 +898,8 @@ func set_gameplay_audio_paused(paused: bool) -> void:
 	var loops: Array[AudioStreamPlayer] = [
 		_engine_player, _engine_idle_player, _road_noise_player,
 		_heli_player, _heli_tail_player, _police_heli_player,
-		_siren_player, _rain_player, _radio_player, _thunder_player, _story_player, _ambience_player
+		_siren_player, _rain_player, _radio_player, _thunder_player, _thunder_echo_player,
+		_police_scanner_player, _story_player, _ambience_player
 	]
 	for pl: AudioStreamPlayer in loops:
 		if pl != null:
@@ -876,8 +938,10 @@ func flush_world_audio_for_respawn() -> void:
 	_active_radio_id = ""
 	_stop_all_vehicle_loops()
 	_stop_all_oneshot_and_voice_pools(false)
+	_police_scanner_queue.clear()
+	_thunder_echo_timer = -1.0
 	var transient_loops: Array[AudioStreamPlayer] = [
-		_police_heli_player, _siren_player, _radio_player, _thunder_player, _story_player
+		_police_heli_player, _siren_player, _radio_player, _thunder_player, _thunder_echo_player, _police_scanner_player, _story_player
 	]
 	for pl: AudioStreamPlayer in transient_loops:
 		if pl != null:
@@ -907,8 +971,10 @@ func stop_all_gameplay_audio() -> void:
 	_active_story_key = ""
 	_stop_all_vehicle_loops()
 	_stop_all_oneshot_and_voice_pools(true)
+	_police_scanner_queue.clear()
+	_thunder_echo_timer = -1.0
 	var loops: Array[AudioStreamPlayer] = [
-		_police_heli_player, _siren_player, _rain_player, _radio_player, _thunder_player, _story_player, _ambience_player
+		_police_heli_player, _siren_player, _rain_player, _radio_player, _thunder_player, _thunder_echo_player, _police_scanner_player, _story_player, _ambience_player
 	]
 	for pl: AudioStreamPlayer in loops:
 		if pl != null:
@@ -966,15 +1032,27 @@ func get_active_radio_id() -> String:
 func play_thunder(close_strike: bool = true, pitch: float = 1.0) -> void:
 	thunder_play_count += 1
 	last_thunder_type = "thunder_crack" if close_strike else "thunder_roll"
-	if muted or not _banks_ready or _thunder_player == null:
+	if muted or not _banks_ready or _thunder_player == null or sfx_volume <= 0.005:
 		return
 	var key: String = last_thunder_type
-	if not _sfx_bank.has(key):
+	var st_main: AudioStream = null
+	if _sfx_variants.has(key) and not (_sfx_variants[key] as Array).is_empty():
+		var varr: Array = _sfx_variants[key] as Array
+		st_main = varr[randi() % varr.size()] as AudioStream
+	elif _sfx_bank.has(key):
+		st_main = _sfx_bank[key] as AudioStream
+	if st_main == null:
 		return
-	_thunder_player.stream = _sfx_bank[key]
-	_thunder_player.volume_db = -2.2 if close_strike else -5.8
-	_thunder_player.pitch_scale = clampf(pitch, 0.78, 1.18)
+	_thunder_player.stream = st_main
+	_thunder_player.volume_db = (-2.0 if close_strike else -5.6) + _vol_offset_db(sfx_volume)
+	_thunder_player.pitch_scale = clampf(pitch * (0.80 if close_strike else 0.58), 0.42, 1.12)
 	_thunder_player.play()
+	if _sfx_variants.has("thunder_roll") and not (_sfx_variants["thunder_roll"] as Array).is_empty():
+		var rarr: Array = _sfx_variants["thunder_roll"] as Array
+		_thunder_echo_stream = rarr[randi() % rarr.size()] as AudioStream
+		_thunder_echo_pitch = clampf(pitch * (0.56 if close_strike else 0.46), 0.38, 0.86)
+		_thunder_echo_db = -7.8 if close_strike else -11.2
+		_thunder_echo_timer = 0.24 if close_strike else 0.42
 
 
 static func _resolve_engine_archetype(vehicle_type: String, domain: String) -> String:
@@ -1320,9 +1398,10 @@ func _build_sfx_bank() -> void:
 	_register_variants("stunt_slowmo", ["sfx/ui_back.ogg"], _synth_burst(0.58, 148.0, 42.0, 0.36, 0.72))
 	_register_variants("spike_deploy", ["vehicles/tyre_burst.ogg"], _synth_arpeggio([920.0, 1340.0, 1680.0], 0.045, 0.42))
 	_register_variants("skate", ["sfx/skate_1.ogg", "sfx/skate_2.ogg"])
+	_register_variants("car_rain", ["sfx/car_rain_1.ogg", "sfx/car_rain_2.ogg", "sfx/car_rain_3.ogg", "sfx/car_rain_4.ogg"])
 	_register_variants("shout", ["voice/ped_m/panic_1.ogg", "voice/ped_f/panic_1.ogg", "voice/ped_m/bump_1.ogg"], _synth_chord([245.0, 315.0], 0.18, 0.40))
-	_sfx_bank["thunder_crack"] = _synth_thunder(1.85, true)
-	_sfx_bank["thunder_roll"] = _synth_thunder(2.10, false)
+	_register_variants("thunder_crack", ["sfx/thunder_strike_1.ogg", "sfx/thunder_strike_2.ogg", "sfx/thunder_strike_3.ogg"], _synth_thunder(1.85, true))
+	_register_variants("thunder_roll", ["sfx/thunder_rumble.ogg", "sfx/thunder_gust.ogg", "sfx/thunder_strike_3.ogg"], _synth_thunder(2.10, false))
 
 
 func _synth_burst(duration: float, f_start: float, f_end: float, noise_mix: float, amp: float) -> AudioStreamWAV:
@@ -1620,8 +1699,77 @@ func _load_optional_radio_file(station_id: String, loop_flag: bool = true) -> Au
 	return null
 
 
+func _get_radio_manifest() -> Dictionary:
+	if not _radio_manifest_cache.is_empty():
+		return _radio_manifest_cache
+	var m_path: String = "res://scripts/data/vc_radio_manifest.json"
+	var txt: String = ""
+	if FileAccess.file_exists(m_path):
+		txt = FileAccess.get_file_as_string(m_path)
+	else:
+		var abs_m: String = ProjectSettings.globalize_path(m_path)
+		if FileAccess.file_exists(abs_m):
+			txt = FileAccess.get_file_as_string(abs_m)
+	if txt != "":
+		var parsed: Variant = JSON.parse_string(txt)
+		if parsed is Dictionary:
+			_radio_manifest_cache = parsed as Dictionary
+	return _radio_manifest_cache
+
+
+func _load_radio_ogg_by_res(res_path: String, loop_flag: bool = false) -> AudioStream:
+	if res_path == "":
+		return null
+	var abs_p: String = ProjectSettings.globalize_path(res_path)
+	if FileAccess.file_exists(abs_p):
+		var ogg_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(abs_p)
+		if ogg_st != null:
+			ogg_st.loop = loop_flag
+			return ogg_st
+	return null
+
+
+func _get_or_load_radio_segment_stream(d_seg: Dictionary) -> AudioStream:
+	var direct_st: AudioStream = d_seg.get("stream", null) as AudioStream
+	if direct_st != null:
+		return direct_st
+	var fpath: String = String(d_seg.get("file", ""))
+	if fpath == "":
+		return null
+	if _radio_lru_map.has(fpath):
+		return _radio_lru_map[fpath] as AudioStream
+	var loaded: AudioStream = _load_radio_ogg_by_res(fpath, false)
+	if loaded != null:
+		_radio_lru_map[fpath] = loaded
+		_radio_lru_keys.append(fpath)
+		while _radio_lru_keys.size() > 10:
+			var old_k: String = _radio_lru_keys.pop_front()
+			_radio_lru_map.erase(old_k)
+	return loaded
+
+
+func get_total_radio_segment_count() -> int:
+	var total: int = 0
+	for k: Variant in _radio_playlists.keys():
+		if String(k) != "mp3_player":
+			total += (_radio_playlists[k] as Array).size()
+	return total
+
+
 func _load_station_playlist(station_id: String) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
+	var rman: Dictionary = _get_radio_manifest()
+	if rman.has(station_id):
+		var items: Array = rman[station_id] as Array
+		for idx_i: int in range(items.size()):
+			var it: Dictionary = items[idx_i] as Dictionary
+			var f_res: String = String(it.get("file", ""))
+			var seg_l: float = float(it.get("len", 0.0))
+			if f_res != "" and seg_l > 1.0:
+				var init_st: AudioStream = _load_radio_ogg_by_res(f_res, false) if idx_i == 0 else null
+				out.append({"stream": init_st, "file": f_res, "len": seg_l})
+		if not out.is_empty():
+			return out
 	for suffix: String in ["", "_2", "_3", "_4", "_5", "_6"]:
 		var st: AudioStream = _load_optional_radio_file(station_id + suffix, false)
 		if st != null and st.get_length() > 1.0:
@@ -1933,3 +2081,252 @@ func _make_wav(bytes: PackedByteArray, loop: bool) -> AudioStreamWAV:
 		wav.loop_begin = 0
 		wav.loop_end = int(bytes.size() / 2)
 	return wav
+
+
+func _get_police_scanner_clip(token: String) -> AudioStream:
+	if token == "":
+		return null
+	if _police_scanner_clips.has(token):
+		return _police_scanner_clips[token] as AudioStream
+	var st: AudioStream = _load_vc_ogg("police_radio/" + token + ".ogg", false)
+	if st != null:
+		_police_scanner_clips[token] = st
+	return st
+
+
+func _resolve_scanner_district_token(pos: Vector3, district_name: String) -> String:
+	var dn: String = district_name.to_lower()
+	if "海洋海滩" in district_name or "ocean" in dn:
+		return "loc_ocean_beach"
+	if "华盛顿" in district_name or "washington" in dn:
+		return "loc_washington_beach"
+	if "罪恶角" in district_name or "vice point" in dn:
+		return "loc_vice_point"
+	if "海星岛" in district_name or "starfish" in dn:
+		return "loc_starfish_island"
+	if "明虾岛" in district_name or "prawn" in dn:
+		return "loc_prawn_island"
+	if "绿叶球场" in district_name or "高尔夫" in district_name or "leaf" in dn:
+		return "loc_leaf_links"
+	if "市中心" in district_name or "downtown" in dn:
+		return "loc_downtown"
+	if "小海地" in district_name or "haiti" in dn:
+		return "loc_little_haiti"
+	if "小哈瓦那" in district_name or "havana" in dn:
+		return "loc_little_havana"
+	if "机场" in district_name or "escobar" in dn:
+		return "loc_escobar"
+	if "海港" in district_name or "港区" in district_name or "viceport" in dn:
+		return "loc_viceport"
+	# XZ 几何分区兜底
+	if pos.x > -180.0:
+		if pos.z > 650.0:
+			return "loc_ocean_beach"
+		elif pos.z > -100.0:
+			return "loc_washington_beach"
+		else:
+			return "loc_vice_point"
+	elif pos.x > -640.0 and pos.z > -620.0 and pos.z < 520.0:
+		return "loc_starfish_island" if pos.z > -120.0 else "loc_leaf_links"
+	else:
+		if pos.z < -420.0:
+			return "loc_downtown"
+		elif pos.z < 260.0:
+			return "loc_little_haiti"
+		elif pos.x < -1180.0:
+			return "loc_escobar"
+		elif pos.z > 980.0:
+			return "loc_viceport"
+		return "loc_little_havana"
+
+
+func _resolve_scanner_color_token(col: Color) -> Array[String]:
+	var v: float = maxf(col.r, maxf(col.g, col.b))
+	var mn: float = minf(col.r, minf(col.g, col.b))
+	var sat: float = (v - mn) / maxf(0.001, v)
+	if v < 0.18:
+		return ["col_black"]
+	if sat < 0.16:
+		if v > 0.80:
+			return ["col_white"]
+		elif v > 0.56:
+			return ["col_silver"]
+		return ["col_grey"]
+	var h: float = col.h
+	var prefix: String = ""
+	if v > 0.88 and sat > 0.72:
+		prefix = "bright"
+	elif v < 0.42:
+		prefix = "dark"
+	var base_c: String = "col_red"
+	if h < 0.055 or h >= 0.93:
+		base_c = "col_red"
+	elif h < 0.11:
+		base_c = "col_orange"
+	elif h < 0.19:
+		base_c = "col_yellow"
+	elif h < 0.44:
+		base_c = "col_green"
+	elif h < 0.71:
+		base_c = "col_blue"
+	else:
+		base_c = "col_purple"
+	if prefix != "":
+		return [prefix, base_c]
+	return [base_c]
+
+
+func _resolve_scanner_vehicle_token(vtype: String, domain: String, is_bike: bool) -> String:
+	if domain == "water":
+		if vtype in ["squalo", "speeder", "jetmax", "predator", "tropic"]:
+			return "veh_speedboat"
+		if vtype in ["dinghy", "coastguard"]:
+			return "veh_dinghy"
+		return "veh_boat"
+	if domain == "air":
+		return "veh_plane" if vtype in ["skimmer", "rc_baron"] else "veh_heli"
+	if is_bike:
+		return "veh_moped" if vtype in ["faggio", "pizzaboy"] else "veh_motorbike"
+	match vtype:
+		"infernus", "cheetah", "vice_cheetah", "banshee", "comet", "stinger", "phoenix", "deluxo", "sabre_turbo", "hotring_racer", "zr350":
+			return "veh_sports_car"
+		"taxi", "cabbie", "kaufman_cab", "zebra_cab":
+			return "veh_taxi"
+		"police", "vcpd_cruiser", "fbi_washington":
+			return "veh_police_car"
+		"enforcer", "swat_van":
+			return "veh_swat_van"
+		"ambulance":
+			return "veh_ambulance"
+		"fire_truck":
+			return "veh_firetruck"
+		"rhino", "rhino_tank":
+			return "veh_tank"
+		"caddy":
+			return "veh_golf_cart"
+		"mr_whoopee":
+			return "veh_ice_cream"
+		"stretch", "love_fist":
+			return "veh_stretch"
+		"romero":
+			return "veh_hearse"
+		"bus":
+			return "veh_bus"
+		"coach":
+			return "veh_coach"
+		"trashmaster":
+			return "veh_garbage"
+		"linerunner", "packer", "flatbed", "barracks_ol":
+			return "veh_rig"
+		"mule", "yankee", "benson", "boxville", "securicar":
+			return "veh_truck"
+		"pony", "rumpo", "burrito", "gang_burrito", "top_fun", "moonbeam", "spand_express":
+			return "veh_van"
+		"bobcat", "walton":
+			return "veh_pickup"
+		"bf_injection", "bandito":
+			return "veh_buggy"
+		"sandking", "rancher", "fbi_rancher", "landstalker", "mesa_grande", "patriot":
+			return "veh_off_road"
+		"voodoo", "cuban_hermes", "hermes":
+			return "veh_lo_rider"
+		"perennial", "regina":
+			return "veh_station_wagon"
+		"sabre", "virgo", "esperanto", "idaho", "stallion", "manana", "blista_compact", "bloodring_banger":
+			return "veh_two_door"
+		_:
+			return "veh_sedan"
+
+
+func trigger_police_dispatch_for_player(force_now: bool = false) -> Array[String]:
+	if not _banks_ready:
+		ensure_banks_ready()
+	if not force_now and (_police_scanner_player == null or _police_scanner_player.playing or not _police_scanner_queue.is_empty()):
+		return []
+	if not force_now and ((_story_player != null and _story_player.playing) or GameState.cutscene_active):
+		return []
+	var pl_n: Node3D = GameState.player as Node3D
+	var ppos: Vector3 = pl_n.global_position if (pl_n != null and is_instance_valid(pl_n)) else Vector3.ZERO
+	var openers: Array[String] = ["weve_got", "respond_to", "theres"]
+	var crime_idx: int = clampi(1 + (absi(int(round(ppos.x * 3.0 + ppos.z))) + police_dispatch_count) % 12, 1, 12)
+	var dist_tok: String = _resolve_scanner_district_token(ppos, String(GameState.current_district))
+
+	var tokens: Array[String] = [
+		"crackle",
+		openers[police_dispatch_count % openers.size()],
+		"a_10",
+		"crime_" + str(crime_idx),
+		"in_prep",
+		dist_tok,
+		"suspect",
+		"last_seen",
+	]
+	var cv: Node = pl_n.get("current_vehicle") as Node if (pl_n != null and is_instance_valid(pl_n)) else null
+	if cv != null and is_instance_valid(cv):
+		tokens.append("in_a")
+		var bcol_v: Variant = cv.get("body_color")
+		var bcol: Color = bcol_v as Color if bcol_v is Color else Color(0.85, 0.85, 0.88)
+		for c_tok: String in _resolve_scanner_color_token(bcol):
+			tokens.append(c_tok)
+		tokens.append(_resolve_scanner_vehicle_token(
+			String(cv.get("vehicle_type")),
+			String(cv.get("vehicle_domain")),
+			bool(cv.get("is_bike"))
+		))
+	else:
+		tokens.append("on_foot")
+	tokens.append("end_beep")
+
+	var valid_tokens: Array[String] = []
+	for tk: String in tokens:
+		if _get_police_scanner_clip(tk) != null:
+			valid_tokens.append(tk)
+	if valid_tokens.size() < 4:
+		return []
+	police_dispatch_count += 1
+	last_police_dispatch_tokens = valid_tokens.duplicate()
+	_police_scanner_queue = valid_tokens
+	_police_scanner_gap_cd = 0.0
+	_police_scanner_cd = randf_range(12.5, 19.5)
+	return last_police_dispatch_tokens
+
+
+func _update_police_scanner(delta: float) -> void:
+	if _police_scanner_player == null or not _banks_ready:
+		return
+	if _gameplay_audio_paused or GameState.frontend_active or GameState.pause_menu_open or GameState.cutscene_active:
+		return
+	var w_now: int = int(GameState.wanted_level)
+	if w_now > _last_scanner_wanted and w_now >= 1:
+		_last_scanner_wanted = w_now
+		_police_scanner_cd = minf(_police_scanner_cd, 0.65)
+	elif w_now < _last_scanner_wanted:
+		_last_scanner_wanted = w_now
+		if w_now == 0:
+			_police_scanner_queue.clear()
+
+	if not _police_scanner_queue.is_empty():
+		if (_story_player != null and _story_player.playing) or muted or dialogue_volume <= 0.005:
+			_police_scanner_queue.clear()
+			if _police_scanner_player.playing:
+				_police_scanner_player.stop()
+			return
+		if not _police_scanner_player.playing:
+			if _police_scanner_gap_cd > 0.0:
+				_police_scanner_gap_cd -= delta
+				return
+			var next_tk: String = _police_scanner_queue.pop_front()
+			var st_c: AudioStream = _get_police_scanner_clip(next_tk)
+			if st_c != null:
+				_police_scanner_player.stream = st_c
+				_police_scanner_player.volume_db = (-6.2 if next_tk != "crackle" else -8.5) + _vol_offset_db(dialogue_volume)
+				_police_scanner_player.pitch_scale = 1.0
+				_police_scanner_player.play()
+				_police_scanner_gap_cd = 0.025 if next_tk != "in_prep" else 0.015
+		return
+
+	if w_now >= 1 and not muted and dialogue_volume > 0.005 and (_story_player == null or not _story_player.playing):
+		_police_scanner_cd -= delta
+		if _police_scanner_cd <= 0.0:
+			trigger_police_dispatch_for_player(false)
+

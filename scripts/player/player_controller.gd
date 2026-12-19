@@ -5,7 +5,6 @@ class_name PlayerController
 const STROLL_SPEED: float = 1.65 # 街头慢走 (Alt)
 const WALK_SPEED: float = 6.10   # 加速走至常规跑满速 (WASD)
 const SPRINT_SPEED: float = 8.85 # 全力冲刺 (Shift)
-const CROUCH_SPEED: float = 2.25 # 蹲伏移动 (C)
 const ADS_SPEED: float = 2.45    # 瞄准横移
 const JUMP_VELOCITY: float = 6.07
 const GRAVITY: float = 20.0
@@ -53,7 +52,6 @@ var is_reloading: bool = false
 var _aim_hold_timer: float = 0.0
 var aim_target_locked: bool = false
 var is_crouching: bool = false
-var in_cover: bool = false
 var _shoulder_side: float = 1.0
 var _melee_combo: int = 0
 var _melee_combo_reset: float = 0.0
@@ -65,6 +63,10 @@ var _boarding_duration: float = 0.62
 var _boarding_is_bike: bool = false
 var _boarding_pullout_pending: bool = false
 var _player_knockdown_timer: float = 0.0
+var _cough_slow_timer: float = 0.0
+var _cough_sfx_cd: float = 0.0
+var _rc_return_pos: Vector3 = Vector3.ZERO
+var _rc_return_yaw: float = 0.0
 var _was_on_floor: bool = true
 var _prev_vert_vel: float = 0.0
 var _cover_normal: Vector3 = Vector3.ZERO
@@ -186,8 +188,9 @@ func give_weapon(weapon_id: String, equip_now: bool = false) -> void:
 	var cmax: int = int(w["clip_size"])
 	var rmax: int = int(w["reserve_max"])
 	if cmax > 0:
+		var grant_total: int = int(PickupCatalog.STREET_DEFAULT_AMMO.get(weapon_id, maxi(cmax * 3, 12)))
 		clip_ammo[idx] = cmax
-		reserve_ammo[idx] = mini(rmax, maxi(reserve_ammo[idx] + cmax * 2, rmax))
+		reserve_ammo[idx] = mini(rmax, reserve_ammo[idx] + maxi(0, grant_total - cmax))
 	if equip_now:
 		_equip_weapon(idx)
 
@@ -408,8 +411,8 @@ func export_save_dict() -> Dictionary:
 
 
 func sync_completion_perks() -> void:
-	max_hp = 150.0 if GameState.max_hp_bonus_unlocked else 100.0
-	max_armor = 150.0 if GameState.max_armor_bonus_unlocked else 100.0
+	max_hp = 200.0 if GameState.hundred_percent_unlocked else (150.0 if GameState.max_hp_bonus_unlocked else 100.0)
+	max_armor = 200.0 if GameState.hundred_percent_unlocked else (150.0 if GameState.max_armor_bonus_unlocked else 100.0)
 	infinite_sprint = GameState.infinite_sprint_unlocked
 	hp = minf(hp, max_hp)
 	armor = minf(armor, max_armor)
@@ -642,6 +645,10 @@ func _physics_process(delta: float) -> void:
 		_exit_vehicle_grace = maxf(0.0, _exit_vehicle_grace - delta)
 	if _greet_cooldown > 0.0:
 		_greet_cooldown = maxf(0.0, _greet_cooldown - delta)
+	if _cough_slow_timer > 0.0:
+		_cough_slow_timer = maxf(0.0, _cough_slow_timer - delta)
+	if _cough_sfx_cd > 0.0:
+		_cough_sfx_cd = maxf(0.0, _cough_sfx_cd - delta)
 	if _surrender_timer > 0.0:
 		_surrender_timer = maxf(0.0, _surrender_timer - delta)
 		velocity.x = move_toward(velocity.x, 0.0, delta * 14.0)
@@ -672,7 +679,7 @@ func _physics_process(delta: float) -> void:
 				_push_prone_from_wall(delta)
 			move_and_slide()
 			if is_busted:
-				visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, "hands_up")
+				visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, "busted_arrest")
 			else:
 				visuals.update_ragdoll(delta, velocity, is_on_floor())
 		_end_focus_physics_step()
@@ -765,8 +772,13 @@ func _handle_hotkeys() -> void:
 			else:
 				_cycle_carried_weapon(1)
 		if Input.is_action_just_pressed("crouch_toggle"):
-			is_crouching = not is_crouching
-			in_cover = false
+			var wcfg_cr: Dictionary = WeaponSystem.WEAPONS[weapon_index]
+			var w_grp_cr: String = CharacterVisuals.resolve_weapon_motion_group(String(wcfg_cr["id"]))
+			var can_crouch_fire_now: bool = bool(wcfg_cr.get("crouch_fire", false))
+			if is_crouching:
+				is_crouching = false
+			elif w_grp_cr not in ["heavy", "chainsaw"] and (not _is_aim_held() or can_crouch_fire_now):
+				is_crouching = true
 
 	# 驾车时 CapsLock / 小键盘加号切换特种载具职责支线
 	if current_vehicle != null and Input.is_action_just_pressed("sub_mission"):
@@ -796,9 +808,11 @@ func _handle_hotkeys() -> void:
 		if _boarding_vehicle != null:
 			cancel_boarding_vehicle()
 		elif current_vehicle != null:
-			if not GameState.pay_n_spray_busy:
+			if GameState.rc_remote_active:
+				current_vehicle.apply_damage(9999.0, current_vehicle.global_position, null)
+			elif not GameState.pay_n_spray_busy:
 				exit_current_vehicle()
-		elif nearest_vehicle != null:
+		elif nearest_vehicle != null and not GameState.rail_shooter_active:
 			start_boarding_vehicle(nearest_vehicle)
 
 	if Input.is_action_just_pressed("shop_buy"):
@@ -856,6 +870,12 @@ func _process_on_foot_state(delta: float) -> void:
 
 	var gun_aiming: bool = is_reticle_visible() and not is_drowning
 	var can_aim_move: bool = bool(wcfg_foot.get("aim_move", false))
+	var can_crouch_fire: bool = bool(wcfg_foot.get("crouch_fire", false))
+	if is_crouching:
+		if has_move_input or w_group in ["heavy", "chainsaw"]:
+			is_crouching = false
+		elif not can_crouch_fire and (_is_aim_held() or _aim_hold_timer > 0.0 or Input.is_action_pressed("fire")):
+			is_crouching = false
 	var tap_sprint_cfg: bool = bool(GameState.user_settings.get("tap_to_sprint", false))
 	if tap_sprint_cfg and not GameState.is_ui_blocking_input() and Input.is_action_just_pressed("sprint"):
 		_sprint_tap_boost = clampf(_sprint_tap_boost + 0.42, 0.0, 1.0)
@@ -867,7 +887,6 @@ func _process_on_foot_state(delta: float) -> void:
 	var sprinting: bool = sprint_key_active and can_sprint_group and not _sprint_exhausted and not gun_aiming and not strolling and has_move_input
 	if sprinting and is_crouching:
 		is_crouching = false
-		in_cover = false
 
 	# 耐力消耗与透支喘息恢复
 	if sprinting and is_on_floor() and not is_drowning and not infinite_sprint:
@@ -888,11 +907,11 @@ func _process_on_foot_state(delta: float) -> void:
 		_loco_move_ratio = 0.0
 		_loco_sprint_blend = 0.0
 	elif gun_aiming:
-		var aim_target_r: float = (1.15 if not is_crouching else 0.75) if (has_move_input and can_aim_move) else 0.0
+		var aim_target_r: float = 1.15 if (has_move_input and can_aim_move and not is_crouching) else 0.0
 		_loco_move_ratio = move_toward(_loco_move_ratio, aim_target_r, delta * 6.5)
 		_loco_sprint_blend = move_toward(_loco_sprint_blend, 0.0, delta * 5.0)
 	elif is_crouching:
-		_loco_move_ratio = move_toward(_loco_move_ratio, 0.90 if has_move_input else 0.0, delta * 5.5)
+		_loco_move_ratio = move_toward(_loco_move_ratio, 0.0, delta * 6.5)
 		_loco_sprint_blend = move_toward(_loco_sprint_blend, 0.0, delta * 5.0)
 	elif has_move_input:
 		if strolling:
@@ -922,7 +941,9 @@ func _process_on_foot_state(delta: float) -> void:
 	var floor_y_below: float = float(w_floor_hit["position"].y) if not w_floor_hit.is_empty() else -8.5
 
 	var over_water_cell: bool = GameState.has_water_cell_xz(global_position.x, global_position.z)
-	if not over_water_cell:
+	if GameState.rail_shooter_active:
+		is_drowning = false
+	elif not over_water_cell:
 		is_drowning = false
 	elif not is_drowning and global_position.y < -1.04 and floor_y_below < -1.06:
 		is_drowning = true
@@ -935,7 +956,6 @@ func _process_on_foot_state(delta: float) -> void:
 		_reset_locomotion_state()
 		if is_drowning:
 			is_crouching = false
-			in_cover = false
 			_drown_voice_cd = 0.08
 			AudioManager.play_sfx_3d("water_splash", global_position, -2.5, randf_range(0.92, 1.06), 45.0)
 			if weapon_index > 0:
@@ -966,13 +986,13 @@ func _process_on_foot_state(delta: float) -> void:
 		target_spd = 0.45
 	elif fp_aim_now:
 		target_spd = 0.0
+	elif is_crouching:
+		target_spd = 0.0
 	elif gun_aiming:
 		if can_aim_move:
-			target_spd = ADS_SPEED * (0.72 if is_crouching else 1.25)
+			target_spd = ADS_SPEED * 1.25
 		else:
-			target_spd = 0.0 if fire_cooldown > 0.0 else (1.15 if not is_crouching else 0.85)
-	elif is_crouching:
-		target_spd = CROUCH_SPEED if has_move_input else 0.0
+			target_spd = 0.0 if fire_cooldown > 0.0 else 1.15
 	elif _loco_move_ratio <= 0.02:
 		target_spd = 0.0
 	elif _loco_move_ratio <= 1.0:
@@ -981,6 +1001,8 @@ func _process_on_foot_state(delta: float) -> void:
 		target_spd = lerpf(STROLL_SPEED, group_run_spd, _loco_move_ratio - 1.0)
 	else:
 		target_spd = lerpf(group_run_spd, SPRINT_SPEED * tap_spd_mult, _loco_sprint_blend)
+	if _cough_slow_timer > 0.0:
+		target_spd *= 0.44
 
 	if _pivot_brake_timer > 0.0:
 		_pivot_brake_timer = maxf(0.0, _pivot_brake_timer - delta)
@@ -993,7 +1015,6 @@ func _process_on_foot_state(delta: float) -> void:
 	if is_on_floor() and not is_drowning:
 		if not GameState.is_ui_blocking_input() and can_jump_group and _jump_stage != "launch" and _jump_stage != "fall_collapse" and Input.is_action_just_pressed("jump_handbrake"):
 			is_crouching = false
-			in_cover = false
 			_loco_transient_clip = ""
 			_loco_transient_timer = 0.0
 			_jump_stage = "launch"
@@ -1110,10 +1131,17 @@ func _process_on_foot_state(delta: float) -> void:
 			_jump_stage = "fall"
 
 	var pre_slide_vy: float = velocity.y
-	move_and_slide()
-	if not is_drowning and not over_water_cell and global_position.y < -2.2:
+	if GameState.rail_shooter_active and GameState.rail_carrier_node != null and is_instance_valid(GameState.rail_carrier_node):
+		collision_layer = 0
+		velocity = Vector3.ZERO
+		global_position = (GameState.rail_carrier_node as Node3D).global_transform * GameState.rail_carrier_offset
+		if weapon_index > 0 and weapon_index < reserve_ammo.size():
+			reserve_ammo[weapon_index] = maxi(reserve_ammo[weapon_index], 300)
+	else:
+		move_and_slide()
+	if not GameState.rail_shooter_active and not is_drowning and not over_water_cell and global_position.y < -2.2:
 		_recover_from_under_map()
-	var on_floor_now: bool = is_on_floor()
+	var on_floor_now: bool = true if GameState.rail_shooter_active else is_on_floor()
 	if not _was_on_floor and on_floor_now and not is_drowning:
 		var impact_v: float = maxf(absf(pre_slide_vy), absf(_prev_vert_vel))
 		_jump_air_elapsed = 0.0
@@ -1160,7 +1188,6 @@ func _process_on_foot_state(delta: float) -> void:
 		var turn_spd: float = 11.5 if _loco_sprint_blend > 0.4 else 15.2
 		visuals.rotation.y = lerp_angle(visuals.rotation.y, move_yaw, clampf(delta * turn_spd, 0.0, 1.0))
 
-	in_cover = false
 	visuals.set_cover_state("", 1.0)
 
 	var yaw_delta: float = wrapf(visuals.rotation.y - prev_vis_yaw, -PI, PI) / maxf(delta, 0.001)
@@ -1291,15 +1318,16 @@ func _process_driving_state(delta: float) -> void:
 	var firing_driveby_now: bool = (
 		not GameState.is_ui_blocking_input()
 		and not GameState.pay_n_spray_busy
+		and not GameState.rc_remote_active
 		and current_vehicle.domain != "air"
-		and current_vehicle.vehicle_type != "rhino_tank"
+		and not current_vehicle.is_tank()
 		and has_driveby_gun
 		and can_side_fire
 		and Input.is_action_pressed("fire")
 	)
 
 	var open_cockpit: bool = current_vehicle.has_method("has_open_cockpit") and bool(current_vehicle.call("has_open_cockpit"))
-	var show_driver: bool = open_cockpit
+	var show_driver: bool = open_cockpit and not GameState.rc_remote_active
 	visuals.visible = show_driver
 	if show_driver:
 		var seat_info: Dictionary = current_vehicle.call("get_seat_local_pose", false) if current_vehicle.has_method("get_seat_local_pose") else {"pos": Vector3(-0.42, 0.56, 0.25), "scale": 0.80}
@@ -1329,7 +1357,10 @@ func _process_driving_state(delta: float) -> void:
 	AudioManager.update_radio_playback(true, String(GameState.get_current_radio()["id"]), current_vehicle.vehicle_type)
 
 	if not GameState.is_ui_blocking_input() and not GameState.pay_n_spray_busy:
-		if current_vehicle.vehicle_type == "rhino_tank":
+		if GameState.drunk_sway_intensity > 0.001 and current_vehicle.domain == "land":
+			var dt_sway: float = float(Time.get_ticks_msec()) * 0.001
+			current_vehicle.steer_input = clampf(current_vehicle.steer_input + sin(dt_sway * 2.35) * 0.34 * GameState.drunk_sway_intensity, -1.0, 1.0)
+		if current_vehicle.is_tank():
 			if _vehicle_look_side == 0 and Input.is_action_just_pressed("fire"):
 				current_vehicle.call("fire_tank_cannon", get_parent())
 		elif firing_driveby_now:
@@ -1340,7 +1371,6 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 	if veh == null or not is_instance_valid(veh) or not veh.can_be_hijacked():
 		return
 	is_crouching = false
-	in_cover = false
 	_reset_locomotion_state()
 	# Boats and helicopters board immediately; land vehicles play the door/mount transition.
 	if veh.domain != "land" or is_drowning:
@@ -1421,7 +1451,7 @@ func _process_boarding_vehicle(delta: float) -> void:
 	var desired_yaw: float = lerp_angle(face_door_yaw, _boarding_vehicle.rotation.y, slide_t)
 	visuals.rotation.y = lerp_angle(visuals.rotation.y, desired_yaw, delta * 15.0)
 	var mode_str: String = "entering_bike" if _boarding_is_bike else "entering_car"
-	visuals.set_vehicle_transition(mode_str, prog, _boarding_side)
+	visuals.set_vehicle_transition(mode_str, prog, _boarding_side, _boarding_duration > 0.72)
 	visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, mode_str)
 	if _boarding_timer <= 0.0:
 		var target_v: VehicleActor = _boarding_vehicle
@@ -1446,7 +1476,6 @@ func enter_vehicle(veh: VehicleActor) -> void:
 		return
 	_boarding_vehicle = null
 	is_crouching = false
-	in_cover = false
 	is_sniper_scoped = false
 	_fp_aim_elapsed = 0.0
 	_aim_hold_timer = 0.0
@@ -1473,11 +1502,12 @@ func enter_vehicle(veh: VehicleActor) -> void:
 	if cam_mode == 1:
 		cam_pitch = -0.055
 	if veh.has_no_music_radio():
-		veh.radio_station_idx = 0
-		GameState.set_radio_station(0, false, true)
+		veh.radio_station_idx = 10
+		GameState.set_radio_station(10, false, true)
 	else:
 		GameState.set_radio_station(veh.radio_station_idx, true, true)
 	AudioManager.update_radio_playback(true, String(GameState.get_current_radio()["id"]), veh.vehicle_type)
+	_apply_vehicle_entry_bonus(veh)
 	GameState.show_vehicle_title(veh.display_name)
 	if GameState.active_mission_id == "":
 		if veh.is_taxi_vehicle():
@@ -1492,16 +1522,91 @@ func enter_vehicle(veh: VehicleActor) -> void:
 			GameState.show_help_message("按 [color=#dbffdb][B][/color] 开启或关闭披萨派送任务。", 5.5)
 
 
+func _apply_vehicle_entry_bonus(veh: VehicleActor) -> void:
+	if veh == null or not is_instance_valid(veh) or veh.entry_bonus_claimed:
+		return
+	veh.entry_bonus_claimed = true
+	if veh.vehicle_type in ["police", "vcpd_cruiser"]:
+		var sg_idx: int = get_slot_owned_weapon_index(4)
+		if sg_idx <= 0:
+			sg_idx = WeaponSystem.find_index("chromegun")
+			if sg_idx > 0:
+				owned_weapons[sg_idx] = true
+				clip_ammo[sg_idx] = 1
+				reserve_ammo[sg_idx] = 4
+		else:
+			var rmax_sg: int = int(WeaponSystem.WEAPONS[sg_idx].get("reserve_max", 9999))
+			reserve_ammo[sg_idx] = mini(rmax_sg, reserve_ammo[sg_idx] + 5)
+	elif veh.vehicle_type in ["enforcer", "swat_van"]:
+		armor = maxf(armor, max_armor)
+	elif veh.is_ambulance() or veh.vehicle_type == "ambulance":
+		hp = minf(max_hp, hp + 20.0)
+	elif veh.is_taxi_vehicle():
+		GameState.add_cash(12)
+	elif veh.vehicle_type == "caddy":
+		var gc_idx: int = WeaponSystem.find_index("golf_club")
+		if gc_idx > 0 and not owned_weapons[gc_idx]:
+			owned_weapons[gc_idx] = true
+
+
+func enter_rc_remote_vehicle(rc_veh: VehicleActor, return_pos: Vector3, return_yaw: float = 0.0) -> void:
+	if rc_veh == null or not is_instance_valid(rc_veh):
+		return
+	if current_vehicle != null and is_instance_valid(current_vehicle):
+		current_vehicle.release_player(false)
+		current_vehicle = null
+	_rc_return_pos = return_pos
+	_rc_return_yaw = return_yaw
+	GameState.rc_remote_active = true
+	collision_layer = 0
+	velocity = Vector3.ZERO
+	current_vehicle = rc_veh
+	rc_veh.hijack_by_player(self)
+	rc_veh.radio_station_idx = 10
+	visuals.visible = false
+	cam_yaw = rc_veh.rotation.y
+	AudioManager.update_radio_playback(false, "")
+
+
+func end_rc_remote_session() -> void:
+	if current_vehicle != null and is_instance_valid(current_vehicle):
+		current_vehicle.driver_player = null
+		current_vehicle = null
+	GameState.rc_remote_active = false
+	collision_layer = 2
+	if visuals != null and is_instance_valid(visuals):
+		visuals.visible = true
+		visuals.set_steering_ik_targets(false)
+		visuals.position = Vector3.ZERO
+		visuals.set_seated_scale(1.0)
+	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
+	AudioManager.update_radio_playback(false, "")
+	if _rc_return_pos != Vector3.ZERO:
+		teleport_to_world_pos(_rc_return_pos, _rc_return_yaw)
+
+
+func apply_teargas_cough(gas_center: Vector3) -> void:
+	if is_wasted or current_vehicle != null:
+		return
+	_cough_slow_timer = maxf(_cough_slow_timer, 0.95)
+	if _cough_sfx_cd <= 0.0:
+		_cough_sfx_cd = 1.45
+		AudioManager.play_tommy_voice("pain", false, 0.65)
+	apply_damage(3.2, gas_center, null)
+
+
 func exit_current_vehicle() -> void:
 	GameState.set_stunt_slowmo(false)
 	if current_vehicle == null or not is_instance_valid(current_vehicle):
 		current_vehicle = null
 		return
 	var car_vel: Vector3 = current_vehicle.velocity
+	var car_spd: float = car_vel.length()
+	var high_speed_bailout: bool = (car_spd > 10.5 and current_vehicle.domain == "land")
 	var was_bike: bool = current_vehicle.has_method("is_motorcycle") and bool(current_vehicle.call("is_motorcycle"))
 	if not was_bike and current_vehicle.has_method("pulse_door_open"):
-		current_vehicle.call("pulse_door_open", 0)
-	var exit_pos: Vector3 = current_vehicle.release_player()
+		current_vehicle.call("pulse_door_open", 0, 1.45 if high_speed_bailout else 0.76)
+	var exit_pos: Vector3 = current_vehicle.release_player(high_speed_bailout)
 	current_vehicle = null
 	_vehicle_look_side = 0
 	_was_vehicle_side_looking = false
@@ -1518,15 +1623,14 @@ func exit_current_vehicle() -> void:
 	else:
 		_refresh_carried_visuals()
 	_pre_vehicle_weapon_index = -1
-	var car_spd: float = car_vel.length()
-	if car_spd > 10.5:
-		# 高速跳车团身肩滚翻 (Bail Out Roll -> 单膝撑地起身)
+	if high_speed_bailout:
+		# 高速跳车团身肩滚翻 (车辆无人滑行冲出，角色带侧向惯性翻滚扣血)
 		velocity = Vector3(car_vel.x * 0.65, 3.2, car_vel.z * 0.65)
 		if Vector2(car_vel.x, car_vel.z).length() > 0.5:
 			visuals.rotation.y = atan2(-car_vel.x, -car_vel.z)
 		_player_knockdown_timer = 1.28
-		visuals.start_knockdown(velocity, 1.28, randi(), true)
-		apply_damage(clampf((car_spd - 9.0) * 0.65, 5.0, 16.0), global_position, null)
+		visuals.start_knockdown(velocity, 1.28, randi(), true, was_bike)
+		apply_damage(clampf((car_spd - 9.0) * 0.85, 6.0, 22.0), global_position, null)
 		AudioManager.play_sfx("melee", -6.0, 0.82)
 	else:
 		velocity = car_vel * 0.35
@@ -1562,7 +1666,7 @@ func knock_off_motorcycle(throw_vel: Vector3, scrape_dmg: float) -> void:
 	_pre_vehicle_weapon_index = -1
 	velocity = throw_vel
 	_player_knockdown_timer = 1.32
-	visuals.start_knockdown(velocity, 1.32, randi(), true)
+	visuals.start_knockdown(velocity, 1.32, randi(), true, true)
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
 	AudioManager.update_radio_playback(false, "")
 	AudioManager.play_sfx("melee", -5.5, 0.84)
@@ -1641,8 +1745,11 @@ func _cycle_carried_weapon(step: int) -> void:
 func refill_all_ammo() -> void:
 	for i: int in range(1, WeaponSystem.WEAPONS.size()):
 		var w: Dictionary = WeaponSystem.WEAPONS[i]
-		clip_ammo[i] = int(w["clip_size"])
-		reserve_ammo[i] = int(w["reserve_max"])
+		var cmax_r: int = int(w["clip_size"])
+		var rmax_r: int = int(w["reserve_max"])
+		clip_ammo[i] = cmax_r
+		var base_r: int = int(PickupCatalog.STREET_DEFAULT_AMMO.get(String(w["id"]), maxi(cmax_r * 4, 24))) * 4
+		reserve_ammo[i] = mini(rmax_r, maxi(reserve_ammo[i], base_r))
 
 
 func _refresh_carried_visuals() -> void:
@@ -1752,9 +1859,10 @@ func _update_timers(delta: float) -> void:
 			is_reloading = false
 			var wcfg: Dictionary = WeaponSystem.WEAPONS[weapon_index]
 			var needed: int = int(wcfg["clip_size"]) - clip_ammo[weapon_index]
-			var take: int = mini(needed, reserve_ammo[weapon_index])
+			var take: int = needed if GameState.hundred_percent_unlocked else mini(needed, reserve_ammo[weapon_index])
 			clip_ammo[weapon_index] += take
-			reserve_ammo[weapon_index] -= take
+			if not GameState.hundred_percent_unlocked:
+				reserve_ammo[weapon_index] -= take
 			AudioManager.play_sfx("reload", -7.5, 1.18)
 
 
@@ -1762,6 +1870,8 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 	if fire_cooldown > 0.0 or is_reloading:
 		return false
 	var wcfg: Dictionary = WeaponSystem.WEAPONS[weapon_index]
+	if is_crouching and not from_vehicle and not bool(wcfg.get("crouch_fire", false)):
+		is_crouching = false
 	var wid: String = String(wcfg["id"])
 
 	var fire_type: String = String(wcfg.get("fire_type", "INSTANT_HIT"))
@@ -1790,16 +1900,20 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 		return true
 	if not is_melee_w:
 		if clip_ammo[weapon_index] <= 0:
-			_start_reload()
-			return false
-		clip_ammo[weapon_index] -= 1
-		if clip_ammo[weapon_index] <= 0 and reserve_ammo[weapon_index] > 0:
-			if wid == "rpg" or fire_type == "PROJECTILE":
-				_delayed_reload_timer = 0.40
+			if GameState.hundred_percent_unlocked:
+				clip_ammo[weapon_index] = maxi(1, int(wcfg.get("clip_size", 1)))
 			else:
 				_start_reload()
+				return false
+		if not GameState.hundred_percent_unlocked:
+			clip_ammo[weapon_index] -= 1
+			if clip_ammo[weapon_index] <= 0 and reserve_ammo[weapon_index] > 0:
+				if wid == "rpg" or fire_type == "PROJECTILE":
+					_delayed_reload_timer = 0.40
+				else:
+					_start_reload()
 
-	fire_cooldown = float(wcfg["fire_rate"])
+	fire_cooldown = 0.11 if wid == "chainsaw" else float(wcfg["fire_rate"])
 	if not is_melee_w and not from_vehicle and aim_mode in ["third_person", "first_person_rifle"]:
 		_aim_hold_timer = 0.36
 	AudioManager.play_sfx(String(wcfg["sfx"]), -4.2, randf_range(0.96, 1.04))
@@ -1932,6 +2046,8 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 	var exclude_rids: Array[RID] = [get_rid()]
 	if current_vehicle != null:
 		exclude_rids.append(current_vehicle.get_rid())
+	if GameState.rail_carrier_node is CollisionObject3D and is_instance_valid(GameState.rail_carrier_node):
+		exclude_rids.append((GameState.rail_carrier_node as CollisionObject3D).get_rid())
 	aim_q.exclude = exclude_rids
 	aim_q.hit_from_inside = true
 	aim_q.hit_back_faces = true
@@ -2012,6 +2128,10 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 			else:
 				_check_ray_wheel_grazes(muzzle_pos, hit_p)
 		else:
+			if wid in ["sniper", "laserscope"]:
+				var dn_ctrl: Node = get_tree().current_scene.find_child("DayNightController", true, false) if get_tree().current_scene != null else null
+				if dn_ctrl != null and dn_ctrl.has_method("try_shoot_moon"):
+					dn_ctrl.call("try_shoot_moon", shot_dir)
 			_check_ray_wheel_grazes(muzzle_pos, shot_end)
 			WeaponSystem.spawn_tracer(world_root, tracer_start, shot_end, Color(1.0, 0.88, 0.42), 235.0)
 
@@ -2170,7 +2290,11 @@ func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, co
 			AudioManager.play_sfx("hammer_hit", -3.2, randf_range(0.95, 1.05))
 		elif wid_m in ["baseball_bat", "golf_club", "nightstick"]:
 			AudioManager.play_sfx("bat_hit", -3.2, randf_range(0.95, 1.06))
-		elif wid_m != "chainsaw":
+		elif wid_m == "chainsaw":
+			AudioManager.play_sfx("blade_hit", -3.4, randf_range(0.92, 1.08))
+			if global_position.distance_to(chosen_pt) <= 2.15:
+				GameState.headshot_triggered.emit()
+		else:
 			AudioManager.play_sfx("fist_hit", -2.8, randf_range(0.95, 1.06))
 		var final_melee_dmg: float = maxf(dmg, 16.0) if was_downed else dmg
 		hit_npc.apply_melee_damage(final_melee_dmg, chosen_pt, self, combo_knockdown and not was_downed)
@@ -2210,8 +2334,6 @@ func _scan_nearby_interactables() -> void:
 	nearest_shop = {}
 	var check_pos: Vector3 = current_vehicle.global_position if current_vehicle != null else global_position
 	for s: Dictionary in GameState.shop_markers:
-		if String(s["id"]) == "sky_elevator" and current_vehicle != null:
-			continue
 		var spos: Vector3 = s["pos"]
 		if absf(check_pos.y - spos.y) <= 4.5 and Vector2(check_pos.x - spos.x, check_pos.z - spos.z).length() <= float(s.get("radius", 4.5)):
 			nearest_shop = s
@@ -2273,14 +2395,6 @@ func get_primary_b_interaction() -> Dictionary:
 		var sid_p: String = String(nearest_shop["id"])
 		var cost_i: int = int(nearest_shop.get("cost", 0))
 		var cost_str: String = "免费" if cost_i <= 0 else ("$%d" % cost_i)
-		if sid_p.begins_with("pay_n_spray") or sid_p == "vice_customs":
-			if GameState.pay_n_spray_busy:
-				return {}
-			if current_vehicle != null and is_instance_valid(current_vehicle) and current_vehicle.domain == "land":
-				if not PayNSprayGarage.is_vehicle_eligible(current_vehicle):
-					return {"kind": "info", "text": "哇哦！这烫手山芋我可不碰！"}
-				return {"kind": "shop", "data": nearest_shop, "text": "按 [color=#dbffdb][B][/color] 重新喷漆并修复载具 (%s)" % cost_str}
-			return {}
 		if PickupCatalog.STORE_CATALOGS.has(sid_p):
 			if current_vehicle != null:
 				return {}
@@ -2366,14 +2480,7 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 					GameState.push_feed("产业帝国", "%s 正在持续创收，当前收益池尚未累积新现金" % String(prop["name"]), Color(0.32, 0.96, 0.72))
 			else:
 				GameState.buy_property(pid)
-		return
-	if sid == "sky_elevator":
-		var tpos: Vector3 = shop["target_pos"]
-		GameState.trigger_screen_fade(0.38, Color(0.03, 0.02, 0.06, 0.90))
-		teleport_to_world_pos(tpos)
-		AudioManager.play_sfx("elevator_ding", -3.5, 1.0)
-		GameState.push_feed("摩天观景高速电梯", "叮！已直达：%s" % String(shop["name"]), Color(0.14, 0.96, 0.90))
-		return
+			return
 	if PickupCatalog.STORE_CATALOGS.has(sid):
 		var cat_s: Array = PickupCatalog.STORE_CATALOGS[sid] as Array
 		if cat_s.is_empty():
@@ -2411,86 +2518,21 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 		AudioManager.play_sfx("weapon_pickup", -3.6, 1.02)
 		AudioManager.play_sfx("cash", -4.5, 1.04)
 		return
-	if sid.begins_with("ammu_nation"):
-		var need_refill: bool = (armor < max_armor - 0.5) or (hp < max_hp - 0.5)
-		if not need_refill:
-			for i_chk: int in range(1, WeaponSystem.WEAPONS.size()):
-				var w_chk: Dictionary = WeaponSystem.WEAPONS[i_chk]
-				if String(w_chk["category"]) == "melee":
-					continue
-				if clip_ammo[i_chk] < int(w_chk["clip_size"]) or reserve_ammo[i_chk] < int(w_chk["reserve_max"]):
-					need_refill = true
-					break
-		if not need_refill:
-			AudioManager.play_sfx("buzzer_deny", -6.0, 1.08)
-			GameState.push_feed("Ammu-Nation 军火店", "防弹衣、生命值与所有枪械弹药均已满载，无需重复购买。", Color(0.56, 0.92, 1.0))
-			return
-		if not GameState.spend_cash(cost):
-			return
-		armor = max_armor
-		hp = max_hp
-		for i: int in range(1, WeaponSystem.WEAPONS.size()):
-			var w: Dictionary = WeaponSystem.WEAPONS[i]
-			clip_ammo[i] = int(w["clip_size"])
-			reserve_ammo[i] = int(w["reserve_max"])
-		AudioManager.play_sfx("reload", -3.5, 1.04)
-		AudioManager.play_sfx("cash", -4.5, 1.05)
-		GameState.push_feed("Ammu-Nation 军火店", "防弹衣、生命值与全武器弹药已补满 (-$%d)" % cost, Color(1.0, 0.42, 0.36))
-	elif sid == "safehouse":
+	if sid == "safehouse":
 		if GameState.active_mission_id != "":
 			AudioManager.play_sfx("ui_error", -4.5, 1.0)
 			GameState.show_help_message("任务中无法保存游戏。", 3.8)
 			return
-		hp = max_hp
-		GameState.time_of_day = GameState.time_of_day + 6.0
 		AudioManager.play_sfx("ui_select", -4.5, 1.0)
 		var fe: Node = get_node_or_null("/root/FrontendMenu")
 		if fe != null and fe.has_method("open_pause_menu"):
 			fe.call("open_pause_menu", "save")
 		else:
+			hp = max_hp
+			GameState.time_of_day = GameState.time_of_day + 6.0
+			GameState.clear_wanted(false)
 			GameState.save_game_to_slot(1, false)
 			GameState.show_help_message("游戏进度已保存，生命值已恢复。", 4.2)
-	elif sid.begins_with("convenience_"):
-		if hp >= max_hp - 0.5:
-			AudioManager.play_sfx("buzzer_deny", -6.0, 1.08)
-			GameState.show_help_message("当前生命值已满。", 3.2)
-			return
-		if not GameState.spend_cash(cost):
-			return
-		hp = max_hp
-		AudioManager.play_sfx("cash", -4.5, 1.08)
-		GameState.show_help_message("已享用热披萨套餐，生命值已恢复 (-$%d)。" % cost, 3.8)
-	elif sid.begins_with("pay_n_spray") or sid == "vice_customs":
-		if current_vehicle == null or not is_instance_valid(current_vehicle) or current_vehicle.domain != "land":
-			return
-		for g_node: Node in get_tree().get_nodes_in_group("pay_n_spray_garages"):
-			if g_node is Node3D and (g_node as Node3D).global_position.distance_to(current_vehicle.global_position) < 16.0:
-				g_node.call("trigger_respray_now", current_vehicle)
-				return
-		if not PayNSprayGarage.is_vehicle_eligible(current_vehicle):
-			AudioManager.play_sfx("buzzer_deny", -4.0, 1.0)
-			GameState.show_help_message("哇哦！这烫手山芋我可不碰！", 4.0)
-			return
-		if not GameState.spend_cash(cost):
-			return
-		GameState.trigger_screen_fade(0.38, Color(0.03, 0.03, 0.06, 0.92))
-		current_vehicle.repair_full()
-		var spray_palette: Array[Color] = [
-			Color(0.96, 0.24, 0.56),
-			Color(0.18, 0.86, 0.92),
-			Color(0.98, 0.78, 0.18),
-			Color(0.95, 0.96, 0.98),
-			Color(0.24, 0.88, 0.48),
-		]
-		current_vehicle.set_paint_color(spray_palette[randi() % spray_palette.size()])
-		hp = max_hp
-		var had_wanted: bool = GameState.wanted_level > 0
-		GameState.clear_wanted(false)
-		AudioManager.play_sfx("spray_paint", -3.5, 1.0)
-		if had_wanted:
-			GameState.show_help_message("上了新的引擎和油漆。警察肯定认不出您了！", 4.8)
-		else:
-			GameState.show_help_message("重新喷漆与车身修复已完成 (-$%d)。" % cost, 4.2)
 
 
 func _is_aim_held() -> bool:
@@ -2573,11 +2615,15 @@ func _fire_vehicle_driveby(side_mode: int) -> bool:
 	if not bool(wcfg.get("drive_by", false)):
 		return false
 	if clip_ammo[weapon_index] <= 0:
-		_start_reload()
-		return false
-	clip_ammo[weapon_index] -= 1
-	if clip_ammo[weapon_index] <= 0 and reserve_ammo[weapon_index] > 0:
-		_start_reload()
+		if GameState.hundred_percent_unlocked:
+			clip_ammo[weapon_index] = maxi(1, int(wcfg.get("clip_size", 1)))
+		else:
+			_start_reload()
+			return false
+	if not GameState.hundred_percent_unlocked:
+		clip_ammo[weapon_index] -= 1
+		if clip_ammo[weapon_index] <= 0 and reserve_ammo[weapon_index] > 0:
+			_start_reload()
 	var wid: String = String(wcfg["id"])
 	fire_cooldown = float(wcfg["fire_rate"])
 	AudioManager.play_sfx(String(wcfg["sfx"]), -4.2, randf_range(0.96, 1.04))
@@ -2700,6 +2746,8 @@ func _update_aim_target_lock() -> void:
 	var ex: Array[RID] = [get_rid()]
 	if current_vehicle != null:
 		ex.append(current_vehicle.get_rid())
+	if GameState.rail_carrier_node is CollisionObject3D and is_instance_valid(GameState.rail_carrier_node):
+		ex.append((GameState.rail_carrier_node as CollisionObject3D).get_rid())
 	q.exclude = ex
 	var hit: Dictionary = space.intersect_ray(q)
 	if not hit.is_empty():
@@ -2721,7 +2769,7 @@ func _update_camera(delta: float) -> void:
 		cam_pitch_pivot.position = Vector3.ZERO
 		cam_pitch_pivot.rotation = Vector3.ZERO
 		spring_arm.spring_length = 0.0
-		camera.near = 0.03
+		camera.near = 0.09
 		camera.rotation = Vector3(0.0, 0.0, GameState.cutscene_cam_roll)
 		camera.fov = GameState.cutscene_cam_fov
 		return
@@ -2792,8 +2840,9 @@ func _update_camera(delta: float) -> void:
 	camera.near = 0.08
 	# 日常视角抬高至头顶上方 1.84m 并微偏右侧，视野通透不怼后脑勺；瞄准时切到右肩外侧 0.78m 彻底避开人物头部
 	var vis_pos: Vector3 = get_visual_focus_pos()
-	var anchor: Vector3 = vis_pos + Vector3(0.0, 1.84, 0.0)
-	var desired_len: float = 4.6
+	var is_indoors_cam: bool = (GameState.active_interior_id != "")
+	var anchor: Vector3 = vis_pos + Vector3(0.0, 1.46 if is_indoors_cam else 1.84, 0.0)
+	var desired_len: float = 2.45 if is_indoors_cam else 4.6
 	var desired_fov: float = 68.0
 	var shoulder_x: float = 0.22
 
@@ -2909,7 +2958,7 @@ func _update_camera(delta: float) -> void:
 			else:
 				desired_len = 3.35
 				desired_fov = 63.0
-		elif is_crouching or in_cover:
+		elif is_crouching:
 			anchor = vis_pos + Vector3(0.0, 1.38, 0.0)
 			desired_len = 3.85
 			shoulder_x = 0.34 * _shoulder_side
@@ -2958,6 +3007,12 @@ func _update_camera(delta: float) -> void:
 	else:
 		camera.h_offset = 0.0
 		camera.v_offset = 0.0
+	if GameState.drunk_sway_intensity > 0.001:
+		var dt_drunk: float = float(Time.get_ticks_msec()) * 0.001
+		var dw: float = clampf(GameState.drunk_sway_intensity, 0.0, 1.4)
+		camera.rotation = Vector3(sin(dt_drunk * 1.95) * 0.035 * dw, cos(dt_drunk * 1.45) * 0.030 * dw, sin(dt_drunk * 2.40) * 0.135 * dw)
+	elif not GameState.cutscene_cam_active:
+		camera.rotation = Vector3.ZERO
 
 
 func _push_prone_from_wall(delta: float) -> void:
@@ -3050,7 +3105,6 @@ func _trigger_wasted() -> void:
 	_melee_combo_reset = 0.0
 	_surrender_timer = 0.0
 	is_crouching = false
-	in_cover = false
 	_wasted_duration = 3.4
 	_wasted_timer = _wasted_duration
 	_wasted_prior_wanted = GameState.wanted_level
@@ -3083,9 +3137,14 @@ func _respawn_at_clinic() -> void:
 	var prior_stars: int = _wasted_prior_wanted
 	if current_vehicle != null:
 		exit_current_vehicle()
+	var failed_for_retry_taxi: bool = false
 	if GameState.mission_manager != null and is_instance_valid(GameState.mission_manager):
-		if String(GameState.mission_manager.get("active_id")) != "" and GameState.mission_manager.has_method("_fail_mission"):
-			GameState.mission_manager.call("_fail_mission", "汤米失去行动能力，任务失败")
+		if String(GameState.mission_manager.get("active_id")) != "":
+			failed_for_retry_taxi = true
+			if GameState.mission_manager.has_method("record_failed_mission_for_retry_taxi"):
+				GameState.mission_manager.call("record_failed_mission_for_retry_taxi")
+			if GameState.mission_manager.has_method("_fail_mission"):
+				GameState.mission_manager.call("_fail_mission", "汤米失去行动能力，任务失败")
 		if String(GameState.mission_manager.get("_side_job_type")) != "" and GameState.mission_manager.has_method("stop_vehicle_side_job"):
 			GameState.mission_manager.call("stop_vehicle_side_job", false)
 	AudioManager.flush_world_audio_for_respawn()
@@ -3113,7 +3172,6 @@ func _respawn_at_clinic() -> void:
 	_sprint_exhausted = false
 	_reset_locomotion_state()
 	is_crouching = false
-	in_cover = false
 	var prof: Dictionary = GameState.get_active_profile()
 	prof["hp"] = max_hp
 	prof["armor"] = 0.0
@@ -3165,20 +3223,22 @@ func _respawn_at_clinic() -> void:
 	teleport_to_world_pos(best_h["pos"], respawn_yaw)
 	if GameState.spawner != null and is_instance_valid(GameState.spawner) and GameState.spawner.has_method("reset_world_for_respawn"):
 		GameState.spawner.call("reset_world_for_respawn", global_position)
+	if failed_for_retry_taxi and GameState.mission_manager != null and is_instance_valid(GameState.mission_manager) and GameState.mission_manager.has_method("spawn_hospital_retry_taxi"):
+		var taxi_yaw: float = 0.0 if is_nan(respawn_yaw) else respawn_yaw
+		GameState.mission_manager.call("spawn_hospital_retry_taxi", global_position, taxi_yaw)
 	AudioManager.flush_world_audio_for_respawn()
 	_refresh_carried_visuals()
 
 
-func teleport_to_world_pos(target_pos: Vector3, target_yaw: float = NAN) -> void:
+func teleport_to_world_pos(target_pos: Vector3, target_yaw: float = NAN, preserve_interior: bool = false) -> void:
 	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
 		var vc_w := GameState.city_root as ViceCityWorld
-		if GameState.active_interior_id != "":
+		if not preserve_interior and GameState.active_interior_id != "":
 			vc_w.set_active_interior("")
 		vc_w.force_load_around(target_pos, 180.0)
 	is_drowning = false
 	is_swimming = false
 	is_crouching = false
-	in_cover = false
 	velocity = Vector3.ZERO
 	rotation = Vector3.ZERO
 	_was_on_floor = false
@@ -3191,7 +3251,7 @@ func teleport_to_world_pos(target_pos: Vector3, target_yaw: float = NAN) -> void
 	if w3d != null:
 		var sp: PhysicsDirectSpaceState3D = w3d.direct_space_state
 		var rq := PhysicsRayQueryParameters3D.create(
-			target_pos + Vector3(0.0, 2.5, 0.0),
+			target_pos + Vector3(0.0, 1.35, 0.0),
 			target_pos + Vector3(0.0, -4.0, 0.0),
 			1
 		)
@@ -3255,7 +3315,6 @@ func trigger_busted() -> void:
 	_melee_combo_reset = 0.0
 	_surrender_timer = 0.0
 	is_crouching = false
-	in_cover = false
 	_wasted_duration = 3.2
 	_wasted_timer = _wasted_duration
 	GameState.set_stunt_slowmo(false)

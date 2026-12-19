@@ -7,6 +7,7 @@ const WEAPONS: Array[Dictionary] = WeaponCatalog.WEAPONS
 static var _decal_queue: Array = []
 static var _soft_puff_tex: ImageTexture = null
 static var _splatter_tex: ImageTexture = null
+static var _proj_scene_cache: Dictionary = {}
 const MAX_BULLET_DECALS: int = 36
 
 
@@ -14,6 +15,19 @@ static func clear_cache() -> void:
 	_decal_queue.clear()
 	_soft_puff_tex = null
 	_splatter_tex = null
+	_proj_scene_cache.clear()
+
+
+static func _instantiate_projectile_glb(res_path: String) -> Node3D:
+	if not _proj_scene_cache.has(res_path):
+		if ResourceLoader.exists(res_path):
+			_proj_scene_cache[res_path] = load(res_path)
+		else:
+			_proj_scene_cache[res_path] = null
+	var sc: PackedScene = _proj_scene_cache.get(res_path, null) as PackedScene
+	if sc != null:
+		return sc.instantiate() as Node3D
+	return null
 
 
 static func _get_soft_puff_texture() -> ImageTexture:
@@ -213,7 +227,7 @@ static func spawn_shell_casing(world_root: Node, breech_pos: Vector3, right_dir:
 		return
 	var casing := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	var is_shotgun: bool = (weapon_id == "shotgun")
+	var is_shotgun: bool = (weapon_id in ["shotgun", "chromegun", "stubby"])
 	cm.top_radius = 0.011 if is_shotgun else 0.0055
 	cm.bottom_radius = cm.top_radius
 	cm.height = 0.062 if is_shotgun else 0.026
@@ -469,20 +483,24 @@ static func spawn_rocket(world_root: Node3D, start_pos: Vector3, dir: Vector3, s
 	if absf(norm_dir.dot(Vector3.UP)) < 0.98:
 		rocket.look_at(start_pos + norm_dir, Vector3.UP)
 
-	var warhead_mi := MeshInstance3D.new()
-	var wm := CylinderMesh.new()
-	wm.top_radius = 0.018
-	wm.bottom_radius = 0.068
-	wm.height = 0.52
-	wm.radial_segments = 10
-	warhead_mi.mesh = wm
-	warhead_mi.rotation_degrees.x = -90.0
-	var wmat := StandardMaterial3D.new()
-	wmat.albedo_color = Color(0.24, 0.30, 0.19)
-	wmat.roughness = 0.45
-	wmat.metallic = 0.40
-	warhead_mi.material_override = wmat
-	rocket.add_child(warhead_mi)
+	var warhead_glb: Node3D = _instantiate_projectile_glb("res://assets/vc/weapons/missile.glb")
+	if warhead_glb != null:
+		rocket.add_child(warhead_glb)
+	else:
+		var warhead_mi := MeshInstance3D.new()
+		var wm := CylinderMesh.new()
+		wm.top_radius = 0.018
+		wm.bottom_radius = 0.068
+		wm.height = 0.52
+		wm.radial_segments = 10
+		warhead_mi.mesh = wm
+		warhead_mi.rotation_degrees.x = -90.0
+		var wmat := StandardMaterial3D.new()
+		wmat.albedo_color = Color(0.24, 0.30, 0.19)
+		wmat.roughness = 0.45
+		wmat.metallic = 0.40
+		warhead_mi.material_override = wmat
+		rocket.add_child(warhead_mi)
 
 	var flame_mi := MeshInstance3D.new()
 	var fm := CylinderMesh.new()
@@ -674,15 +692,30 @@ class ShellMover extends Node:
 			p3.queue_free()
 			return
 		vel.y -= 14.5 * delta
-		p3.global_position += vel * delta
+		var prev_pos: Vector3 = p3.global_position
+		var next_pos: Vector3 = prev_pos + vel * delta
+		var w3d: World3D = p3.get_world_3d()
+		if w3d != null and vel.y < 0.0:
+			var sq := PhysicsRayQueryParameters3D.create(prev_pos + Vector3(0.0, 0.06, 0.0), next_pos + Vector3(0.0, -0.025, 0.0), 1)
+			var shit: Dictionary = w3d.direct_space_state.intersect_ray(sq)
+			if not shit.is_empty():
+				var floor_y: float = float((shit["position"] as Vector3).y) + 0.014
+				next_pos.y = maxf(next_pos.y, floor_y)
+				if not bounced:
+					bounced = true
+					vel.y = absf(vel.y) * 0.42
+					vel.x *= 0.58
+					vel.z *= 0.58
+					spin *= 0.48
+				else:
+					vel.y = 0.0
+					vel.x *= 0.72
+					vel.z *= 0.72
+					spin *= 0.35
+		p3.global_position = next_pos
 		p3.rotation += spin * delta
-		if p3.global_position.y < 0.04 and not bounced:
-			bounced = true
-			p3.global_position.y = 0.04
-			vel.y = absf(vel.y) * 0.38
-			vel.x *= 0.55
-			vel.z *= 0.55
-			spin *= 0.5
+		if p3.global_position.y < -12.0:
+			p3.queue_free()
 
 
 class RocketMover extends Node:
@@ -744,38 +777,31 @@ static func spawn_thrown_projectile(world_root: Node3D, start_pos: Vector3, thro
 	world_root.add_child(holder)
 	holder.global_position = start_pos
 
-	var mi := MeshInstance3D.new()
-	var mat := StandardMaterial3D.new()
-	match kind:
-		"molotov":
-			var cyl := CylinderMesh.new()
-			cyl.top_radius = 0.045
-			cyl.bottom_radius = 0.065
-			cyl.height = 0.24
-			mi.mesh = cyl
-			mat.albedo_color = Color(0.58, 0.32, 0.14)
-			mat.emission_enabled = true
-			mat.emission = Color(1.0, 0.54, 0.14)
-			mat.emission_energy_multiplier = 2.4
-		"teargas":
-			var cyl2 := CylinderMesh.new()
-			cyl2.top_radius = 0.055
-			cyl2.bottom_radius = 0.055
-			cyl2.height = 0.20
-			mi.mesh = cyl2
-			mat.albedo_color = Color(0.38, 0.44, 0.36)
-			mat.metallic = 0.45
-			mat.roughness = 0.40
-		_:
-			var sph := SphereMesh.new()
-			sph.radius = 0.075
-			sph.height = 0.15
-			mi.mesh = sph
-			mat.albedo_color = Color(0.22, 0.30, 0.20)
-			mat.metallic = 0.35
-			mat.roughness = 0.50
-	mi.material_override = mat
-	holder.add_child(mi)
+	var glb_path: String = "res://assets/vc/weapons/grenade.glb"
+	if kind == "molotov":
+		glb_path = "res://assets/vc/weapons/molotov.glb"
+	elif kind == "teargas":
+		glb_path = "res://assets/vc/weapons/teargas.glb"
+	var proj_glb: Node3D = _instantiate_projectile_glb(glb_path)
+	if proj_glb != null:
+		holder.add_child(proj_glb)
+		if kind == "molotov":
+			var m_light := OmniLight3D.new()
+			m_light.light_color = Color(1.0, 0.56, 0.16)
+			m_light.light_energy = 1.8
+			m_light.omni_range = 3.5
+			m_light.position = Vector3(0.0, 0.16, 0.0)
+			holder.add_child(m_light)
+	else:
+		var mi := MeshInstance3D.new()
+		var mat := StandardMaterial3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 0.075
+		sph.height = 0.15
+		mi.mesh = sph
+		mat.albedo_color = Color(0.22, 0.30, 0.20)
+		mi.material_override = mat
+		holder.add_child(mi)
 
 	var mover := ThrownMover.new()
 	mover.kind = kind
@@ -932,9 +958,64 @@ static func spawn_water_jet(world_root: Node3D, start_pos: Vector3, dir: Vector3
 	for npc: Node in tree.get_nodes_in_group("npcs"):
 		if npc is Node3D and is_instance_valid(npc):
 			var diff_n: Vector3 = (npc as Node3D).global_position + Vector3(0.0, 0.9, 0.0) - start_pos
-			if diff_n.length() <= reach and diff_n.normalized().dot(dir_n) > 0.80:
-				if npc.has_method("apply_damage"):
+			if diff_n.length() <= reach + 1.8 and diff_n.normalized().dot(dir_n) > 0.74:
+				if npc.has_meta("burning_firefighter_target") and bool(npc.get_meta("burning_firefighter_target")):
+					var wet_p: float = float(npc.get_meta("burning_wet_progress", 0.0)) + 1.0
+					npc.set_meta("burning_wet_progress", wet_p)
+					if wet_p >= 2.5:
+						npc.set_meta("burning_firefighter_target", false)
+						var fl_n: Node = npc.get_node_or_null("FireOccupantFlame")
+						if fl_n != null:
+							fl_n.queue_free()
+						if GameState.mission_manager != null and GameState.mission_manager.has_method("on_burning_occupant_extinguished"):
+							GameState.mission_manager.call("on_burning_occupant_extinguished", npc)
+				elif npc.has_method("apply_damage"):
 					npc.call("apply_damage", 6.0, (npc as Node3D).global_position + Vector3(0.0, 0.9, 0.0), shooter)
+
+
+static func spawn_neck_blood_fountain(world_root: Node, anchor_node: Node3D) -> void:
+	if world_root == null or anchor_node == null or not is_instance_valid(anchor_node):
+		return
+	for burst_i: int in range(7):
+		var delay_t: float = float(burst_i) * 0.14
+		var tw_b: Tween = world_root.create_tween()
+		if delay_t > 0.0:
+			tw_b.tween_interval(delay_t)
+		tw_b.tween_callback(func() -> void:
+			if not is_instance_valid(world_root) or not is_instance_valid(anchor_node):
+				return
+			var npos: Vector3 = anchor_node.global_position + Vector3(0.0, 0.85, 0.0)
+			_spawn_soft_billboard_puff(
+				world_root,
+				npos,
+				npos + Vector3(randf_range(-0.32, 0.32), randf_range(0.65, 1.35), randf_range(-0.32, 0.32)),
+				0.18,
+				0.62,
+				Color(0.68, 0.02, 0.04, 0.86),
+				Color(0.42, 0.01, 0.02, 0.0),
+				0.36,
+				true
+			)
+			for di: int in range(3):
+				var drop := MeshInstance3D.new()
+				var dm := SphereMesh.new()
+				dm.radius = 0.022
+				dm.height = 0.044
+				drop.mesh = dm
+				drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				var dmat := StandardMaterial3D.new()
+				dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				dmat.albedo_color = Color(0.66, 0.02, 0.04)
+				drop.material_override = dmat
+				world_root.add_child(drop)
+				drop.global_position = npos
+				var jet := Vector3(randf_range(-0.55, 0.55), randf_range(0.75, 1.45), randf_range(-0.55, 0.55))
+				var dtw: Tween = world_root.create_tween()
+				dtw.set_parallel(true)
+				dtw.tween_property(drop, "global_position", npos + jet, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				dtw.tween_property(drop, "scale", Vector3.ONE * 0.2, 0.24)
+				dtw.chain().tween_callback(drop.queue_free)
+		)
 
 
 class ThrownMover extends Node:
@@ -1098,4 +1179,12 @@ class TearGasNode extends Node3D:
 				for n: Node in tree.get_nodes_in_group("npcs"):
 					if n is Node3D and is_instance_valid(n):
 						if (n as Node3D).global_position.distance_to(global_position) <= radius:
-							n.call("apply_damage", 9.0, global_position + Vector3(0.0, 0.9, 0.0), shooter)
+							if n.has_method("apply_teargas_cough"):
+								n.call("apply_teargas_cough", shooter)
+							else:
+								n.call("apply_damage", 9.0, global_position + Vector3(0.0, 0.9, 0.0), shooter)
+			if GameState.player != null and is_instance_valid(GameState.player):
+				var pl_g: Node3D = GameState.player as Node3D
+				if pl_g.get("current_vehicle") == null and pl_g.global_position.distance_to(global_position) <= radius * 0.92:
+					if pl_g.has_method("apply_teargas_cough"):
+						pl_g.call("apply_teargas_cough", global_position)

@@ -19,6 +19,16 @@ var star_fill_rects: Array[TextureRect] = []
 var mission_timer_row: HBoxContainer = null
 var mission_timer_title_label: Label = null
 var mission_timer_val_label: Label = null
+var mission_meter_row: HBoxContainer = null
+var mission_meter_title_label: Label = null
+var mission_meter_bar_bg: ColorRect = null
+var mission_meter_bar_fill: ColorRect = null
+var mission_counter_row: HBoxContainer = null
+var mission_counter_title_label: Label = null
+var mission_counter_val_label: Label = null
+var sunshine_race_panel: PanelContainer = null
+var sunshine_race_title_label: Label = null
+var sunshine_race_body_label: Label = null
 var media_level_row: HBoxContainer = null
 var media_level_title_label: Label = null
 var media_level_val_label: Label = null
@@ -540,6 +550,81 @@ func _build_hud_tree() -> void:
 	_style_vc_hud_number(media_level_val_label, Color(0.980, 0.620, 0.860, 1.0), 24)
 	media_level_row.add_child(media_level_val_label)
 
+	mission_meter_row = HBoxContainer.new()
+	mission_meter_row.position = Vector2(12.0, 174.0)
+	mission_meter_row.size = Vector2(338.0, 30.0)
+	mission_meter_row.alignment = BoxContainer.ALIGNMENT_END
+	mission_meter_row.add_theme_constant_override("separation", 10)
+	mission_meter_row.visible = false
+	player_info_root.add_child(mission_meter_row)
+
+	mission_meter_title_label = Label.new()
+	mission_meter_title_label.text = "CHAOS"
+	_style_vc_hud_number(mission_meter_title_label, Color(0.380, 0.757, 0.969, 1.0), 22)
+	mission_meter_row.add_child(mission_meter_title_label)
+
+	var meter_frame := ColorRect.new()
+	meter_frame.custom_minimum_size = Vector2(124.0, 18.0)
+	meter_frame.color = Color(0.0, 0.0, 0.0, 0.95)
+	mission_meter_row.add_child(meter_frame)
+
+	mission_meter_bar_bg = ColorRect.new()
+	mission_meter_bar_bg.position = Vector2(2.0, 2.0)
+	mission_meter_bar_bg.size = Vector2(120.0, 14.0)
+	mission_meter_bar_bg.color = Color(0.14, 0.24, 0.34, 0.92)
+	meter_frame.add_child(mission_meter_bar_bg)
+
+	mission_meter_bar_fill = ColorRect.new()
+	mission_meter_bar_fill.position = Vector2(2.0, 2.0)
+	mission_meter_bar_fill.size = Vector2(60.0, 14.0)
+	mission_meter_bar_fill.color = Color(0.380, 0.757, 0.969, 1.0)
+	meter_frame.add_child(mission_meter_bar_fill)
+
+	mission_counter_row = HBoxContainer.new()
+	mission_counter_row.position = Vector2(12.0, 206.0)
+	mission_counter_row.size = Vector2(338.0, 30.0)
+	mission_counter_row.alignment = BoxContainer.ALIGNMENT_END
+	mission_counter_row.add_theme_constant_override("separation", 10)
+	mission_counter_row.visible = false
+	player_info_root.add_child(mission_counter_row)
+
+	mission_counter_title_label = Label.new()
+	mission_counter_title_label.text = "SCORE"
+	_style_vc_hud_number(mission_counter_title_label, Color(0.980, 0.780, 0.320, 1.0), 22)
+	mission_counter_row.add_child(mission_counter_title_label)
+
+	mission_counter_val_label = Label.new()
+	mission_counter_val_label.text = "0"
+	_style_vc_hud_number(mission_counter_val_label, Color(0.980, 0.780, 0.320, 1.0), 24)
+	mission_counter_row.add_child(mission_counter_val_label)
+
+	sunshine_race_panel = PanelContainer.new()
+	var sr_sb := StyleBoxFlat.new()
+	sr_sb.bg_color = Color(0.04, 0.09, 0.11, 0.92)
+	sr_sb.border_color = Color(0.98, 0.44, 0.78, 0.95)
+	sr_sb.set_border_width_all(3)
+	sr_sb.content_margin_left = 24
+	sr_sb.content_margin_right = 24
+	sr_sb.content_margin_top = 18
+	sr_sb.content_margin_bottom = 18
+	sunshine_race_panel.add_theme_stylebox_override("panel", sr_sb)
+	sunshine_race_panel.position = Vector2(510.0, 250.0)
+	sunshine_race_panel.size = Vector2(580.0, 310.0)
+	sunshine_race_panel.visible = false
+	add_child(sunshine_race_panel)
+	var sr_vb := VBoxContainer.new()
+	sr_vb.add_theme_constant_override("separation", 12)
+	sunshine_race_panel.add_child(sr_vb)
+	sunshine_race_title_label = Label.new()
+	_style_vc_hud_number(sunshine_race_title_label, Color(1.0, 0.56, 0.84, 1.0), 28)
+	sunshine_race_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sr_vb.add_child(sunshine_race_title_label)
+	sunshine_race_body_label = Label.new()
+	sunshine_race_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sunshine_race_body_label.add_theme_font_size_override("font_size", 20)
+	sunshine_race_body_label.add_theme_color_override("font_color", Color(0.92, 0.97, 0.98, 1.0))
+	sr_vb.add_child(sunshine_race_body_label)
+
 	# 3. 左上角半透明纯黑直角帮助框（无圆角、无彩色霓虹边框）
 	prompt_panel = PanelContainer.new()
 	var help_box_sb := StyleBoxFlat.new()
@@ -908,11 +993,54 @@ func _update_top_right(_delta: float) -> void:
 			mission_timer_val_label.add_theme_color_override("font_color", t_col)
 
 	if media_level_row != null:
-		var show_media: bool = GameState.show_chase_stat_cheat and stars >= 2
+		var show_media: bool = GameState.show_chase_stat_cheat and stars >= 2 and GameState.active_mission_meter_ratio < 0.0
 		media_level_row.visible = show_media
 		if show_media:
 			var media_pts: int = int(roundf(GameState.wanted_heat * 2.4))
 			media_level_val_label.text = str(media_pts)
+
+	if mission_meter_row != null:
+		var show_meter: bool = (GameState.active_mission_meter_ratio >= 0.0 and GameState.active_mission_meter_label != "")
+		mission_meter_row.visible = show_meter
+		if show_meter:
+			var m_col: Color = GameState.active_mission_meter_color
+			var m_rat: float = clampf(GameState.active_mission_meter_ratio, 0.0, 1.0)
+			mission_meter_title_label.text = GameState.active_mission_meter_label
+			mission_meter_title_label.add_theme_color_override("font_color", m_col)
+			mission_meter_bar_bg.color = Color(m_col.r * 0.28, m_col.g * 0.28, m_col.b * 0.28, 0.92)
+			mission_meter_bar_fill.color = m_col
+			mission_meter_bar_fill.size.x = roundf(120.0 * m_rat)
+
+	if mission_counter_row != null:
+		var show_cnt: bool = (GameState.active_mission_counter_label != "" and GameState.active_mission_counter_text != "")
+		mission_counter_row.visible = show_cnt
+		if show_cnt:
+			mission_counter_row.position.y = 206.0 if (mission_meter_row != null and mission_meter_row.visible) else 174.0
+			mission_counter_title_label.text = GameState.active_mission_counter_label
+			mission_counter_val_label.text = GameState.active_mission_counter_text
+
+	if sunshine_race_panel != null:
+		sunshine_race_panel.visible = GameState.sunshine_race_selector_open
+		if GameState.sunshine_race_selector_open:
+			var sr_titles: Array[String] = [
+				"1/6 · 极速航站楼 (TERMINAL VELOCITY)",
+				"2/6 · 海洋大道狂飙 (OCEAN DRIVE)",
+				"3/6 · 西岛边界冲刺 (BORDER RUN)",
+				"4/6 · 金融城巡航 (CAPITAL CRUISE)",
+				"5/6 · 东岛环游赛 (TOUR!)",
+				"6/6 · 罪恶城耐力总决赛 (V.C. ENDURANCE)",
+			]
+			var sr_info: Array[String] = [
+				"赛程长度：1.77 km（国际机场与罪恶港高速环线）\n报名费：$100　　冠军奖金：$400\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
+				"赛程长度：2.66 km（海洋海滩至罪恶角海滨大道）\n报名费：$500　　冠军奖金：$2,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
+				"赛程长度：3.09 km（小哈瓦那与小海地连续街巷弯道）\n报名费：$1,000　　冠军奖金：$4,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
+				"赛程长度：3.95 km（市中心摩天大楼金融长街环线）\n报名费：$2,000　　冠军奖金：$8,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
+				"赛程长度：4.66 km（东岛全境高速大环线）\n报名费：$5,000　　冠军奖金：$20,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
+				"赛程长度：9.87 km（横跨东西双岛与海星岛终极耐力赛）\n报名费：$10,000　　冠军奖金：$40,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
+			]
+			var s_idx: int = clampi(GameState.sunshine_race_selector_idx, 0, 5)
+			sunshine_race_title_label.text = "SUNSHINE AUTOS 街头赛事路线图\n" + sr_titles[s_idx]
+			sunshine_race_body_label.text = sr_info[s_idx] + "\n\n[A / D] 或 [← / →] 切换赛道地图\n[Enter / 空格] 缴纳报名费立即发车　　[F / Backspace] 离开展板"
 
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var pl: PlayerController = GameState.player as PlayerController
@@ -935,14 +1063,15 @@ func _update_top_right(_delta: float) -> void:
 		if w_tex != null and weapon_icon_rect != null:
 			weapon_icon_rect.texture = w_tex
 		var w_cat: String = String(wcfg.get("category", ""))
+		var clip_sz: int = int(wcfg.get("clip_size", 1))
 		if w_cat in ["melee", "utility"] or wid in ["fists", "detonator"]:
 			weapon_ammo_label.text = ""
 		elif pl.is_reloading:
 			weapon_ammo_label.text = ""
-		elif int(wcfg.get("clip_size", 1)) <= 1:
+		elif clip_sz <= 1:
 			weapon_ammo_label.text = "%d" % (pl.clip_ammo[pl.weapon_index] + pl.reserve_ammo[pl.weapon_index])
 		else:
-			weapon_ammo_label.text = "%d-%d" % [pl.clip_ammo[pl.weapon_index], pl.reserve_ammo[pl.weapon_index]]
+			weapon_ammo_label.text = "%d-%d" % [pl.reserve_ammo[pl.weapon_index], pl.clip_ammo[pl.weapon_index]]
 
 
 func _format_help_bbcode(raw_text: String) -> String:
@@ -1457,9 +1586,6 @@ class WorldMapOverlay extends Control:
 						snap_label = String(prop["name"]).split(" (")[0]
 						snap_col = Color(1.0, 0.36, 0.80) if bool(prop["owned"]) else Color(0.24, 0.98, 0.48)
 				for shop: Dictionary in GameState.shop_markers:
-					var sid_s: String = String(shop["id"])
-					if sid_s == "sky_elevator":
-						continue
 					var spt: Vector2 = _world_to_screen(float(shop["pos"].x), float(shop["pos"].z))
 					var sd: float = mb.position.distance_to(spt)
 					if sd < best_px:
@@ -1527,14 +1653,23 @@ class WorldMapOverlay extends Control:
 
 		for shop: Dictionary in GameState.shop_markers:
 			var sid_m: String = String(shop["id"])
-			if sid_m == "sky_elevator" or sid_m == "convenience_247":
-				continue
 			var sp_sc: Vector2 = _world_to_screen(float(shop["pos"].x), float(shop["pos"].z))
 			if not _map_rect.has_point(sp_sc):
 				continue
-			var bkey: String = "spray" if sid_m.begins_with("pay_n_spray") else ("save" if sid_m == "safehouse" else "gun")
+			var bkey: String = "spray" if sid_m.begins_with("pay_n_spray") else ("save" if sid_m == "safehouse" else ("hardware" if sid_m.begins_with("hardware") else "gun"))
 			if _blips.has(bkey):
 				draw_texture_rect(_blips[bkey], Rect2(sp_sc - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
+		for gar_h: Dictionary in WorldGameplayCatalog.GARAGES:
+			var gkind_h: String = String(gar_h.get("kind", ""))
+			if gkind_h != "pay_n_spray" and gkind_h != "bomb_shop":
+				continue
+			var gc_h: Vector3 = gar_h["center"] as Vector3
+			var gp_sc: Vector2 = _world_to_screen(gc_h.x, gc_h.z)
+			if not _map_rect.has_point(gp_sc):
+				continue
+			var gb_h: String = "spray" if gkind_h == "pay_n_spray" else "bomb"
+			if _blips.has(gb_h):
+				draw_texture_rect(_blips[gb_h], Rect2(gp_sc - Vector2(9.5, 9.5), Vector2(19.0, 19.0)), false)
 
 		var seen_letters_m: Dictionary = {}
 		for m: Dictionary in MissionManager.MISSION_CATALOG:

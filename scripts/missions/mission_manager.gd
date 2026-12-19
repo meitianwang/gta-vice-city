@@ -3,6 +3,48 @@ class_name MissionManager
 ## 罪恶都市主线剧情导演、分支解锁树、产业标记、隐藏包裹、街头暴走与特种车辆副业系统
 
 const CutsceneDirectorScript = preload("res://scripts/missions/cutscene_director.gd")
+const BespokeMissionDirectorScript = preload("res://scripts/missions/bespoke_mission_director.gd")
+const VCEndCreditsScript = preload("res://scripts/data/vc_end_credits.gd")
+
+const HOTRING_TOTAL_RACERS: int = 16
+const DIRTRING_TOTAL_CHECKPOINTS: int = 32
+const MAX_AMBULANCE_SEATS: int = 3
+const MAX_PIZZA_BOX_STOCK: int = 6
+const WELL_STACKED_PIZZA_SHOPS: Array[Dictionary] = [
+	{"name": "罪恶角披萨总店", "pos": Vector3(418.0, 4.5, -78.0)},
+	{"name": "市中心披萨分店", "pos": Vector3(-903.0, 4.5, -800.3)},
+	{"name": "小海地披萨分店", "pos": Vector3(-1042.0, 5.0, 82.0)},
+]
+const HOSPITAL_DROPOFFS: Array[Dictionary] = [
+	{"name": "海景医院急诊室", "pos": Vector3(-88.1, 4.0, 962.0)},
+	{"name": "绿荫棕榈医院急诊室", "pos": Vector3(493.5, 5.1, -703.1)},
+	{"name": "舒曼医疗中心急诊室", "pos": Vector3(-871.0, 4.4, -1155.5)},
+	{"name": "西港医疗中心急诊室", "pos": Vector3(-885.2, 6.1, 470.4)},
+]
+
+const SUNSHINE_RACE_IDS: Array[String] = [
+	"sunshine_race_1",
+	"sunshine_race_2",
+	"sunshine_race_3",
+	"sunshine_race_4",
+	"sunshine_race_5",
+	"sunshine_street_race",
+]
+
+const VEHICLE_ENTRY_CHALLENGES: Dictionary = {
+	"top_fun_rc_challenge": {"veh": "top_fun", "pos": Vector3(558.0, 4.2, -165.0), "yaw": 0.0, "color": Color(0.88, 0.90, 0.95)},
+	"top_fun_rc_baron": {"veh": "top_fun", "pos": Vector3(518.0, 21.6, -1108.0), "yaw": PI, "color": Color(0.88, 0.90, 0.95)},
+	"top_fun_rc_raider": {"veh": "top_fun", "pos": Vector3(-1312.0, 5.5, 1084.0), "yaw": 0.0, "color": Color(0.88, 0.90, 0.95)},
+	"pcj_playground": {"veh": "pcj600", "pos": Vector3(268.0, 4.5, 488.0), "yaw": 0.0, "color": Color(0.18, 0.56, 0.94)},
+	"cone_crazy": {"veh": "stallion", "pos": Vector3(156.0, 19.3, 1192.0), "yaw": 0.0, "color": Color(0.94, 0.24, 0.22)},
+	"trial_by_dirt": {"veh": "sanchez", "pos": Vector3(-924.0, 5.5, -518.0), "yaw": 0.0, "color": Color(0.96, 0.58, 0.14)},
+	"test_track": {"veh": "landstalker", "pos": Vector3(-938.0, 5.5, -532.0), "yaw": PI, "color": Color(0.24, 0.52, 0.34)},
+	"checkpoint_charlie": {"veh": "squalo", "pos": Vector3(-632.0, -0.22, 1506.0), "yaw": 0.0, "color": Color(0.24, 0.82, 0.98)},
+	"chopper_checkpoint_ocean": {"veh": "sparrow", "pos": Vector3(92.0, 15.0, 1118.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
+	"chopper_checkpoint_vp": {"veh": "sparrow", "pos": Vector3(424.0, 5.4, -498.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
+	"chopper_checkpoint_lh": {"veh": "sparrow", "pos": Vector3(-928.0, 14.8, -142.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
+	"chopper_checkpoint_dt": {"veh": "sparrow", "pos": Vector3(-638.0, 18.7, -906.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
+}
 
 const MISSION_CATALOG: Array[Dictionary] = [
 	{
@@ -654,6 +696,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "阳光名车展厅 · 街头赛事第 1 站 [SA]",
 		"reward": 400,
 		"entry_fee": 100,
+		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
 		"start_pos": Vector3(-1003.50, 2.50, 836.00),
@@ -667,7 +710,8 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "阳光名车展厅 · 街头赛事第 2 站 [SA]",
 		"reward": 2000,
 		"entry_fee": 500,
-		"requires": ["sunshine_race_1"],
+		"repeatable": true,
+		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
 		"start_pos": Vector3(-1003.50, 2.50, 836.00),
 		"color": Color(1.0, 0.56, 0.20),
@@ -680,7 +724,8 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "阳光名车展厅 · 街头赛事第 3 站 [SA]",
 		"reward": 4000,
 		"entry_fee": 1000,
-		"requires": ["sunshine_race_2"],
+		"repeatable": true,
+		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
 		"start_pos": Vector3(-1003.50, 2.50, 836.00),
 		"color": Color(1.0, 0.56, 0.20),
@@ -693,7 +738,8 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "阳光名车展厅 · 街头赛事第 4 站 [SA]",
 		"reward": 8000,
 		"entry_fee": 2000,
-		"requires": ["sunshine_race_3"],
+		"repeatable": true,
+		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
 		"start_pos": Vector3(-1003.50, 2.50, 836.00),
 		"color": Color(1.0, 0.56, 0.20),
@@ -706,7 +752,8 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"contact": "阳光名车展厅 · 街头赛事第 5 站 [SA]",
 		"reward": 20000,
 		"entry_fee": 5000,
-		"requires": ["sunshine_race_4"],
+		"repeatable": true,
+		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
 		"start_pos": Vector3(-1003.50, 2.50, 836.00),
 		"color": Color(1.0, 0.56, 0.20),
@@ -720,7 +767,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"reward": 40000,
 		"entry_fee": 10000,
 		"repeatable": true,
-		"requires": ["sunshine_race_5"],
+		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
 		"start_pos": Vector3(-1003.50, 2.50, 836.00),
 		"color": Color(1.0, 0.56, 0.20),
@@ -855,7 +902,7 @@ const MISSION_CATALOG: Array[Dictionary] = [
 		"reward": 500,
 		"repeatable": true,
 		"requires": ["the_shootist"],
-		"start_pos": Vector3(-675.50, 5.00, -1206.00),
+		"start_pos": Vector3(-667.80, 4.30, -1219.50),
 		"color": Color(1.0, 0.44, 0.28),
 		"desc": "限时击碎靶场全部 45 积分目标！达成挑战即可赢取 $500 奖金并永久解锁【极速换弹】特技！"
 	}
@@ -911,6 +958,83 @@ const MISSION_VOICE_STREAMS: Dictionary = {
 	"dildo_dodo": "porn_2",
 	"martha_s_mug_shot": "porn_3",
 	"g_spotlight": "porn_4",
+}
+
+const MISSION_CUTSCENE_SCENES: Dictionary = {
+	"the_party": "law_1a",
+	"back_alley_brawl": "law_2a",
+	"jury_fury": "law_3",
+	"riot": "law_4",
+	"treacherous_swine": "col_1",
+	"mall_shootout": "col_2",
+	"guardian_angels": "col_3a",
+	"sir_yes_sir": "col_4a",
+	"all_hands_on_deck": "col_5a",
+	"the_chase": "cok_1",
+	"phnom_penh_86": "cok_2a",
+	"the_fastest_boat": "cok_3",
+	"supply_and_demand": "cok_4a",
+	"death_row": "resc_1a",
+	"rub_out": "ass_1",
+	"shakedown": "bud_1",
+	"bar_brawl": "bud_2",
+	"cop_land": "bud_3",
+	"four_iron": "tex_1",
+	"two_bit_hit": "tex_2",
+	"demolition_man": "tex_3",
+	"no_escape": "bank_1",
+	"the_shootist": "bank_2a",
+	"the_driver": "bank_3a",
+	"the_job": "bank_4",
+	"spilling_the_beans": "cnt_1a",
+	"hit_the_courier": "cnt_2",
+	"cap_the_collector": "cap_1",
+	"keep_your_friends_close": "fin",
+	"stunt_boat_challenge": "cub_1",
+	"cannon_fodder": "cub_2",
+	"naval_engagement": "cub_3",
+	"trojan_voodoo": "cub_4",
+	"juju_scramble": "hat_1",
+	"bombs_away": "hat_2",
+	"dirty_lickin_s": "hat_3",
+	"love_juice": "rok_1",
+	"psycho_killer": "rok_2",
+	"publicity_tour": "rok_3a",
+	"alloy_wheels_of_steel": "bike_1",
+	"messing_with_the_man": "bike_2",
+	"hog_tied": "bike_3",
+	"gun_runner": "phil_1",
+	"boomshine_saigon": "phil_2",
+	"v_i_p": "tax_1",
+	"recruitment_drive": "porn_1",
+	"dildo_dodo": "porn_2",
+	"martha_s_mug_shot": "porn_3",
+	"g_spotlight": "porn_4",
+}
+
+const MISSION_INTRO_CHAINS: Dictionary = {
+	"supply_and_demand": ["cok_4a", "cok_4a2"],
+}
+
+const MISSION_OUTRO_SCENES: Dictionary = {
+	"back_alley_brawl": "law_2c",
+	"the_shootist": "bank_2b",
+	"the_driver": "bank_3b",
+	"spilling_the_beans": "cnt_1b",
+	"all_hands_on_deck": "col_5b",
+	"rub_out": "ass_2",
+	"keep_your_friends_close": "finale",
+}
+
+const OUTRO_CHAIN_NEXT: Dictionary = {
+	"finale": "fin_2",
+}
+
+const PROPERTY_PURCHASE_CUTSCENES: Dictionary = {
+	"sunshine_autos": "car_1",
+	"cherry_popper": "ice_1",
+	"pole_position": "stripa",
+	"boatyard": "drug_1",
 }
 
 const RAMPAGE_SPOTS: Array[Dictionary] = PickupCatalog.RAMPAGES
@@ -1031,11 +1155,46 @@ var _cutscene_pending_stream: String = ""
 var _cutscene_sub_idx: int = 0
 var _cutscene_skip_guard: float = 0.0
 var _cutscene_director: Node3D = null
+var _cutscene_active_scene_id: String = ""
+var _cutscene_active_subs: Array = []
+var _cutscene_resume_mission_id: String = ""
+var _cutscene_queued_scenes: Array[String] = []
+var _cutscene_roll_credits_after: bool = false
+var _end_credits_active: bool = false
+var _end_credits_layer: CanvasLayer = null
+var _end_credits_scroll_box: VBoxContainer = null
+var _end_credits_y: float = 0.0
+var _end_credits_total_h: float = 0.0
+var _bespoke_director: Node3D = null
+var hotring_racers: int = HOTRING_TOTAL_RACERS
+var dirtring_checkpoints: int = DIRTRING_TOTAL_CHECKPOINTS
+var max_ambulance_seats: int = MAX_AMBULANCE_SEATS
+var ambulance_passengers: Array[NpcActor] = []
+var _paramedic_waiting_patients: Array[NpcActor] = []
+var _paramedic_hospital_pos: Vector3 = Vector3.ZERO
+var _paramedic_hospital_name: String = ""
+var burning_passengers: Array[NpcActor] = []
+var _firefighter_burning_cars: Array[VehicleActor] = []
+var pizza_box_stock: int = MAX_PIZZA_BOX_STOCK
+var _pizza_waiting_customers: Array[NpcActor] = []
+var _pizza_throw_cd: float = 0.0
+var _retry_taxi: VehicleActor = null
+var _retry_taxi_beacon: Node3D = null
+var _retry_mission_id: String = ""
+var _retry_mission_title: String = ""
+var _retry_mission_pos: Vector3 = Vector3.ZERO
+var _sunshine_rearm_away: bool = true
+var _sunshine_input_cd: float = 0.0
+var _parked_challenge_vehicles: Dictionary = {}
+var _challenge_ignore_vehicle: VehicleActor = null
+var _challenge_poll_accum: float = 0.0
 var _intro_admiral: VehicleActor = null
 var _intro_faggio: VehicleActor = null
 var _intro_ken_holder: Node3D = null
 var _intro_ken_vis: CharacterVisuals = null
 var _pending_story_calls: Array[Dictionary] = []
+var _active_phone_call: Dictionary = {}
+var _phone_manifest_cache: Dictionary = {}
 
 var _side_job_type: String = "" # "", "taxi", "vigilante", "paramedic", "firefighter", "pizza"
 var _side_job_level: int = 0
@@ -1092,6 +1251,18 @@ func _ready() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if _end_credits_active:
+		if (event is InputEventKey and event.pressed and not event.echo and (event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE])) or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+			get_viewport().set_input_as_handled()
+			stop_end_credits()
+			return
+	if not _active_phone_call.is_empty() and _cutscene_mode == "":
+		if event is InputEventKey:
+			var ek_p: InputEventKey = event as InputEventKey
+			if ek_p.pressed and not ek_p.echo and (ek_p.keycode == KEY_BACKSPACE or ek_p.keycode == KEY_TAB):
+				get_viewport().set_input_as_handled()
+				_end_active_phone_call(true)
+				return
 	if _cutscene_mode == "" or _cutscene_skip_guard > 0.0:
 		return
 	var skip_pressed: bool = false
@@ -1109,6 +1280,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_finish_opening_into_alley(true)
 		elif _cutscene_mode == "hotel_call":
 			_finish_hotel_call_into_morning(true)
+		elif _cutscene_mode == "scene_clip":
+			_finish_scene_clip(true)
 
 
 func _process(delta: float) -> void:
@@ -1117,6 +1290,10 @@ func _process(delta: float) -> void:
 	if not _intro_boot_synced:
 		_intro_boot_synced = true
 		_sync_intro_or_story_state()
+
+	if _end_credits_active:
+		_tick_end_credits(delta)
+		return
 
 	if _cutscene_skip_guard > 0.0:
 		_cutscene_skip_guard = maxf(0.0, _cutscene_skip_guard - delta)
@@ -1127,6 +1304,7 @@ func _process(delta: float) -> void:
 		return
 
 	_animate_coronas(delta)
+	_tick_retry_taxi(delta)
 	_check_hidden_packages()
 	_check_property_revenue_pickups()
 	_prop_refresh_timer += delta
@@ -1138,6 +1316,9 @@ func _process(delta: float) -> void:
 		return
 
 	_tick_pending_story_calls(delta)
+	if GameState.sunshine_race_selector_open:
+		_tick_sunshine_race_selector(delta)
+		return
 	if not _active_rampage.is_empty():
 		_update_rampage(delta)
 	else:
@@ -1214,6 +1395,40 @@ func _ensure_cutscene_director() -> Node3D:
 	return _cutscene_director
 
 
+func _ensure_bespoke_director() -> Node3D:
+	if _bespoke_director == null or not is_instance_valid(_bespoke_director):
+		_bespoke_director = BespokeMissionDirectorScript.new()
+		_bespoke_director.name = "BespokeMissionDirector"
+		_bespoke_director.set("mm", self)
+		add_child(_bespoke_director)
+	return _bespoke_director
+
+
+func _tick_sunshine_race_selector(delta: float) -> void:
+	if _sunshine_input_cd > 0.0:
+		_sunshine_input_cd = maxf(0.0, _sunshine_input_cd - delta)
+		return
+	if Input.is_action_just_pressed("move_left") or Input.is_key_pressed(KEY_LEFT):
+		GameState.sunshine_race_selector_idx = posmod(GameState.sunshine_race_selector_idx - 1, SUNSHINE_RACE_IDS.size())
+		AudioManager.play_ui_sfx("ui_move")
+		_sunshine_input_cd = 0.18
+	elif Input.is_action_just_pressed("move_right") or Input.is_key_pressed(KEY_RIGHT):
+		GameState.sunshine_race_selector_idx = posmod(GameState.sunshine_race_selector_idx + 1, SUNSHINE_RACE_IDS.size())
+		AudioManager.play_ui_sfx("ui_move")
+		_sunshine_input_cd = 0.18
+	elif Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER) or Input.is_key_pressed(KEY_SPACE):
+		var chosen_id: String = SUNSHINE_RACE_IDS[clampi(GameState.sunshine_race_selector_idx, 0, SUNSHINE_RACE_IDS.size() - 1)]
+		GameState.sunshine_race_selector_open = false
+		_sunshine_rearm_away = false
+		_sunshine_input_cd = 0.25
+		start_mission(chosen_id)
+	elif Input.is_action_just_pressed("interact") or Input.is_key_pressed(KEY_BACKSPACE):
+		GameState.sunshine_race_selector_open = false
+		_sunshine_rearm_away = false
+		_sunshine_input_cd = 0.25
+		AudioManager.play_ui_sfx("ui_back")
+
+
 func _cleanup_intro_ken_actor() -> void:
 	if _intro_ken_holder != null and is_instance_valid(_intro_ken_holder):
 		_intro_ken_holder.queue_free()
@@ -1223,6 +1438,8 @@ func _cleanup_intro_ken_actor() -> void:
 
 func _reset_cutscene_runtime_flags() -> void:
 	_cutscene_mode = ""
+	_cutscene_active_scene_id = ""
+	_cutscene_active_subs = []
 	_cutscene_started_audio = false
 	_cutscene_pending_stream = ""
 	_cleanup_intro_ken_actor()
@@ -1458,7 +1675,7 @@ func _update_story_cutscene(delta: float) -> void:
 			dir.update_scene(0.0)
 		elif _cutscene_mode == "opening" and _cutscene_act == 4:
 			_update_act4_alley_choreography(0.0, delta)
-		elif _cutscene_mode == "hotel_call":
+		elif _cutscene_mode in ["hotel_call", "scene_clip"]:
 			dir.update_scene(0.0)
 		return
 
@@ -1529,6 +1746,13 @@ func _update_story_cutscene(delta: float) -> void:
 		var done_h: bool = _cutscene_scene_clock >= _cutscene_scene_dur or (_cutscene_pending_stream != "" and _cutscene_scene_clock >= _cutscene_scene_dur - 1.5 and not AudioManager.is_story_stream_playing())
 		if done_h:
 			_finish_hotel_call_into_morning(false)
+	elif _cutscene_mode == "scene_clip":
+		dir.update_scene(_cutscene_scene_clock)
+		if not _cutscene_active_subs.is_empty():
+			_emit_timed_subtitles(_cutscene_active_subs)
+		var done_sc: bool = _cutscene_scene_clock >= _cutscene_scene_dur or (_cutscene_pending_stream != "" and _cutscene_scene_clock >= _cutscene_scene_dur - 1.5 and not AudioManager.is_story_stream_playing())
+		if done_sc:
+			_finish_scene_clip(false)
 
 
 func _emit_timed_subtitles(subs: Array) -> void:
@@ -1720,6 +1944,196 @@ func debug_preview_cutscene(stage_key: String, seek_sec: float = 0.0) -> void:
 		_stage_act4_alley_arrival()
 		_update_act4_alley_choreography(seek_sec, 0.016)
 		GameState.show_subtitle("每次我他妈的一露头，就会遇上这种吃屎一样的倒霉事！", 8.0)
+	elif CutsceneDirector.has_scene(stage_key):
+		var meta_p: Dictionary = CutsceneDirector.get_scene_meta(stage_key)
+		_cutscene_mode = "scene_clip"
+		_cutscene_active_scene_id = stage_key
+		_cutscene_active_subs = meta_p.get("subtitles", []) as Array
+		_cutscene_resume_mission_id = ""
+		dir.start_scene(stage_key, vcw)
+		dir.update_scene(seek_sec)
+		_cutscene_sub_idx = 0
+		GameState.clear_subtitle()
+		for item_vp: Variant in _cutscene_active_subs:
+			var itp: Array = item_vp as Array
+			if itp.size() >= 2 and float(itp[0]) <= seek_sec + 0.35:
+				GameState.show_subtitle(String(itp[1]), 8.0)
+
+
+func start_standalone_cutscene(scene_id: String, splash_title: String = "", pending_mission_to_start: String = "") -> bool:
+	if not CutsceneDirector.has_scene(scene_id):
+		return false
+	_end_active_phone_call(false)
+	AudioManager.stop_story_stream()
+	var meta: Dictionary = CutsceneDirector.get_scene_meta(scene_id)
+	var vcw: ViceCityWorld = _get_vc_world()
+	var dir: Node3D = _ensure_cutscene_director()
+	_cutscene_mode = "scene_clip"
+	_cutscene_active_scene_id = scene_id
+	_cutscene_active_subs = meta.get("subtitles", []) as Array
+	_cutscene_resume_mission_id = pending_mission_to_start
+	_cutscene_act = 1
+	_cutscene_elapsed = 0.0
+	_cutscene_scene_clock = 0.0
+	_cutscene_sub_idx = 0
+	_cutscene_skip_guard = 0.35
+	_cutscene_started_audio = false
+	_cutscene_splash_hold = 0.65 if splash_title != "" else 0.20
+	_cutscene_fade_in_dur = 1.15
+	_cutscene_pending_stream = String(meta.get("audio", ""))
+	GameState.clear_subtitle()
+	GameState.cutscene_active = true
+	GameState.cutscene_bistro_backdrop = false
+	GameState.cutscene_card_title = ""
+	GameState.cutscene_skip_hint = "按 [空格 / 回车] 跳过剧情过场"
+	GameState.cutscene_splash_title = splash_title
+	GameState.cutscene_splash_alpha = 1.0
+	refresh_corona_visibility()
+	var cam_dur: float = dir.start_scene(scene_id, vcw)
+	_cutscene_scene_dur = maxf(4.0, cam_dur)
+	return true
+
+
+func _finish_scene_clip(was_skipped: bool) -> void:
+	var resume_mid: String = _cutscene_resume_mission_id
+	_cutscene_resume_mission_id = ""
+	var next_queued_scene: String = ""
+	if not _cutscene_queued_scenes.is_empty():
+		next_queued_scene = String(_cutscene_queued_scenes.pop_front())
+	var should_roll_credits: bool = false
+	if next_queued_scene == "" and _cutscene_roll_credits_after:
+		should_roll_credits = true
+		_cutscene_roll_credits_after = false
+	AudioManager.stop_story_stream()
+	GameState.clear_subtitle()
+	_reset_cutscene_runtime_flags()
+	if next_queued_scene != "":
+		if start_standalone_cutscene(next_queued_scene, "", resume_mid):
+			return
+	if was_skipped:
+		GameState.trigger_screen_fade(0.45, Color(0.0, 0.0, 0.0, 1.0))
+	var pl: PlayerController = GameState.player as PlayerController
+	if pl != null and is_instance_valid(pl):
+		pl.visible = true
+	refresh_corona_visibility()
+	if should_roll_credits:
+		start_end_credits()
+		return
+	if resume_mid != "":
+		start_mission(resume_mid, true)
+
+
+func play_mid_mission_cutscene_if_interactive(scene_id: String) -> void:
+	if GameState._cli_self_test_path != "" or GameState._cli_screenshot_path != "":
+		return
+	if _cutscene_mode != "" or not CutsceneDirector.has_scene(scene_id):
+		return
+	_cutscene_queued_scenes.clear()
+	_cutscene_roll_credits_after = false
+	start_standalone_cutscene(scene_id, "", "")
+
+
+func start_end_credits() -> void:
+	stop_end_credits()
+	_end_credits_active = true
+	GameState.cutscene_active = true
+	_end_credits_layer = CanvasLayer.new()
+	_end_credits_layer.name = "VCEndCreditsLayer"
+	_end_credits_layer.layer = 96
+	add_child(_end_credits_layer)
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.03, 0.02, 0.05, 0.94)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_end_credits_layer.add_child(bg)
+
+	var clip_root := Control.new()
+	clip_root.clip_contents = true
+	clip_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_end_credits_layer.add_child(clip_root)
+
+	_end_credits_scroll_box = VBoxContainer.new()
+	_end_credits_scroll_box.position = Vector2(200.0, 900.0)
+	_end_credits_scroll_box.custom_minimum_size = Vector2(1200.0, 0.0)
+	_end_credits_scroll_box.add_theme_constant_override("separation", 10)
+	clip_root.add_child(_end_credits_scroll_box)
+
+	var est_h: float = 120.0
+	for item_raw: Variant in VCEndCreditsScript.ENTRIES:
+		var pair: Array = item_raw as Array
+		if pair.size() < 2:
+			continue
+		var kind: String = String(pair[0])
+		var text_val: String = String(pair[1])
+		if kind == "HEADER" or kind == "TITLE":
+			var spacer := Control.new()
+			spacer.custom_minimum_size = Vector2(0.0, 26.0 if kind == "HEADER" else 16.0)
+			_end_credits_scroll_box.add_child(spacer)
+			est_h += 36.0
+		var lbl := Label.new()
+		lbl.text = text_val
+		lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if kind == "TITLE":
+			lbl.add_theme_font_size_override("font_size", 46)
+			lbl.add_theme_color_override("font_color", Color(1.0, 0.42, 0.82))
+			est_h += 64.0
+		elif kind == "HEADER":
+			lbl.add_theme_font_size_override("font_size", 26)
+			lbl.add_theme_color_override("font_color", Color(0.32, 0.96, 0.88))
+			est_h += 42.0
+		else:
+			lbl.add_theme_font_size_override("font_size", 21)
+			lbl.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
+			est_h += 34.0
+		_end_credits_scroll_box.add_child(lbl)
+
+	var hint_lbl := Label.new()
+	hint_lbl.text = "按 [空格 / 回车 / Esc] 结束演职员表"
+	hint_lbl.position = Vector2(1180.0, 846.0)
+	hint_lbl.add_theme_font_size_override("font_size", 18)
+	hint_lbl.add_theme_color_override("font_color", Color(0.92, 0.84, 0.94, 0.82))
+	_end_credits_layer.add_child(hint_lbl)
+
+	_end_credits_y = 300.0
+	if _end_credits_scroll_box != null:
+		_end_credits_scroll_box.position.y = _end_credits_y
+	_end_credits_total_h = maxf(2400.0, est_h + 240.0)
+	AudioManager.play_story_stream("fin_2", 0.0)
+
+
+func _tick_end_credits(delta: float) -> void:
+	if not _end_credits_active or _end_credits_scroll_box == null or not is_instance_valid(_end_credits_scroll_box):
+		stop_end_credits()
+		return
+	var actual_h: float = maxf(_end_credits_total_h, _end_credits_scroll_box.size.y + 180.0)
+	_end_credits_y -= 78.0 * delta
+	_end_credits_scroll_box.position.y = _end_credits_y
+	if _end_credits_y + actual_h < -40.0:
+		stop_end_credits()
+
+
+func stop_end_credits() -> void:
+	if not _end_credits_active and _end_credits_layer == null:
+		return
+	_end_credits_active = false
+	AudioManager.stop_story_stream()
+	if _end_credits_layer != null and is_instance_valid(_end_credits_layer):
+		_end_credits_layer.queue_free()
+	_end_credits_layer = null
+	_end_credits_scroll_box = null
+	GameState.cutscene_active = false
+	GameState.trigger_screen_fade(0.55, Color(0.0, 0.0, 0.0, 1.0))
+
+
+func play_property_purchase_cutscene(prop_id: String) -> void:
+	if GameState._cli_self_test_path != "" or GameState._cli_screenshot_path != "":
+		return
+	if active_id != "" or _cutscene_mode != "":
+		return
+	if PROPERTY_PURCHASE_CUTSCENES.has(prop_id):
+		var sc_id: String = String(PROPERTY_PURCHASE_CUTSCENES[prop_id])
+		start_standalone_cutscene(sc_id, "")
 
 
 func debug_enter_story_shot(shot_idx: int) -> void:
@@ -1752,19 +2166,109 @@ func debug_enter_story_shot(shot_idx: int) -> void:
 		_finish_hotel_call_into_morning(false)
 
 
+func _get_phone_manifest() -> Dictionary:
+	if not _phone_manifest_cache.is_empty():
+		return _phone_manifest_cache
+	var p_path: String = "res://scripts/data/vc_phone_calls.json"
+	var txt: String = ""
+	if FileAccess.file_exists(p_path):
+		txt = FileAccess.get_file_as_string(p_path)
+	else:
+		var abs_p: String = ProjectSettings.globalize_path(p_path)
+		if FileAccess.file_exists(abs_p):
+			txt = FileAccess.get_file_as_string(abs_p)
+	if txt != "":
+		var parsed: Variant = JSON.parse_string(txt)
+		if parsed is Dictionary:
+			_phone_manifest_cache = parsed as Dictionary
+	return _phone_manifest_cache
+
+
+func _queue_mob_phone_call(mob_key: String, help_text: String = "", delay_sec: float = 3.2) -> void:
+	var pman: Dictionary = _get_phone_manifest()
+	if pman.has(mob_key):
+		var entry: Dictionary = pman[mob_key] as Dictionary
+		var lines: Array = entry.get("lines", []) as Array
+		if not lines.is_empty():
+			_pending_story_calls.append({
+				"delay": delay_sec,
+				"lines": lines.duplicate(true),
+				"help": help_text,
+			})
+			return
+	if help_text != "":
+		GameState.show_help_message(help_text, 7.0)
+
+
 func _queue_story_phone_call(stream_key: String, subtitle_text: String, help_text: String, delay_sec: float = 3.2) -> void:
+	var pman: Dictionary = _get_phone_manifest()
+	if pman.has(stream_key):
+		_queue_mob_phone_call(stream_key, help_text, delay_sec)
+		return
 	_pending_story_calls.append({
 		"delay": delay_sec,
-		"stream": stream_key,
-		"subtitle": subtitle_text,
+		"lines": [{"ogg": stream_key, "dur": 6.5, "text": subtitle_text}],
 		"help": help_text,
 	})
 
 
+func _end_active_phone_call(show_help: bool = true) -> void:
+	if _active_phone_call.is_empty():
+		return
+	var help_t: String = String(_active_phone_call.get("help", ""))
+	_active_phone_call.clear()
+	AudioManager.stop_story_stream()
+	var pl: PlayerController = GameState.player as PlayerController
+	if pl != null and is_instance_valid(pl) and pl.visuals != null:
+		pl.visuals.set_phone_visible(false)
+	if show_help and help_t != "":
+		GameState.show_help_message(help_t, 7.5)
+
+
 func _tick_pending_story_calls(delta: float) -> void:
+	var pl: PlayerController = GameState.player as PlayerController
+	if not _active_phone_call.is_empty():
+		if pl == null or not is_instance_valid(pl) or pl.is_wasted or pl.current_vehicle != null or active_id != "" or _side_job_type != "" or GameState.cutscene_active:
+			_end_active_phone_call(true)
+			return
+		var phase: String = String(_active_phone_call.get("phase", "ring"))
+		var timer_rem: float = float(_active_phone_call.get("timer", 0.0)) - delta
+		_active_phone_call["timer"] = timer_rem
+		if phase == "ring":
+			if timer_rem <= 0.0:
+				_active_phone_call["phase"] = "talk"
+				_active_phone_call["line_idx"] = 0
+				_active_phone_call["timer"] = 0.0
+				if pl.visuals != null:
+					pl.visuals.set_phone_visible(true)
+			return
+		# 逐句播放 MOB_* 手机语音与简中字幕
+		if timer_rem > 0.0:
+			if timer_rem < 0.35 and not AudioManager.is_story_stream_playing():
+				_active_phone_call["timer"] = 0.0
+			else:
+				return
+		var lines: Array = _active_phone_call.get("lines", []) as Array
+		var l_idx: int = int(_active_phone_call.get("line_idx", 0))
+		if l_idx >= lines.size():
+			_end_active_phone_call(true)
+			return
+		var line_d: Dictionary = lines[l_idx] as Dictionary
+		_active_phone_call["line_idx"] = l_idx + 1
+		var ogg_k: String = String(line_d.get("ogg", ""))
+		var dur_l: float = maxf(2.2, float(line_d.get("dur", 4.5)))
+		if ogg_k != "":
+			var played_dur: float = AudioManager.play_story_stream(ogg_k, 0.0)
+			if played_dur > 0.4:
+				dur_l = played_dur + 0.12
+		var sub_txt: String = String(line_d.get("text", ""))
+		if sub_txt != "":
+			GameState.show_subtitle(sub_txt, dur_l + 0.25)
+		_active_phone_call["timer"] = dur_l
+		return
+
 	if _pending_story_calls.is_empty() or active_id != "" or _side_job_type != "" or GameState.cutscene_active:
 		return
-	var pl: PlayerController = GameState.player as PlayerController
 	if pl == null or not is_instance_valid(pl) or pl.is_wasted or pl.current_vehicle != null:
 		return
 	var top: Dictionary = _pending_story_calls[0]
@@ -1775,19 +2279,14 @@ func _tick_pending_story_calls(delta: float) -> void:
 		return
 	_pending_story_calls.pop_front()
 	GameState.cell_phone_unlocked = true
-	AudioManager.play_sfx("phone", -3.2, 1.0)
-	var skey: String = String(top.get("stream", ""))
-	var dur: float = 7.5
-	if skey != "":
-		var sdur: float = AudioManager.play_story_stream(skey, 0.0)
-		if sdur > 1.0:
-			dur = clampf(sdur, 4.0, 14.0)
-	var sub_t: String = String(top.get("subtitle", ""))
-	if sub_t != "":
-		GameState.show_subtitle(sub_t, dur)
-	var help_t: String = String(top.get("help", ""))
-	if help_t != "":
-		GameState.show_help_message(help_t, 7.5)
+	AudioManager.play_sfx("phone", -2.8, 1.0)
+	_active_phone_call = {
+		"phase": "ring",
+		"timer": 1.15,
+		"line_idx": 0,
+		"lines": top.get("lines", []) as Array,
+		"help": String(top.get("help", "")),
+	}
 
 
 func _build_mission_coronas() -> void:
@@ -1844,7 +2343,7 @@ func refresh_corona_visibility() -> void:
 		var holder: Node3D = entry["node"] as Node3D
 		if holder == null:
 			continue
-		if not allow_free_coronas or not is_mission_unlocked(mid):
+		if not allow_free_coronas or not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
 			holder.visible = false
 			continue
 		var spos: Vector3 = m["start_pos"]
@@ -2381,16 +2880,65 @@ func _check_corona_triggers() -> void:
 		if absf(pl_c.current_vehicle.current_speed) > 12.5:
 			return
 	var p_pos: Vector3 = GameState.player.global_position
+	_challenge_poll_accum += get_process_delta_time()
+	if (pl_c != null and pl_c.current_vehicle != null) or _challenge_poll_accum >= 0.25:
+		_challenge_poll_accum = 0.0
+		if _sync_parked_challenge_vehicles(p_pos, pl_c):
+			return
+	if not _sunshine_rearm_away:
+		if Vector2(p_pos.x - (-1003.50), p_pos.z - 836.00).length() > 4.6:
+			_sunshine_rearm_away = true
 	for entry: Dictionary in _corona_nodes:
 		var m: Dictionary = entry["data"]
 		var mid: String = String(m.get("id", ""))
-		if not is_mission_unlocked(mid):
+		if not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
 			continue
 		var holder: Node3D = entry["node"] as Node3D
 		var spos: Vector3 = holder.position if holder != null else (m["start_pos"] as Vector3)
 		if Vector2(p_pos.x - spos.x, p_pos.z - spos.z).length() < 3.2 and absf(p_pos.y - spos.y) < 3.5:
+			if mid in SUNSHINE_RACE_IDS:
+				if _sunshine_rearm_away:
+					GameState.sunshine_race_selector_open = true
+					_sunshine_input_cd = 0.22
+					AudioManager.play_ui_sfx("ui_select")
+				return
 			start_mission(mid)
 			return
+
+
+func _sync_parked_challenge_vehicles(p_pos: Vector3, pl_c: PlayerController) -> bool:
+	if pl_c != null and _challenge_ignore_vehicle != null:
+		if not is_instance_valid(_challenge_ignore_vehicle) or pl_c.current_vehicle != _challenge_ignore_vehicle:
+			_challenge_ignore_vehicle = null
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	if spawner == null:
+		return false
+	for mid_v: Variant in VEHICLE_ENTRY_CHALLENGES.keys():
+		var mid: String = String(mid_v)
+		var spec: Dictionary = VEHICLE_ENTRY_CHALLENGES[mid]
+		var vpos: Vector3 = spec["pos"] as Vector3
+		var dist_xz: float = Vector2(p_pos.x - vpos.x, p_pos.z - vpos.z).length()
+		var existing: VehicleActor = _parked_challenge_vehicles.get(mid, null) as VehicleActor
+		if not is_mission_unlocked(mid) or dist_xz > 145.0:
+			if existing != null and is_instance_valid(existing) and (pl_c == null or pl_c.current_vehicle != existing):
+				existing.queue_free()
+			_parked_challenge_vehicles.erase(mid)
+			continue
+		if (existing == null or not is_instance_valid(existing) or existing.is_destroyed) and dist_xz < 95.0:
+			var vtype: String = String(spec["veh"])
+			var spawn_p: Vector3 = vpos if vtype == "squalo" else _ground_pos(vpos, 0.22)
+			var spawned: VehicleActor = spawner.spawn_vehicle(vtype, spawn_p, float(spec.get("yaw", 0.0)), "PARKED", spec["color"] as Color, "challenge_trigger_" + mid)
+			if spawned != null:
+				spawned.has_ai_driver = false
+				spawned._sync_ai_driver_visual()
+				_parked_challenge_vehicles[mid] = spawned
+				existing = spawned
+		if existing != null and is_instance_valid(existing) and pl_c != null and pl_c.current_vehicle == existing and existing != _challenge_ignore_vehicle:
+			_challenge_ignore_vehicle = existing
+			_parked_challenge_vehicles.erase(mid)
+			start_mission(mid)
+			return true
+	return false
 
 
 func _spawn_gang_enemy(spawner: WorldSpawner, pos: Vector3, preset: String, tag: String) -> NpcActor:
@@ -2417,7 +2965,8 @@ func _spawn_enemies_ring(spawner: WorldSpawner, center: Vector3, offsets: Array[
 			_mission_entities.append(en)
 
 
-func start_mission(mission_id: String) -> void:
+func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
+	_end_active_phone_call(false)
 	if mission_id != "" and _side_job_type != "":
 		stop_vehicle_side_job(false)
 	abort_mission(false)
@@ -2429,6 +2978,23 @@ func start_mission(mission_id: String) -> void:
 	if chosen.is_empty():
 		return
 	var entry_fee: int = int(chosen.get("entry_fee", 0))
+	if entry_fee > 0 and not skip_cutscene:
+		if GameState.cash < entry_fee:
+			AudioManager.play_ui_sfx("ui_error")
+			GameState.show_help_message("现金不足！参加【%s】需要缴纳报名费 $%d。" % [String(chosen["title"]).split(" (")[0], entry_fee], 4.5)
+			return
+	if not skip_cutscene and GameState._cli_self_test_path == "" and MISSION_CUTSCENE_SCENES.has(mission_id):
+		_cutscene_queued_scenes.clear()
+		_cutscene_roll_credits_after = false
+		var sc_intro: String = String(MISSION_CUTSCENE_SCENES[mission_id])
+		if MISSION_INTRO_CHAINS.has(mission_id):
+			var chain_arr: Array = MISSION_INTRO_CHAINS[mission_id] as Array
+			if chain_arr.size() > 0:
+				sc_intro = String(chain_arr[0])
+				for ci: int in range(1, chain_arr.size()):
+					_cutscene_queued_scenes.append(String(chain_arr[ci]))
+		if start_standalone_cutscene(sc_intro, String(chosen["title"]).split(" (")[0], mission_id):
+			return
 	if entry_fee > 0:
 		if not GameState.spend_cash(entry_fee):
 			AudioManager.play_ui_sfx("ui_error")
@@ -2445,7 +3011,7 @@ func start_mission(mission_id: String) -> void:
 	GameState.active_mission_title = String(chosen["title"])
 	AudioManager.play_sfx("mission_start", -3.2, 1.0)
 	var voice_key: String = String(MISSION_VOICE_STREAMS.get(active_id, ""))
-	if voice_key != "":
+	if voice_key != "" and (not MISSION_CUTSCENE_SCENES.has(active_id) or GameState._cli_self_test_path != ""):
 		AudioManager.play_story_stream(voice_key)
 	GameState.show_mission_title(String(chosen["title"]).split(" (")[0])
 	refresh_corona_visibility()
@@ -2458,7 +3024,13 @@ func start_mission(mission_id: String) -> void:
 		if GameState.partner_actor != null and is_instance_valid(GameState.partner_actor) and GameState.partner_actor.has_method("arrive_near_player"):
 			GameState.partner_actor.call("arrive_near_player", "汤米，兰斯·万斯就位，咱们动手吧！")
 
+	_clear_retry_taxi()
 	var col: Color = chosen["color"]
+	if BespokeMissionDirectorScript.handles_mission(active_id):
+		_ensure_bespoke_director().call("start_bespoke", active_id, chosen, spawner, col)
+		GameState.mission_state_changed.emit()
+		return
+
 	match active_id:
 		"the_party":
 			var rafael_pos := Vector3(97.50, 4.40, 1133.60)
@@ -2495,8 +3067,13 @@ func start_mission(mission_id: String) -> void:
 			if GameState.player != null and GameState.player.has_method("give_weapon"):
 				GameState.player.call("give_weapon", "chainsaw", true)
 			var gonz_pos := Vector3(476.80, 5.00, -30.40)
-			var g_offs: Array[Vector3] = [Vector3(-3.5, 0.0, -3.0), Vector3(3.5, 0.0, -3.0), Vector3(0.0, 0.0, 2.5)]
-			_spawn_enemies_ring(spawner, gonz_pos, g_offs, "diaz", "gonzalez_target", 185.0)
+			_spawn_enemies_ring(spawner, gonz_pos, [Vector3(-3.5, 0.0, -3.0), Vector3(3.5, 0.0, -3.0)], "diaz", "gonzalez_guard", 170.0)
+			var gonz_npc: NpcActor = _spawn_gang_enemy(spawner, gonz_pos + Vector3(0.0, 0.0, 2.5), "gonzalez", "gonzalez_target")
+			if gonz_npc != null:
+				gonz_npc.max_hp = 195.0
+				gonz_npc.hp = 195.0
+				_target_enemies.append(gonz_npc)
+				_mission_entities.append(gonz_npc)
 			_set_objective("带上电锯前往罪恶角顶层公寓解决叛徒冈萨雷斯与保镖 (0/3)", gonz_pos, col, false)
 			GameState.show_subtitle("科尔特斯：冈萨雷斯出卖了你的码头交易，拿上这把电锯去处理掉他。", 6.0)
 
@@ -2516,17 +3093,7 @@ func start_mission(mission_id: String) -> void:
 			GameState.show_subtitle("迪亚兹：有个混蛋敢偷我的货款！去罪恶角他的公寓盯住他，看他把钱藏哪了！", 6.0)
 
 		"phnom_penh_86":
-			if GameState.player != null and GameState.player.has_method("give_weapon"):
-				GameState.player.call("give_weapon", "m60", true)
-			var prawn_pos := Vector3(17.90, 4.50, -1035.50)
-			var p_offs: Array[Vector3] = [
-				Vector3(-9.0, 0.0, -7.0), Vector3(9.0, 0.0, -7.0),
-				Vector3(-7.0, 0.0, 6.0), Vector3(7.0, 0.0, 6.0),
-				Vector3(-3.5, 0.0, 12.0), Vector3(3.5, 0.0, 12.0),
-			]
-			_spawn_enemies_ring(spawner, prawn_pos, p_offs, "sharks", "prawn_shark", 160.0)
-			_set_objective("手持 M60 重机枪与兰斯肃清虾岛豪宅内的街头鲨鱼帮 (0/6)", prawn_pos, col, false)
-			GameState.show_subtitle("兰斯：端稳 M60，汤米！今天把虾岛这帮鲨鱼帮杂碎彻底扫平！", 6.0)
+			_ensure_bespoke_director().call("start_bespoke", active_id, chosen, spawner, col)
 
 		"sir_yes_sir":
 			mission_timer = 210.0
@@ -2534,7 +3101,7 @@ func start_mission(mission_id: String) -> void:
 			var vcw_t: ViceCityWorld = _get_vc_world()
 			if vcw_t != null:
 				vcw_t.force_load_around(convoy_pos, 220.0)
-			_target_vehicle = spawner.spawn_vehicle("rhino_tank", _ground_pos(convoy_pos, 0.22), PI, "PARKED", Color(0.28, 0.34, 0.22), "convoy_rhino")
+			_target_vehicle = spawner.spawn_vehicle("rhino", _ground_pos(convoy_pos, 0.22), PI, "PARKED", Color(0.28, 0.34, 0.22), "convoy_rhino")
 			if _target_vehicle != null:
 				_mission_entities.append(_target_vehicle)
 			var t_offs: Array[Vector3] = [Vector3(-5.0, 0.0, -6.0), Vector3(5.0, 0.0, -6.0), Vector3(-5.0, 0.0, 6.0), Vector3(5.0, 0.0, 6.0)]
@@ -2553,15 +3120,7 @@ func start_mission(mission_id: String) -> void:
 			GameState.show_subtitle("迪亚兹：罪恶港船坞刚造好全城最快的双涡轮快艇，去把它给我开回豪宅码头！", 6.0)
 
 		"supply_and_demand":
-			var jetty_pos := Vector3(-378.50, -0.22, 660.00)
-			_target_vehicle = spawner.spawn_vehicle("squalo", jetty_pos, PI, "PARKED", Color(1.0, 0.28, 0.72), "supply_squalo")
-			if _target_vehicle != null:
-				_mission_entities.append(_target_vehicle)
-			var bay_cargo := Vector3(16.50, 0.40, -11.50)
-			var s_offs: Array[Vector3] = [Vector3(-4.0, 0.0, -4.0), Vector3(4.0, 0.0, -4.0), Vector3(0.0, 0.0, 4.0)]
-			_spawn_enemies_ring(spawner, bay_cargo, s_offs, "haitian", "rival_smuggler")
-			_set_objective("前往海星岛豪宅南码头登上高速快艇出发截货", Vector3(-378.50, 1.80, 652.00), col, true)
-			GameState.show_subtitle("兰斯：快艇已经在豪宅南码头发动了，抢在走私客前冲向内海接货点！", 6.0)
+			_ensure_bespoke_director().call("start_bespoke", active_id, chosen, spawner, col)
 
 		"all_hands_on_deck":
 			var bay_def := Vector3(-332.60, 1.50, 1233.00)
@@ -2744,6 +3303,9 @@ func _update_active_mission(delta: float) -> void:
 		GameState.active_mission_timer = -1.0
 
 	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	if BespokeMissionDirectorScript.handles_mission(active_id):
+		_ensure_bespoke_director().call("update_bespoke", delta, pl, spawner)
+		return
 
 	match active_id:
 		"the_party":
@@ -2767,7 +3329,10 @@ func _update_active_mission(delta: float) -> void:
 							_mission_entities.append(merc_car)
 					var pole_p := Vector3(97.20, 4.58, 1469.73)
 					_set_objective("驾车护送梅赛德斯前往海洋海滩的极点俱乐部", pole_p, Color(1.0, 0.36, 0.78), true)
-					GameState.show_subtitle("梅赛德斯：维尔切蒂先生，送我去海洋海滩的极点俱乐部吧。", 5.5)
+					if GameState._cli_self_test_path == "":
+						start_standalone_cutscene("law_1b", "")
+					else:
+						GameState.show_subtitle("梅赛德斯：维尔切蒂先生，送我去海洋海滩的极点俱乐部吧。", 5.5)
 			elif stage == 3:
 				var pole_p2 := Vector3(97.20, 4.58, 1469.73)
 				if Vector2(pl.global_position.x - pole_p2.x, pl.global_position.z - pole_p2.z).length() < 8.0:
@@ -2780,9 +3345,12 @@ func _update_active_mission(delta: float) -> void:
 					stage = 2
 					var leo_pos := Vector3(376.60, 3.00, 631.90)
 					if spawner != null:
-						_spawn_enemies_ring(spawner, leo_pos, [Vector3(0.0, 0.0, 0.0)], "forelli", "chef_leo", 125.0)
+						_spawn_enemies_ring(spawner, leo_pos, [Vector3(0.0, 0.0, 0.0)], "chef", "chef_leo", 125.0)
 					_set_objective("前往华盛顿海滩餐馆后巷找厨师里奥·蒂尔算账", leo_pos, Color(1.0, 0.36, 0.78), false)
-					GameState.show_subtitle("肯特·保罗：去海洋大道后面的小巷找大厨里奥，那家伙手头消息灵通得很！", 5.5)
+					if GameState._cli_self_test_path == "":
+						start_standalone_cutscene("law_2b", "")
+					else:
+						GameState.show_subtitle("肯特·保罗：去海洋大道后面的小巷找大厨里奥，那家伙手头消息灵通得很！", 5.5)
 			elif stage == 2:
 				if _count_alive_targets() == 0:
 					stage = 3
@@ -2802,7 +3370,7 @@ func _update_active_mission(delta: float) -> void:
 						var lance_car: VehicleActor = spawner.spawn_vehicle("infernus", _ground_pos(Vector3(382.5, 3.5, 636.0), 0.14), PI * 0.5, "PARKED", Color(0.96, 0.96, 0.98), "lance_infernus")
 						if lance_car != null:
 							_mission_entities.append(lance_car)
-						_spawn_enemies_ring(spawner, Vector3(374.0, 3.1, 626.0), [Vector3(-2.5, 0.0, 0.0), Vector3(2.5, 0.0, 0.0), Vector3(0.0, 0.0, -3.0)], "forelli", "angry_chef")
+						_spawn_enemies_ring(spawner, Vector3(374.0, 3.1, 626.0), [Vector3(-2.5, 0.0, 0.0), Vector3(2.5, 0.0, 0.0), Vector3(0.0, 0.0, -3.0)], "chef", "angry_chef")
 					stage = 4
 					var ammu_p := Vector3(-56.50, 4.30, 1481.00)
 					_set_objective("登上兰斯的白色超跑，前往海洋海滩武装国度熟悉军火补给", ammu_p, Color(1.0, 0.36, 0.78), true)
@@ -2882,7 +3450,13 @@ func _update_active_mission(delta: float) -> void:
 					stage = 2
 					var ambush_p := Vector3(-10.30, 3.40, 938.00)
 					if spawner != null:
-						_spawn_enemies_ring(spawner, ambush_p, [Vector3(-5.0, 0.0, -5.0), Vector3(5.0, 0.0, -5.0), Vector3(-5.0, 0.0, 5.0), Vector3(5.0, 0.0, 5.0), Vector3(0.0, 0.0, -8.0)], "forelli", "french_agent", 150.0)
+						_spawn_enemies_ring(spawner, ambush_p, [Vector3(-5.0, 0.0, -5.0), Vector3(5.0, 0.0, -5.0), Vector3(-5.0, 0.0, 5.0), Vector3(5.0, 0.0, 5.0)], "forelli", "french_agent", 150.0)
+						var cour_npc: NpcActor = _spawn_gang_enemy(spawner, ambush_p + Vector3(0.0, 0.0, -8.0), "courier", "french_courier")
+						if cour_npc != null:
+							cour_npc.max_hp = 160.0
+							cour_npc.hp = 160.0
+							_target_enemies.append(cour_npc)
+							_mission_entities.append(cour_npc)
 					_set_objective("遭遇特工伏击！全歼伏击者夺回制导芯片 (0/5)", ambush_p, Color(1.0, 0.72, 0.18), false)
 					GameState.show_subtitle("信使：糟了，是特工埋伏！快拦住他们夺回芯片！", 5.0)
 			elif stage == 2:
@@ -2944,17 +3518,7 @@ func _update_active_mission(delta: float) -> void:
 					_complete_mission(1000)
 
 		"phnom_penh_86":
-			if stage == 1:
-				var alive_pp: int = _count_alive_targets()
-				GameState.active_mission_objective = "肃清虾岛豪宅街头鲨鱼帮枪手 (%d/6)" % (6 - alive_pp)
-				if alive_pp == 0:
-					stage = 2
-					var loot_p := _ground_pos(Vector3(17.90, 4.50, -1035.50), 0.12)
-					_spawn_briefcase(loot_p)
-					_set_objective("冲入豪宅院落夺回迪亚兹的货款手提箱", loot_p, Color(0.98, 0.42, 0.22), false)
-			elif stage == 2:
-				if _briefcase_node != null and is_instance_valid(_briefcase_node) and pl.global_position.distance_to(_briefcase_node.global_position) < 4.2:
-					_complete_mission(2000)
+			_ensure_bespoke_director().call("update_bespoke", delta, pl, spawner)
 
 		"sir_yes_sir":
 			if _target_vehicle == null or not is_instance_valid(_target_vehicle) or _target_vehicle.is_destroyed:
@@ -2992,22 +3556,7 @@ func _update_active_mission(delta: float) -> void:
 					_complete_mission(4000)
 
 		"supply_and_demand":
-			if stage == 1:
-				var on_boat: bool = (pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.domain == "water")
-				if on_boat:
-					stage = 2
-					var cargo_bay := Vector3(16.50, 0.0, -11.50)
-					_set_objective("全速驶向内海接货水域，击溃竞争走私私枭 (0/3)", cargo_bay, Color(0.98, 0.42, 0.22), false)
-			elif stage == 2:
-				var alive_sd2: int = _count_alive_targets()
-				GameState.active_mission_objective = "击溃内海竞争走私私枭 (%d/3)" % (3 - alive_sd2)
-				if alive_sd2 == 0:
-					stage = 3
-					var ret_jetty := Vector3(-378.50, -0.22, 660.00)
-					_set_objective("货物已到手！驾驶快艇返航海星岛豪宅南码头", ret_jetty, Color(0.98, 0.42, 0.22), true)
-			elif stage == 3:
-				if Vector2(pl.global_position.x - (-378.50), pl.global_position.z - 660.00).length() < 16.0:
-					_complete_mission(10000)
+			_ensure_bespoke_director().call("update_bespoke", delta, pl, spawner)
 
 		"all_hands_on_deck":
 			var alive_ah: int = _count_alive_targets()
@@ -3200,6 +3749,9 @@ func _update_active_mission(delta: float) -> void:
 					_publicity_defuse_progress += delta
 				var bomb_pct: int = clampi(int(round(_publicity_bomb_meter)), 0, 100)
 				var def_left: int = maxi(0, ceili(38.0 - _publicity_defuse_progress))
+				GameState.active_mission_meter_label = "DETONATION"
+				GameState.active_mission_meter_ratio = clampf(_publicity_bomb_meter / 100.0, 0.0, 1.0)
+				GameState.active_mission_meter_color = Color(1.0, 0.34, 0.36) if bomb_pct >= 65 else Color(1.0, 0.56, 0.78)
 				GameState.active_mission_objective = "保持礼车高速狂飙防止引爆！炸弹危急度 %d%% · 拆弹剩余 %ds" % [bomb_pct, def_left]
 				GameState.set_gps_target(_target_vehicle.global_position + Vector3(0.0, 0.0, 160.0), "保持高速行驶", Color(1.0, 0.32, 0.68))
 				if _publicity_bomb_meter >= 100.0:
@@ -3209,6 +3761,7 @@ func _update_active_mission(delta: float) -> void:
 					return
 				if _publicity_defuse_progress >= 38.0:
 					stage = 3
+					GameState.active_mission_meter_ratio = -1.0
 					AudioManager.play_sfx("pickup", -3.0, 1.15)
 					var venue_p := Vector3(-764.00, 5.00, -1138.00)
 					_set_objective("炸弹引线已成功剪断！将乐队安全护送至市中心演唱会场", venue_p, Color(1.0, 0.32, 0.68), true)
@@ -3223,13 +3776,21 @@ func _update_active_mission(delta: float) -> void:
 				if _target_vehicle == null or not is_instance_valid(_target_vehicle):
 					_fail_mission("目标跑车跟丢")
 					return
+				if pl.fire_cooldown > 0.0 and pl.weapon_index > 0 and pl.global_position.distance_to(_target_vehicle.global_position) < 70.0:
+					_fail_mission("开枪留下了弹孔痕迹，未能伪装成意外交通事故！")
+					return
+				var ratio_w: float = clampf(_target_vehicle.hp / maxf(1.0, _target_vehicle.max_hp), 0.0, 1.0)
+				GameState.active_mission_meter_label = "DAMAGE"
+				GameState.active_mission_meter_ratio = 1.0 - ratio_w
+				GameState.active_mission_meter_color = Color(0.98, 0.38, 0.32)
 				if _target_vehicle.is_on_fire or _target_vehicle.is_destroyed:
 					stage = 2
+					GameState.active_mission_meter_ratio = -1.0
 					var clear_from: Vector3 = _target_vehicle.global_position
 					_set_objective("目标车辆已起火报废！立即驾车驶离事故现场", clear_from + Vector3(0.0, 0.0, -120.0), Color(0.32, 0.92, 1.0), false)
 				else:
-					var hp_pct: int = clampi(int(round((_target_vehicle.hp / maxf(1.0, _target_vehicle.max_hp)) * 100.0)), 0, 100)
-					GameState.active_mission_objective = "驾车撞毁目标跑车（剩余车况 %d%%）" % hp_pct
+					var hp_pct: int = clampi(int(round(ratio_w * 100.0)), 0, 100)
+					GameState.active_mission_objective = "驾车撞毁目标跑车（严禁开枪 · 剩余车况 %d%%）" % hp_pct
 					GameState.set_gps_target(_target_vehicle.global_position, "目标彗星跑车", Color(0.32, 0.92, 1.0))
 			elif stage == 2:
 				if _target_vehicle == null or not is_instance_valid(_target_vehicle) or pl.global_position.distance_to(_target_vehicle.global_position) > 75.0:
@@ -3240,15 +3801,42 @@ func _update_active_mission(delta: float) -> void:
 			if stage == 1:
 				if pl.global_position.distance_to(vantage_m) < 7.5:
 					stage = 2
+					_publicity_bomb_meter = 0.0
+					_publicity_defuse_progress = 0.0
+					GameState.active_mission_counter_label = "PHOTOS"
+					GameState.active_mission_counter_text = "0 / 3"
 					var hotel_balcony := Vector3(282.00, 12.20, 818.50)
-					_set_objective("举起相机瞄准对面酒店露台按下快门拍下把柄照片", hotel_balcony, Color(0.96, 0.42, 0.92), false)
+					if spawner != null:
+						var shrub_npc: NpcActor = spawner.spawn_npc("alex_shrub", hotel_balcony + Vector3(-0.7, 0.0, 0.0), "balcony_shrub")
+						var candy_npc: NpcActor = spawner.spawn_npc("candy", hotel_balcony + Vector3(0.7, 0.0, 0.0), "balcony_candy")
+						if shrub_npc != null:
+							shrub_npc.ai_state = "clerk_idle"
+							_mission_entities.append(shrub_npc)
+						if candy_npc != null:
+							candy_npc.ai_state = "clerk_idle"
+							_mission_entities.append(candy_npc)
+					_set_objective("举起长焦相机对准对面酒店露台连拍 3 张清晰把柄照片 (0/3)", hotel_balcony, Color(0.96, 0.42, 0.92), false)
 					GameState.show_subtitle("阿历克斯·施拉布：坎蒂宝贝，没人会知道议员今晚在这儿……", 5.5)
 			elif stage == 2:
-				if pl._camera_shutter_flash > 0.05:
-					stage = 3
-					GameState.ensure_min_wanted_stars(5, 180.0, "联邦探员封锁偷拍现场", pl.global_position, true)
-					var film_ret := Vector3(-8.40, 4.90, -958.50)
-					_set_objective("关键底片已到手！突破五星联邦封锁将胶卷送回虾岛电影制片厂", film_ret, Color(0.96, 0.42, 0.92), true)
+				_publicity_defuse_progress = maxf(0.0, _publicity_defuse_progress - delta)
+				if pl._camera_shutter_flash > 0.05 and _publicity_defuse_progress <= 0.0:
+					var cam_fwd_m: Vector3 = -pl.camera.global_transform.basis.z.normalized() if pl.camera != null else Vector3.FORWARD
+					var to_balc: Vector3 = (Vector3(282.00, 12.20, 818.50) - pl.global_position).normalized()
+					if cam_fwd_m.dot(to_balc) > 0.72:
+						_publicity_defuse_progress = 0.55
+						_publicity_bomb_meter += 1.0
+						var p_cnt: int = int(round(_publicity_bomb_meter))
+						GameState.active_mission_counter_text = "%d / 3" % p_cnt
+						AudioManager.play_sfx("pickup", -3.0, 1.15)
+						if p_cnt >= 3:
+							stage = 3
+							GameState.active_mission_counter_label = ""
+							GameState.active_mission_counter_text = ""
+							GameState.ensure_min_wanted_stars(5, 180.0, "联邦探员封锁偷拍现场", pl.global_position, true)
+							var film_ret := Vector3(-8.40, 4.90, -958.50)
+							_set_objective("3 张关键底片全部到手！突破五星联邦封锁将胶卷送回虾岛电影制片厂", film_ret, Color(0.96, 0.42, 0.92), true)
+						else:
+							GameState.active_mission_objective = "继续对准露台抓拍剩余照片 (%d/3)" % p_cnt
 			elif stage == 3:
 				if Vector2(pl.global_position.x - (-8.40), pl.global_position.z - (-958.50)).length() < 11.0:
 					GameState.clear_wanted(false)
@@ -3311,7 +3899,6 @@ func _complete_mission(reward: int) -> void:
 		if not GameState.side_jobs_completed.has("rifle_range_45"):
 			GameState.side_jobs_completed.append("rifle_range_45")
 		GameState.show_help_message("靶场神射挑战达成！已永久解锁【全枪械极速换弹】特技！", 6.5)
-	GameState.respect += 40
 	if reward > 0:
 		GameState.add_cash(reward, "完成任务「%s」" % finished_title)
 	GameState.clear_gps_target()
@@ -3322,59 +3909,91 @@ func _complete_mission(reward: int) -> void:
 	refresh_corona_visibility()
 	GameState.mission_state_changed.emit()
 	GameState.trigger_autosave(finished_title.split(" (")[0])
+	if GameState._cli_self_test_path == "" and MISSION_OUTRO_SCENES.has(finished_id):
+		_cutscene_queued_scenes.clear()
+		_cutscene_roll_credits_after = false
+		var out_sc: String = String(MISSION_OUTRO_SCENES[finished_id])
+		if OUTRO_CHAIN_NEXT.has(out_sc):
+			_cutscene_queued_scenes.append(String(OUTRO_CHAIN_NEXT[out_sc]))
+		if finished_id == "keep_your_friends_close":
+			_cutscene_roll_credits_after = true
+		start_standalone_cutscene(out_sc, "")
 
 
 func _enqueue_post_mission_unlocks(finished_id: String) -> void:
 	match finished_id:
+		"the_party":
+			_queue_mob_phone_call("mob_01", "肯特·保罗在马里布俱乐部有新线报。")
+		"back_alley_brawl":
+			_queue_mob_phone_call("mob_40", "桑尼·弗雷利打来催债电话。")
+			_queue_mob_phone_call("mob_99", "华盛顿商场旁的神秘公用电话暗杀委托 [☏] 已在雷达上解锁。", 6.0)
+		"road_kill":
+			_queue_mob_phone_call("mob_98", "罪恶角的第二单公用电话暗杀委托 [☏] 已解锁。")
+		"waste_the_wife":
+			_queue_mob_phone_call("mob_95", "小哈瓦那的第三单公用电话暗杀委托 [☏] 已解锁。")
+		"autocide":
+			_queue_mob_phone_call("mob_96", "国际机场航站楼的第四单公用电话暗杀委托 [☏] 已解锁。")
+		"check_out_at_the_check_in":
+			_queue_mob_phone_call("mob_24", "小海地最终公用电话暗杀委托 [☏] 已解锁。")
 		"jury_fury":
-			_queue_story_phone_call(
-				"phone_cortez_1a",
-				"科尔特斯上校：我是科尔特斯。来二号码头我的游艇上见我，维尔切蒂先生，我们谈谈正事。",
-				"二号码头科尔特斯游艇任务线 [C] 已在雷达上解锁。"
-			)
+			_queue_mob_phone_call("mob_70", "二号码头科尔特斯游艇任务线 [C] 已在雷达上解锁。")
+		"riot":
+			_queue_mob_phone_call("mob_09", "埃弗里·卡林顿的地产开发任务线 [A] 已在罪恶角解锁。")
+		"treacherous_swine":
+			_queue_mob_phone_call("mob_25", "科尔特斯上校有后续委托，前往二号码头 [C] 查看。")
 		"guardian_angels":
-			_queue_story_phone_call(
-				"phone_diaz_1a",
-				"里卡多·迪亚兹：汤米！你在后巷干得真漂亮！来海星岛我的豪宅见我，我有大买卖交给你！",
-				"海星岛迪亚兹豪宅任务线 [D] 已在雷达上解锁。"
-			)
+			_queue_mob_phone_call("mob_62", "海星岛迪亚兹豪宅任务线 [D] 已在雷达上解锁。")
+		"sir_yes_sir":
+			_queue_mob_phone_call("mob_41", "兰斯·万斯来电跟进海星岛动向。")
 		"phnom_penh_86":
-			_queue_story_phone_call(
-				"phone_cortez_2a",
-				"科尔特斯上校：汤米，来二号码头一趟，我有一笔军火大单需要你的身手。",
-				"科尔特斯游艇新任务 [C] 与迪亚兹豪宅任务 [D] 均已解锁。"
-			)
+			_queue_mob_phone_call("mob_42", "科尔特斯游艇新任务 [C] 与迪亚兹豪宅任务 [D] 均已解锁。")
+		"the_fastest_boat":
+			_queue_mob_phone_call("mob_30", "小哈瓦那罗宾那咖啡馆古巴帮任务线 [U] 已解锁。")
 		"supply_and_demand":
-			_queue_story_phone_call(
-				"phone_kent_1a",
-				"肯特·保罗：汤米老兄！大事不好，迪亚兹的人把兰斯绑去小海地废车场了！快过来马里布找我！",
-				"马里布俱乐部紧急营救任务 [K] 已在雷达上解锁。"
-			)
-		"cop_land":
-			GameState.show_help_message("维尔切蒂家族威望大振！购置商业资产即可开启各产业专属主线并解锁每日现金分红。", 7.5)
+			_queue_mob_phone_call("mob_68", "马里布俱乐部紧急营救任务 [K] 已在雷达上解锁。")
+		"rub_out":
+			_queue_mob_phone_call("mob_08", "海星岛维尔切蒂庄园任务线 [V] 已开启。")
+			_queue_mob_phone_call("mob_43", "", 7.5)
 		"shakedown":
 			GameState.complete_property_asset("vercetti_estate")
+			_queue_mob_phone_call("mob_11", "维尔切蒂庄园已开始产出每日资产分红，全城商业地产现已开放购置。")
+			_queue_mob_phone_call("mob_18", "市中心摇滚乐队任务线 [LF] 已解锁。", 7.0)
+		"bar_brawl":
+			_queue_mob_phone_call("mob_72", "庄园后续任务【警界之地】已在海星岛 [V] 解锁。")
+		"cop_land":
+			_queue_mob_phone_call("mob_16", "购置商业资产即可开启各产业专属主线并解锁每日现金分红。")
+		"trojan_voodoo":
+			_queue_mob_phone_call("mob_06", "小海地波莱特阿姨任务线 [H] 已在雷达上解锁。")
+		"dirty_lickin_s":
+			_queue_mob_phone_call("mob_66", "古巴帮与海地帮街区火并愈演愈烈。")
+		"love_juice":
+			_queue_mob_phone_call("mob_05", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。")
+		"publicity_tour":
+			_queue_mob_phone_call("mob_14", "爱拳乐队巡演大获成功！")
+		"hog_tied":
+			_queue_mob_phone_call("mob_04", "大米奇飞车党委托已全部完成。")
 		"the_job":
 			GameState.complete_property_asset("malibu_club")
+			_queue_mob_phone_call("mob_33", "小海地军火商菲尔·卡西迪任务线 [P] 已在雷达上解锁。")
+		"gun_runner":
+			_queue_mob_phone_call("mob_34", "菲尔的后院私酒坊急需支援 [P]。")
+		"boomshine_saigon":
+			_queue_mob_phone_call("mob_36", "菲尔军火库现已长期供应重型军火。")
 		"hit_the_courier":
 			GameState.complete_property_asset("print_works")
-			_queue_story_phone_call(
-				"phone_print_1",
-				"欧内斯特：汤米！桑尼·弗雷利派来的黑手党收账人正在洗劫我们的产业！快回印钞厂！",
-				"小海地印钞厂反击任务 [PR] 已在雷达上解锁。"
-			)
+			_queue_mob_phone_call("mob_02", "小海地印钞厂反击任务【截杀收账人】已在雷达上解锁。")
 		"cabmaggedon":
 			GameState.complete_property_asset("kaufman_cabs")
 		"checkpoint_charlie":
 			GameState.complete_property_asset("boatyard")
 		"g_spotlight":
 			GameState.complete_property_asset("interglobal_films")
+			_queue_mob_phone_call("mob_73", "明虾岛电影制片厂现已开始产出每日高额票房分红。")
 		"cap_the_collector":
-			_queue_story_phone_call(
-				"phone_estate_finale",
-				"兰斯：汤米！桑尼·弗雷利已经亲自带人杀到海星岛庄园来了！快赶回庄园办公室！",
-				"家族终局决战任务 [V] 已在维尔切蒂庄园解锁。"
-			)
+			_queue_mob_phone_call("mob_47", "家族终局决战任务【枪下留人】已在维尔切蒂庄园 [V] 解锁。")
+		"keep_your_friends_close":
+			_queue_mob_phone_call("mob_63", "印钞厂与全城家族产业均已稳固运转。")
+			_queue_mob_phone_call("mob_17", "罪恶都市地下帝国现已尽归汤米·维尔切蒂执掌！", 6.0)
 
 
 func refresh_world_markers_from_state() -> void:
@@ -3388,6 +4007,97 @@ func refresh_world_markers_from_state() -> void:
 			n3.visible = not got
 	_intro_boot_synced = false
 	refresh_corona_visibility()
+
+
+func record_failed_mission_for_retry_taxi() -> void:
+	if active_id == "":
+		return
+	for m: Dictionary in MISSION_CATALOG:
+		if String(m.get("id", "")) == active_id:
+			var m_pos: Vector3 = m.get("pos", Vector3.ZERO) as Vector3
+			if m_pos.length_squared() < 1.0:
+				return
+			_retry_mission_id = active_id
+			_retry_mission_title = String(m.get("title", active_id)).split(" (")[0]
+			_retry_mission_pos = m_pos
+			return
+
+
+func _clear_retry_taxi() -> void:
+	if _retry_taxi_beacon != null and is_instance_valid(_retry_taxi_beacon):
+		_retry_taxi_beacon.queue_free()
+	_retry_taxi_beacon = null
+	if _retry_taxi != null and is_instance_valid(_retry_taxi):
+		if _retry_taxi.driver_player == null:
+			_retry_taxi.queue_free()
+		else:
+			_retry_taxi.mission_tag = ""
+	_retry_taxi = null
+	_retry_mission_id = ""
+	_retry_mission_title = ""
+	_retry_mission_pos = Vector3.ZERO
+
+
+func spawn_hospital_retry_taxi(respawn_pos: Vector3, respawn_yaw: float) -> void:
+	if _retry_mission_id == "" or _retry_mission_pos == Vector3.ZERO:
+		return
+	var saved_id: String = _retry_mission_id
+	var saved_title: String = _retry_mission_title
+	var saved_pos: Vector3 = _retry_mission_pos
+	_clear_retry_taxi()
+	_retry_mission_id = saved_id
+	_retry_mission_title = saved_title
+	_retry_mission_pos = saved_pos
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	if spawner == null:
+		return
+	var fwd := Vector3(-sin(respawn_yaw), 0.0, -cos(respawn_yaw))
+	var right := Vector3(cos(respawn_yaw), 0.0, -sin(respawn_yaw))
+	var cab_pos: Vector3 = _ground_pos(respawn_pos + fwd * 7.2 + right * 2.4, 0.16)
+	_retry_taxi = spawner.spawn_vehicle("kaufman_cab", cab_pos, respawn_yaw, "PARKED", Color(0.98, 0.80, 0.12), "hospital_retry_taxi")
+	if _retry_taxi != null:
+		var cone := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.04
+		cyl.bottom_radius = 0.48
+		cyl.height = 0.95
+		cone.mesh = cyl
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(1.0, 0.86, 0.16, 0.86)
+		cone.material_override = mat
+		add_child(cone)
+		cone.global_position = cab_pos + Vector3(0.0, 2.9, 0.0)
+		_retry_taxi_beacon = cone
+		GameState.show_help_message("门口停有考夫曼复赛专车：登上出租车（车费 $9）即可直返【%s】起点。" % _retry_mission_title, 7.0)
+
+
+func _tick_retry_taxi(delta: float) -> void:
+	if _retry_taxi == null or not is_instance_valid(_retry_taxi) or _retry_taxi.is_destroyed:
+		if _retry_taxi_beacon != null:
+			_clear_retry_taxi()
+		return
+	if _retry_taxi_beacon != null and is_instance_valid(_retry_taxi_beacon):
+		_retry_taxi_beacon.global_position = _retry_taxi.global_position + Vector3(0.0, 2.85 + sin(float(Time.get_ticks_msec()) * 0.006) * 0.22, 0.0)
+		_retry_taxi_beacon.rotate_y(delta * 2.4)
+	var pl: PlayerController = GameState.player as PlayerController
+	if pl == null or not is_instance_valid(pl):
+		return
+	if pl.global_position.distance_to(_retry_taxi.global_position) > 135.0 and pl.current_vehicle != _retry_taxi:
+		_clear_retry_taxi()
+		return
+	if pl.current_vehicle == _retry_taxi:
+		var dest_pos: Vector3 = _ground_pos(_retry_mission_pos + Vector3(3.2, 0.0, 3.2), 0.10)
+		var dest_title: String = _retry_mission_title
+		if GameState.cash >= 9:
+			GameState.spend_cash(9)
+		pl.exit_current_vehicle()
+		_clear_retry_taxi()
+		GameState.trigger_screen_fade(0.55, Color(0.0, 0.0, 0.0, 1.0))
+		pl.teleport_to_world_pos(dest_pos)
+		AudioManager.play_sfx("cash", -4.0, 1.08)
+		GameState.show_subtitle("考夫曼复赛专车已送达【%s】（车费 $9）。" % dest_title, 4.5)
 
 
 func _fail_mission(reason: String) -> void:
@@ -3427,6 +4137,9 @@ func abort_mission(notify: bool = true) -> void:
 
 
 func _cleanup_mission_entities() -> void:
+	if _bespoke_director != null and is_instance_valid(_bespoke_director) and _bespoke_director.has_method("cleanup"):
+		_bespoke_director.call("cleanup")
+	GameState.clear_mission_hud_extras()
 	if _objective_beacon != null:
 		_objective_beacon.visible = false
 	for raw_n: Variant in _mission_entities:
@@ -3448,8 +4161,8 @@ func _cleanup_mission_entities() -> void:
 		var pl_ex: PlayerController = GameState.player as PlayerController
 		if pl_ex != null and pl_ex.current_vehicle != null and is_instance_valid(pl_ex.current_vehicle):
 			var st_veh: VehicleActor = pl_ex.current_vehicle
-			if pl_ex.has_method("_exit_vehicle"):
-				pl_ex.call("_exit_vehicle")
+			if pl_ex.has_method("exit_current_vehicle"):
+				pl_ex.call("exit_current_vehicle")
 			st_veh.queue_free()
 		var vcw_ex: ViceCityWorld = _get_vc_world()
 		if vcw_ex != null and vcw_ex.has_method("set_active_interior"):
@@ -3518,11 +4231,13 @@ func try_toggle_vehicle_side_job(veh: VehicleActor) -> void:
 	elif veh.is_pizza_scooter():
 		_side_job_type = "pizza"
 		_side_job_level = 1
+		pizza_box_stock = MAX_PIZZA_BOX_STOCK
+		_pizza_throw_cd = 0.0
 		_side_job_vehicle = veh
 		GameState.active_mission_id = "side_pizza"
 		GameState.active_mission_title = "披萨速递 (Pizza Boy)"
 		AudioManager.play_sfx("phone", -4.0, 1.28)
-		GameState.show_banner("PIZZA BOY · 热披萨速递", "将热腾腾的披萨准时送达顾客手中！", Color(1.0, 0.74, 0.22))
+		GameState.show_banner("PIZZA BOY · 热披萨速递", "每次限载 6 份 · 按 [Q/E] 侧视 + 鼠标左键向顾客投递，售罄回披萨店补货！", Color(1.0, 0.74, 0.22))
 		_start_next_pizza_delivery()
 	elif veh.vehicle_type == "mr_whoopee":
 		_side_job_type = "icecream"
@@ -3550,6 +4265,12 @@ func stop_vehicle_side_job(notify: bool = true) -> void:
 		if raw_cr != null and is_instance_valid(raw_cr):
 			(raw_cr as Node).queue_free()
 	_side_job_criminals.clear()
+	_clear_paramedic_entities()
+	_clear_firefighter_entities()
+	_clear_pizza_entities()
+	GameState.mission_blips.clear()
+	GameState.active_mission_counter_label = ""
+	GameState.active_mission_counter_text = ""
 	if _side_job_criminal_car != null and is_instance_valid(_side_job_criminal_car):
 		_side_job_criminal_car.queue_free()
 	_side_job_criminal_car = null
@@ -3673,6 +4394,7 @@ func _update_vehicle_side_job(delta: float) -> void:
 				GameState.add_cash(fare, "考夫曼出租车第 %d 单车费" % _side_job_level)
 				AudioManager.play_sfx("cash", -3.5, 1.1)
 				GameState.taxi_fares_completed += 1
+				GameState.taxi_cash_earned += fare
 				if GameState.taxi_fares_completed >= 100 and not GameState.taxi_boost_unlocked:
 					GameState.taxi_boost_unlocked = true
 					GameState.show_banner("100 TAXI FARES!", "累计送达 100 位乘客 · 所有出租车永久解锁【液压弹跳氮气增压】！", Color(1.0, 0.88, 0.22))
@@ -3698,6 +4420,7 @@ func _update_vehicle_side_job(delta: float) -> void:
 			GameState.set_gps_target(focus_pos, "在逃罪犯 (第%d级)" % _side_job_level, Color(1.0, 0.24, 0.34))
 		else:
 			var bounty: int = 250 * _side_job_level
+			GameState.highest_vigilante_level = maxi(GameState.highest_vigilante_level, _side_job_level)
 			GameState.add_cash(bounty, "VCPD 义警第 %d 级悬赏" % _side_job_level)
 			AudioManager.play_sfx("mission_pass", -3.5, 1.08)
 			if _side_job_level >= 12 and not GameState.max_armor_bonus_unlocked:
@@ -3715,79 +4438,166 @@ func _update_vehicle_side_job(delta: float) -> void:
 			_side_job_level += 1
 			_start_next_vigilante_wave()
 	elif _side_job_type == "paramedic":
-		var dist_pm: float = Vector2(pl.global_position.x - _side_job_target_pos.x, pl.global_position.z - _side_job_target_pos.z).length()
-		var slow_pm: bool = absf(_side_job_vehicle.current_speed) < 6.5
-		if _side_job_stage == 1:
-			if dist_pm < 9.0 and not slow_pm:
-				_side_job_brake_hint = "减速停稳在伤员身旁，抬上救护车担架！"
-			if dist_pm < 8.5 and slow_pm and pl.current_vehicle == _side_job_vehicle:
-				AudioManager.play_sfx("pickup", -4.0, 1.12)
-				_side_job_stage = 2
-				var hosp_pos: Vector3 = Vector3(-88.1, 4.0, 962.0) if pl.global_position.x > -320.0 else Vector3(-871.0, 4.4, -1155.5)
-				_side_job_target_pos = _ground_pos(hosp_pos, 0.04)
-				_side_job_target_name = "海景医院急诊室" if pl.global_position.x > -320.0 else "市中心医院急诊室"
-				_side_job_timer = clampf(55.0 + pl.global_position.distance_to(_side_job_target_pos) * 0.14, 60.0, 160.0)
-				_set_objective("伤员已上车！全速送往【%s】" % _side_job_target_name, _side_job_target_pos, Color(0.26, 0.98, 0.62), true)
-		elif _side_job_stage == 2:
-			if dist_pm < 10.0 and not slow_pm:
-				_side_job_brake_hint = "抵达急诊室门口！请减速停稳交付伤员！"
-			if dist_pm < 9.5 and slow_pm and pl.current_vehicle == _side_job_vehicle:
-				var med_pay: int = 180 * _side_job_level
-				GameState.add_cash(med_pay, "急救医生第 %d 级奖金" % _side_job_level)
-				AudioManager.play_sfx("mission_pass", -3.5, 1.10)
-				if _side_job_level >= 12 and not GameState.infinite_sprint_unlocked:
-					GameState.infinite_sprint_unlocked = true
-					if not GameState.side_jobs_completed.has("paramedic_12"):
-						GameState.side_jobs_completed.append("paramedic_12")
-					GameState.add_cash(10000, "急救第 12 级满级奖金")
-					pl.sync_completion_perks()
-					GameState.show_banner("PARAMEDIC COMPLETE!", "急救第 12 级圆满达成 · 永久解锁【无限冲刺体力】+$10,000！", Color(0.32, 1.0, 0.72))
-				else:
-					GameState.show_banner("PATIENT SAVED!", "伤员安全送达【%s】· 奖金 +$%d" % [_side_job_target_name, med_pay], Color(1.0, 0.36, 0.48))
-				if not GameState.side_jobs_completed.has("paramedic"):
-					GameState.side_jobs_completed.append("paramedic")
-				_side_job_level += 1
-				_start_next_paramedic_call()
+		var slow_pm: bool = absf(_side_job_vehicle.current_speed) < 6.0
+		for pi: int in range(_paramedic_waiting_patients.size() - 1, -1, -1):
+			var pat: NpcActor = _paramedic_waiting_patients[pi]
+			if pat == null or not is_instance_valid(pat) or pat.is_dead:
+				GameState.show_banner("PATIENT DIED!", "误伤急救伤员，急救任务立即终止！", Color(1.0, 0.26, 0.32))
+				stop_vehicle_side_job(false)
+				return
+			var d_pat: float = Vector2(pl.global_position.x - pat.global_position.x, pl.global_position.z - pat.global_position.z).length()
+			if d_pat < 9.5:
+				if ambulance_passengers.size() >= max_ambulance_seats:
+					_side_job_brake_hint = "救护车座位已满 (%d/%d)！请先将车内伤员送达【%s】！" % [ambulance_passengers.size(), max_ambulance_seats, _paramedic_hospital_name]
+				elif not slow_pm:
+					_side_job_brake_hint = "减速停稳在伤员身旁，抬上救护车担架！"
+				elif pl.current_vehicle == _side_job_vehicle:
+					_paramedic_waiting_patients.remove_at(pi)
+					pat.visible = false
+					pat.collision_layer = 0
+					pat.collision_mask = 0
+					pat.set_physics_process(false)
+					ambulance_passengers.append(pat)
+					_side_job_timer = minf(240.0, _side_job_timer + 18.0)
+					AudioManager.play_sfx("pickup", -4.0, 1.12)
+		var dist_hosp: float = Vector2(pl.global_position.x - _paramedic_hospital_pos.x, pl.global_position.z - _paramedic_hospital_pos.z).length()
+		if not ambulance_passengers.is_empty() and dist_hosp < 11.0:
+			if not slow_pm:
+				_side_job_brake_hint = "抵达急诊室门口！请减速停稳交付车内 %d 名伤员！" % ambulance_passengers.size()
+			elif pl.current_vehicle == _side_job_vehicle:
+				var batch_cnt: int = ambulance_passengers.size()
+				GameState.people_saved_ambulance += batch_cnt
+				for p_saved: NpcActor in ambulance_passengers:
+					if p_saved != null and is_instance_valid(p_saved):
+						p_saved.queue_free()
+				ambulance_passengers.clear()
+				AudioManager.play_sfx("pickup", -3.5, 1.20)
+				if not _paramedic_waiting_patients.is_empty():
+					_side_job_timer = minf(240.0, _side_job_timer + 25.0 * float(batch_cnt))
+					GameState.show_subtitle("已向【%s】交付 %d 名伤员，继续接回剩余 %d 名伤员！" % [_paramedic_hospital_name, batch_cnt, _paramedic_waiting_patients.size()], 4.0)
+		GameState.active_mission_counter_label = "SEATS"
+		GameState.active_mission_counter_text = "%d / %d" % [ambulance_passengers.size(), max_ambulance_seats]
+		_refresh_paramedic_blips_and_objective(pl)
+		if _paramedic_waiting_patients.is_empty() and ambulance_passengers.is_empty():
+			GameState.highest_paramedic_level = maxi(GameState.highest_paramedic_level, _side_job_level)
+			var med_pay: int = 100 * _side_job_level * _side_job_level
+			GameState.add_cash(med_pay, "急救医生第 %d 级奖金" % _side_job_level)
+			AudioManager.play_sfx("mission_pass", -3.5, 1.10)
+			if _side_job_level >= 12 and not GameState.infinite_sprint_unlocked:
+				GameState.infinite_sprint_unlocked = true
+				if not GameState.side_jobs_completed.has("paramedic_12"):
+					GameState.side_jobs_completed.append("paramedic_12")
+				GameState.add_cash(35000, "急救第 12 级满级奖金")
+				pl.sync_completion_perks()
+				GameState.show_banner("PARAMEDIC COMPLETE!", "急救第 12 级圆满达成 · 永久解锁【无限冲刺体力】+$35,000！", Color(0.32, 1.0, 0.72))
+			else:
+				GameState.show_banner("PATIENTS SAVED!", "第 %d 级全部 %d 名伤员安全获救 · 奖金 +$%d" % [_side_job_level, _side_job_level, med_pay], Color(1.0, 0.36, 0.48))
+			if not GameState.side_jobs_completed.has("paramedic"):
+				GameState.side_jobs_completed.append("paramedic")
+			_side_job_level += 1
+			_start_next_paramedic_call()
 	elif _side_job_type == "firefighter":
-		if _side_job_criminal_car == null or not is_instance_valid(_side_job_criminal_car):
+		var burning_cars_left: int = 0
+		var focus_fire_pos: Vector3 = _side_job_target_pos
+		for fc: VehicleActor in _firefighter_burning_cars:
+			if fc == null or not is_instance_valid(fc):
+				continue
+			if fc.is_destroyed:
+				GameState.show_banner("SIDE JOB OVER", "事故车辆未能及时扑灭已发生爆炸！", Color(1.0, 0.34, 0.24))
+				stop_vehicle_side_job(false)
+				return
+			if fc.is_on_fire:
+				burning_cars_left += 1
+				focus_fire_pos = fc.global_position
+		var burning_peds_left: int = 0
+		for bp: NpcActor in burning_passengers:
+			if bp == null or not is_instance_valid(bp) or bp.is_dead:
+				continue
+			if bp.has_meta("burning_firefighter_target") and bool(bp.get_meta("burning_firefighter_target")):
+				burning_peds_left += 1
+				focus_fire_pos = bp.global_position
+				bp.ai_state = "flee"
+		_refresh_firefighter_blips()
+		if pl.global_position.distance_to(focus_fire_pos) < 25.0 and (burning_cars_left + burning_peds_left) > 0:
+			_side_job_brake_hint = "按住鼠标左键喷射高压水炮，扑灭着火车辆与逃窜乘员！"
+		GameState.active_mission_objective = "消防第 %d 级：扑灭着火车辆 (%d) 与着火逃窜乘员 (%d)" % [_side_job_level, burning_cars_left, burning_peds_left]
+		GameState.set_gps_target(focus_fire_pos, "火情目标 (第%d级)" % _side_job_level, Color(1.0, 0.46, 0.16))
+		if burning_cars_left == 0 and burning_peds_left == 0:
+			GameState.highest_firefighter_level = maxi(GameState.highest_firefighter_level, _side_job_level)
+			GameState.fires_extinguished_total += 1
+			var fire_pay: int = 50 * (_side_job_level + 1) * (_side_job_level + 1)
+			GameState.add_cash(fire_pay, "消防灭火第 %d 级奖金" % _side_job_level)
+			AudioManager.play_sfx("mission_pass", -3.5, 1.12)
+			if _side_job_level >= 12 and not GameState.fireproof_player:
+				GameState.fireproof_player = true
+				if not GameState.side_jobs_completed.has("firefighter_12"):
+					GameState.side_jobs_completed.append("firefighter_12")
+				GameState.add_cash(45000, "消防第 12 级满级奖金")
+				GameState.show_banner("FIREFIGHTER COMPLETE!", "消防第 12 级达成 · 汤米永久获得【烈焰免疫防火体质】+$45,000！", Color(1.0, 0.62, 0.18))
+			else:
+				GameState.show_banner("FIRE EXTINGUISHED!", "第 %d 级全部车辆与乘员火情扑灭 · 消防津贴 +$%d" % [_side_job_level, fire_pay], Color(1.0, 0.56, 0.20))
+			if not GameState.side_jobs_completed.has("firefighter"):
+				GameState.side_jobs_completed.append("firefighter")
+			_side_job_level += 1
 			_start_next_firefighter_call()
-		else:
-			var dist_f: float = pl.global_position.distance_to(_side_job_criminal_car.global_position)
-			if dist_f < 22.0 and _side_job_criminal_car.is_on_fire:
-				_side_job_brake_hint = "按住鼠标左键喷射高压水炮，扑灭事故车辆大火！"
-			GameState.set_gps_target(_side_job_criminal_car.global_position, "着火事故车辆 (第%d级)" % _side_job_level, Color(1.0, 0.46, 0.16))
-			if not _side_job_criminal_car.is_on_fire:
-				var fire_pay: int = 220 * _side_job_level
-				GameState.add_cash(fire_pay, "消防灭火第 %d 级奖金" % _side_job_level)
-				AudioManager.play_sfx("mission_pass", -3.5, 1.12)
-				if _side_job_level >= 12 and not GameState.fireproof_player:
-					GameState.fireproof_player = true
-					if not GameState.side_jobs_completed.has("firefighter_12"):
-						GameState.side_jobs_completed.append("firefighter_12")
-					GameState.add_cash(15000, "消防第 12 级满级奖金")
-					GameState.show_banner("FIREFIGHTER COMPLETE!", "消防第 12 级达成 · 汤米永久获得【烈焰免疫防火体质】+$15,000！", Color(1.0, 0.62, 0.18))
-				else:
-					GameState.show_banner("FIRE EXTINGUISHED!", "第 %d 级火情成功扑灭 · 消防津贴 +$%d" % [_side_job_level, fire_pay], Color(1.0, 0.56, 0.20))
-				if not GameState.side_jobs_completed.has("firefighter"):
-					GameState.side_jobs_completed.append("firefighter")
-				_side_job_level += 1
-				_start_next_firefighter_call()
 	elif _side_job_type == "pizza":
-		var dist_pz: float = Vector2(pl.global_position.x - _side_job_target_pos.x, pl.global_position.z - _side_job_target_pos.z).length()
-		if dist_pz < 10.0:
-			var pz_pay: int = 120 + _side_job_level * 45
-			GameState.add_cash(pz_pay, "披萨外卖第 %d 单" % _side_job_level)
-			AudioManager.play_sfx("cash", -4.0, 1.18)
-			if _side_job_level >= 10 and not GameState.max_hp_bonus_unlocked:
-				GameState.max_hp_bonus_unlocked = true
+		_pizza_throw_cd = maxf(0.0, _pizza_throw_cd - delta)
+		GameState.active_mission_counter_label = "PIZZAS"
+		GameState.active_mission_counter_text = "%d / %d" % [pizza_box_stock, MAX_PIZZA_BOX_STOCK]
+		var nearest_shop: Dictionary = _nearest_pizza_shop(pl.global_position)
+		var shop_pos: Vector3 = _ground_pos(nearest_shop["pos"] as Vector3, 0.04)
+		if pl.current_vehicle == _side_job_vehicle and pizza_box_stock < MAX_PIZZA_BOX_STOCK:
+			if Vector2(pl.global_position.x - shop_pos.x, pl.global_position.z - shop_pos.z).length() < 9.5 and absf(_side_job_vehicle.current_speed) < 7.0:
+				pizza_box_stock = MAX_PIZZA_BOX_STOCK
+				AudioManager.play_sfx("pickup", -3.8, 1.16)
+				GameState.show_subtitle("已在【%s】补满 6 份热披萨！" % String(nearest_shop["name"]), 3.5)
+		if pizza_box_stock > 0 and pl.current_vehicle == _side_job_vehicle and _pizza_throw_cd <= 0.0:
+			var side_look: int = int(pl.get("_vehicle_look_side"))
+			var want_throw: bool = (side_look != 0 and Input.is_action_just_pressed("fire"))
+			for ci: int in range(_pizza_waiting_customers.size() - 1, -1, -1):
+				var cust: NpcActor = _pizza_waiting_customers[ci]
+				if cust == null or not is_instance_valid(cust) or cust.is_dead:
+					GameState.show_banner("SIDE JOB OVER", "顾客遇袭受伤，披萨外送终止！", Color(1.0, 0.28, 0.32))
+					stop_vehicle_side_job(false)
+					return
+				var to_cust: Vector3 = cust.global_position - pl.global_position
+				var flat_d: float = Vector2(to_cust.x, to_cust.z).length()
+				if flat_d < 11.5:
+					_side_job_brake_hint = "按住 [Q] 左视或 [E] 右视 + 鼠标左键向顾客侧向投出披萨（剩余 %d/6 份）！" % pizza_box_stock
+					var right_vec: Vector3 = _side_job_vehicle.global_transform.basis.x
+					var side_dot: float = right_vec.dot(to_cust.normalized())
+					var side_ok: bool = (side_look < 0 and side_dot < 0.25) or (side_look > 0 and side_dot > -0.25)
+					if (want_throw and side_ok) or (flat_d < 6.2 and absf(_side_job_vehicle.current_speed) < 5.0 and Input.is_action_just_pressed("fire")):
+						_pizza_throw_cd = 0.38
+						pizza_box_stock -= 1
+						GameState.pizzas_delivered_total += 1
+						_spawn_pizza_throw_visual(pl.global_position + Vector3(0.0, 1.15, 0.0), cust.global_position + Vector3(0.0, 0.95, 0.0))
+						cust.queue_free()
+						_pizza_waiting_customers.remove_at(ci)
+						_side_job_timer = minf(300.0, _side_job_timer + 12.0)
+						GameState.add_cash(10, "送达热披萨单份提成")
+						AudioManager.play_sfx("cash", -4.0, 1.18)
+						break
+		_refresh_pizza_blips_and_objective(pl, nearest_shop)
+		if _pizza_waiting_customers.is_empty():
+			var pz_pay: int = 100 * _side_job_level
+			GameState.add_cash(pz_pay, "披萨外卖第 %d 级完成奖" % _side_job_level)
+			AudioManager.play_sfx("mission_pass", -3.5, 1.16)
+			if _side_job_level >= 10:
+				if not GameState.max_hp_bonus_unlocked:
+					GameState.max_hp_bonus_unlocked = true
 				if not GameState.side_jobs_completed.has("pizza_10"):
 					GameState.side_jobs_completed.append("pizza_10")
+				if not GameState.side_jobs_completed.has("pizza"):
+					GameState.side_jobs_completed.append("pizza")
 				GameState.add_cash(5000, "披萨外卖第 10 级满级奖金")
 				pl.sync_completion_perks()
 				pl.hp = pl.max_hp
-				GameState.show_banner("PIZZA BOY COMPLETE!", "披萨第 10 级达成 · 永久解锁【生命值上限 150】+$5,000！", Color(1.0, 0.82, 0.24))
+				GameState.show_banner("PIZZA BOY COMPLETE!", "披萨第 10 级圆满达成 · 永久解锁【生命值上限 150】+$5,000！", Color(1.0, 0.82, 0.24))
+				stop_vehicle_side_job(false)
+				return
 			else:
-				GameState.show_banner("PIZZA DELIVERED!", "第 %d 单热披萨送达【%s】· 收入 +$%d" % [_side_job_level, _side_job_target_name, pz_pay], Color(1.0, 0.78, 0.24))
+				GameState.show_banner("PIZZA ROUND %d DELIVERED!" % _side_job_level, "第 %d 轮顾客全部送达 · 奖金 +$%d" % [_side_job_level, pz_pay], Color(1.0, 0.78, 0.24))
 			if not GameState.side_jobs_completed.has("pizza"):
 				GameState.side_jobs_completed.append("pizza")
 			_side_job_level += 1
@@ -3814,22 +4624,125 @@ func _update_vehicle_side_job(delta: float) -> void:
 			_side_job_brake_hint = "在人行道旁慢速停稳即可吸引顾客上前购买。"
 
 
+func _clear_paramedic_entities() -> void:
+	for pat: NpcActor in _paramedic_waiting_patients:
+		if pat != null and is_instance_valid(pat):
+			pat.queue_free()
+	_paramedic_waiting_patients.clear()
+	for pax: NpcActor in ambulance_passengers:
+		if pax != null and is_instance_valid(pax):
+			pax.queue_free()
+	ambulance_passengers.clear()
+
+
+func _refresh_paramedic_blips_and_objective(pl: PlayerController) -> void:
+	GameState.mission_blips.clear()
+	var nearest_pat_pos: Vector3 = _paramedic_hospital_pos
+	var best_d: float = 999999.0
+	for pat: NpcActor in _paramedic_waiting_patients:
+		if pat == null or not is_instance_valid(pat) or pat.is_dead:
+			continue
+		GameState.mission_blips.append({"pos": pat.global_position, "color": Color(0.28, 0.96, 0.68), "label": "急救伤员"})
+		var dp: float = pl.global_position.distance_to(pat.global_position)
+		if dp < best_d:
+			best_d = dp
+			nearest_pat_pos = pat.global_position
+	if not ambulance_passengers.is_empty():
+		GameState.mission_blips.append({"pos": _paramedic_hospital_pos, "color": Color(1.0, 0.88, 0.24), "label": _paramedic_hospital_name})
+	var focus_p: Vector3 = _paramedic_hospital_pos if (ambulance_passengers.size() >= max_ambulance_seats or _paramedic_waiting_patients.is_empty()) else nearest_pat_pos
+	var show_b: bool = (focus_p == _paramedic_hospital_pos)
+	_set_objective(
+		"急救第 %d 级：待接伤员 %d 人 · 车内 %d/%d 座 -> 送往【%s】" % [_side_job_level, _paramedic_waiting_patients.size(), ambulance_passengers.size(), max_ambulance_seats, _paramedic_hospital_name],
+		focus_p,
+		Color(1.0, 0.36, 0.48),
+		show_b
+	)
+
+
 func _start_next_paramedic_call() -> void:
+	_clear_paramedic_entities()
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	if spawner == null:
+		stop_vehicle_side_job(false)
+		return
 	var pl_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else GameState.HOTEL_DRIVE_POS
-	var cands: Array[Dictionary] = []
-	for d: Dictionary in TAXI_DESTINATIONS:
-		if (d["pos"] as Vector3).distance_to(pl_pos) > 70.0:
-			cands.append(d)
-	var pick: Dictionary = cands[randi() % cands.size()] if not cands.is_empty() else TAXI_DESTINATIONS[0]
+	var best_h: Dictionary = HOSPITAL_DROPOFFS[0]
+	var best_hd: float = pl_pos.distance_to(best_h["pos"] as Vector3)
+	for h: Dictionary in HOSPITAL_DROPOFFS:
+		var dh: float = pl_pos.distance_to(h["pos"] as Vector3)
+		if dh < best_hd:
+			best_hd = dh
+			best_h = h
+	_paramedic_hospital_pos = _ground_pos(best_h["pos"] as Vector3, 0.04)
+	_paramedic_hospital_name = String(best_h["name"])
+	var patient_total: int = clampi(_side_job_level, 1, 12)
+	for idx_p: int in range(patient_total):
+		var anchor: Dictionary = TAXI_DESTINATIONS[(idx_p + _side_job_level) % TAXI_DESTINATIONS.size()]
+		var ang: float = float(idx_p) * 1.9 + float(_side_job_level) * 0.7
+		var rad: float = 16.0 + float(idx_p % 4) * 14.0
+		var p_pos: Vector3 = _ground_pos((anchor["pos"] as Vector3) + Vector3(cos(ang) * rad, 0.0, sin(ang) * rad), 0.10)
+		var pat: NpcActor = spawner.spawn_npc("civilian", p_pos, "paramedic_patient_%d" % idx_p)
+		if pat != null:
+			pat.ai_state = "clerk_idle"
+			_paramedic_waiting_patients.append(pat)
 	_side_job_stage = 1
-	_side_job_target_pos = _ground_pos(pick["pos"], 0.04)
-	_side_job_target_name = String(pick["name"])
-	_side_job_timer = clampf(55.0 + pl_pos.distance_to(_side_job_target_pos) * 0.15, 62.0, 155.0)
+	_side_job_timer = clampf(65.0 + float(patient_total) * 16.0, 75.0, 220.0)
 	GameState.active_mission_timer = _side_job_timer
-	_set_objective("急救第 %d 级：前往【%s】接载伤员（停稳入圈）" % [_side_job_level, _side_job_target_name], _side_job_target_pos, Color(1.0, 0.36, 0.48), true)
+	if GameState.player is PlayerController:
+		_refresh_paramedic_blips_and_objective(GameState.player as PlayerController)
+
+
+func _clear_firefighter_entities() -> void:
+	for fc: VehicleActor in _firefighter_burning_cars:
+		if fc != null and is_instance_valid(fc):
+			fc.queue_free()
+	_firefighter_burning_cars.clear()
+	for bp: NpcActor in burning_passengers:
+		if bp != null and is_instance_valid(bp):
+			bp.queue_free()
+	burning_passengers.clear()
+
+
+func _attach_occupant_flame_visual(ped: NpcActor) -> void:
+	var holder := Node3D.new()
+	holder.name = "FireOccupantFlame"
+	var mi := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.36
+	sm.height = 0.92
+	mi.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.48, 0.10, 0.78)
+	mi.material_override = mat
+	mi.position = Vector3(0.0, 1.05, 0.0)
+	holder.add_child(mi)
+	var fl := OmniLight3D.new()
+	fl.light_color = Color(1.0, 0.50, 0.14)
+	fl.light_energy = 1.6
+	fl.omni_range = 6.5
+	fl.position = Vector3(0.0, 1.2, 0.0)
+	holder.add_child(fl)
+	ped.add_child(holder)
+
+
+func on_burning_occupant_extinguished(_ped: Node) -> void:
+	AudioManager.play_sfx("pickup", -4.5, 1.25)
+
+
+func _refresh_firefighter_blips() -> void:
+	GameState.mission_blips.clear()
+	for fc: VehicleActor in _firefighter_burning_cars:
+		if fc != null and is_instance_valid(fc) and fc.is_on_fire and not fc.is_destroyed:
+			GameState.mission_blips.append({"pos": fc.global_position, "color": Color(1.0, 0.44, 0.14), "label": "着火车辆"})
+	for bp: NpcActor in burning_passengers:
+		if bp != null and is_instance_valid(bp) and not bp.is_dead and bp.has_meta("burning_firefighter_target") and bool(bp.get_meta("burning_firefighter_target")):
+			GameState.mission_blips.append({"pos": bp.global_position, "color": Color(1.0, 0.76, 0.18), "label": "着火乘员"})
 
 
 func _start_next_firefighter_call() -> void:
+	_clear_firefighter_entities()
 	if _side_job_criminal_car != null and is_instance_valid(_side_job_criminal_car):
 		_side_job_criminal_car.queue_free()
 		_side_job_criminal_car = null
@@ -3838,35 +4751,127 @@ func _start_next_firefighter_call() -> void:
 		stop_vehicle_side_job(false)
 		return
 	var pl_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else GameState.HOTEL_DRIVE_POS
-	var pick: Dictionary = TAXI_DESTINATIONS[randi() % TAXI_DESTINATIONS.size()]
-	var fire_pos: Vector3 = _ground_pos(pick["pos"], 0.16)
-	var burn_car: VehicleActor = spawner.spawn_vehicle("admiral", fire_pos, randf() * TAU, "PARKED", Color(0.88, 0.34, 0.22), "firefighter_target")
-	if burn_car != null:
-		burn_car.hp = burn_car.max_hp * 0.14
-		burn_car.is_on_fire = true
-		burn_car.fire_countdown = 90.0
-		_side_job_criminal_car = burn_car
+	var pick: Dictionary = TAXI_DESTINATIONS[(_side_job_level * 3) % TAXI_DESTINATIONS.size()]
+	var fire_pos: Vector3 = _ground_pos(pick["pos"] as Vector3, 0.16)
+	var car_cnt: int = 1 if _side_job_level <= 4 else (2 if _side_job_level <= 8 else 3)
+	var occ_cnt: int = 0 if _side_job_level <= 1 else mini(4, (_side_job_level + 1) / 2)
+	for ci: int in range(car_cnt):
+		var c_pos: Vector3 = _ground_pos(fire_pos + Vector3(float(ci) * 6.2 - float(car_cnt - 1) * 3.1, 0.0, float(ci % 2) * 3.5), 0.16)
+		var burn_car: VehicleActor = spawner.spawn_vehicle("admiral", c_pos, randf() * TAU, "PARKED", Color(0.88, 0.34, 0.22), "firefighter_target_%d" % ci)
+		if burn_car != null:
+			burn_car.hp = burn_car.max_hp * 0.22
+			burn_car.is_on_fire = true
+			burn_car._fire_countdown = 220.0
+			burn_car._extinguish_accum = 0.0
+			_firefighter_burning_cars.append(burn_car)
+			if ci == 0:
+				_side_job_criminal_car = burn_car
+	for oi: int in range(occ_cnt):
+		var o_pos: Vector3 = _ground_pos(fire_pos + Vector3(cos(float(oi) * 1.7) * 5.2, 0.0, sin(float(oi) * 1.7) * 5.2), 0.10)
+		var occ: NpcActor = spawner.spawn_npc("civilian", o_pos, "burning_occupant_%d" % oi)
+		if occ != null:
+			occ.max_hp = 500.0
+			occ.hp = 500.0
+			occ.ai_state = "flee"
+			occ.set_meta("burning_firefighter_target", true)
+			occ.set_meta("burning_wet_progress", 0.0)
+			_attach_occupant_flame_visual(occ)
+			burning_passengers.append(occ)
 	_side_job_target_pos = fire_pos
 	_side_job_target_name = String(pick["name"])
-	_side_job_timer = clampf(68.0 + pl_pos.distance_to(fire_pos) * 0.15, 75.0, 165.0)
+	_side_job_timer = clampf(68.0 + pl_pos.distance_to(fire_pos) * 0.14 + float(car_cnt + occ_cnt) * 10.0, 75.0, 200.0)
 	GameState.active_mission_timer = _side_job_timer
-	_set_objective("消防第 %d 级：驰援【%s】用水炮扑灭着火车辆！" % [_side_job_level, _side_job_target_name], fire_pos, Color(1.0, 0.48, 0.16), true)
+	_refresh_firefighter_blips()
+	_set_objective("消防第 %d 级：驰援【%s】扑灭着火车辆 (%d) 与着火乘员 (%d)！" % [_side_job_level, _side_job_target_name, car_cnt, occ_cnt], fire_pos, Color(1.0, 0.48, 0.16), false)
+
+
+func _clear_pizza_entities() -> void:
+	for cust: NpcActor in _pizza_waiting_customers:
+		if cust != null and is_instance_valid(cust):
+			cust.queue_free()
+	_pizza_waiting_customers.clear()
+
+
+func _nearest_pizza_shop(from_pos: Vector3) -> Dictionary:
+	var best: Dictionary = WELL_STACKED_PIZZA_SHOPS[0]
+	var best_d: float = from_pos.distance_to(best["pos"] as Vector3)
+	for s: Dictionary in WELL_STACKED_PIZZA_SHOPS:
+		var d: float = from_pos.distance_to(s["pos"] as Vector3)
+		if d < best_d:
+			best_d = d
+			best = s
+	return best
+
+
+func _spawn_pizza_throw_visual(start_p: Vector3, end_p: Vector3) -> void:
+	var box := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.42, 0.08, 0.42)
+	box.mesh = bm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.95, 0.78, 0.52)
+	box.material_override = mat
+	add_child(box)
+	box.global_position = start_p
+	var tw: Tween = create_tween()
+	var mid_p: Vector3 = (start_p + end_p) * 0.5 + Vector3(0.0, 1.1, 0.0)
+	tw.tween_property(box, "global_position", mid_p, 0.14)
+	tw.tween_property(box, "global_position", end_p, 0.14)
+	tw.tween_callback(box.queue_free)
+
+
+func _refresh_pizza_blips_and_objective(pl: PlayerController, nearest_shop: Dictionary) -> void:
+	GameState.mission_blips.clear()
+	var nearest_c_pos: Vector3 = nearest_shop["pos"] as Vector3
+	var best_d: float = 999999.0
+	for cust: NpcActor in _pizza_waiting_customers:
+		if cust == null or not is_instance_valid(cust) or cust.is_dead:
+			continue
+		GameState.mission_blips.append({"pos": cust.global_position, "color": Color(1.0, 0.78, 0.22), "label": "披萨顾客"})
+		var dc: float = pl.global_position.distance_to(cust.global_position)
+		if dc < best_d:
+			best_d = dc
+			nearest_c_pos = cust.global_position
+	var shop_pos: Vector3 = _ground_pos(nearest_shop["pos"] as Vector3, 0.04)
+	if pizza_box_stock <= 0 and not _pizza_waiting_customers.is_empty():
+		GameState.mission_blips.append({"pos": shop_pos, "color": Color(1.0, 0.34, 0.28), "label": String(nearest_shop["name"])})
+		_set_objective(
+			"披萨第 %d 级：保温箱已售罄 (0/6)！速回【%s】补满热披萨（余 %d 名顾客）" % [_side_job_level, String(nearest_shop["name"]), _pizza_waiting_customers.size()],
+			shop_pos,
+			Color(1.0, 0.38, 0.26),
+			true
+		)
+	else:
+		_set_objective(
+			"披萨第 %d 级：按 [Q/E] 侧视 + 左键向顾客投递披萨（待送 %d 人 · 存量 %d/6）" % [_side_job_level, _pizza_waiting_customers.size(), pizza_box_stock],
+			nearest_c_pos,
+			Color(1.0, 0.74, 0.22),
+			false
+		)
 
 
 func _start_next_pizza_delivery() -> void:
+	_clear_pizza_entities()
+	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
+	if spawner == null:
+		stop_vehicle_side_job(false)
+		return
 	var pl_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else GameState.HOTEL_DRIVE_POS
-	var cands: Array[Dictionary] = []
-	for d: Dictionary in TAXI_DESTINATIONS:
-		var dist_d: float = (d["pos"] as Vector3).distance_to(pl_pos)
-		if dist_d > 55.0 and dist_d < 850.0:
-			cands.append(d)
-	var pick: Dictionary = cands[randi() % cands.size()] if not cands.is_empty() else TAXI_DESTINATIONS[0]
+	var cust_total: int = clampi(_side_job_level, 1, 10)
+	for ci: int in range(cust_total):
+		var anchor: Dictionary = TAXI_DESTINATIONS[(ci * 2 + _side_job_level) % TAXI_DESTINATIONS.size()]
+		var ang: float = float(ci) * 1.65 + float(_side_job_level) * 0.5
+		var c_pos: Vector3 = _ground_pos((anchor["pos"] as Vector3) + Vector3(cos(ang) * 14.0, 0.0, sin(ang) * 14.0), 0.10)
+		var cust: NpcActor = spawner.spawn_npc("civilian", c_pos, "pizza_customer_%d" % ci)
+		if cust != null:
+			cust.ai_state = "clerk_idle"
+			_pizza_waiting_customers.append(cust)
 	_side_job_stage = 1
-	_side_job_target_pos = _ground_pos(pick["pos"], 0.04)
-	_side_job_target_name = String(pick["name"])
-	_side_job_timer = clampf(48.0 + pl_pos.distance_to(_side_job_target_pos) * 0.14, 55.0, 150.0)
+	_side_job_timer = 300.0 if _side_job_level == 1 else clampf(_side_job_timer + 45.0, 95.0, 300.0)
 	GameState.active_mission_timer = _side_job_timer
-	_set_objective("披萨第 %d 单：将热披萨送往【%s】顾客手中！" % [_side_job_level, _side_job_target_name], _side_job_target_pos, Color(1.0, 0.74, 0.22), true)
+	var shop_near: Dictionary = _nearest_pizza_shop(pl_pos)
+	if GameState.player is PlayerController:
+		_refresh_pizza_blips_and_objective(GameState.player as PlayerController, shop_near)
 
 
 func _on_global_property_changed() -> void:
@@ -4221,77 +5226,14 @@ func start_stadium_arena_event() -> void:
 	if spawner == null or pl == null or vcw == null:
 		return
 	var event_idx: int = posmod(GameState.clock_days_passed, 3)
-	var titles: Array[String] = [
-		"热圈竞速赛 (Hotring)",
-		"血环破坏王 (Bloodring)",
-		"泥地越野赛 (Dirtring)",
-	]
-	var ids: Array[String] = ["stadium_hotring", "stadium_bloodring", "stadium_dirtring"]
-	var veh_types: Array[String] = ["hotring_racer", "bloodring_banger", "sanchez"]
-	if not VehicleCatalog.VEHICLES.has(veh_types[event_idx]):
-		veh_types[event_idx] = "cheetah"
-
 	_cleanup_mission_entities()
-	active_id = ids[event_idx]
-	stage = 1
-	GameState.active_mission_id = active_id
-	GameState.active_mission_title = titles[event_idx]
-
-	if vcw.has_method("set_active_interior"):
-		vcw.call("set_active_interior", "int_stadint")
-
-	var spawn_p := Vector3(-1398.0, 256.4, -1312.0)
-	var pts: Array[Vector3] = []
-	if event_idx == 0:
-		spawn_p = Vector3(-1395.0, 256.4, -1314.0)
-		pts = [
-			Vector3(-1302.0, 256.2, -1250.0),
-			Vector3(-1398.0, 256.2, -1188.0),
-			Vector3(-1496.0, 256.2, -1250.0),
-			Vector3(-1395.0, 256.2, -1314.0),
-			Vector3(-1302.0, 256.2, -1250.0),
-			Vector3(-1398.0, 256.2, -1188.0),
-			Vector3(-1496.0, 256.2, -1250.0),
-			Vector3(-1395.0, 256.2, -1314.0),
-		]
-		mission_timer = 180.0
-	elif event_idx == 1:
-		spawn_p = Vector3(-1395.0, 256.4, -1062.0)
-		pts = [
-			Vector3(-1310.0, 256.2, -1000.0),
-			Vector3(-1400.0, 256.2, -942.0),
-			Vector3(-1492.0, 256.2, -1000.0),
-			Vector3(-1395.0, 256.2, -1062.0),
-			Vector3(-1355.0, 256.2, -975.0),
-			Vector3(-1445.0, 256.2, -1025.0),
-		]
-		mission_timer = 150.0
-	else:
-		spawn_p = Vector3(-1409.5, 294.8, -1489.4)
-		pts = [
-			Vector3(-1352.0, 293.8, -1476.0),
-			Vector3(-1312.0, 294.2, -1495.0),
-			Vector3(-1388.0, 294.5, -1463.0),
-			Vector3(-1456.0, 294.8, -1481.0),
-			Vector3(-1504.0, 293.8, -1502.0),
-			Vector3(-1409.5, 294.6, -1489.4),
-		]
-		mission_timer = 210.0
-
-	_mission_checkpoints = pts
-	pl.teleport_to_world_pos(spawn_p, 0.0)
-	var st_car: VehicleActor = spawner.spawn_vehicle(veh_types[event_idx], spawn_p, 0.0, "PARKED", Color(0.98, 0.26, 0.34), "stadium_racer")
-	if st_car != null:
-		_target_vehicle = st_car
-		_mission_entities.append(st_car)
-	GameState.active_mission_timer = mission_timer
-	GameState.push_mission_title(titles[event_idx])
-	_set_objective("%s：限时冲过竞技场检查点 (0/%d)" % [titles[event_idx].split(" (")[0], _mission_checkpoints.size()], _mission_checkpoints[0], Color(1.0, 0.42, 0.82), true)
-	refresh_corona_visibility()
-	GameState.mission_state_changed.emit()
+	_ensure_bespoke_director().call("start_stadium_event", event_idx, spawner, pl, vcw)
 
 
 func _start_extended_mission(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: Color) -> void:
+	if BespokeMissionDirectorScript.handles_mission(mid):
+		_ensure_bespoke_director().call("start_bespoke", mid, chosen, spawner, col)
+		return
 	if not EXTENDED_MISSION_CONFIGS.has(mid):
 		_complete_mission(int(chosen.get("reward", 1000)))
 		return
@@ -4306,6 +5248,8 @@ func _start_extended_mission(mid: String, chosen: Dictionary, spawner: WorldSpaw
 		GameState.ensure_min_wanted_stars(min_w, 85.0, "警方布控拦截", GameState.player.global_position, true)
 	var veh_t: String = String(cfg.get("veh", ""))
 	if veh_t != "" and spawner != null:
+		if VehicleCatalog.LEGACY_ALIASES.has(veh_t):
+			veh_t = String(VehicleCatalog.LEGACY_ALIASES[veh_t])
 		if not VehicleCatalog.VEHICLES.has(veh_t):
 			veh_t = "sentinel"
 		var vp: Vector3 = cfg.get("veh_pos", chosen.get("start_pos", Vector3.ZERO)) as Vector3
@@ -4335,8 +5279,15 @@ func _start_extended_mission(mid: String, chosen: Dictionary, spawner: WorldSpaw
 
 
 func _update_extended_mission(_delta: float, pl: PlayerController, _spawner: WorldSpawner) -> void:
+	if BespokeMissionDirectorScript.handles_mission(active_id):
+		_ensure_bespoke_director().call("update_bespoke", _delta, pl, _spawner)
+		return
 	if active_id.begins_with("stadium_"):
 		if _mission_checkpoints.is_empty():
+			if not GameState.side_jobs_completed.has(active_id):
+				GameState.side_jobs_completed.append(active_id)
+			if not GameState.completed_missions.has("hyman_memorial_arena"):
+				GameState.completed_missions.append("hyman_memorial_arena")
 			_complete_mission(5000)
 			return
 		var cur_st_pt: Vector3 = _mission_checkpoints[0]
@@ -4344,6 +5295,10 @@ func _update_extended_mission(_delta: float, pl: PlayerController, _spawner: Wor
 			AudioManager.play_sfx("pickup", -3.0, 1.18)
 			_mission_checkpoints.remove_at(0)
 			if _mission_checkpoints.is_empty():
+				if not GameState.side_jobs_completed.has(active_id):
+					GameState.side_jobs_completed.append(active_id)
+				if not GameState.completed_missions.has("hyman_memorial_arena"):
+					GameState.completed_missions.append("hyman_memorial_arena")
 				_complete_mission(5000)
 			else:
 				_set_objective("竞技场挑战：冲向下个检查点（剩余 %d 处）" % _mission_checkpoints.size(), _mission_checkpoints[0], Color(1.0, 0.42, 0.82), true)

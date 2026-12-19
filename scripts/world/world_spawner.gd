@@ -8,6 +8,12 @@ const MAX_PEDESTRIANS: int = 22
 var _spawn_tick: float = 0.0
 var _police_tick: float = 0.0
 var _roadblock_cooldown: float = 0.0
+var _good_citizen_cd: float = 18.0
+var _emergency_amb_cd: float = 0.0
+var _emergency_fire_cd: float = 0.0
+var _active_beach_ball: Node3D = null
+var _sunbathers: Array[NpcActor] = []
+var _fort_baxter_guards: Array[NpcActor] = []
 var _pickups: Array[Dictionary] = []
 var _world_pickups: Array[Dictionary] = []
 var _active_cargens: Dictionary = {} # gen_idx -> VehicleActor
@@ -172,6 +178,12 @@ func _process(delta: float) -> void:
 	_police_tick += delta
 	if _roadblock_cooldown > 0.0:
 		_roadblock_cooldown = maxf(0.0, _roadblock_cooldown - delta)
+	if _good_citizen_cd > 0.0:
+		_good_citizen_cd = maxf(0.0, _good_citizen_cd - delta)
+	if _emergency_amb_cd > 0.0:
+		_emergency_amb_cd = maxf(0.0, _emergency_amb_cd - delta)
+	if _emergency_fire_cd > 0.0:
+		_emergency_fire_cd = maxf(0.0, _emergency_fire_cd - delta)
 	_update_pickups(delta)
 	_update_world_pickups(delta)
 	_cleanup_police_roadblocks()
@@ -550,9 +562,17 @@ func _maintain_world_population() -> void:
 
 	if ped_count < max_peds:
 		for _pb: int in range(mini(2, max_peds - ped_count)):
-			_spawn_random_pedestrian(false)
+			if (GameState.time_of_day >= 20.0 or GameState.time_of_day < 5.0) and randf() < 0.16:
+				_spawn_random_pedestrian(false, "prostitute")
+			else:
+				_spawn_random_pedestrian(false)
 	if GameState.wanted_level == 0 and patrol_cop_count < 2:
 		_spawn_random_pedestrian(false, "police")
+	_maintain_fort_baxter_garrison(p_pos)
+	_maintain_emergency_dispatches(p_pos)
+	_maintain_beach_ecosystem(p_pos)
+	if GameState.wanted_level == 0 and _good_citizen_cd <= 0.0 and GameState.active_mission_id == "":
+		_maybe_spawn_cop_chasing_criminal(p_pos)
 
 
 func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> VehicleActor:
@@ -992,8 +1012,12 @@ func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = 
 			if gy_p < -50.0:
 				continue
 			p_cand.y = gy_p + 0.14
-			var chosen_role: String = role_override
-			var spawned_p: NpcActor = spawn_npc(chosen_role, p_cand)
+			var spawned_p: NpcActor = null
+			if role_override == "civ":
+				var z_spec: Dictionary = PedFactionData.sample_zone_ped_spec(p_cand, GameState.time_of_day, _seed_counter + 1, GameState.is_property_owned("vercetti_estate"))
+				spawned_p = spawn_zone_npc(z_spec, p_cand) if not z_spec.is_empty() else spawn_npc("civ", p_cand)
+			else:
+				spawned_p = spawn_npc(role_override, p_cand)
 			var cid_p: int = int(p_samp.get("cur_id", -1))
 			var nid_p: int = int(p_samp.get("next_id", -1))
 			if spawned_p != null and cid_p >= 0 and nid_p >= 0:
@@ -1246,6 +1270,21 @@ func spawn_npc(role: String, pos: Vector3, tag: String = "", seed_override: int 
 	return npc
 
 
+func spawn_zone_npc(zone_spec: Dictionary, pos: Vector3, seed_override: int = -1) -> NpcActor:
+	var use_seed: int = seed_override
+	if use_seed < 0:
+		_seed_counter += 1
+		use_seed = _seed_counter
+	var npc := NpcActor.new()
+	npc.preconfigure_zone_ped(zone_spec)
+	add_child(npc)
+	npc.global_position = pos
+	var fac_s: String = String(zone_spec.get("faction", "civ"))
+	var spawn_r: String = "gang" if PedFactionData.is_gang_faction(fac_s) else ("swat" if fac_s == "army" else ("police" if fac_s == "police" else "civ"))
+	npc.setup_npc(spawn_r, use_seed, "")
+	return npc
+
+
 func _spawn_vice_bay_wildlife() -> void:
 	if GameState.use_real_vc_world:
 		return
@@ -1257,6 +1296,221 @@ func spawn_ejected_driver(pos: Vector3, is_police: bool, seed_override: int = -1
 		npc.configure_driver_profile(vehicle_type)
 	npc.ai_state = "combat" if is_police else "flee"
 	return npc
+
+
+func _maintain_fort_baxter_garrison(p_pos: Vector3) -> void:
+	if not GameState.use_real_vc_world:
+		return
+	var gate_center := Vector3(-1640.0, 4.5, 315.0)
+	if p_pos.distance_to(gate_center) > 215.0:
+		for g: NpcActor in _fort_baxter_guards:
+			if g != null and is_instance_valid(g):
+				g.queue_free()
+		_fort_baxter_guards.clear()
+		return
+	var alive_g: Array[NpcActor] = []
+	for g: NpcActor in _fort_baxter_guards:
+		if g != null and is_instance_valid(g) and not g.is_dead:
+			alive_g.append(g)
+	_fort_baxter_guards = alive_g
+	if _fort_baxter_guards.size() >= 3:
+		return
+	var posts: Array[Vector3] = [
+		Vector3(-1655.0, 5.2, 295.0),
+		Vector3(-1635.0, 5.2, 322.0),
+		Vector3(-1682.0, 5.2, 312.0),
+	]
+	for gp: Vector3 in posts:
+		if _fort_baxter_guards.size() >= 3:
+			break
+		var gy: float = _sample_node_ground(gp, 3.0, 4.5, false)
+		if gy < -50.0:
+			continue
+		var soldier: NpcActor = spawn_npc("army", Vector3(gp.x, gy + 0.14, gp.z))
+		if soldier != null:
+			_fort_baxter_guards.append(soldier)
+
+
+func _maybe_spawn_cop_chasing_criminal(p_pos: Vector3) -> void:
+	_good_citizen_cd = randf_range(42.0, 68.0)
+	var vc_world: ViceCityWorld = _get_vc_world()
+	var spawn_base := Vector3.ZERO
+	if GameState.use_real_vc_world and vc_world != null:
+		var samp: Dictionary = vc_world.sample_ped_spawn_near(p_pos, 32.0, 68.0)
+		if samp.is_empty():
+			return
+		spawn_base = samp["pos"] as Vector3
+		var gy: float = _sample_node_ground(spawn_base, 2.2, 3.0, true)
+		if gy < -50.0:
+			return
+		spawn_base.y = gy + 0.14
+	else:
+		var rx: float = _nearest_road_x(p_pos.x) + 12.0
+		var rz: float = clampf(p_pos.z + 38.0, -400.0, 400.0)
+		var gy_f: float = _sample_dry_ground(rx, rz)
+		if gy_f < -50.0:
+			return
+		spawn_base = Vector3(rx, gy_f + 0.14, rz)
+	var crim: NpcActor = spawn_npc("civ", spawn_base)
+	var cop: NpcActor = spawn_npc("police", spawn_base + Vector3(0.0, 0.0, 4.8))
+	if crim != null and cop != null:
+		crim.is_street_criminal = true
+		crim.ai_state = "flee"
+		crim._flee_origin = cop.global_position
+		crim._state_timer = 18.0
+		cop._chased_criminal = crim
+		cop.ai_state = "cop_chase_crim"
+		if cop.visuals != null and is_instance_valid(cop.visuals):
+			cop.visuals.set_visible_weapon("nightstick")
+
+
+func _maintain_emergency_dispatches(p_pos: Vector3) -> void:
+	if GameState.cutscene_active or GameState.active_mission_id != "":
+		return
+	if _emergency_fire_cd <= 0.0:
+		for vn: Node in get_tree().get_nodes_in_group("vehicles"):
+			var fv: VehicleActor = vn as VehicleActor
+			if fv == null or not is_instance_valid(fv) or not fv.is_on_fire or fv.is_destroyed:
+				continue
+			if fv.global_position.distance_to(p_pos) <= 85.0:
+				_emergency_fire_cd = 38.0
+				_dispatch_emergency_vehicle("fire_truck", "FIRE_DISPATCH", fv.global_position, fv)
+				break
+	if _emergency_amb_cd <= 0.0:
+		for nn: Node in get_tree().get_nodes_in_group("npcs"):
+			var dn: NpcActor = nn as NpcActor
+			if dn == null or not is_instance_valid(dn) or not dn.is_dead or dn._cpr_claimed:
+				continue
+			if dn.global_position.distance_to(p_pos) <= 68.0:
+				_emergency_amb_cd = 34.0
+				_dispatch_emergency_vehicle("ambulance", "AMBULANCE_DISPATCH", dn.global_position, null)
+				break
+
+
+func _dispatch_emergency_vehicle(veh_id: String, dispatch_mode: String, target_pos: Vector3, target_veh: VehicleActor) -> void:
+	var vc_w: ViceCityWorld = _get_vc_world()
+	if GameState.use_real_vc_world and vc_w != null:
+		var samp: Dictionary = vc_w.sample_road_spawn_near(target_pos, 58.0, 125.0)
+		if samp.is_empty():
+			return
+		var sp_p: Vector3 = samp["pos"] as Vector3
+		var gy: float = _sample_node_ground(sp_p, 2.5, 3.6, false)
+		if gy < -50.0 or not _is_vehicle_space_free(sp_p, 12.0):
+			return
+		sp_p.y = gy + 0.08
+		var yaw_e: float = atan2(-(target_pos.x - sp_p.x), -(target_pos.z - sp_p.z))
+		var ev: VehicleActor = spawn_vehicle(veh_id, sp_p, yaw_e, dispatch_mode)
+		ev.has_ai_driver = true
+		ev.dispatch_target_pos = target_pos
+		ev.dispatch_target_veh = target_veh
+
+
+func spawn_medic_from_ambulance(amb: VehicleActor, casualty_pos: Vector3) -> void:
+	if amb == null or not is_instance_valid(amb):
+		return
+	var out_p: Vector3 = amb.global_position + amb.global_transform.basis.x * (amb.get_half_width() + 0.9)
+	var medic: NpcActor = spawn_npc("medic", out_p)
+	if medic != null:
+		medic._scan_medic_cpr_target()
+		if medic._cpr_target == null:
+			medic._wander_yaw = atan2(-(casualty_pos.x - out_p.x), -(casualty_pos.z - out_p.z))
+
+
+func _maintain_beach_ecosystem(p_pos: Vector3) -> void:
+	var on_east_beach: bool = (
+		(GameState.use_real_vc_world and p_pos.x >= 420.0 and p_pos.z >= -450.0 and p_pos.z <= 1350.0)
+		or (not GameState.use_real_vc_world and p_pos.x >= 295.0)
+	)
+	if not on_east_beach:
+		if _active_beach_ball != null and is_instance_valid(_active_beach_ball) and _active_beach_ball.global_position.distance_to(p_pos) > 130.0:
+			_active_beach_ball.queue_free()
+			_active_beach_ball = null
+		return
+	if _active_beach_ball == null or not is_instance_valid(_active_beach_ball):
+		var bx: float = (p_pos.x + 18.0) if not GameState.use_real_vc_world else clampf(p_pos.x + 22.0, 480.0, 620.0)
+		var bz: float = p_pos.z + randf_range(-16.0, 16.0)
+		var by: float = _sample_node_ground(Vector3(bx, p_pos.y + 3.0, bz), 4.0, 6.0, false) if GameState.use_real_vc_world else _sample_dry_ground(bx, bz)
+		if by > -20.0 and not GameState.is_water_xz(bx, bz):
+			var ball := BeachBallProp.new()
+			add_child(ball)
+			ball.global_position = Vector3(bx, by + 0.45, bz)
+			_active_beach_ball = ball
+			var towel_cols: Array[Color] = [Color(0.98, 0.34, 0.56), Color(0.14, 0.84, 0.92), Color(1.0, 0.78, 0.18)]
+			for si: int in range(2):
+				var sx: float = bx + (-3.2 if si == 0 else 3.4)
+				var sz: float = bz + randf_range(-3.0, 3.0)
+				var sy: float = _sample_node_ground(Vector3(sx, by + 2.0, sz), 3.0, 4.0, false) if GameState.use_real_vc_world else _sample_dry_ground(sx, sz)
+				if sy > -20.0 and GameState.rain_intensity < 0.25:
+					var sb: NpcActor = spawn_npc("civ", Vector3(sx, sy + 0.06, sz))
+					if sb != null:
+						sb.start_sunbathing(towel_cols[si % towel_cols.size()])
+						_sunbathers.append(sb)
+
+
+class BeachBallProp extends Node3D:
+	var vel: Vector3 = Vector3.ZERO
+	var radius: float = 0.42
+	var keepie_streak: int = 0
+	var _hit_cd: float = 0.0
+	var _mesh_node: MeshInstance3D = null
+
+	func _ready() -> void:
+		add_to_group("beach_balls")
+		_mesh_node = MeshInstance3D.new()
+		var sm := SphereMesh.new()
+		sm.radius = radius
+		sm.height = radius * 2.0
+		_mesh_node.mesh = sm
+		var mat := StandardMaterial3D.new()
+		if ResourceLoader.exists("res://assets/vc/world/tex/T_beachball_BC.jpg"):
+			mat.albedo_texture = load("res://assets/vc/world/tex/T_beachball_BC.jpg") as Texture2D
+		else:
+			mat.albedo_color = Color(0.98, 0.28, 0.32)
+		mat.roughness = 0.35
+		_mesh_node.material_override = mat
+		add_child(_mesh_node)
+
+	func _physics_process(delta: float) -> void:
+		if _hit_cd > 0.0:
+			_hit_cd = maxf(0.0, _hit_cd - delta)
+		vel.y -= 13.5 * delta
+		vel.x = move_toward(vel.x, 0.0, 0.85 * delta)
+		vel.z = move_toward(vel.z, 0.0, 0.85 * delta)
+		global_position += vel * delta
+		if _mesh_node != null:
+			_mesh_node.rotate_x(vel.z * delta * 1.8)
+			_mesh_node.rotate_z(-vel.x * delta * 1.8)
+		var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		var gq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 1.2, 0.0), global_position + Vector3(0.0, -3.0, 0.0), 1)
+		var gh: Dictionary = space.intersect_ray(gq)
+		var floor_y: float = float(gh["position"].y) if not gh.is_empty() else 0.0
+		if global_position.y - radius <= floor_y:
+			global_position.y = floor_y + radius
+			if vel.y < -1.2:
+				vel.y = -vel.y * 0.62
+			else:
+				vel.y = 0.0
+			if keepie_streak > 0:
+				keepie_streak = 0
+		var pl: CharacterBody3D = GameState.player
+		if pl != null and is_instance_valid(pl) and _hit_cd <= 0.0:
+			var head_p: Vector3 = pl.global_position + Vector3(0.0, 1.62, 0.0)
+			var body_p: Vector3 = pl.global_position + Vector3(0.0, 0.98, 0.0)
+			if global_position.distance_to(head_p) <= radius + 0.52:
+				_hit_cd = 0.24
+				var away_h: Vector3 = global_position - head_p
+				away_h.y = 0.0
+				vel = away_h.normalized() * 2.2 + Vector3(0.0, 8.2, 0.0)
+				keepie_streak += 1
+				GameState.keepie_uppy_best = maxi(GameState.keepie_uppy_best, keepie_streak)
+				AudioManager.play_sfx_3d("pickup", global_position, -6.5, clampf(0.95 + float(keepie_streak) * 0.03, 0.95, 1.55), 26.0, 4.0)
+				GameState.show_help_message("海滩排球顶球：%d 连击（最高纪录：%d）" % [keepie_streak, GameState.keepie_uppy_best], 2.4)
+			elif global_position.distance_to(body_p) <= radius + 0.50:
+				_hit_cd = 0.22
+				var kick_d: Vector3 = global_position - body_p
+				kick_d.y = 0.0
+				vel = kick_d.normalized() * 5.6 + Vector3(0.0, 4.2, 0.0)
+				AudioManager.play_sfx_3d("fist_hit", global_position, -8.0, 1.35, 22.0, 4.0)
 
 
 func spawn_player_supercar_drop() -> VehicleActor:
@@ -1665,13 +1919,14 @@ func _update_world_pickups(delta: float) -> void:
 			consumed = true
 		elif kind == "save_icon":
 			if GameState.active_mission_id == "" and not GameState.pause_menu_open:
-				pl.hp = pl.max_hp
-				GameState.time_of_day = GameState.time_of_day + 6.0
 				AudioManager.play_sfx("ui_select", -4.2, 1.0)
 				var fe: Node = get_node_or_null("/root/FrontendMenu")
 				if fe != null and fe.has_method("open_pause_menu") and not GameState.is_direct_gameplay_cli():
 					fe.call("open_pause_menu", "save")
 				else:
+					pl.hp = pl.max_hp
+					GameState.time_of_day = GameState.time_of_day + 6.0
+					GameState.clear_wanted(false)
 					GameState.save_game_to_slot(1, false)
 					GameState.show_help_message("进度已保存，时间推进 6 小时，生命值已恢复。", 4.2)
 				consumed = true
@@ -2082,7 +2337,7 @@ func spawn_dead_ped_money(ped_pos: Vector3, total_cash: int) -> void:
 		})
 
 
-func spawn_dead_ped_weapons(ped_pos: Vector3, weapon_ammo_map: Dictionary) -> void:
+func spawn_dead_ped_weapons(ped_pos: Vector3, weapon_ammo_map: Dictionary, preserve_full_ammo: bool = false) -> void:
 	if weapon_ammo_map.is_empty():
 		return
 	var idx_i: int = 0
@@ -2099,7 +2354,7 @@ func spawn_dead_ped_weapons(ped_pos: Vector3, weapon_ammo_map: Dictionary) -> vo
 		var rem_ammo: int = int(weapon_ammo_map[raw_k])
 		if not is_melee and rem_ammo <= 0:
 			continue
-		var drop_ammo: int = 1 if is_melee else mini(rem_ammo, WeaponCatalog.get_drop_ammo_cap(wid))
+		var drop_ammo: int = 1 if is_melee else (rem_ammo if preserve_full_ammo else mini(rem_ammo, WeaponCatalog.get_drop_ammo_cap(wid)))
 
 		var merged: bool = false
 		for ex: Dictionary in _pickups:

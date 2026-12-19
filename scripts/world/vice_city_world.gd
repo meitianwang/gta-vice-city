@@ -452,8 +452,10 @@ func _is_standalone_interior_active() -> bool:
 
 func set_active_interior(int_id: String) -> void:
 	GameState.active_interior_id = int_id
-	var standalone: bool = (int_id != "" and WorldGameplayCatalog.INTERIOR_CHUNKS.has(int_id))
-	if standalone and not _interior_chunks.has(int_id):
+	var has_chunk: bool = (int_id != "" and WorldGameplayCatalog.INTERIOR_CHUNKS.has(int_id))
+	var hide_ext: bool = (has_chunk and not WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS.has(int_id))
+	var embedded_col: bool = (int_id in ["int_polhq", "int_bar"])
+	if has_chunk and not _interior_chunks.has(int_id):
 		var ipath: String = String(WorldGameplayCatalog.INTERIOR_CHUNKS[int_id])
 		var inode: Node3D = VCAssetLoader.load_gltf_node(ipath, false)
 		if inode != null:
@@ -462,20 +464,31 @@ func set_active_interior(int_id: String) -> void:
 			add_child(inode)
 			VCAssetLoader.attach_district_collision(inode, int_id)
 			_interior_chunks[int_id] = inode
+	elif embedded_col and not _interior_chunks.has(int_id):
+		var col_holder := Node3D.new()
+		col_holder.name = "EmbeddedInteriorCol_" + int_id
+		col_holder.position = Vector3(0.0, WORLD_Y_OFFSET, 0.0)
+		add_child(col_holder)
+		VCAssetLoader.attach_district_collision(col_holder, int_id)
+		_interior_chunks[int_id] = col_holder
 
 	for k_int: Variant in _interior_chunks.keys():
 		var in_nd: Node3D = _interior_chunks[k_int] as Node3D
-		_set_chunk_active(in_nd, standalone and String(k_int) == int_id)
+		_set_chunk_active(in_nd, String(k_int) == int_id)
 
 	for k_ext: Variant in _loaded_chunks.keys():
 		var ex_nd: Node3D = _loaded_chunks[k_ext] as Node3D
-		_set_chunk_active(ex_nd, not standalone)
+		_set_chunk_active(ex_nd, not hide_ext)
 
 	if _hlod_root != null and is_instance_valid(_hlod_root):
-		_hlod_root.visible = not standalone
+		_hlod_root.visible = not hide_ext
 	var ocean_n: Node3D = get_node_or_null("ViceBayOcean") as Node3D
 	if ocean_n != null:
-		ocean_n.visible = not standalone
+		ocean_n.visible = not hide_ext
+	if _loaded_chunks.has("oceandn"):
+		_apply_dynamic_landmark_to_chunk("oceandn", _loaded_chunks["oceandn"] as Node3D)
+	if _loaded_chunks.has("haitin"):
+		_apply_dynamic_landmark_to_chunk("haitin", _loaded_chunks["haitin"] as Node3D)
 
 
 func _spawn_vc_interactive_props() -> void:
@@ -749,6 +762,7 @@ func _register_chunk_timed_nodes(nm: String, root: Node3D) -> void:
 	if root == null:
 		return
 	_attach_chunk_traffic_signals(nm, root)
+	_apply_dynamic_landmark_to_chunk(nm, root)
 	if root.has_meta("timed_nodes"):
 		var arr_v: Variant = root.get_meta("timed_nodes")
 		if arr_v is Array and not (arr_v as Array).is_empty():
@@ -756,6 +770,72 @@ func _register_chunk_timed_nodes(nm: String, root: Node3D) -> void:
 			_timed_nodes_by_chunk[nm] = arr
 			var cur_h: int = posmod(int(floor(GameState.time_of_day)), 24)
 			_apply_timed_list_for_hour(arr, cur_h)
+
+
+func _apply_dynamic_landmark_to_chunk(nm: String, root: Node3D) -> void:
+	if root == null or not is_instance_valid(root):
+		return
+	if nm == "int_yacht":
+		var yacht_departed: bool = GameState.completed_missions.has("all_hands_on_deck") and GameState.active_mission_id != "all_hands_on_deck"
+		if yacht_departed:
+			_set_chunk_active(root, false)
+			if _hlod_nodes.has("int_yacht"):
+				(_hlod_nodes["int_yacht"] as Node3D).visible = false
+		elif not _is_standalone_interior_active():
+			_set_chunk_active(root, true)
+	elif nm == "haitin":
+		var factory_destroyed: bool = GameState.completed_missions.has("trojan_voodoo")
+		for ch: Node in root.get_children():
+			if not (ch is Node3D):
+				continue
+			var cn: String = ch.name.to_lower()
+			if cn.begins_with("hdrugfactoryint"):
+				(ch as Node3D).visible = not factory_destroyed
+			elif cn.begins_with("hdrugfactorypol"):
+				(ch as Node3D).visible = factory_destroyed
+	elif nm == "nbeachw":
+		var site_demolished: bool = GameState.completed_missions.has("demolition_man")
+		for ch2: Node in root.get_children():
+			if not (ch2 is Node3D):
+				continue
+			var cn2: String = ch2.name.to_lower()
+			if cn2.begins_with("bldngst2mesh"):
+				(ch2 as Node3D).visible = not site_demolished
+		var dam_existing: Node3D = root.get_node_or_null("DemolishedSiteMesh") as Node3D
+		if site_demolished:
+			if dam_existing == null:
+				var dam_res: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/bldngst2_dam.glb", true)
+				if dam_res != null:
+					dam_res.name = "DemolishedSiteMesh"
+					dam_res.position = Vector3(114.909, 7.631, 366.160)
+					root.add_child(dam_res)
+			else:
+				dam_existing.visible = true
+		elif dam_existing != null:
+			dam_existing.visible = false
+	elif nm == "oceandn":
+		var in_polhq: bool = (GameState.active_interior_id == "int_polhq")
+		for ch3: Node in root.get_children():
+			if not (ch3 is Node3D):
+				continue
+			var cn3: String = ch3.name.to_lower()
+			if cn3.begins_with("cop_blackpoly") or cn3.begins_with("cop_entrance_fake") or cn3.begins_with("cop_hallway_fake") or cn3.begins_with("cop_pillar_fake"):
+				(ch3 as Node3D).visible = not in_polhq
+	elif nm == "haitin":
+		var in_kauf: bool = (GameState.active_interior_id == "int_kaufman")
+		for ch4: Node in root.get_children():
+			if ch4 is Node3D and ch4.name.to_lower().begins_with("haitaxidr"):
+				(ch4 as Node3D).visible = not in_kauf
+
+
+func _sync_all_dynamic_landmarks() -> void:
+	for nm_k: Variant in _loaded_chunks.keys():
+		var nm_s: String = String(nm_k)
+		if nm_s in ["int_yacht", "haitin", "nbeachw", "oceandn"]:
+			_apply_dynamic_landmark_to_chunk(nm_s, _loaded_chunks[nm_k] as Node3D)
+	if GameState.completed_missions.has("all_hands_on_deck") and GameState.active_mission_id != "all_hands_on_deck":
+		if _hlod_nodes.has("int_yacht"):
+			(_hlod_nodes["int_yacht"] as Node3D).visible = false
 
 
 func _update_world_time_state(hour: float, force_schedules: bool = false) -> void:
@@ -828,6 +908,7 @@ func _update_chunk_streaming() -> void:
 		_stream_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			return float(a.get("_dist", 9999.0)) < float(b.get("_dist", 9999.0))
 		)
+	_sync_all_dynamic_landmarks()
 
 
 func _register_vc_landmarks_and_roads() -> void:
@@ -846,23 +927,9 @@ func _register_vc_landmarks_and_roads() -> void:
 			if p0.distance_to(p1) > 1.5 and p0.distance_to(p1) < 180.0:
 				GameState.road_segments.append({"a": Vector2(p0.x, p0.z), "b": Vector2(p1.x, p1.z)})
 
-	# 2. 注册全城军火店、五金店、喷漆房与街边餐厅坐标
-	var shops: Array[Dictionary] = []
+	# 2. 注册全城军火店与五金店目录点位
 	for st: Dictionary in PickupCatalog.STORE_LOCATIONS:
-		shops.append(st.duplicate(true))
-	var extra_shops: Array[Dictionary] = [
-		{"id": "pay_n_spray_beach", "name": "海滩区 Pay 'n' Spray 喷漆行", "pos": Vector3(-3.8, 6.0, 1265.8), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
-		{"id": "pay_n_spray_vp", "name": "罪恶角 Pay 'n' Spray 喷漆行", "pos": Vector3(319.0, 6.0, -441.3), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
-		{"id": "pay_n_spray_lh", "name": "小海地 Pay 'n' Spray 喷漆行", "pos": Vector3(-876.2, 6.0, 105.5), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
-		{"id": "pay_n_spray_docks", "name": "罪恶港 Pay 'n' Spray 喷漆行", "pos": Vector3(-903.0, 6.0, 1261.1), "radius": 6.4, "cost": 100, "color": Color(0.22, 0.94, 0.96)},
-		{"id": "convenience_247", "name": "罪恶角 Well Stacked 披萨店", "pos": Vector3(419.8, 4.8, -88.3), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
-		{"id": "convenience_lh", "name": "小海地 Well Stacked 披萨店", "pos": Vector3(-1045.5, 5.2, -82.5), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
-		{"id": "convenience_dt", "name": "市中心 Well Stacked 披萨店", "pos": Vector3(-900.4, 5.2, -797.5), "radius": 5.0, "cost": 45, "color": Color(0.98, 0.36, 0.24)},
-	]
-	for esh: Dictionary in extra_shops:
-		shops.append(esh)
-	for sh: Dictionary in shops:
-		GameState.shop_markers.append(sh)
+		GameState.shop_markers.append(st.duplicate(true))
 
 	GameState.helipad_markers.clear()
 	GameState.helipad_markers.append({"name": "海星岛维尔切蒂庄园停机坪", "pos": Vector3(-378.0, 22.0, 575.0)})

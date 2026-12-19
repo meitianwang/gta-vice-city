@@ -29,9 +29,18 @@ var _last_vp_width: int = -1
 var _indoor_cutscene_active: bool = false
 var _indoor_fill_color: Color = Color(0.54, 0.44, 0.38)
 var _indoor_fill_energy: float = 0.58
+const CULL_ZONES_PATH: String = "res://scripts/data/vc_cull_zones.json"
+const MOON_ANGLES: Array[float] = [3.2, 5.0, 7.5, 11.5, 16.5, 23.0, 29.5]
+var _moon_size_idx: int = 2
+var _cull_cell_size: float = 80.0
+var _cull_zones: Array = []
+var _cull_cells: Dictionary = {}
+var _roof_check_timer: float = 0.0
+var _cached_roof_sheltered: bool = false
 
 
 func _ready() -> void:
+	_load_cull_zones()
 	_setup_environment()
 	_setup_rain_particles()
 	_setup_lightning_rig()
@@ -566,21 +575,100 @@ func _update_lightning_and_thunder(delta: float) -> void:
 				lightning_sky_light.light_energy = pulse * 3.8
 
 
+func _load_cull_zones() -> void:
+	var abs_p: String = ProjectSettings.globalize_path(CULL_ZONES_PATH)
+	if not FileAccess.file_exists(abs_p):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(abs_p))
+	if parsed is Dictionary:
+		var d: Dictionary = parsed as Dictionary
+		_cull_cell_size = maxf(10.0, float(d.get("cell_size", 80.0)))
+		if d.get("zones", null) is Array:
+			_cull_zones = d["zones"] as Array
+		if d.get("cells", null) is Dictionary:
+			_cull_cells = d["cells"] as Dictionary
+
+
+func is_in_no_rain_cull_zone(pos: Vector3) -> bool:
+	if GameState.active_interior_id != "" or _indoor_cutscene_active:
+		return true
+	if _cull_zones.is_empty():
+		return false
+	var cx: int = int(floor(pos.x / _cull_cell_size))
+	var cz: int = int(floor(pos.z / _cull_cell_size))
+	var key: String = "%d,%d" % [cx, cz]
+	if not _cull_cells.has(key):
+		return false
+	var bucket: Array = _cull_cells[key] as Array
+	for idx_v: Variant in bucket:
+		var zi: int = int(idx_v)
+		if zi < 0 or zi >= _cull_zones.size():
+			continue
+		var z: Array = _cull_zones[zi] as Array
+		if z.size() < 7:
+			continue
+		if (int(z[6]) & 8) == 0:
+			continue
+		if pos.x >= float(z[0]) and pos.x <= float(z[3]) and pos.y >= float(z[1]) - 0.8 and pos.y <= float(z[4]) + 1.2 and pos.z >= float(z[2]) and pos.z <= float(z[5]):
+			return true
+	return false
+
+
+func _has_overhead_roof(pos: Vector3, delta: float) -> bool:
+	_roof_check_timer -= delta
+	if _roof_check_timer > 0.0:
+		return _cached_roof_sheltered
+	_roof_check_timer = 0.12
+	var w3d: World3D = get_world_3d()
+	if w3d == null or w3d.direct_space_state == null:
+		_cached_roof_sheltered = false
+		return false
+	var q := PhysicsRayQueryParameters3D.create(pos + Vector3(0.0, 1.15, 0.0), pos + Vector3(0.0, 24.0, 0.0), 1)
+	var hit: Dictionary = w3d.direct_space_state.intersect_ray(q)
+	_cached_roof_sheltered = not hit.is_empty()
+	return _cached_roof_sheltered
+
+
+func try_shoot_moon(shot_dir: Vector3) -> bool:
+	if sun_light == null or GameState.active_interior_id != "":
+		return false
+	var h: float = fposmod(GameState.time_of_day, 24.0)
+	if h >= 6.0 and h <= 18.6:
+		return false
+	var moon_dir: Vector3 = sun_light.global_transform.basis.z.normalized()
+	if moon_dir.y <= 0.05:
+		return false
+	if shot_dir.normalized().dot(moon_dir) >= 0.985:
+		_moon_size_idx = (_moon_size_idx + 1) % MOON_ANGLES.size()
+		_apply_time(GameState.time_of_day, 0.016, true)
+		return true
+	return false
+
+
 func _update_rain_rig(delta: float) -> void:
 	var r_amt: float = GameState.rain_intensity
-	AudioManager.update_rain_ambience(r_amt)
-	var active: bool = r_amt > 0.05
+	var indoor_active: bool = (GameState.active_interior_id != "" or _indoor_cutscene_active)
+	var check_pos: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3.ZERO
+	var sheltered: bool = indoor_active or is_in_no_rain_cull_zone(check_pos) or (r_amt > 0.05 and _has_overhead_roof(check_pos, delta))
+	var audio_rain: float = r_amt * (0.18 if indoor_active else (0.55 if sheltered else 1.0))
+	AudioManager.update_rain_ambience(audio_rain)
+	var active: bool = (r_amt > 0.05) and not sheltered
 	if rain_streaks != null:
 		rain_streaks.emitting = active
 	if rain_splashes != null:
 		rain_splashes.emitting = active
+	if indoor_active:
+		if lightning_bolt_mesh != null:
+			lightning_bolt_mesh.visible = false
+		if lightning_sky_light != null:
+			lightning_sky_light.visible = false
 
-	if active and not _was_raining:
+	if (r_amt > 0.05) and not _was_raining:
 		# 刚开启暴雨时，0.85 秒内立刻劈下一道开场闪电与炸雷！
 		_lightning_cd = 0.85
-	_was_raining = active
+	_was_raining = (r_amt > 0.05)
 
-	if not active:
+	if not (r_amt > 0.05):
 		return
 
 	var cam: Camera3D = get_viewport().get_camera_3d()
@@ -685,7 +773,8 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		_sky_mat.ground_bottom_color = Color(tc_water.r, tc_water.g, tc_water.b).darkened(0.45)
 		_sky_mat.sky_curve = lerpf(0.15, 0.24, night_weight)
 		var disc_hide: float = clampf(rain_amt * 1.35 + (0.75 if w_mode in ["CLOUDY", "FOGGY"] else 0.0), 0.0, 1.0)
-		_sky_mat.sun_angle_max = lerpf(lerpf(22.0, 7.5, night_weight), 0.0, disc_hide)
+		var moon_ang: float = MOON_ANGLES[clampi(_moon_size_idx, 0, MOON_ANGLES.size() - 1)]
+		_sky_mat.sun_angle_max = lerpf(lerpf(22.0, moon_ang, night_weight), 0.0, disc_hide)
 		_sky_mat.sun_curve = lerpf(0.075, 0.025, night_weight)
 		var sky_e: float = lerpf(1.04, 0.86, night_weight) * overcast_dim
 		sky_e *= lerpf(1.0, 0.62, rain_amt)

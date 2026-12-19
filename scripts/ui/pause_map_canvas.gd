@@ -151,18 +151,32 @@ func _ensure_assets() -> void:
 	var bdir: String = "res://assets/vc/hud/blips/"
 	var bmap: Dictionary = {
 		"centre": "T_hud_radar_centre_BC.png",
+		"north": "T_hud_radar_north_BC.png",
 		"waypoint": "T_radar_waypoint_BC.png",
 		"save": "T_hud_radar_save_BC.png",
 		"spray": "T_hud_spray_BC.png",
 		"gun": "T_hud_gun_BC.png",
 		"hardware": "T_hud_hardware_BC.png",
 		"property": "T_hud_property_BC.png",
+		"cloth": "T_hud_tshirt_BC.png",
 		"L": "T_hud_radar_lawyer_BC.png",
 		"C": "T_hud_radar_cortez_BC.png",
 		"D": "T_hud_radar_diaz_BC.png",
 		"A": "T_hud_radar_avery_BC.png",
 		"K": "T_hud_radar_kent_BC.png",
-		"P": "T_hud_radar_phil_BC.png",
+		"P": "T_hud_haitians_BC.png",
+		"PH": "T_hud_radar_phil_BC.png",
+		"U": "T_hud_cubans_BC.png",
+		"LF": "T_hud_lovefist_BC.png",
+		"B": "T_hud_bikers_BC.png",
+		"BK": "T_hud_radar_biker_BC.png",
+		"TEL": "T_hud_phone_BC.png",
+		"KC": "T_hud_kcabs_BC.png",
+		"BY": "T_hud_boatyard_BC.png",
+		"FS": "T_hud_filmstudio_BC.png",
+		"SA": "T_hud_SunYard_BC.png",
+		"IC": "T_hud_icecream_BC.png",
+		"SC": "T_hud_radar_strip_BC.png",
 		"V": "T_hud_tommy_BC.png",
 		"M": "T_hud_club_BC.png",
 		"PR": "T_hud_printworks_BC.png"
@@ -378,10 +392,44 @@ func _draw() -> void:
 			_draw_blip_icon("spray", pt_s, 21.0, Color(0.30, 0.92, 0.98))
 		elif sid.begins_with("ammu"):
 			_draw_blip_icon("gun", pt_s, 21.0, Color(1.0, 0.46, 0.32))
-		else:
-			_draw_blip_icon("hardware", pt_s, 18.0, Color(0.92, 0.88, 0.48))
+		elif sid.begins_with("cloth"):
+			_draw_blip_icon("cloth", pt_s, 20.0, Color(0.36, 0.92, 1.0))
+		elif sid.begins_with("hardware"):
+			_draw_blip_icon("hardware", pt_s, 19.0, Color(0.92, 0.88, 0.48))
+
+	for gar_m: Dictionary in WorldGameplayCatalog.GARAGES:
+		var gkind_m: String = String(gar_m.get("kind", ""))
+		if gkind_m == "pay_n_spray":
+			var gp_m: Vector3 = gar_m["center"] as Vector3
+			_draw_blip_icon("spray", _uv_to_screen(_world_to_uv(gp_m.x, gp_m.z)), 21.0, Color(0.30, 0.92, 0.98))
+		elif gkind_m == "bomb_shop":
+			var bp_m: Vector3 = gar_m["center"] as Vector3
+			_draw_blip_icon("bomb", _uv_to_screen(_world_to_uv(bp_m.x, bp_m.z)), 20.0, Color(1.0, 0.56, 0.24))
+
+	for od_m: Dictionary in WorldGameplayDirector.OUTFIT_PICKUPS:
+		if String(od_m.get("int", "")) != "":
+			continue
+		var req_mm: String = String(od_m.get("req_mission", ""))
+		if req_mm != "" and not GameState.completed_missions.has(req_mm):
+			continue
+		var req_mp: String = String(od_m.get("req_prop", ""))
+		if req_mp != "" and not GameState.is_property_owned(req_mp):
+			continue
+		var op_m: Vector3 = od_m["pos"] as Vector3
+		_draw_blip_icon("cloth", _uv_to_screen(_world_to_uv(op_m.x, op_m.z)), 20.0, Color(0.36, 0.92, 1.0))
 
 	# 2) 资产、安全屋与产业标记
+	var pm_asset_blips: Dictionary = {
+		"malibu_club": "M",
+		"print_works": "PR",
+		"interglobal_films": "FS",
+		"sunshine_autos": "SA",
+		"kaufman_cabs": "KC",
+		"boatyard": "BY",
+		"cherry_popper": "IC",
+		"pole_position": "SC",
+		"vercetti_estate": "V",
+	}
 	for p: Dictionary in GameState.properties:
 		var pid_m: String = String(p.get("id", ""))
 		var owned: bool = bool(p.get("owned", false))
@@ -396,8 +444,7 @@ func _draw() -> void:
 			continue
 		var pp: Vector3 = p.get("pos", Vector3.ZERO)
 		var pt_p: Vector2 = _uv_to_screen(_world_to_uv(pp.x, pp.z))
-		var is_commercial: bool = (int(p.get("daily_income", 0)) > 0 or pid_m == "vercetti_estate")
-		var blip_key: String = ("V" if is_commercial else "save") if owned else "property"
+		var blip_key: String = String(pm_asset_blips.get(pid_m, "save")) if owned else "property"
 		_draw_blip_icon(blip_key, pt_p, 23.0, Color(1.0, 0.34, 0.78) if owned else Color(0.24, 0.96, 0.54))
 
 	# 3) 当前已解锁剧情任务起点标记
@@ -465,32 +512,62 @@ func _draw() -> void:
 	draw_rect(Rect2(area_rect.position, Vector2(5.0, area_rect.size.y)), FrontendWidgets.COL_PINK, true)
 	draw_string(_bold_font, area_rect.position + Vector2(14.0, 23.0), _current_area_text, HORIZONTAL_ALIGNMENT_RIGHT, area_rect.size.x - 24.0, 17, FrontendWidgets.COL_TEAL_TEXT)
 
-	# 9) 全屏交互模式下在左侧绘制磨砂白图例栏；预览模式下显示紧凑展开提示
+	# 9) 全屏交互模式下在左侧绘制双列 30 图标磨砂白图例栏；预览模式下显示紧凑展开提示
+	if _blips.has("north"):
+		_draw_blip_icon("north", Vector2(_map_rect.position.x + _map_rect.size.x * 0.5, maxf(18.0, _map_rect.position.y + 18.0)), 22.0, Color.WHITE)
 	if is_fullscreen_mode and _show_legend:
 		var items: Array[Dictionary] = [
-			{"k": "centre", "t": "You Are Here" if is_en else "汤米当前位置"},
+			{"k": "centre", "t": "Player Position" if is_en else "汤米当前位置"},
+			{"k": "north", "t": "North" if is_en else "正北方位 [N]"},
 			{"k": "waypoint", "t": "Waypoint" if is_en else "自定义导航点"},
-			{"k": "save", "t": "Safehouse" if is_en else "安全屋存盘点"},
-			{"k": "L", "t": "Story Contact" if is_en else "主线联络人任务"},
-			{"k": "property", "t": "Asset For Sale" if is_en else "可收购商业资产"},
-			{"k": "V", "t": "Owned Asset" if is_en else "维尔切蒂名下产业"},
+			{"k": "save", "t": "Safehouse Save" if is_en else "安全屋存盘点"},
+			{"k": "property", "t": "Property For Sale" if is_en else "待售商业资产"},
 			{"k": "spray", "t": "Pay 'n' Spray" if is_en else "喷漆改车行"},
-			{"k": "gun", "t": "Ammu-Nation" if is_en else "军火武器店"}
+			{"k": "gun", "t": "Ammu-Nation" if is_en else "武装国度军火店"},
+			{"k": "hardware", "t": "Hardware Store" if is_en else "五金工具商店"},
+			{"k": "cloth", "t": "Clothing Outfit" if is_en else "服装更换拾取"},
+			{"k": "TEL", "t": "Payphone Contract" if is_en else "公用电话委托"},
+			{"k": "L", "t": "Ken Rosenberg" if is_en else "肯·罗森伯格律所"},
+			{"k": "C", "t": "Colonel Cortez" if is_en else "科尔特斯游艇"},
+			{"k": "D", "t": "Ricardo Diaz" if is_en else "迪亚兹海星豪宅"},
+			{"k": "A", "t": "Avery Carrington" if is_en else "埃弗里地产工地"},
+			{"k": "K", "t": "Kent Paul" if is_en else "肯特·保罗线报"},
+			{"k": "U", "t": "Umberto Robina" if is_en else "古巴帮咖啡馆"},
+			{"k": "P", "t": "Auntie Poulet" if is_en else "普莱特阿姨木屋"},
+			{"k": "LF", "t": "Love Fist" if is_en else "爱拳摇滚乐队"},
+			{"k": "B", "t": "Mitch Baker" if is_en else "飞车党老巢酒吧"},
+			{"k": "BK", "t": "Greasy Chopper" if is_en else "飞车党街头联络"},
+			{"k": "PH", "t": "Phil Cassidy" if is_en else "菲尔重火器军火库"},
+			{"k": "V", "t": "Vercetti Estate" if is_en else "维尔切蒂庄园"},
+			{"k": "M", "t": "The Malibu Club" if is_en else "马里布俱乐部"},
+			{"k": "PR", "t": "Print Works" if is_en else "小海地印钞厂"},
+			{"k": "FS", "t": "InterGlobal Films" if is_en else "虾岛电影制片厂"},
+			{"k": "SA", "t": "Sunshine Autos" if is_en else "阳光汽车展厅"},
+			{"k": "KC", "t": "Kaufman Cabs" if is_en else "考夫曼出租车行"},
+			{"k": "BY", "t": "Viceport Boatyard" if is_en else "罪恶港快艇船厂"},
+			{"k": "IC", "t": "Cherry Popper" if is_en else "樱桃波普雪糕厂"},
+			{"k": "SC", "t": "Pole Position" if is_en else "极点俱乐部"}
 		]
-		var lw: float = 228.0
-		var lh: float = 42.0 + float(items.size()) * 29.0
-		var lrect := Rect2(Vector2(16.0, 16.0), Vector2(lw, lh))
+		var col_rows: int = int(ceili(float(items.size()) / 2.0))
+		var col_w: float = 194.0
+		var lw: float = col_w * 2.0 + 16.0
+		var row_step: float = 25.0
+		var lh: float = 42.0 + float(col_rows) * row_step + 8.0
+		var lrect := Rect2(Vector2(14.0, 14.0), Vector2(lw, lh))
 		draw_rect(Rect2(lrect.position + Vector2(5.0, 5.0), lrect.size), FrontendWidgets.COL_TEAL_SHADOW, true)
-		draw_rect(lrect, Color(1.0, 1.0, 1.0, 0.88), true)
+		draw_rect(lrect, Color(1.0, 1.0, 1.0, 0.90), true)
 		draw_rect(Rect2(lrect.position, Vector2(lrect.size.x, 32.0)), FrontendWidgets.COL_PINK, true)
-		draw_string(_bold_font, lrect.position + Vector2(14.0, 22.0), "LEGEND [L]" if is_en else "地图图例 [L]", HORIZONTAL_ALIGNMENT_LEFT, lw - 24.0, 16, Color.WHITE)
+		draw_string(_bold_font, lrect.position + Vector2(14.0, 22.0), "MAP LEGEND [L]" if is_en else "全岛地图 30 图标图例 [L]", HORIZONTAL_ALIGNMENT_LEFT, lw - 24.0, 16, Color.WHITE)
 		for idx: int in range(items.size()):
-			var row_y: float = lrect.position.y + 52.0 + float(idx) * 29.0
+			var col_i: int = idx / col_rows
+			var row_i: int = idx % col_rows
+			var cell_x: float = lrect.position.x + 8.0 + float(col_i) * col_w
+			var row_y: float = lrect.position.y + 52.0 + float(row_i) * row_step
 			var it: Dictionary = items[idx]
-			if idx % 2 == 1:
-				draw_rect(Rect2(Vector2(lrect.position.x + 4.0, row_y - 18.0), Vector2(lw - 8.0, 26.0)), Color(0.0, 0.34, 0.46, 0.08), true)
-			_draw_blip_icon(String(it["k"]), Vector2(lrect.position.x + 22.0, row_y - 5.0), 19.0, FrontendWidgets.COL_PINK)
-			draw_string(_bold_font, Vector2(lrect.position.x + 42.0, row_y), String(it["t"]), HORIZONTAL_ALIGNMENT_LEFT, lw - 50.0, 15, FrontendWidgets.COL_TEAL_TEXT)
+			if row_i % 2 == 1:
+				draw_rect(Rect2(Vector2(cell_x, row_y - 16.0), Vector2(col_w - 4.0, 22.0)), Color(0.0, 0.34, 0.46, 0.08), true)
+			_draw_blip_icon(String(it["k"]), Vector2(cell_x + 14.0, row_y - 5.0), 17.0, FrontendWidgets.COL_PINK)
+			draw_string(_bold_font, Vector2(cell_x + 30.0, row_y), String(it["t"]), HORIZONTAL_ALIGNMENT_LEFT, col_w - 36.0, 13, FrontendWidgets.COL_TEAL_TEXT)
 	elif not is_fullscreen_mode:
 		var tip_txt: String = "Click map to expand  ·  Right-click waypoint" if is_en else "点击地图展开全屏  ·  右键放置导航点"
 		var tw: float = 296.0

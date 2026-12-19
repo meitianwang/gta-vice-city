@@ -246,6 +246,16 @@ static func is_gang_faction(faction_id: String) -> bool:
 	return faction_id in ["cubans", "haitians", "sharks", "bikers", "diaz_cartel", "vercetti_gang", "forelli"]
 
 
+static func is_faction_hostile_to_player(faction_id: String) -> bool:
+	if faction_id == "haitians":
+		return GameState.completed_missions.has("trojan_voodoo")
+	if faction_id in ["sharks", "forelli"]:
+		return true
+	if faction_id == "diaz_cartel":
+		return not GameState.is_property_owned("vercetti_estate")
+	return false
+
+
 static func faction_to_visual_preset(role: String, faction_id: String) -> String:
 	if role == "clerk":
 		return "clerk"
@@ -342,6 +352,96 @@ static func are_factions_hostile(a: String, b: String) -> bool:
 	var fa: Dictionary = get_faction(a)
 	var hostile: Array = fa.get("hostile_to", [])
 	return b in hostile
+
+
+static var _zone_ped_loaded: bool = false
+static var _zone_ped_boxes: Array = []
+static var _zone_ped_groups: Dictionary = {}
+static var _zone_ped_defs: Dictionary = {}
+
+
+static func _ensure_zone_peds_loaded() -> void:
+	if _zone_ped_loaded:
+		return
+	_zone_ped_loaded = true
+	var zpath: String = "res://scripts/data/vc_zone_peds.json"
+	if not FileAccess.file_exists(zpath):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(zpath))
+	if parsed is Dictionary:
+		var d: Dictionary = parsed as Dictionary
+		_zone_ped_boxes = d.get("boxes", []) as Array
+		_zone_ped_groups = d.get("zones", {}) as Dictionary
+		_zone_ped_defs = d.get("peds", {}) as Dictionary
+
+
+static func sample_zone_ped_spec(pos: Vector3, hour: float, seed_val: int, vercetti_owned: bool = false) -> Dictionary:
+	_ensure_zone_peds_loaded()
+	if _zone_ped_groups.is_empty() or _zone_ped_defs.is_empty():
+		return {}
+	var zkey: String = "default"
+	for b_var: Variant in _zone_ped_boxes:
+		var b: Dictionary = b_var as Dictionary
+		if pos.x >= float(b["min_x"]) and pos.x <= float(b["max_x"]) and pos.z >= float(b["min_z"]) and pos.z <= float(b["max_z"]):
+			zkey = String(b["zone"])
+			break
+	var zgrp: Dictionary = _zone_ped_groups.get(zkey, _zone_ped_groups.get("default", {})) as Dictionary
+	var is_day: bool = (hour >= 6.0 and hour < 20.0)
+	var codes: Array = zgrp.get("day" if is_day else "night", []) as Array
+	if codes.is_empty():
+		codes = (_zone_ped_groups.get("default", {}) as Dictionary).get("day", []) as Array
+	if codes.is_empty():
+		return {}
+	var code: String = String(codes[absi(seed_val) % codes.size()]).to_upper()
+	var pdef: Dictionary = _zone_ped_defs.get(code, {}) as Dictionary
+	if pdef.is_empty():
+		return {}
+	var fac: String = String(pdef.get("faction", "civ"))
+	var mod_file: String = String(pdef.get("model", "civ_m1.glb"))
+	if fac == "diaz_cartel" and vercetti_owned:
+		fac = "vercetti_gang"
+		mod_file = "vercetti.glb" if (absi(seed_val) % 2 == 0) else "vercetti_gang2.glb"
+	return {
+		"zone": zkey,
+		"code": code,
+		"model": "glb:" + mod_file,
+		"faction": fac,
+		"stat": String(pdef.get("stat", "")),
+		"anim_group": String(pdef.get("anim_group", "")),
+		"female": bool(pdef.get("female", false)),
+	}
+
+
+static func resolve_ped_stat_from_ide(ide_stat: String, role: String, faction_id: String, is_female: bool, seed_val: int = 0) -> Dictionary:
+	var st_u: String = ide_stat.to_upper()
+	var mapped: String = ""
+	if st_u.begins_with("STAT_GANG"):
+		mapped = "gang"
+	elif st_u == "STAT_COP":
+		mapped = "swat" if role == "swat" else "cop"
+	elif st_u == "STAT_MEDIC":
+		mapped = "medic"
+	elif st_u == "STAT_FIREMAN":
+		mapped = "fireman"
+	elif st_u in ["STAT_CRIMINAL", "STAT_PSYCHO"]:
+		mapped = "criminal"
+	elif st_u == "STAT_TAXIDRIVER":
+		mapped = "taxi_driver"
+	elif st_u in ["STAT_TOUGH_GUY", "STAT_TOUGH_GIRL", "STAT_BEACH_GUY"]:
+		mapped = "tough_guy"
+	elif st_u in ["STAT_TOURIST", "STAT_SKATER", "STAT_SHOPPER", "STAT_OLDSHOPPER"]:
+		mapped = "tourist"
+	elif st_u in ["STAT_STREET_GUY", "STAT_BUSKER", "STAT_TRAMP_MALE"]:
+		mapped = "street_guy"
+	elif st_u in ["STAT_PROSTITUTE", "STAT_STREET_GIRL", "STAT_BEACH_GIRL", "STAT_OLD_GIRL", "STAT_GEEK_GIRL", "STAT_SENSIBLE_GIRL", "STAT_SUIT_GIRL", "STAT_TRAMP_FEMALE"]:
+		mapped = "timid_female"
+	elif st_u in ["STAT_SUIT_GUY", "STAT_SENSIBLE_GUY", "STAT_GEEK_GUY", "STAT_OLD_GUY"]:
+		mapped = "sensible_civ"
+	if mapped != "" and PED_STATS.has(mapped):
+		var out_ide: Dictionary = (PED_STATS[mapped] as Dictionary).duplicate()
+		out_ide["id"] = mapped
+		return out_ide
+	return resolve_ped_stat(role, faction_id, is_female, "", seed_val)
 
 
 static func pick_district_faction(district_name: String, vercetti_owned: bool = false) -> String:

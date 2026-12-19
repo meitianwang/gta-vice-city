@@ -91,7 +91,19 @@ func _load_radar_assets() -> void:
 		"D": "T_hud_radar_diaz_BC.png",
 		"A": "T_hud_radar_avery_BC.png",
 		"K": "T_hud_radar_kent_BC.png",
-		"P": "T_hud_radar_phil_BC.png",
+		"P": "T_hud_haitians_BC.png",
+		"PH": "T_hud_radar_phil_BC.png",
+		"U": "T_hud_cubans_BC.png",
+		"LF": "T_hud_lovefist_BC.png",
+		"B": "T_hud_bikers_BC.png",
+		"BK": "T_hud_radar_biker_BC.png",
+		"TEL": "T_hud_phone_BC.png",
+		"KC": "T_hud_kcabs_BC.png",
+		"BY": "T_hud_boatyard_BC.png",
+		"FS": "T_hud_filmstudio_BC.png",
+		"SA": "T_hud_SunYard_BC.png",
+		"IC": "T_hud_icecream_BC.png",
+		"SC": "T_hud_radar_strip_BC.png",
 		"V": "T_hud_tommy_BC.png",
 		"M": "T_hud_club_BC.png",
 		"PR": "T_hud_printworks_BC.png",
@@ -100,6 +112,7 @@ func _load_radar_assets() -> void:
 		"gun": "T_hud_gun_BC.png",
 		"hardware": "T_hud_hardware_BC.png",
 		"property": "T_hud_property_BC.png",
+		"cloth": "T_hud_tshirt_BC.png",
 	}
 	for k: String in blip_files.keys():
 		var t: Texture2D = VCAssetLoader.load_texture(blips_dir + String(blip_files[k]))
@@ -209,33 +222,6 @@ class _RadarMapCanvas extends Control:
 			draw_texture(owner_radar._map_tex, Vector2(-px_x, -px_y))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-		# 3. 警方最后目击搜索圈（仅通缉消星中显示）
-		if GameState.wanted_level > 0 and GameState.wanted_flashing and GameState.last_seen_crime_pos != Vector3.ZERO:
-			var lkp: Vector2 = owner_radar.world_to_radar(GameState.last_seen_crime_pos, p_pos, yaw, anchor)
-			var search_r: float = maxf(16.0, 44.0 * scale_cur)
-			draw_circle(lkp, search_r, Color(0.20, 0.56, 1.0, 0.16))
-			draw_arc(lkp, search_r, 0.0, TAU, 24, Color(0.28, 0.74, 1.0, 0.65), 1.6, true)
-
-		# 4. 通缉警车蓝红闪烁点
-		if GameState.wanted_level > 0:
-			var entity_range: float = (ring_rad + 36.0) / maxf(scale_cur, 0.25)
-			var tree: SceneTree = get_tree()
-			if tree != null:
-				var pulse: float = owner_radar._pulse
-				var veh_list: Array = GameState.get_cached_vehicles() if GameState.has_method("get_cached_vehicles") else tree.get_nodes_in_group("vehicles")
-				for v_raw: Variant in veh_list:
-					if not is_instance_valid(v_raw):
-						continue
-					var v: VehicleActor = v_raw as VehicleActor
-					if v == null or v.is_destroyed or v == pl.current_vehicle:
-						continue
-					if not v.is_police or v.global_position.distance_to(p_pos) > entity_range:
-						continue
-					var vp: Vector2 = owner_radar.world_to_radar(v.global_position, p_pos, yaw, anchor)
-					var cop_col: Color = Color(1.0, 0.16, 0.24) if sin(pulse * 2.5) > 0.0 else Color(0.20, 0.56, 1.0)
-					draw_circle(vp, 4.2, Color.BLACK)
-					draw_circle(vp, 3.0, cop_col)
-
 
 class _RadarOverlayCanvas extends Control:
 	var owner_radar: MinimapRadar = null
@@ -251,8 +237,6 @@ class _RadarOverlayCanvas extends Control:
 
 		# 1. 罪恶都市柔粉外圆环
 		var ring_col: Color = Color(0.955, 0.575, 0.855, 1.0)
-		if GameState.wanted_level > 0:
-			ring_col = Color(1.0, 0.24, 0.34, 1.0) if sin(pulse * 2.4) > 0.0 else Color(0.28, 0.66, 1.0, 1.0)
 		draw_arc(disc_center, rad + 1.0, 0.0, TAU, 112, ring_col, 8.6, true)
 
 		if GameState.player == null or not is_instance_valid(GameState.player):
@@ -291,14 +275,62 @@ class _RadarOverlayCanvas extends Control:
 				draw_texture_rect(owner_radar._blip_tex["gun"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
 			elif sid.begins_with("hardware") and owner_radar._blip_tex.has("hardware"):
 				draw_texture_rect(owner_radar._blip_tex["hardware"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
-		if owner_radar._blip_tex.has("save"):
-			for prop_r: Dictionary in GameState.properties:
-				if not bool(prop_r.get("owned", false)):
+			elif sid.begins_with("cloth") and owner_radar._blip_tex.has("cloth"):
+				draw_texture_rect(owner_radar._blip_tex["cloth"], Rect2(sp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+		for gar_r: Dictionary in WorldGameplayCatalog.GARAGES:
+			var gkind_r: String = String(gar_r.get("kind", ""))
+			if gkind_r != "pay_n_spray" and gkind_r != "bomb_shop":
+				continue
+			var gp_raw: Vector2 = owner_radar.world_to_radar(gar_r["center"] as Vector3, p_pos, yaw, anchor)
+			if (gp_raw - disc_center).length() > rad - 2.0:
+				continue
+			var gb_key: String = "spray" if gkind_r == "pay_n_spray" else "bomb"
+			if owner_radar._blip_tex.has(gb_key):
+				draw_texture_rect(owner_radar._blip_tex[gb_key], Rect2(gp_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+		var asset_blip_map: Dictionary = {
+			"malibu_club": "M",
+			"print_works": "PR",
+			"interglobal_films": "FS",
+			"sunshine_autos": "SA",
+			"kaufman_cabs": "KC",
+			"boatyard": "BY",
+			"cherry_popper": "IC",
+			"pole_position": "SC",
+			"vercetti_estate": "V",
+		}
+		for prop_r: Dictionary in GameState.properties:
+			var pid_r: String = String(prop_r.get("id", ""))
+			var p_owned: bool = bool(prop_r.get("owned", false))
+			if not p_owned:
+				if pid_r == "vercetti_estate":
 					continue
-				var sv_pos: Vector3 = prop_r.get("save_pos", prop_r.get("pos", Vector3.ZERO))
+				if bool(prop_r.get("requires_shakedown", false)) and not GameState.completed_missions.has("shakedown"):
+					continue
+				if owner_radar._blip_tex.has("property"):
+					var sale_pos: Vector3 = prop_r.get("pos", Vector3.ZERO)
+					var sale_raw: Vector2 = owner_radar.world_to_radar(sale_pos, p_pos, yaw, anchor)
+					if (sale_raw - disc_center).length() <= rad - 2.0:
+						draw_texture_rect(owner_radar._blip_tex["property"], Rect2(sale_raw - Vector2(8.5, 8.5), Vector2(17.0, 17.0)), false)
+				continue
+			var b_key: String = String(asset_blip_map.get(pid_r, "save"))
+			if owner_radar._blip_tex.has(b_key):
+				var sv_pos: Vector3 = prop_r.get("pos", Vector3.ZERO) if asset_blip_map.has(pid_r) else prop_r.get("save_pos", prop_r.get("pos", Vector3.ZERO))
 				var sv_raw: Vector2 = owner_radar.world_to_radar(sv_pos, p_pos, yaw, anchor)
 				if (sv_raw - disc_center).length() <= rad - 2.0:
-					draw_texture_rect(owner_radar._blip_tex["save"], Rect2(sv_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+					draw_texture_rect(owner_radar._blip_tex[b_key], Rect2(sv_raw - Vector2(9.0, 9.0), Vector2(18.0, 18.0)), false)
+		if owner_radar._blip_tex.has("cloth") and GameState.active_interior_id == "":
+			for od_r: Dictionary in WorldGameplayDirector.OUTFIT_PICKUPS:
+				if String(od_r.get("int", "")) != "":
+					continue
+				var req_m_r: String = String(od_r.get("req_mission", ""))
+				if req_m_r != "" and not GameState.completed_missions.has(req_m_r):
+					continue
+				var req_p_r: String = String(od_r.get("req_prop", ""))
+				if req_p_r != "" and not GameState.is_property_owned(req_p_r):
+					continue
+				var cl_raw: Vector2 = owner_radar.world_to_radar(od_r["pos"] as Vector3, p_pos, yaw, anchor)
+				if (cl_raw - disc_center).length() <= rad - 2.0:
+					draw_texture_rect(owner_radar._blip_tex["cloth"], Rect2(cl_raw - Vector2(8.5, 8.5), Vector2(17.0, 17.0)), false)
 
 		# 4. 当前已解锁剧情联络人图标（自由漫游时显示于盘内或贴合雷达外环边缘）
 		if GameState.active_mission_id == "":

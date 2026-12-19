@@ -81,6 +81,8 @@ var _footer_lbl: Label = null
 var _active_section: String = ""
 var _map_fullscreen: bool = false
 var _map_opened_directly: bool = false
+var _safehouse_save_prompt: bool = false
+var _pending_safehouse_title: String = ""
 var _last_pause_toggle_frame: int = -10
 var _tab_defs: Array[Dictionary] = []
 var _tab_idx: int = 0
@@ -136,6 +138,8 @@ var _cursor_target_stage: String = "hidden"
 var _cursor_refresh_frames: int = 0
 var _ui_tex_warm_queue: Array[String] = []
 var _ui_warm_delay_frames: int = 0
+var _capturing_rebind_action: String = ""
+var _capturing_rebind_row_idx: int = -1
 
 
 func _ready() -> void:
@@ -830,7 +834,7 @@ func start_post_launch_sequence() -> void:
 	_enter_stage("stinger")
 
 
-func open_pause_menu(initial_section: String = "resume") -> void:
+func open_pause_menu(initial_section: String = "resume", safehouse_title: String = "") -> void:
 	if GameState.frontend_active and _stage != "pause":
 		return
 	_initial_boot_completed = true
@@ -839,6 +843,8 @@ func open_pause_menu(initial_section: String = "resume") -> void:
 	_close_tab_confirmation(false)
 	_map_fullscreen = false
 	_map_opened_directly = (initial_section == "map_direct")
+	_safehouse_save_prompt = (initial_section == "save")
+	_pending_safehouse_title = safehouse_title if _safehouse_save_prompt else ""
 	visible = true
 	_root_ctrl.visible = true
 	_confirm_overlay.visible = false
@@ -862,6 +868,8 @@ func close_pause_menu() -> void:
 	_clear_fade_overlay()
 	_map_fullscreen = false
 	_map_opened_directly = false
+	_safehouse_save_prompt = false
+	_pending_safehouse_title = ""
 	_confirm_overlay.visible = false
 	_stage = "hidden"
 	visible = false
@@ -876,20 +884,26 @@ func close_pause_menu() -> void:
 
 func _select_pause_initial_section(sec: String) -> void:
 	var target_id: String = sec
-	var sub_tab: int = 0
+	var want_tab_id: String = ""
 	var enter_full_map: bool = false
 	if sec == "map_direct":
 		target_id = "map"
 		enter_full_map = true
 	elif sec == "save":
 		target_id = "game"
-		sub_tab = 0
+		want_tab_id = "save"
 	elif sec == "new_game":
 		target_id = "game"
-		sub_tab = 2
+		want_tab_id = "new"
 	elif sec == "options_audio":
 		target_id = "options"
-		sub_tab = 3
+		want_tab_id = "audio"
+	elif sec == "options_controls":
+		target_id = "options"
+		want_tab_id = "controls"
+	elif sec == "options_display":
+		target_id = "options"
+		want_tab_id = "display"
 	for i: int in range(_rail_defs.size()):
 		if String(_rail_defs[i].get("id", "")) == target_id:
 			_rail_idx = i
@@ -897,8 +911,12 @@ func _select_pause_initial_section(sec: String) -> void:
 	_map_fullscreen = enter_full_map
 	_focus_in_panel = enter_full_map or (target_id in ["game", "options"] and sec != "resume")
 	_sync_rail_selection(false)
-	if sub_tab > 0 and sub_tab < _tab_defs.size():
-		_switch_tab(sub_tab, false)
+	if want_tab_id != "":
+		for j: int in range(_tab_defs.size()):
+			if String(_tab_defs[j].get("id", "")) == want_tab_id:
+				if j != _tab_idx:
+					_switch_tab(j, false)
+				break
 	if sec == "exit":
 		_open_full_confirmation("pause_exit_choice")
 
@@ -1736,7 +1754,7 @@ func _populate_section(sec_id: String, initial_tab: int = 0) -> void:
 
 	var is_en: bool = (GameState.get_ui_lang() == "en")
 	if sec_id == "game":
-		if _stage == "pause":
+		if _stage == "pause" and _safehouse_save_prompt:
 			_tab_defs = [
 				{"id": "save", "title": "save" if is_en else "保存"},
 				{"id": "load", "title": "load game" if is_en else "加载游戏"},
@@ -1961,6 +1979,23 @@ func _build_briefs_rows() -> void:
 	_finalize_rows()
 
 
+func _add_stat_row(zh_txt: String, en_txt: String, val_txt: String) -> void:
+	_append_row({
+		"kind": "stat",
+		"label": _tr(zh_txt, en_txt),
+		"value": val_txt,
+		"interactive": true
+	})
+
+
+static func _fmt_duration_hms(sec_raw: float) -> String:
+	var tot: int = maxi(0, int(roundf(sec_raw)))
+	var hh: int = tot / 3600
+	var mm: int = (tot % 3600) / 60
+	var ss: int = tot % 60
+	return "%02d:%02d:%02d" % [hh, mm, ss]
+
+
 func _build_stats_rows() -> void:
 	_clear_rows()
 	var owned_props: int = 0
@@ -1969,33 +2004,106 @@ func _build_stats_rows() -> void:
 		if bool(p.get("owned", false)):
 			owned_props += 1
 			daily_rev += int(p.get("daily_income", 0))
-	var r_idx: int = clampi(GameState.radio_station_index, 0, GameState.RADIO_STATIONS.size() - 1)
-	var radio_nm: String = String((GameState.RADIO_STATIONS[r_idx] as Dictionary).get("name", "FLASH FM")).split(" ·")[0]
-	var pairs: Array[Array] = [
-		[_tr("总游戏完成度", "Total Completion"), "%.1f%%" % GameState.get_completion_percentage()],
-		[_tr("随身持有现金", "Cash On Hand"), "$%d" % GameState.cash],
-		[_tr("维尔切蒂家族声望", "Criminal Respect"), "%d" % GameState.respect],
-		[_tr("已完成主线与支线任务", "Missions Passed"), "%d / %d" % [GameState.completed_missions.size(), MissionManager.MISSION_CATALOG.size()]],
-		[_tr("已掌控商业资产与安全屋", "Properties Owned"), "%d / %d" % [owned_props, GameState.properties.size()]],
-		[_tr("每日资产分红总额", "Daily Asset Revenue"), "$%d / Day" % daily_rev],
-		[_tr("隐藏包裹收集进度", "Hidden Packages Found"), "%d / %d" % [GameState.hidden_packages_collected.size(), GameState.HIDDEN_PACKAGES_TOTAL]],
-		[_tr("街头暴走通关进度", "Rampages Passed"), "%d / %d" % [GameState.rampages_completed.size(), GameState.RAMPAGES_TOTAL]],
-		[_tr("累计击败敌对目标", "Hostiles Neutralized"), "%d" % GameState.total_kills],
-		[_tr("完成极限飞车特技", "Unique Stunt Jumps"), "%d" % GameState.stunts_completed],
-		[_tr("商铺突袭次数", "Stores Knocked Off"), "%d" % GameState.stores_robbed],
-		[_tr("作弊激活次数", "Times Cheated"), "%d" % GameState.times_cheated],
-		[_tr("当前通缉星级", "Current Wanted Level"), "%d ★" % GameState.wanted_level],
-		[_tr("罪恶都市历时天数", "Days Passed in Vice City"), _tr("%d 天 (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()], "Day %d (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()])],
-		[_tr("当前所在街区", "Current District"), GameState.current_district],
-		[_tr("偏爱车载电台", "Preferred Radio Station"), radio_nm]
-	]
-	for pr: Array in pairs:
-		_append_row({
-			"kind": "stat",
-			"label": String(pr[0]),
-			"value": String(pr[1]),
-			"interactive": true
-		})
+	var crim: Dictionary = GameState.get_criminal_rating_info()
+	var media: Dictionary = GameState.get_media_attention_info()
+	var fav_radio: String = GameState.get_favorite_radio_station_name()
+	var acc_pct: float = (100.0 * float(GameState.bullets_hit) / float(maxi(1, GameState.bullets_fired))) if GameState.bullets_fired > 0 else 0.0
+	var assassinations_done: int = 0
+	for aid_m: String in ["road_kill", "waste_the_wife", "autocide", "check_out_at_the_check_in", "loose_ends"]:
+		if GameState.completed_missions.has(aid_m):
+			assassinations_done += 1
+	var pilot_rank: String = _tr("见习学员", "Trainee")
+	if GameState.flight_hours_sec >= 1800.0:
+		pilot_rank = _tr("王牌机长", "Ace Captain")
+	elif GameState.flight_hours_sec >= 600.0:
+		pilot_rank = _tr("资深飞行员", "Commercial Pilot")
+	elif GameState.flight_hours_sec >= 120.0:
+		pilot_rank = _tr("初级飞行员", "Private Pilot")
+
+	_add_stat_row("总游戏完成度", "Percentage Completed", "%.1f%%" % GameState.get_completion_percentage())
+	_add_stat_row("犯罪评级称号", "Criminal Rating", "%s (%d)" % [String(crim.get("title", "")), int(crim.get("score", 0))])
+	_add_stat_row("最高媒体关注度评级", "Highest Media Attention", "%s (%d)" % [String(media.get("title", "")), int(media.get("score", 0))])
+	_add_stat_row("累计游玩时长", "Playing Time", _fmt_duration_hms(GameState.play_time_sec))
+	_add_stat_row("罪恶都市历时天数", "Days Passed in Game", _tr("%d 天 (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()], "Day %d (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()]))
+	_add_stat_row("当前所在街区", "Current District", GameState.current_district if GameState.current_district != "" else "OCEAN BEACH")
+	_add_stat_row("安全屋存盘次数", "Safehouse Visits", "%d" % GameState.safehouse_saves_count)
+	_add_stat_row("作弊激活次数", "Times Cheated", "%d" % GameState.times_cheated)
+
+	_add_stat_row("随身持有现金", "Cash On Hand", "$%d" % GameState.cash)
+	_add_stat_row("已掌控商业资产与安全屋", "Properties Owned", "%d / %d" % [owned_props, GameState.properties.size()])
+	_add_stat_row("每日资产分红总额", "Daily Property Revenue", "$%d" % daily_rev)
+	_add_stat_row("已完成资产核心主线", "Asset Enterprises Completed", "%d / 9" % GameState.completed_assets.size())
+	_add_stat_row("武器与弹药购置总支出", "Weapon Budget", "$%d" % GameState.weapon_budget_spent)
+	_add_stat_row("商业地产收购总支出", "Property Budget", "$%d" % GameState.property_budget_spent)
+	_add_stat_row("喷漆与改装总支出", "Auto Painting & Repair Budget", "$%d" % GameState.auto_repair_budget_spent)
+	_add_stat_row("医疗与警局保释罚没总额", "Hospital & Bail Costs", "$%d" % GameState.hospital_bail_spent)
+	_add_stat_row("极点俱乐部贵宾包厢消费", "Pole Position Club Spend", "$%d" % GameState.pole_position_spent)
+
+	_add_stat_row("已完成主线与支线任务", "Missions Passed", "%d / %d" % [GameState.completed_missions.size(), MissionManager.MISSION_CATALOG.size()])
+	_add_stat_row("隐藏包裹收集进度", "Hidden Packages Found", "%d / %d" % [GameState.hidden_packages_collected.size(), GameState.HIDDEN_PACKAGES_TOTAL])
+	_add_stat_row("街头暴走通关进度", "Rampages Passed", "%d / %d" % [GameState.rampages_completed.size(), GameState.RAMPAGES_TOTAL])
+	_add_stat_row("极限飞车特技完成数", "Unique Jumps Completed", "%d / %d" % [GameState.stunts_completed, GameState.UNIQUE_STUNTS_TOTAL])
+	_add_stat_row("商铺劫掠得手数", "Stores Knocked Off", "%d / %d" % [GameState.stores_robbed, GameState.ROBBABLE_STORES_TOTAL])
+	_add_stat_row("公用电话暗杀合约完成数", "Assassination Contracts Completed", "%d / 5" % assassinations_done)
+	_add_stat_row("阳光车行求购名车交付数", "Sunshine Autos Cars Imported", "%d / 24" % GameState.sunshine_import_delivered.size())
+
+	_add_stat_row("当前通缉星级", "Current Wanted Stars", "%d ★" % GameState.wanted_level)
+	_add_stat_row("好市民协助抓捕奖金次数", "Good Citizen Bonuses", "%d" % GameState.good_citizen_bonuses)
+	_add_stat_row("累计击倒敌对目标", "People Wasted", "%d" % GameState.total_kills)
+	_add_stat_row("帮派武装分子击毙数", "Gang Members Wasted", "%d" % GameState.gang_members_killed)
+	_add_stat_row("街头不法罪犯歼灭数", "Criminals Wasted", "%d" % GameState.criminals_killed)
+	_add_stat_row("执法与特勤人员冲突击倒数", "Law Enforcement Wasted", "%d" % GameState.law_killed)
+	_add_stat_row("精准爆头击杀数", "Number of Headshots", "%d" % GameState.headshots_count)
+	_add_stat_row("子弹发射总数", "Bullets Fired", "%d" % GameState.bullets_fired)
+	_add_stat_row("子弹有效命中数", "Bullets That Hit", "%d" % GameState.bullets_hit)
+	_add_stat_row("枪械综合命中率", "Shooting Accuracy", "%.1f%%" % acc_pct)
+	_add_stat_row("摧毁陆地机动车辆数", "Road Vehicles Destroyed", "%d" % GameState.road_vehicles_destroyed)
+	_add_stat_row("摧毁海上船只数", "Boats Destroyed", "%d" % GameState.boats_destroyed)
+	_add_stat_row("摧毁直升机与飞机数", "Planes & Helicopters Destroyed", "%d" % GameState.aircraft_destroyed)
+	_add_stat_row("击爆载具轮胎总数", "Tires Popped with Gunfire", "%d" % GameState.tires_popped)
+	_add_stat_row("狙击海鸥命中数", "Seagulls Sniped", "%d" % GameState.seagulls_sniped)
+	_add_stat_row("医院急诊抢救次数", "Hospital Visits", "%d" % GameState.hospital_visits)
+	_add_stat_row("被警方逮捕次数", "Times Busted", "%d" % GameState.times_busted)
+	_add_stat_row("深水溺亡次数", "Fishes Fed", "%d" % GameState.times_drowned)
+	_add_stat_row("喷漆改车行光顾次数", "Pay 'n' Spray Visits", "%d" % GameState.spray_visits_count)
+
+	_add_stat_row("步行累计里程", "Distance Traveled on Foot", "%.2f km" % (GameState.distance_on_foot_m * 0.001))
+	_add_stat_row("四轮汽车累计行驶里程", "Distance Traveled by Car", "%.2f km" % (GameState.distance_by_car_m * 0.001))
+	_add_stat_row("摩托车累计骑行里程", "Distance Traveled by Bike", "%.2f km" % (GameState.distance_by_bike_m * 0.001))
+	_add_stat_row("船只累计航行里程", "Distance Traveled by Boat", "%.2f km" % (GameState.distance_by_boat_m * 0.001))
+	_add_stat_row("飞行器累计航程", "Distance Traveled by Helicopter", "%.2f km" % (GameState.distance_by_heli_m * 0.001))
+	_add_stat_row("高尔夫球车累计里程", "Distance Traveled by Golf Cart", "%.2f km" % (GameState.distance_by_golf_cart_m * 0.001))
+	_add_stat_row("总行程里程合计", "Total Distance Traveled", "%.2f km" % ((GameState.distance_on_foot_m + GameState.distance_by_car_m + GameState.distance_by_bike_m + GameState.distance_by_boat_m + GameState.distance_by_heli_m + GameState.distance_by_golf_cart_m) * 0.001))
+	_add_stat_row("飞行执飞累计时长", "Flight Hours", _fmt_duration_hms(GameState.flight_hours_sec))
+	_add_stat_row("飞行员资格等级", "Pilot Ranking", pilot_rank)
+	_add_stat_row("最高陆地极速纪录", "Top Vehicle Speed", "%.1f km/h" % GameState.top_speed_kmh)
+	_add_stat_row("摩托翘头特技最长时间", "Longest Wheelie Time", "%.1f s" % GameState.wheelie_best_sec)
+	_add_stat_row("摩托翘头特技最远距离", "Longest Wheelie Distance", "%.1f m" % GameState.wheelie_best_m)
+	_add_stat_row("摩托翘尾特技最长时间", "Longest Stoppie Time", "%.1f s" % GameState.stoppie_best_sec)
+	_add_stat_row("摩托翘尾特技最远距离", "Longest Stoppie Distance", "%.1f m" % GameState.stoppie_best_m)
+	_add_stat_row("四轮车单侧双轮行驶最长时间", "Longest 2 Wheels Time", "%.1f s" % GameState.two_wheels_best_sec)
+	_add_stat_row("四轮车单侧双轮行驶最远距离", "Longest 2 Wheels Distance", "%.1f m" % GameState.two_wheels_best_m)
+	_add_stat_row("海滩排球连续顶球最高纪录", "Keepie-Uppy Beach Ball Record", "%d" % GameState.keepie_uppy_best)
+
+	_add_stat_row("警车义警执法最高等级", "Highest Vigilante Mission Level", "%d" % maxi(GameState.highest_vigilante_level, 12 if GameState.max_armor_bonus_unlocked else 0))
+	_add_stat_row("救护车急救最高等级", "Highest Paramedic Mission Level", "%d" % maxi(GameState.highest_paramedic_level, 12 if GameState.infinite_sprint_unlocked else 0))
+	_add_stat_row("救护车累计救治伤员人数", "Patients Saved in Ambulance", "%d" % GameState.people_saved_ambulance)
+	_add_stat_row("消防车灭火最高等级", "Highest Firefighter Mission Level", "%d" % maxi(GameState.highest_firefighter_level, 12 if GameState.fireproof_player else 0))
+	_add_stat_row("消防车累计扑灭火情总数", "Total Fires Extinguished", "%d" % GameState.fires_extinguished_total)
+	_add_stat_row("热披萨累计送达份数", "Pizzas Delivered", "%d" % GameState.pizzas_delivered_total)
+	_add_stat_row("出租车累计送达乘客数", "Passengers Dropped Off", "%d" % GameState.taxi_fares_completed)
+	_add_stat_row("出租车营运累计车费收入", "Cash Made in Taxi", "$%d" % GameState.taxi_cash_earned)
+	_add_stat_row("樱桃波普雪糕车累计售出单数", "Cherry Popper Deals Made", "%d" % GameState.ice_cream_deals_total)
+
+	_add_stat_row("最喜爱的车载广播电台", "Most Favorite Radio Station", fav_radio)
+	for st: Dictionary in GameState.RADIO_STATIONS:
+		var sid: String = String(st.get("id", "off"))
+		if sid == "off":
+			continue
+		var sname: String = String(st.get("name", sid)).split(" ·")[0]
+		var s_listen: float = float(GameState.radio_listen_seconds.get(sid, 0.0))
+		_add_stat_row("电台收听时长 · %s" % sname, "Radio Listening Time · %s" % sname, _fmt_duration_hms(s_listen))
+
 	_finalize_rows()
 
 
@@ -2048,22 +2156,34 @@ func _build_options_rows(cat_id: String) -> void:
 		_add_slider_setting("aim_sens", _tr("瞄准缩放灵敏度", "Aiming Sensitivity"), 0.25, 2.00, 0.10, false)
 		_add_choice_setting("invert_y", _tr("反转垂直视角", "Invert Look Y-Axis"), off_on)
 		_add_slider_setting("steer_sens", _tr("载具转向响应灵敏度", "Steering Sensitivity"), 0.50, 1.80, 0.10, false)
-		_append_row({"kind": "header", "label": _tr("键盘与鼠标键位一览", "KEYBOARD & MOUSE BINDINGS"), "value": "", "interactive": false})
-		var binds: Array[Array] = [
-			[_tr("步行移动 / 载具驾驶", "Move / Drive"), "W / A / S / D"],
-			[_tr("开火 / 挥拳重击", "Attack / Fire Weapon"), _tr("鼠标左键", "Left Mouse")],
-			[_tr("精确瞄准 / 车内探窗射击", "Aim / Vehicle Drive-By"), _tr("鼠标右键", "Right Mouse")],
-			[_tr("抢车 / 上下载具", "Enter or Exit Vehicle"), "F"],
-			[_tr("冲刺 / 直升机拉升", "Sprint / Climb"), "Left Shift"],
-			[_tr("跳跃 / 载具手刹漂移", "Jump / Handbrake"), "Space"],
-			[_tr("汤米大哥大 (任务与资产)", "Brick Phone (Missions & Assets)"), "Tab"],
-			[_tr("全岛交互大地图", "Vice City Map"), "M"],
-			[_tr("收购产业 / 海景酒店存盘", "Buy Asset / Safehouse Save"), "B"],
-			[_tr("装填弹药 / 切换车载电台", "Reload / Next Radio Station"), "R"],
-			[_tr("切换追尾与第一人称视角", "Cycle Camera View"), "V"]
+		_append_row({"kind": "header", "label": _tr("键盘与鼠标自定义改键（回车或点击重设 · 按 [R] 恢复默认）", "CUSTOM KEY & MOUSE BINDINGS (ENTER TO REBIND · [R] DEFAULT)"), "value": "", "interactive": false})
+		var rebind_defs: Array[Array] = [
+			["move_forward", _tr("向前移动 / 载具加速", "Move Forward / Accelerate")],
+			["move_back", _tr("向后退步 / 载具刹车倒车", "Move Back / Brake & Reverse")],
+			["move_left", _tr("向左横移 / 载具左转", "Strafe Left / Steer Left")],
+			["move_right", _tr("向右横移 / 载具右转", "Strafe Right / Steer Right")],
+			["fire", _tr("开火 / 挥拳 / 侧视车内开火", "Fire Weapon / Melee / Drive-By Fire")],
+			["aim", _tr("步行精确瞄准 / 锁定目标", "On-Foot Aim / Target Lock")],
+			["vehicle_look_left", _tr("车内左侧探窗瞄准（配合左键射击）", "Vehicle Look Left (Hold + Fire for Drive-By)")],
+			["vehicle_look_right", _tr("车内右侧探窗瞄准（配合左键射击）", "Vehicle Look Right (Hold + Fire for Drive-By)")],
+			["interact", _tr("上下载具 / 步入互动", "Enter or Exit Vehicle")],
+			["sprint", _tr("冲刺奔跑 / 直升机拉升", "Sprint / Helicopter Climb")],
+			["walk_slow", _tr("慢速步行", "Walk Slowly")],
+			["jump_handbrake", _tr("跳跃 / 载具手刹漂移", "Jump / Vehicle Handbrake")],
+			["crouch_toggle", _tr("原地蹲伏射击姿态", "Crouch Stance")],
+			["reload", _tr("装填弹匣", "Reload Weapon")],
+			["radio_next", _tr("下一车载电台频道", "Next Radio Station")],
+			["radio_prev", _tr("上一车载电台频道", "Previous Radio Station")],
+			["sub_mission", _tr("开启/关闭特种车辆支线任务", "Toggle Vehicle Sub-Mission")],
+			["shop_buy", _tr("收购商业资产 / 购买项目", "Purchase Property / Store Item")],
+			["horn", _tr("鸣喇叭 / 警笛 / 液压弹跳", "Horn / Siren / Hydraulics")],
+			["camera_toggle", _tr("切换镜头远近与视角", "Cycle Camera View")],
+			["map_toggle", _tr("打开全岛交互大地图", "Open Vice City Map")],
 		]
-		for bd: Array in binds:
-			_append_row({"kind": "keybind", "label": String(bd[0]), "value": String(bd[1]), "interactive": true})
+		for rb: Array in rebind_defs:
+			var act_nm: String = String(rb[0])
+			var val_str: String = _tr("[请按键或点击鼠标...]", "[PRESS KEY OR MOUSE...]") if _capturing_rebind_action == act_nm else GameState.get_action_binding_label(act_nm)
+			_append_row({"kind": "keybind", "action_name": act_nm, "label": String(rb[1]), "value": val_str, "interactive": true})
 	elif cat_id == "gameplay":
 		_add_choice_setting("traffic_density", _tr("街头车流与行人密度", "Traffic & Pedestrian Density"), [_tr("清爽", "Light"), _tr("经典", "Classic"), _tr("繁华", "Dense")])
 		_add_choice_setting("targeting_mode", _tr("武器瞄准模式", "Targeting Mode"), [_tr("辅助瞄准", "Assisted"), _tr("经典锁定", "Classic"), _tr("自由准星", "Free Aim")])
@@ -2141,6 +2261,18 @@ func _on_row_activated(idx: int) -> void:
 	if kind == "choice":
 		_on_row_stepped(idx, 1)
 		return
+	if kind == "keybind":
+		var act_to_bind: String = String(def.get("action_name", ""))
+		if act_to_bind != "":
+			_capturing_rebind_action = act_to_bind
+			_capturing_rebind_row_idx = idx
+			if idx < _row_widgets.size():
+				var kw: FrontendWidgets.MenuListRow = _row_widgets[idx] as FrontendWidgets.MenuListRow
+				kw.value_text = _tr("[请按键或点击鼠标...]", "[PRESS KEY OR MOUSE...]")
+				kw.queue_redraw()
+			AudioManager.play_sfx("ui_select", -5.5, 1.08)
+			_show_panel_toast(_tr("请按下新的键盘按键或鼠标按键（按 Esc 取消）", "Press a new key or mouse button (Esc to cancel)"))
+		return
 	var aid: String = String(def.get("id", ""))
 	if aid == "slot_action":
 		var mode: String = String(def.get("mode", "load"))
@@ -2163,10 +2295,9 @@ func _on_row_activated(idx: int) -> void:
 				AudioManager.play_sfx("ui_select", -5.5, 1.0)
 				_open_tab_confirmation("overwrite_save", s_idx)
 			else:
-				if GameState.save_game_to_slot(s_idx, false):
+				if _commit_manual_safehouse_save(s_idx):
 					AudioManager.play_sfx("ui_select", -4.5, 1.06)
-					_build_save_slot_rows("save")
-					_show_panel_toast(_tr("保存成功。", "Save successful."))
+					_finalize_after_safehouse_save()
 		elif mode == "load":
 			if not exists:
 				AudioManager.play_sfx("ui_error", -5.0, 1.0)
@@ -2367,17 +2498,15 @@ func _execute_tab_confirmation(confirmed: bool) -> void:
 			_begin_fade_to_stage("loading")
 		"overwrite_save":
 			_close_tab_confirmation(true)
-			if GameState.save_game_to_slot(s_arg, false):
-				_build_save_slot_rows("save")
-				_show_panel_toast(_tr("保存成功。", "Save successful."))
+			if _commit_manual_safehouse_save(s_arg):
+				_finalize_after_safehouse_save()
 		"cheat_save_warning":
 			if _tab_confirm_slot_exists:
 				_open_tab_confirmation("overwrite_save", s_arg)
 				return
 			_close_tab_confirmation(true)
-			if GameState.save_game_to_slot(s_arg, false):
-				_build_save_slot_rows("save")
-				_show_panel_toast(_tr("保存成功。", "Save successful."))
+			if _commit_manual_safehouse_save(s_arg):
+				_finalize_after_safehouse_save()
 		"load_slot":
 			_close_tab_confirmation(false)
 			if GameState.prepare_load_from_slot(s_arg):
@@ -2392,6 +2521,37 @@ func _execute_tab_confirmation(confirmed: bool) -> void:
 				_sync_rail_selection(false)
 				_show_panel_toast(_tr("已删除存档。", "Save deleted."))
 	_update_footer_help()
+
+
+func _commit_manual_safehouse_save(slot_idx: int) -> bool:
+	if GameState.active_mission_id != "":
+		return false
+	var custom_title: String = _pending_safehouse_title
+	if _safehouse_save_prompt:
+		GameState.time_of_day = GameState.time_of_day + 6.0
+		GameState.clear_wanted(false)
+		if GameState.player != null and is_instance_valid(GameState.player):
+			var max_h: float = float(GameState.player.get("max_hp"))
+			if max_h > 0.0:
+				GameState.player.set("hp", maxf(float(GameState.player.get("hp")), max_h))
+	var ok: bool = GameState.save_game_to_slot(slot_idx, false, custom_title)
+	return ok
+
+
+func _finalize_after_safehouse_save() -> void:
+	if _safehouse_save_prompt and not GameState.is_direct_gameplay_cli():
+		var saved_place: String = _pending_safehouse_title
+		close_pause_menu()
+		GameState.trigger_screen_fade(0.38, Color.BLACK)
+		AudioManager.play_sfx("mission_pass", -4.2, 1.12)
+		var msg: String = _tr(
+			"%s 进度已保存（时间推进 6 小时，生命值已恢复）。" % (saved_place if saved_place != "" else "安全屋"),
+			"Game saved (+6 hours, health restored)."
+		)
+		GameState.show_help_message(msg, 3.8)
+	else:
+		_build_save_slot_rows("save")
+		_show_panel_toast(_tr("保存成功。", "Save successful."))
 
 
 func _open_full_confirmation(action_id: String) -> void:
@@ -2573,6 +2733,54 @@ func _input(event: InputEvent) -> void:
 
 	if _stage == "loading":
 		return
+
+	# 键鼠交互改键捕获
+	if _capturing_rebind_action != "":
+		if event is InputEventKey and event.pressed and not event.echo:
+			var ek_cap: InputEventKey = event as InputEventKey
+			var code_cap: int = int(ek_cap.keycode if ek_cap.keycode != KEY_NONE else ek_cap.physical_keycode)
+			if code_cap == KEY_ESCAPE:
+				_capturing_rebind_action = ""
+				_capturing_rebind_row_idx = -1
+				AudioManager.play_sfx("ui_back", -6.0, 1.0)
+				_switch_tab(_tab_idx, false, 0)
+			elif code_cap > 0:
+				var act_done: String = _capturing_rebind_action
+				_capturing_rebind_action = ""
+				var saved_r: int = _capturing_rebind_row_idx
+				_capturing_rebind_row_idx = -1
+				var new_ev := InputEventKey.new()
+				new_ev.keycode = code_cap as Key
+				new_ev.physical_keycode = code_cap as Key
+				InputMap.action_erase_events(act_done)
+				InputMap.action_add_event(act_done, new_ev)
+				GameState.apply_custom_keybind(act_done, "KEY:%d" % code_cap, true)
+				AudioManager.play_sfx("ui_select", -5.0, 1.06)
+				_switch_tab(_tab_idx, false, 0)
+				_row_idx = clampi(saved_r, 0, maxi(0, _row_defs.size() - 1))
+				_refresh_row_selection_visuals()
+				_show_panel_toast(_tr("已更新按键绑定：%s" % GameState.get_action_binding_label(act_done), "Updated binding: %s" % GameState.get_action_binding_label(act_done)))
+			get_viewport().set_input_as_handled()
+			return
+		elif event is InputEventMouseButton and event.pressed:
+			var mb_cap: int = int((event as InputEventMouseButton).button_index)
+			if mb_cap in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_XBUTTON1, MOUSE_BUTTON_XBUTTON2]:
+				var act_m: String = _capturing_rebind_action
+				_capturing_rebind_action = ""
+				var saved_rm: int = _capturing_rebind_row_idx
+				_capturing_rebind_row_idx = -1
+				var m_ev := InputEventMouseButton.new()
+				m_ev.button_index = mb_cap as MouseButton
+				InputMap.action_erase_events(act_m)
+				InputMap.action_add_event(act_m, m_ev)
+				GameState.apply_custom_keybind(act_m, "MOUSE:%d" % mb_cap, true)
+				AudioManager.play_sfx("ui_select", -5.0, 1.06)
+				_switch_tab(_tab_idx, false, 0)
+				_row_idx = clampi(saved_rm, 0, maxi(0, _row_defs.size() - 1))
+				_refresh_row_selection_visuals()
+				_show_panel_toast(_tr("已更新鼠标绑定：%s" % GameState.get_action_binding_label(act_m), "Updated mouse binding: %s" % GameState.get_action_binding_label(act_m)))
+				get_viewport().set_input_as_handled()
+				return
 
 	# 右键返回上级
 	if event is InputEventMouseButton and event.pressed:

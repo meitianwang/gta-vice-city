@@ -157,6 +157,10 @@ const VC_WEAPON_FILE_MAP: Dictionary = {
 
 var _is_vc_rig: bool = false
 var _skel_forward_basis: Basis = Basis.IDENTITY
+var _anim_group: String = ""
+var _veh_trans_is_jack: bool = false
+var _hit_flinch_clip: String = ""
+var _melee_motion_clip: String = ""
 
 var pelvis_root: Node3D = null
 var torso_pivot: Node3D = null
@@ -186,6 +190,7 @@ var _motion_pose_t_mask: int = 0
 var _motion_tmp_q: Array[Quaternion] = []
 var _motion_tmp_t: PackedVector3Array = PackedVector3Array()
 var _motion_tmp_t_mask: int = 0
+var _motion_tmp_rmask: int = 0xFFFFFF
 var _motion_smooth_q: Array[Quaternion] = []
 var _motion_smooth_t: PackedVector3Array = PackedVector3Array()
 var _motion_pose_active: bool = false
@@ -321,6 +326,16 @@ var _veh_reverse_blend: float = 0.0
 var _bike_foot_down_blend: float = 0.0
 var _wall_obstruct: float = 0.0
 var _wall_obstruct_target: float = 0.0
+var _head_severed: bool = false
+
+
+func sever_head() -> void:
+	_head_severed = true
+	if _skel != null and _bones.has("Head"):
+		var h_idx: int = int(_bones["Head"]["idx"])
+		_skel.set_bone_pose_scale(h_idx, Vector3(0.001, 0.001, 0.001))
+	if head_node != null:
+		head_node.scale = Vector3(0.001, 0.001, 0.001)
 
 
 static func get_outfit_name(protagonist: String, idx: int) -> String:
@@ -377,6 +392,7 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	_arm_rest_out_deg = 85.0
 	_shoulder_drop_deg = 0.0
 	_is_female_rig = false
+	_head_severed = false
 	_loco_weight = 0.0
 	_melee_swing = 0.0
 	_melee_duration = 0.38
@@ -654,7 +670,13 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 			or vc_char_file.begins_with("shopper_f")
 			or vc_char_file.begins_with("night_f")
 			or vc_char_file.begins_with("street_f")
-			or vc_char_file in ["skater_f.glb", "mercedes.glb"]
+			or vc_char_file.begins_with("prostitute_")
+			or vc_char_file.begins_with("stripper")
+			or vc_char_file in [
+				"skater_f.glb", "mercedes.glb", "candy.glb", "auntie_poulet.glb",
+				"doris.glb", "maude.glb", "lifeguard_f.glb", "maid_f.glb",
+				"jogger_f.glb", "tourist_jp_f.glb", "golfer_f.glb"
+			]
 		)
 		_model_holder = Node3D.new()
 		_model_holder.name = "VCModelHolder"
@@ -732,7 +754,13 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	_refresh_holster_and_sling_visibility()
 
 
+func set_anim_group(grp: String) -> void:
+	_anim_group = grp.strip_edges().to_lower()
+
+
 func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val: int) -> String:
+	if actual_preset.begins_with("glb:"):
+		return actual_preset.substr(4)
 	var s: int = absi(seed_val)
 	match actual_preset:
 		"tommy":
@@ -760,34 +788,56 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 		"bikers":
 			return "bikers.glb" if (s % 2 == 0) else "biker2.glb"
 		"diaz":
-			return "diaz.glb" if (s % 2 == 0) else "guard_pga.glb"
+			var dpool: Array[String] = ["diaz_gang1.glb", "diaz_gang2.glb", "guard_pga.glb"]
+			return dpool[s % dpool.size()]
 		"forelli":
 			return "forelli.glb"
 		"vercetti":
-			return "vercetti.glb" if (s % 3 != 0) else "guard_pga.glb"
+			var vpool: Array[String] = ["vercetti.glb", "vercetti_gang2.glb", "guard_pga.glb"]
+			return vpool[s % vpool.size()]
 		"security":
-			return "security_a.glb"
+			var spool: Array[String] = ["security_a.glb", "security_b.glb", "guard_pgb.glb"]
+			return spool[s % spool.size()]
+		"dockworker":
+			var wkpool: Array[String] = ["dockworker.glb", "construction.glb", "airport_worker.glb"]
+			return wkpool[s % wkpool.size()]
 		"medic":
 			return "medic.glb"
 		"fireman":
 			return "fireman.glb"
 		"clerk":
-			return "clerk.glb"
+			var ckpool: Array[String] = ["clerk.glb", "shopkeeper.glb", "burger_clerk.glb"]
+			return ckpool[s % ckpool.size()]
 		"golfer":
-			return "golfer.glb"
+			var gfpool: Array[String] = ["golfer.glb", "golfer_m2.glb", "golfer_f.glb"]
+			return gfpool[s % gfpool.size()]
 		"skater":
 			return "skater_f.glb" if (s % 2 == 0) else "skater_m.glb"
 		"beach_civ":
-			var bp: Array[String] = ["beach_f1.glb", "beach_m1.glb", "beach_f2.glb", "beach_m2.glb", "beach_f3.glb", "tourist_m1.glb"]
+			var bp: Array[String] = [
+				"beach_f1.glb", "beach_m1.glb", "beach_f2.glb", "beach_m2.glb",
+				"beach_f3.glb", "lifeguard_f.glb", "lifeguard_m.glb", "tourist_jp_f.glb", "tourist_jp_m.glb"
+			]
 			return bp[s % bp.size()]
 		"gang":
-			var gangs: Array[String] = ["cuban.glb", "cuban2.glb", "haitian.glb", "haitian2.glb", "sharks.glb", "shark2.glb", "bikers.glb", "biker2.glb", "forelli.glb", "diaz.glb"]
+			var gangs: Array[String] = [
+				"cuban.glb", "cuban2.glb", "haitian.glb", "haitian2.glb",
+				"sharks.glb", "shark2.glb", "bikers.glb", "biker2.glb",
+				"forelli.glb", "diaz_gang1.glb", "diaz_gang2.glb"
+			]
 			return gangs[s % gangs.size()]
 		"male_civ":
-			var mcivs: Array[String] = ["civ_m1.glb", "civ_m2.glb", "civ_m3.glb", "civ_m4.glb", "street_m1.glb", "tourist_m1.glb"]
+			var mcivs: Array[String] = [
+				"civ_m1.glb", "civ_m2.glb", "civ_m3.glb", "civ_m4.glb",
+				"street_m1.glb", "tourist_m1.glb", "cabbie_m1.glb", "jogger_m.glb", "criminal_m1.glb"
+			]
 			return mcivs[s % mcivs.size()]
 		"female_civ":
-			var fcivs: Array[String] = ["civ_f1.glb", "civ_f2.glb", "civ_f3.glb", "civ_f4.glb", "shopper_f1.glb", "street_f1.glb", "night_f1.glb", "night_f2.glb"]
+			var fcivs: Array[String] = [
+				"civ_f1.glb", "civ_f2.glb", "civ_f3.glb", "civ_f4.glb",
+				"shopper_f1.glb", "street_f1.glb", "night_f1.glb", "night_f2.glb",
+				"jogger_f.glb", "maid_f.glb"
+			]
 			return fcivs[s % fcivs.size()]
 		"cortez":
 			return "cortez.glb"
@@ -798,9 +848,11 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 		"umberto":
 			return "umberto.glb"
 		"jezz":
-			return "bikers.glb"
+			return "jezz.glb"
 		"dick":
-			return "biker2.glb"
+			return "dick.glb"
+		"percy":
+			return "percy.glb"
 		"phil":
 			return "phil.glb"
 		"sonny":
@@ -808,15 +860,55 @@ func _resolve_vc_character_file(actual_preset: String, outfit_idx: int, seed_val
 		"mercedes":
 			return "mercedes.glb"
 		"candy":
-			return "night_f1.glb"
+			return "candy.glb"
 		"ricardo_diaz":
 			return "diaz.glb"
+		"mitch_baker":
+			return "mitch_baker.glb"
+		"avery":
+			return "avery.glb"
+		"auntie_poulet":
+			return "auntie_poulet.glb"
+		"kent_paul":
+			return "kent_paul.glb"
+		"steve_scott":
+			return "steve_scott.glb"
+		"doris":
+			return "doris.glb"
+		"maude":
+			return "maude.glb"
+		"ernest_kelly":
+			return "ernest_kelly.glb"
+		"gonzalez":
+			return "gonzalez.glb"
+		"alex_shrub":
+			return "alex_shrub.glb"
+		"bj_smith":
+			return "bj_smith.glb"
+		"pastor_richards":
+			return "pastor_richards.glb"
+		"chef":
+			return "chef.glb"
+		"psycho":
+			return "psycho.glb"
+		"pizza_worker":
+			return "pizza_worker.glb"
+		"burger_clerk":
+			return "burger_clerk.glb"
+		"shopkeeper":
+			return "shopkeeper.glb"
+		"courier":
+			return "courier.glb"
+		"stripper1":
+			return "stripper1.glb"
+		"stripper2":
+			return "stripper2.glb"
 		_:
 			var civs: Array[String] = [
 				"civ_m1.glb", "civ_f1.glb", "civ_m2.glb", "civ_f2.glb",
 				"civ_m3.glb", "civ_f3.glb", "civ_m4.glb", "civ_f4.glb",
 				"street_m1.glb", "street_f1.glb", "shopper_f1.glb", "tourist_m1.glb",
-				"night_f1.glb", "night_f2.glb"
+				"night_f1.glb", "night_f2.glb", "jogger_m.glb", "jogger_f.glb"
 			]
 			return civs[s % civs.size()]
 
@@ -1283,7 +1375,7 @@ func _set_bone_model_euler(cname: String, deg: Vector3, blend: float = 1.0) -> v
 	var pose_basis: Basis = (rest_l * (rest_g_inv * d_basis * rest_g)).orthonormalized()
 	_skel.set_bone_pose_rotation(idx, pose_basis.get_rotation_quaternion())
 	if cname == "Head":
-		var h_sc: Vector3 = Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE
+		var h_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if _head_severed else (Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE)
 		_skel.set_bone_pose_scale(idx, h_sc)
 		if head_node != null:
 			head_node.scale = h_sc
@@ -1562,10 +1654,15 @@ func _create_detailed_gun(weapon_id: String, gun_dark: Material, gun_poly: Mater
 
 func set_phone_visible(show_phone: bool) -> void:
 	if _phone_prop != null and is_instance_valid(_phone_prop):
+		var changed: bool = (_phone_prop.visible != show_phone)
 		_phone_prop.visible = show_phone
 		if show_phone:
+			if changed:
+				_gesture_clock = 0.0
 			for k: String in _weapon_meshes.keys():
 				(_weapon_meshes[k] as Node3D).visible = false
+		elif changed:
+			set_visible_weapon(_active_weapon_id)
 
 
 static func _is_firearm_weapon(wid: String) -> bool:
@@ -1833,9 +1930,22 @@ func trigger_hit_flinch(hit_from_world: Vector3, strength: float = 1.0, hit_zone
 	else:
 		away_w = away_w.normalized()
 	var local_dir: Vector3 = global_transform.basis.orthonormalized().transposed() * away_w
+	var lnorm: Vector3 = local_dir.normalized()
 	_hit_flinch_strength = clampf(strength, 0.45, 1.85)
-	_hit_flinch_local = local_dir.normalized() * _hit_flinch_strength
+	_hit_flinch_local = lnorm * _hit_flinch_strength
 	_hit_flinch_zone = hit_zone if hit_zone != "" else "torso"
+	if _hit_flinch_zone == "head":
+		_hit_flinch_clip = "hit_head"
+	elif _hit_flinch_zone == "gut":
+		_hit_flinch_clip = "hit_bodyblow"
+	elif lnorm.z < -0.38:
+		_hit_flinch_clip = "hit_behind"
+	elif lnorm.x > 0.45:
+		_hit_flinch_clip = "hit_l"
+	elif lnorm.x < -0.45:
+		_hit_flinch_clip = "hit_r"
+	else:
+		_hit_flinch_clip = "hit_chest" if _hit_flinch_zone == "melee" else "hit_front"
 	_hit_flinch_dur = 0.44 if _hit_flinch_zone in ["head", "legs", "melee", "gut"] else 0.36
 	_hit_flinch_timer = _hit_flinch_dur
 
@@ -1857,10 +1967,11 @@ func trigger_landing(impact_speed: float) -> void:
 	_landing_timer = _landing_dur
 
 
-func set_vehicle_transition(mode: String, progress: float, side: float = -1.0) -> void:
+func set_vehicle_transition(mode: String, progress: float, side: float = -1.0, is_jack: bool = false) -> void:
 	_veh_trans_mode = mode
 	_veh_trans_progress = clampf(progress, 0.0, 1.0)
 	_veh_trans_side = 1.0 if side > 0.0 else -1.0
+	_veh_trans_is_jack = is_jack
 
 
 func trigger_vehicle_exit(is_bike: bool = false, side: float = -1.0) -> void:
@@ -2094,6 +2205,7 @@ static func _quat_slerp_hemi(qa: Quaternion, qb: Quaternion, w: float) -> Quater
 
 func _sample_motion_into(clip_id: String, phase_01: float, out_q: Array[Quaternion], out_t: PackedVector3Array) -> int:
 	if not _motion_clips.has(clip_id):
+		_motion_tmp_rmask = 0
 		for i: int in range(24):
 			out_q[i] = _motion_rest_q[i]
 			out_t[i] = _motion_rest_t[i]
@@ -2102,6 +2214,7 @@ func _sample_motion_into(clip_id: String, phase_01: float, out_q: Array[Quaterni
 	var fcnt: int = int(clip["frames"])
 	var rmask: int = int(clip["rot_mask"])
 	var tmask: int = int(clip["trans_mask"])
+	_motion_tmp_rmask = rmask
 	var quats: Array[Quaternion] = clip["quats"]
 	var trans: PackedVector3Array = clip["trans"]
 	var u: float = fposmod(phase_01, 1.0) if bool(clip["loop"]) else clampf(phase_01, 0.0, 1.0)
@@ -2126,23 +2239,17 @@ func _sample_motion_into(clip_id: String, phase_01: float, out_q: Array[Quaterni
 
 func _blend_tmp_into_pose(w: float, tmp_t_mask: int) -> void:
 	var cw: float = clampf(w, 0.0, 1.0)
-	if cw <= 0.0001:
-		return
-	if cw >= 0.9999:
-		for b: int in range(24):
-			_motion_pose_q[b] = _motion_tmp_q[b]
-			_motion_pose_t[b] = _motion_tmp_t[b]
-		_motion_pose_t_mask = tmp_t_mask
+	if cw <= 0.0001 or _motion_tmp_rmask == 0:
 		return
 	for b: int in range(24):
-		_motion_pose_q[b] = _quat_slerp_hemi(_motion_pose_q[b], _motion_tmp_q[b], cw)
 		var bit: int = 1 << b
-		var p_has: bool = (_motion_pose_t_mask & bit) != 0
+		if (_motion_tmp_rmask & bit) != 0:
+			_motion_pose_q[b] = _motion_tmp_q[b] if cw >= 0.9999 else _quat_slerp_hemi(_motion_pose_q[b], _motion_tmp_q[b], cw)
 		var t_has: bool = (tmp_t_mask & bit) != 0
-		if p_has or t_has:
+		if t_has:
+			var p_has: bool = (_motion_pose_t_mask & bit) != 0
 			var pa: Vector3 = _motion_pose_t[b] if p_has else _motion_rest_t[b]
-			var pb: Vector3 = _motion_tmp_t[b] if t_has else _motion_rest_t[b]
-			_motion_pose_t[b] = pa.lerp(pb, cw)
+			_motion_pose_t[b] = _motion_tmp_t[b] if cw >= 0.9999 else pa.lerp(_motion_tmp_t[b], cw)
 	_motion_pose_t_mask |= tmp_t_mask
 
 
@@ -2166,7 +2273,7 @@ func _apply_motion_pose_to_skeleton(delta: float) -> void:
 		_skel.set_bone_pose_position(bidx, _motion_smooth_t[b])
 	if _bones.has("Head"):
 		var h_idx: int = int(_bones["Head"]["idx"])
-		var h_sc: Vector3 = Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE
+		var h_sc: Vector3 = Vector3(0.001, 0.001, 0.001) if _head_severed else (Vector3(2.35, 2.35, 2.35) if GameState.big_head_cheat else Vector3.ONE)
 		_skel.set_bone_pose_scale(h_idx, h_sc)
 		if head_node != null:
 			head_node.scale = h_sc
@@ -2914,16 +3021,42 @@ func _apply_melee_attack_pose(p: float, combo_idx: int, style: String, b: float)
 func trigger_melee_swing(combo_idx: int = 0, move_style: String = "") -> void:
 	_melee_combo_idx = maxi(0, combo_idx)
 	_melee_style = move_style
+	_melee_motion_clip = ""
+	var unarmed_or_knuckle: bool = _active_weapon_id in ["", "fists", "brass_knuckle", "brass_knuckles"]
+	var is_thrown_w: bool = _active_weapon_id in ["grenade", "molotov", "teargas", "remote_grenade"]
 	if move_style == "ground_kick" or move_style == "ground_smash":
-		_melee_duration = 0.46
-	elif move_style == "kick" or (_melee_style == "" and _melee_combo_idx == 2):
 		_melee_duration = 0.48
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "kick_floor"
+	elif move_style == "knee":
+		_melee_duration = 0.44
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_knee"
+	elif move_style == "kick" or (_melee_style == "" and _melee_combo_idx == 2):
+		_melee_duration = 0.50
+		if unarmed_or_knuckle:
+			var kpool: Array[String] = ["fight_rndhse", "fight_lngkck", "fight_kick"]
+			_melee_motion_clip = kpool[_melee_combo_idx % kpool.size()]
 	elif move_style == "run_punch" or move_style == "stab":
-		_melee_duration = 0.34
+		_melee_duration = 0.36
+		if unarmed_or_knuckle and move_style == "run_punch":
+			_melee_motion_clip = "punch_r"
+	elif move_style == "throw" or is_thrown_w:
+		_melee_duration = 0.44
+		_melee_motion_clip = "weapon_throwu"
 	elif _active_weapon_id in ["katana", "baseball_bat", "golf_club"]:
 		_melee_duration = 0.44 if _melee_combo_idx == 2 else 0.38
 	else:
-		_melee_duration = 0.34 if _melee_combo_idx == 0 else 0.40
+		_melee_duration = 0.36 if _melee_combo_idx == 0 else 0.42
+		if unarmed_or_knuckle:
+			if move_style == "hook" or _melee_combo_idx == 1:
+				_melee_motion_clip = "fight_lhook"
+			elif move_style == "uppercut":
+				_melee_motion_clip = "fight_bodyblow"
+			else:
+				_melee_motion_clip = "fight_jab" if (_melee_combo_idx % 2 == 0) else "fight_punch"
+	if _melee_motion_clip != "" and _can_use_motion_bank():
+		_melee_duration = clampf(get_motion_clip_duration(_melee_motion_clip, _melee_duration), 0.34, 0.58)
 	_melee_swing = 1.0
 	_melee_guard_timer = 1.45
 
@@ -3054,7 +3187,13 @@ func update_ragdoll(delta: float, lin_vel: Vector3, on_ground: bool) -> void:
 	_apply_grip_fingers(true, true, 0.20)
 
 
-func start_knockdown(impulse_vel: Vector3, duration: float = 1.85, seed_val: int = 0, is_bailout: bool = false) -> void:
+func start_carjacked_knockdown(impulse_vel: Vector3, duration: float = 1.35, seed_val: int = 0, right_door: bool = false) -> void:
+	start_knockdown(impulse_vel, duration, seed_val, false, false)
+	_knockdown_fall_clip = "car_jacked_rhs" if right_door else "car_jacked_lhs"
+	_knockdown_getup_clip = "getup_front"
+
+
+func start_knockdown(impulse_vel: Vector3, duration: float = 1.85, seed_val: int = 0, is_bailout: bool = false, from_bike: bool = false) -> void:
 	if _ragdoll_active:
 		return
 	_knockdown_active = true
@@ -3062,26 +3201,30 @@ func start_knockdown(impulse_vel: Vector3, duration: float = 1.85, seed_val: int
 	_knockdown_time = 0.0
 	_knockdown_seed = absi(seed_val)
 	_knockdown_is_bailout = is_bailout
-	var kd_variant: int = _knockdown_seed % 4
-	if kd_variant == 1:
-		_knockdown_fall_clip = "ko_skid_front"
+	if is_bailout:
+		_knockdown_fall_clip = "bike_fall_off" if from_bike else ("car_rollout_rhs" if (_knockdown_seed % 2 == 1) else "car_rollout_lhs")
 		_knockdown_getup_clip = "getup_front"
-	elif kd_variant == 2:
-		_knockdown_fall_clip = "kd_left"
-		_knockdown_getup_clip = "getup_back"
-	elif kd_variant == 3:
-		_knockdown_fall_clip = "kd_right"
-		_knockdown_getup_clip = "getup_back"
 	else:
-		_knockdown_fall_clip = "ko_skid_back"
-		_knockdown_getup_clip = "getup_back"
-	var min_kd_dur: float = 1.15 if is_bailout else (2.15 if _can_use_motion_bank() else 1.15)
+		var kd_variant: int = _knockdown_seed % 4
+		if kd_variant == 1:
+			_knockdown_fall_clip = "ko_skid_front"
+			_knockdown_getup_clip = "getup_front"
+		elif kd_variant == 2:
+			_knockdown_fall_clip = "kd_left"
+			_knockdown_getup_clip = "getup_back"
+		elif kd_variant == 3:
+			_knockdown_fall_clip = "kd_right"
+			_knockdown_getup_clip = "getup_back"
+		else:
+			_knockdown_fall_clip = "ko_skid_back"
+			_knockdown_getup_clip = "getup_back"
+	var min_kd_dur: float = 1.24 if is_bailout else (2.15 if _can_use_motion_bank() else 1.15)
 	_knockdown_duration = maxf(min_kd_dur, duration)
 	_knockdown_ang_vel = clampf(impulse_vel.length() * 0.45, 3.0, 9.0)
 	_melee_swing = 0.0
 	_veh_trans_mode = ""
 	_clear_hand_ik_if_needed()
-	if is_bailout or not _can_use_motion_bank():
+	if not _can_use_motion_bank():
 		_clear_motion_pose_if_needed()
 	if _anim_player != null:
 		_anim_player.stop()
@@ -3100,7 +3243,7 @@ func update_knockdown(delta: float, lin_vel: Vector3, on_ground: bool) -> bool:
 		rotation.z = 0.0
 		return false
 
-	if not _knockdown_is_bailout and _can_use_motion_bank() and _motion_clips.has(_knockdown_fall_clip) and _motion_clips.has(_knockdown_getup_clip):
+	if _can_use_motion_bank() and _motion_clips.has(_knockdown_fall_clip) and _motion_clips.has(_knockdown_getup_clip):
 		pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
 		pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
 		position = position.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
@@ -3713,6 +3856,9 @@ func animate(
 	var target_aim_b: float = 1.0 if ((is_aiming or is_reloading) and has_firearm) else 0.0
 	_aim_blend = move_toward(_aim_blend, target_aim_b, delta * (16.0 if target_aim_b > _aim_blend else 9.0))
 	var b: float = clampf(delta * 14.0, 0.0, 1.0)
+	if gesture_mode == "" and _phone_prop != null and is_instance_valid(_phone_prop) and _phone_prop.visible:
+		gesture_mode = "phone_talk"
+		_gesture_clock += delta
 
 	if gesture_mode in ["sitting_driver", "sitting_passenger", "passenger_driveby", "riding_bike"]:
 		_clear_motion_pose_if_needed()
@@ -3751,11 +3897,74 @@ func animate(
 		_cur_native_anim = ""
 
 	if is_swimming:
+		if _can_use_motion_bank() and _motion_clips.has("drown"):
+			_clear_hand_ik_if_needed()
+			pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -0.34, 0.0), clampf(delta * 8.0, 0.0, 1.0))
+			pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 10.0, 0.0, 1.0))
+			position = position.lerp(Vector3.ZERO, clampf(delta * 10.0, 0.0, 1.0))
+			rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+			rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 10.0, 0.0, 1.0))
+			var dr_dur: float = maxf(0.4, float(_motion_clips["drown"]["dur"]))
+			var dr_ph: float = fposmod(_gesture_clock / dr_dur, 1.0)
+			_motion_pose_t_mask = _sample_motion_into("drown", dr_ph, _motion_pose_q, _motion_pose_t)
+			_apply_motion_pose_to_skeleton(delta)
+			return
 		_clear_motion_pose_if_needed()
 		_apply_swimming_pose(delta, b, move_speed, is_aiming, aim_pitch, is_reloading, reload_progress, has_firearm)
 		return
 
+	if gesture_mode == "busted_arrest" and _can_use_motion_bank() and _motion_clips.has("arrest_gun"):
+		_clear_hand_ik_if_needed()
+		pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+		pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+		position = position.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+		rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+		rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+		var ar_dur: float = maxf(0.4, float(_motion_clips["arrest_gun"]["dur"]))
+		var ar_ph: float = clampf(_gesture_clock / ar_dur, 0.0, 1.0)
+		_motion_pose_t_mask = _sample_motion_into("arrest_gun", ar_ph, _motion_pose_q, _motion_pose_t)
+		_apply_motion_pose_to_skeleton(delta)
+		return
+
 	if gesture_mode in ["entering_car", "entering_bike"]:
+		if _can_use_motion_bank():
+			_clear_hand_ik_if_needed()
+			pelvis_root.position = pelvis_root.position.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+			pelvis_root.rotation = pelvis_root.rotation.lerp(Vector3.ZERO, clampf(delta * 18.0, 0.0, 1.0))
+			position = position.lerp(Vector3.ZERO, clampf(delta * 16.0, 0.0, 1.0))
+			rotation.x = lerpf(rotation.x, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+			rotation.z = lerpf(rotation.z, 0.0, clampf(delta * 16.0, 0.0, 1.0))
+			var is_rhs: bool = (_veh_trans_side > 0.0)
+			var v_clip: String = ""
+			var v_ph: float = _veh_trans_progress
+			if gesture_mode == "entering_bike":
+				if _veh_trans_progress < 0.45:
+					v_clip = "bike_pickup_r" if is_rhs else "bike_pickup_l"
+					v_ph = clampf(_veh_trans_progress / 0.45, 0.0, 1.0)
+				else:
+					v_clip = "bike_pullup_r" if is_rhs else "bike_pullup_l"
+					v_ph = clampf((_veh_trans_progress - 0.45) / 0.55, 0.0, 1.0)
+			elif _veh_trans_is_jack:
+				if _veh_trans_progress < 0.24:
+					v_clip = "car_open_rhs" if is_rhs else "car_open_lhs"
+					v_ph = clampf(_veh_trans_progress / 0.24, 0.0, 1.0)
+				elif _veh_trans_progress < 0.68:
+					v_clip = "car_pullout_rhs" if is_rhs else "car_pullout_lhs"
+					v_ph = clampf((_veh_trans_progress - 0.24) / 0.44, 0.0, 1.0)
+				else:
+					v_clip = "car_getin_rhs" if is_rhs else "car_getin_lhs"
+					v_ph = clampf((_veh_trans_progress - 0.68) / 0.32, 0.0, 1.0)
+			else:
+				if _veh_trans_progress < 0.38:
+					v_clip = "car_open_rhs" if is_rhs else "car_open_lhs"
+					v_ph = clampf(_veh_trans_progress / 0.38, 0.0, 1.0)
+				else:
+					v_clip = "car_getin_rhs" if is_rhs else "car_getin_lhs"
+					v_ph = clampf((_veh_trans_progress - 0.38) / 0.62, 0.0, 1.0)
+			if _motion_clips.has(v_clip):
+				_motion_pose_t_mask = _sample_motion_into(v_clip, v_ph, _motion_pose_q, _motion_pose_t)
+				_apply_motion_pose_to_skeleton(delta)
+				return
 		_clear_motion_pose_if_needed()
 		_apply_vehicle_enter_anim(gesture_mode, _veh_trans_progress, _veh_trans_side, b)
 		return
@@ -4274,7 +4483,7 @@ func _apply_keyframe_locomotion_and_jump(
 	elif w_group == "chainsaw":
 		idle_clip = "idle_saw"
 	elif brawler_guard and move_speed < 0.25:
-		idle_clip = "idle_fight"
+		idle_clip = "fight_idle" if _motion_clips.has("fight_idle") else "idle_fight"
 	elif not is_player_ctrl and _is_female_rig:
 		idle_clip = "idle_female"
 
@@ -4287,6 +4496,35 @@ func _apply_keyframe_locomotion_and_jump(
 		walk_clip = "walk_heavy"
 	elif w_group == "chainsaw":
 		walk_clip = "walk_saw"
+	elif not is_player_ctrl and _anim_group != "":
+		match _anim_group:
+			"gang1":
+				if _motion_clips.has("walk_gang1"):
+					walk_clip = "walk_gang1"
+			"gang2":
+				if _motion_clips.has("walk_gang2"):
+					walk_clip = "walk_gang2"
+			"sexywoman":
+				if _motion_clips.has("woman_walksexy"):
+					walk_clip = "woman_walksexy"
+			"shopping", "oldshop":
+				if _motion_clips.has("woman_walkshop"):
+					walk_clip = "woman_walkshop"
+			"busywoman":
+				if _motion_clips.has("woman_walkbusy"):
+					walk_clip = "woman_walkbusy"
+			"fatman", "fatwoman":
+				if _motion_clips.has("walk_fat"):
+					walk_clip = "walk_fat"
+			"oldman", "oldwoman", "oldfatman":
+				if _motion_clips.has("walk_old"):
+					walk_clip = "walk_old"
+			"shuffle":
+				if _motion_clips.has("walk_shuffle"):
+					walk_clip = "walk_shuffle"
+			"jogger", "jogwoman":
+				if _motion_clips.has("jog_male_a"):
+					walk_clip = "jog_male_a"
 
 	var run_clip: String = "run_player" if is_player_ctrl else ("run_female" if _is_female_rig else "run_civ")
 	if is_player_ctrl and w_group == "one_armed":
@@ -4297,6 +4535,8 @@ func _apply_keyframe_locomotion_and_jump(
 		run_clip = "run_heavy"
 	elif w_group == "chainsaw":
 		run_clip = "run_saw"
+	elif not is_player_ctrl and _anim_group in ["gang1", "gang2"] and _motion_clips.has("run_gang1"):
+		run_clip = "run_gang1"
 
 	var sprint_clip: String = "sprint_fast"
 	if not is_player_ctrl and gesture_mode == "panic_flee":
@@ -4407,14 +4647,44 @@ func _apply_keyframe_locomotion_and_jump(
 		var tm_fld: int = _sample_motion_into(fclip, j_prog, _motion_tmp_q, _motion_tmp_t)
 		_blend_tmp_into_pose(fl_w, tm_fld)
 
+	if _exit_trans_timer > 0.0 and _exit_trans_dur > 0.05 and not _exit_is_bike and j_stage == "":
+		var ex_clip: String = "car_getout_rhs" if _exit_side > 0.0 else "car_getout_lhs"
+		if _motion_clips.has(ex_clip):
+			var ex_prog: float = clampf(1.0 - (_exit_trans_timer / _exit_trans_dur), 0.0, 1.0)
+			var ex_w: float = 1.0 - ex_prog * ex_prog
+			var tm_ex: int = _sample_motion_into(ex_clip, ex_prog, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(ex_w, tm_ex)
+
 	if _melee_swing > 0.0:
 		_melee_swing = maxf(0.0, _melee_swing - delta / maxf(0.24, _melee_duration))
 
 	var use_aim_ik: bool = has_firearm and (_aim_blend > 0.04 or is_aiming or is_reloading) and gesture_mode == "" and _melee_swing <= 0.0
 	var use_melee_swing: bool = (_melee_swing > 0.0)
+	var use_motion_melee: bool = (use_melee_swing and _melee_motion_clip != "" and _motion_clips.has(_melee_motion_clip))
 	var use_upper_gesture: bool = gesture_mode in ["cower", "hands_up", "call_police", "argue"]
 
-	if not use_aim_ik and not use_melee_swing and not use_upper_gesture:
+	if use_motion_melee:
+		var m_ph: float = clampf(1.0 - _melee_swing, 0.0, 1.0)
+		var m_env: float = clampf(m_ph / 0.12, 0.0, 1.0) if m_ph < 0.12 else (1.0 if m_ph < 0.80 else clampf((1.0 - m_ph) / 0.20, 0.0, 1.0))
+		var tm_ml: int = _sample_motion_into(_melee_motion_clip, m_ph, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(m_env, tm_ml)
+	elif gesture_mode == "phone_talk" and _motion_clips.has("phone_talk"):
+		if _gesture_clock < 0.42 and _motion_clips.has("phone_in"):
+			var in_p: float = clampf(_gesture_clock / 0.42, 0.0, 1.0)
+			var tm_pi: int = _sample_motion_into("phone_in", in_p, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(0.88 if move_speed > 0.35 else 0.96, tm_pi)
+		else:
+			var ph_dur: float = maxf(0.5, float(_motion_clips["phone_talk"]["dur"]))
+			var ph_p: float = fposmod(maxf(0.0, _gesture_clock - 0.42) / ph_dur, 1.0)
+			var tm_ph: int = _sample_motion_into("phone_talk", ph_p, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(0.88 if move_speed > 0.35 else 0.96, tm_ph)
+	elif _hit_flinch_timer > 0.0 and _hit_flinch_dur > 0.01 and not use_aim_ik and not use_melee_swing and _hit_flinch_clip != "" and _motion_clips.has(_hit_flinch_clip):
+		var h_ph: float = clampf(1.0 - (_hit_flinch_timer / _hit_flinch_dur), 0.0, 1.0)
+		var h_w: float = (1.0 - h_ph * h_ph) * (0.48 if move_speed > 0.6 else 0.88)
+		var tm_hf: int = _sample_motion_into(_hit_flinch_clip, h_ph, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(h_w, tm_hf)
+
+	if not use_aim_ik and (not use_melee_swing or use_motion_melee) and not use_upper_gesture:
 		_clear_hand_ik_if_needed()
 
 	_apply_motion_pose_to_skeleton(delta)
@@ -4448,9 +4718,13 @@ func _apply_keyframe_locomotion_and_jump(
 		var cheek_roll: float = (6.0 if w_group == "two_armed_gun" else 1.5) * aim_w
 		_set_bone_model_euler("Head", Vector3(-pitch_deg * 0.44 - _recoil_kick * 3.6, -stance_yaw * 0.86, cheek_roll), ub_b)
 		_apply_firearm_ik(delta, aim_w, aim_pitch, move_speed, is_reloading, reload_progress, false, false)
-	elif use_melee_swing:
+	elif use_melee_swing and not use_motion_melee:
 		var mp: float = clampf(1.0 - _melee_swing, 0.0, 1.0)
 		_apply_melee_attack_pose(mp, _melee_combo_idx, _melee_style, b)
+	elif use_motion_melee:
+		if _skel != null and _active_weapon_id != "" and _active_weapon_id != "fists":
+			_skel.force_update_all_bone_transforms()
+			_sync_weapon_mount_to_hand_bones(w_group)
 	elif gesture_mode == "cower":
 		_clear_hand_ik_if_needed()
 		var cw: float = sin(_gesture_clock * 11.0) * 2.5

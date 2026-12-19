@@ -19,6 +19,20 @@ var _cam_roll_keys: Array = []
 var _cam_pos_keys: Array = []
 var _cam_tgt_keys: Array = []
 var _hide_exterior: bool = false
+var _prev_interior_id: String = ""
+var _mounted_vc_interior: bool = false
+
+
+static func has_scene(scene_id: String) -> bool:
+	var scenes: Dictionary = _get_manifest().get("scenes", {}) as Dictionary
+	return scenes.has(scene_id)
+
+
+static func get_scene_meta(scene_id: String) -> Dictionary:
+	var scenes: Dictionary = _get_manifest().get("scenes", {}) as Dictionary
+	if scenes.has(scene_id):
+		return scenes[scene_id] as Dictionary
+	return {}
 
 
 static func _get_manifest() -> Dictionary:
@@ -74,16 +88,30 @@ func start_scene(scene_id: String, vcw: ViceCityWorld) -> float:
 	GameState.cutscene_stream_focus = anchor
 
 	_hide_exterior = bool(cfg.get("hide_exterior", false)) or (scene_id == "int_b")
-	if _hide_exterior:
-		var amb_arr: Array = cfg.get("indoor_ambient_color", [0.54, 0.44, 0.38]) as Array
+	var vc_int: String = String(cfg.get("vc_interior", ""))
+	var is_standalone_int: bool = (vc_int != "" and WorldGameplayCatalog.INTERIOR_CHUNKS.has(vc_int))
+	if _hide_exterior or is_standalone_int:
+		var amb_arr: Array = cfg.get("indoor_ambient_color", [0.54, 0.46, 0.40]) as Array
 		var amb_col := Color(float(amb_arr[0]), float(amb_arr[1]), float(amb_arr[2]))
-		var amb_e: float = float(cfg.get("indoor_ambient_energy", 0.58))
+		var amb_e: float = float(cfg.get("indoor_ambient_energy", 0.62))
 		_set_indoor_environment_isolation(true, amb_col, amb_e)
 	else:
 		_set_indoor_environment_isolation(false)
+	_prev_interior_id = GameState.active_interior_id
+	_mounted_vc_interior = false
 	if vcw != null and is_instance_valid(vcw):
-		if not _hide_exterior:
+		if vc_int != "" and vcw.has_method("set_active_interior"):
+			vcw.call("set_active_interior", vc_int)
+			_mounted_vc_interior = true
+		elif _prev_interior_id != "" and not _hide_exterior and vcw.has_method("set_active_interior"):
+			vcw.call("set_active_interior", "")
+			_mounted_vc_interior = true
+		if not _hide_exterior and not is_standalone_int:
 			vcw.force_load_around(anchor, 440.0)
+			if (scene_id.begins_with("col_") or scene_id == "law_1b") and "_loaded_chunks" in vcw:
+				var lc: Dictionary = vcw.get("_loaded_chunks") as Dictionary
+				if lc.has("int_yacht") and is_instance_valid(lc["int_yacht"]):
+					(lc["int_yacht"] as Node3D).visible = true
 		vcw.visible = not _hide_exterior
 
 	if not _hide_exterior:
@@ -179,13 +207,21 @@ func stop_scene(vcw: ViceCityWorld = null) -> void:
 	_num_frames = 0
 	GameState.cutscene_cam_roll = 0.0
 	GameState.cutscene_stream_focus = Vector3.ZERO
+	GameState.show_subtitle("", 0.01)
 	_hide_exterior = false
 	_set_indoor_environment_isolation(false)
 	if _stage_root != null and is_instance_valid(_stage_root):
 		_stage_root.queue_free()
 	_stage_root = null
+	if _mounted_vc_interior:
+		_mounted_vc_interior = false
+		if vcw != null and is_instance_valid(vcw) and vcw.has_method("set_active_interior"):
+			vcw.call("set_active_interior", _prev_interior_id)
+		_prev_interior_id = ""
 	if vcw != null and is_instance_valid(vcw):
 		vcw.visible = true
+		if vcw.has_method("refresh_dynamic_landmark_states"):
+			vcw.call("refresh_dynamic_landmark_states")
 	var pl: Node3D = GameState.player as Node3D
 	if pl != null and is_instance_valid(pl):
 		pl.visible = true
@@ -461,7 +497,8 @@ static func _find_skeleton(n: Node) -> Skeleton3D:
 	return null
 
 
-static func _configure_meshes_for_cutscene(n: Node, expand_cull: bool) -> void:
+static func _configure_meshes_for_cutscene(n: Node, expand_cull: bool, force_cull_back: bool = false) -> void:
+	var next_cull_back: bool = force_cull_back or n.name.to_lower().contains("carback")
 	if n is MeshInstance3D:
 		var mi := n as MeshInstance3D
 		if expand_cull:
@@ -475,6 +512,8 @@ static func _configure_meshes_for_cutscene(n: Node, expand_cull: bool) -> void:
 				var mat: Material = mi.mesh.surface_get_material(si)
 				if mat is StandardMaterial3D:
 					var sm := mat as StandardMaterial3D
+					if next_cull_back:
+						sm.cull_mode = BaseMaterial3D.CULL_BACK
 					if sm.emission_enabled:
 						if sm.albedo_texture != null and sm.emission_texture != null:
 							sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
@@ -482,7 +521,7 @@ static func _configure_meshes_for_cutscene(n: Node, expand_cull: bool) -> void:
 						else:
 							sm.emission_energy_multiplier = maxf(sm.emission_energy_multiplier, 1.35)
 	for c: Node in n.get_children():
-		_configure_meshes_for_cutscene(c, expand_cull)
+		_configure_meshes_for_cutscene(c, expand_cull, next_cull_back)
 
 
 func _set_indoor_environment_isolation(enabled: bool, amb_col: Color = Color(0.54, 0.44, 0.38), amb_energy: float = 0.58) -> void:
