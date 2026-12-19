@@ -370,16 +370,13 @@ func _spawn_signature_parked_cars() -> void:
 func _spawn_marina_vessels_and_helicopters() -> void:
 	if GameState.use_real_vc_world:
 		var vc_boats: Array[Dictionary] = [
-			{"type": "squalo",   "pos": Vector3(-25.0, -0.22, 1345.0),  "yaw": 0.0,      "col": Color(0.96, 0.96, 0.98)},
-			{"type": "jetmax",   "pos": Vector3(-42.0, -0.22, 1360.0),  "yaw": PI * 0.5, "col": Color(1.0, 0.24, 0.68)},
 			{"type": "speeder",  "pos": Vector3(685.0, -0.22, 1260.0),  "yaw": 0.0,      "col": Color(0.08, 0.92, 0.88)},
 			{"type": "marquis",  "pos": Vector3(715.0, -0.22, 1220.0),  "yaw": PI,       "col": Color(0.96, 0.95, 0.92)},
 		]
 		for vb: Dictionary in vc_boats:
 			spawn_vehicle(String(vb["type"]), vb["pos"], float(vb["yaw"]), "PARKED", vb["col"], "marina")
 		var vc_helis: Array[Dictionary] = [
-			{"type": "maverick",       "pos": Vector3(-378.0, 22.0, 575.0),  "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
-			{"type": "police_maverick","pos": Vector3(500.6, 18.0, -513.4),  "yaw": PI * 0.5,  "col": Color(0.14, 0.22, 0.38)},
+			{"type": "police_maverick", "pos": Vector3(-678.0, 26.2, -756.0), "yaw": PI * 0.5, "col": Color(0.14, 0.22, 0.38)},
 		]
 		for vh: Dictionary in vc_helis:
 			spawn_vehicle(String(vh["type"]), vh["pos"], float(vh["yaw"]), "PARKED", vh["col"], "helipad")
@@ -422,23 +419,71 @@ func _spawn_marina_vessels_and_helicopters() -> void:
 		spawn_vehicle(String(h["type"]), h["pos"], float(h["yaw"]), "PARKED", h["col"], "helipad")
 
 
-func _sync_package_reward_vehicles() -> void:
+func get_unlocked_progression_vehicle_specs() -> Array[Dictionary]:
 	var pkg_count: int = GameState.hidden_packages_collected.size()
 	var finale_done: bool = GameState.completed_missions.has("keep_your_friends_close")
 	var specs: Array[Dictionary] = []
 	if pkg_count >= 80:
-		specs.append({"key": "pkg80_sea_sparrow", "type": "sea_sparrow", "pos": Vector3(-376.5, 4.8, 632.0), "yaw": PI, "col": Color(0.94, 0.94, 0.96)})
+		specs.append({"key": "pkg80_sea_sparrow", "type": "sea_sparrow", "pos": Vector3(-379.00, 4.20, 632.10), "yaw": deg_to_rad(187.2), "col": Color(0.94, 0.94, 0.96), "always": true})
 	if pkg_count >= 90:
-		specs.append({"key": "pkg90_rhino", "type": "rhino_tank", "pos": Vector3(-1695.0, 5.2, -205.0), "yaw": -PI * 0.5, "col": Color(0.28, 0.34, 0.22)})
+		specs.append({"key": "pkg90_rhino", "type": "rhino_tank", "pos": Vector3(-1720.30, 8.80, 239.60), "yaw": deg_to_rad(92.0), "col": Color(0.28, 0.34, 0.22), "always": true})
 	if pkg_count >= 100 or finale_done:
-		specs.append({"key": "pkg100_hunter_base", "type": "hunter", "pos": Vector3(-1355.0, 6.2, 1294.0), "yaw": -PI * 0.5, "col": Color(0.24, 0.30, 0.18)})
+		specs.append({"key": "pkg100_hunter_base", "type": "hunter", "pos": Vector3(-1681.20, 8.70, 103.70), "yaw": PI, "col": Color(0.24, 0.30, 0.18), "always": true})
 	if pkg_count >= 100 and finale_done:
-		specs.append({"key": "pkg100_hunter_ocean", "type": "hunter", "pos": Vector3(64.5, 7.6, 1742.0), "yaw": 0.0, "col": Color(0.24, 0.30, 0.18)})
+		specs.append({"key": "pkg100_hunter_ocean", "type": "hunter", "pos": Vector3(-72.40, 6.70, 1607.90), "yaw": 0.0, "col": Color(0.24, 0.30, 0.18), "always": true})
+	if GameState.completed_missions.has("rub_out"):
+		specs.append({"key": "prog_estate_maverick", "type": "maverick", "pos": Vector3(-391.00, 34.00, 573.00), "yaw": deg_to_rad(355.5), "col": Color(0.96, 0.96, 0.98), "always": false})
+	if GameState.max_hp_bonus_unlocked or GameState.side_jobs_completed.has("pizza_10") or GameState.completed_missions.has("pizza_boy_10"):
+		specs.append({"key": "prog_estate_pizzaboy", "type": "pizza_boy", "pos": Vector3(-350.80, 5.40, 534.90), "yaw": deg_to_rad(86.5), "col": Color(0.88, 0.14, 0.16), "always": false})
+	if GameState.is_property_owned("cherry_popper"):
+		specs.append({"key": "prog_cherry_mrwhoop", "type": "mr_whoopee", "pos": Vector3(-867.61, 4.11, 572.20), "yaw": deg_to_rad(277.5), "col": Color(0.98, 0.82, 0.88), "always": false})
+	if GameState.completed_missions.has("dildo_dodo"):
+		specs.append({"key": "prog_jetty_skimmer", "type": "skimmer", "pos": Vector3(-141.10, -0.35, -1030.40), "yaw": PI, "col": Color(0.96, 0.94, 0.90), "always": false})
+	if GameState.completed_missions.has("stadium_bloodring"):
+		specs.append({"key": "prog_bloodring_b", "type": "bloodring_b", "pos": Vector3(-1131.40, 2.40, -1236.60), "yaw": deg_to_rad(241.0), "col": Color(0.76, 0.22, 0.18), "always": false})
+		specs.append({"key": "prog_bloodring_a", "type": "bloodring", "pos": Vector3(-1115.40, 2.40, -1265.10), "yaw": deg_to_rad(238.0), "col": Color(0.24, 0.44, 0.72), "always": false})
+	if GameState.is_property_owned("boatyard"):
+		specs.append({"key": "prog_boatyard_jetmax", "type": "jetmax", "pos": Vector3(-592.30, -0.28, 1510.30), "yaw": deg_to_rad(250.0), "col": Color(0.96, 0.24, 0.32), "always": false})
+		specs.append({"key": "prog_boatyard_squalo", "type": "squalo", "pos": Vector3(-576.40, -0.28, 1505.20), "yaw": deg_to_rad(250.0), "col": Color(0.96, 0.96, 0.98), "always": false})
+	if GameState.completed_missions.has("publicity_tour"):
+		specs.append({"key": "prog_love_fist", "type": "love_fist", "pos": Vector3(-865.29, 3.82, -1158.36), "yaw": deg_to_rad(2.3), "col": Color(0.08, 0.08, 0.10), "always": false})
+	if GameState.completed_missions.has("the_fastest_boat"):
+		specs.append({"key": "prog_baron2_predator", "type": "predator", "pos": Vector3(-69.30, -0.30, -72.62), "yaw": deg_to_rad(104.6), "col": Color(0.16, 0.26, 0.46), "always": false})
+		specs.append({"key": "prog_baron2_tropic", "type": "tropic", "pos": Vector3(237.48, -0.30, -302.24), "yaw": deg_to_rad(86.2), "col": Color(0.96, 0.96, 0.98), "always": false})
+		specs.append({"key": "prog_baron2_dinghy1", "type": "dinghy", "pos": Vector3(403.03, -0.30, 178.58), "yaw": deg_to_rad(350.0), "col": Color(0.88, 0.36, 0.18), "always": false})
+		specs.append({"key": "prog_baron2_dinghy2", "type": "dinghy", "pos": Vector3(231.05, -0.30, 130.18), "yaw": deg_to_rad(357.5), "col": Color(0.88, 0.36, 0.18), "always": false})
+	return specs
+
+
+func _sync_package_reward_vehicles() -> void:
+	var specs: Array[Dictionary] = get_unlocked_progression_vehicle_specs()
+	var active_keys: Dictionary = {}
+	for sp_chk: Dictionary in specs:
+		active_keys[String(sp_chk["key"])] = true
 
 	var p_pos: Vector3 = GameState.NEW_GAME_SPAWN_POS
 	var has_pl: bool = (GameState.player != null and is_instance_valid(GameState.player))
 	if has_pl:
 		p_pos = GameState.player.global_position
+
+	var erase_keys: Array[String] = []
+	for ex_k_v: Variant in _package_reward_vehicles.keys():
+		var ex_k: String = String(ex_k_v)
+		var ex_veh: Variant = _package_reward_vehicles[ex_k]
+		if not active_keys.has(ex_k):
+			if ex_veh is VehicleActor and is_instance_valid(ex_veh) and (ex_veh as VehicleActor).driver_player == null:
+				(ex_veh as VehicleActor).queue_free()
+			erase_keys.append(ex_k)
+		elif ex_veh is VehicleActor and is_instance_valid(ex_veh):
+			var va := ex_veh as VehicleActor
+			if va.driver_player != null:
+				va.mission_tag = ""
+				erase_keys.append(ex_k)
+			elif not ex_k.begins_with("pkg") and has_pl and va.global_position.distance_squared_to(p_pos) > 84100.0:
+				va.queue_free()
+				erase_keys.append(ex_k)
+	for ek: String in erase_keys:
+		_package_reward_vehicles.erase(ek)
 
 	for sp: Dictionary in specs:
 		var rkey: String = String(sp["key"])
@@ -446,6 +491,9 @@ func _sync_package_reward_vehicles() -> void:
 		if existing is VehicleActor and is_instance_valid(existing) and not (existing as VehicleActor).is_destroyed:
 			continue
 		var rpos: Vector3 = sp["pos"] as Vector3
+		var always_spawn: bool = bool(sp.get("always", false))
+		if not always_spawn and has_pl and rpos.distance_squared_to(p_pos) > 67600.0:
+			continue
 		if has_pl and rpos.distance_squared_to(p_pos) < 625.0 and _package_reward_vehicles.has(rkey):
 			continue
 		var spawned: VehicleActor = spawn_vehicle(String(sp["type"]), rpos, float(sp["yaw"]), "PARKED", sp["col"], "package_reward")
@@ -515,17 +563,23 @@ func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -
 		if not _is_vehicle_space_free(gpos, 6.5):
 			continue
 		var v_id: String = String(g.get("v", "random"))
+		var yaw_g: float = float(g.get("yaw", 0.0))
 		if v_id == "random" or v_id == "":
 			v_id = _pick_district_vehicle_type(gpos)
 		var col_ovr := Color(0, 0, 0, 0)
 		var c1: int = int(g.get("c1", -1))
+		if v_id == "kaufman_cab" and GameState.completed_missions.has("cabmaggedon") and Vector2(gpos.x + 1003.1, gpos.z + 207.4).length_squared() < 25.0:
+			v_id = "zebra"
+		elif v_id == "infernus" and GameState.completed_missions.has("rub_out") and Vector2(gpos.x + 363.0, gpos.z - 532.2).length_squared() < 25.0:
+			c1 = 1
+			yaw_g = 0.0
 		if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
 			col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
 		var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
 		if gy < -50.0:
 			continue
 		gpos.y = gy + 0.12
-		var pv: VehicleActor = spawn_vehicle(v_id, gpos, float(g.get("yaw", 0.0)), "PARKED", col_ovr, "vc_cargen")
+		var pv: VehicleActor = spawn_vehicle(v_id, gpos, yaw_g, "PARKED", col_ovr, "vc_cargen")
 		_active_cargens[i] = pv
 
 
@@ -733,7 +787,7 @@ func _maintain_police_response() -> void:
 				cop_arch_vc = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 				cop_paint_vc = Color(0.28, 0.34, 0.22)
 			elif stars == 5:
-				cop_arch_vc = "fbi_washington" if randf() < 0.25 else "fbi_rancher"
+				cop_arch_vc = "fbi_rancher"
 				cop_paint_vc = Color(0.08, 0.10, 0.14)
 			elif stars == 4:
 				cop_arch_vc = "enforcer" if randf() < 0.65 else "police"
@@ -783,7 +837,7 @@ func _maintain_police_response() -> void:
 			cop_arch = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 			cop_paint = Color(0.28, 0.34, 0.22)
 		elif stars == 5:
-			cop_arch = "fbi_washington" if randf() < 0.25 else "fbi_rancher"
+			cop_arch = "fbi_rancher"
 			cop_paint = Color(0.08, 0.10, 0.14)
 		elif stars == 4:
 			cop_arch = "enforcer" if randf() < 0.65 else "police"

@@ -89,6 +89,13 @@ var _last_sunshine_sig: String = ""
 
 var _stadium_billboards: Array[Node3D] = []
 var _last_stadium_day_mod: int = -1
+var _film_gate_pairs: Array[Dictionary] = []
+var _jetty_gate_pair: Dictionary = {}
+var _stadium_door_nodes: Array[Node3D] = []
+var _trophy_root: Node3D = null
+var _hotel_trophy_nodes: Array[Dictionary] = []
+var _mansion_trophy_nodes: Array[Dictionary] = []
+var _last_trophy_sig: String = ""
 
 var _showcase_active: bool = false
 var _showcase_store: Dictionary = {}
@@ -1170,10 +1177,37 @@ const GARAGE_DOOR_NODE_NAMES: Dictionary = {
 }
 
 const SUNSHINE_PRIZE_BAYS: Array[Dictionary] = [
-	{"type": "deluxo", "pos": Vector3(-1033.2, 6.20, 856.9), "yaw": 3.67},
-	{"type": "sabre_turbo", "pos": Vector3(-1019.0, 6.20, 856.9), "yaw": 3.67},
-	{"type": "sandking", "pos": Vector3(-1033.2, 11.10, 856.9), "yaw": 3.67},
-	{"type": "hotring", "pos": Vector3(-1019.0, 11.10, 856.9), "yaw": 3.67},
+	{"type": "deluxo", "pos": Vector3(-1022.60, 6.20, 868.60), "yaw": deg_to_rad(175.0)},
+	{"type": "sabre_turbo", "pos": Vector3(-1014.10, 6.20, 869.40), "yaw": deg_to_rad(188.0)},
+	{"type": "sandking", "pos": Vector3(-1014.30, 11.90, 868.80), "yaw": deg_to_rad(195.0)},
+	{"type": "hotring", "pos": Vector3(-1023.20, 11.90, 868.10), "yaw": deg_to_rad(172.0)},
+]
+
+const HOTEL_SUITE_TROPHIES: Array[Dictionary] = [
+	{"id": "moneybag", "glb": "res://assets/vc/props/trophy_moneybag.glb", "mission": "hit_the_courier", "pos": Vector3(228.934, 14.228, 1269.593)},
+	{"id": "boomshine", "glb": "res://assets/vc/props/trophy_boomshine.glb", "mission": "boomshine_saigon", "pos": Vector3(228.934, 14.228, 1269.593)},
+	{"id": "mask", "glb": "res://assets/vc/props/trophy_mask.glb", "mission": "the_job", "pos": Vector3(228.934, 14.228, 1269.593)},
+	{"id": "statue", "glb": "res://assets/vc/props/trophy_statue.glb", "mission": "rub_out", "pos": Vector3(228.934, 14.228, 1269.593)},
+	{"id": "shooting", "glb": "res://assets/vc/props/trophy_shooting.glb", "mission": "the_shootist", "pos": Vector3(228.934, 14.228, 1269.593)},
+	{"id": "suitbag", "glb": "res://assets/vc/props/trophy_suitbag.glb", "mission": "the_party", "pos": Vector3(228.934, 14.228, 1269.593)},
+	{"id": "posters", "glb": "res://assets/vc/props/trophy_posters.glb", "mission": "g_spotlight", "pos": Vector3(228.934, 14.228, 1269.593)},
+]
+
+const MANSION_PROGRESSION_PROPS: Array[Dictionary] = [
+	{"id": "frame_intact", "glb": "res://assets/vc/props/mansion_frame1.glb", "rule": "before_shakedown", "pos": Vector3(-378.394, 21.078, 583.350)},
+	{"id": "frame_damaged", "glb": "res://assets/vc/props/mansion_frame1_dam.glb", "rule": "shakedown", "pos": Vector3(-378.374, 21.078, 583.350)},
+	{"id": "flame_tins", "glb": "res://assets/vc/props/mansion_flame_tins.glb", "rule": "packages_40", "pos": Vector3(-373.306, 19.369, 593.374)},
+	{"id": "stadium_trophies", "glb": "res://assets/vc/props/mansion_trophies.glb", "rule": "stadium_all", "pos": Vector3(-408.907, 14.230, 560.001)},
+	{"id": "heli_box", "glb": "res://assets/vc/props/mansion_heli_box.glb", "rule": "demolition_man", "pos": Vector3(-401.955, 13.234, 566.672)},
+	{"id": "pizza_box", "glb": "res://assets/vc/props/mansion_pizza_box.glb", "rule": "pizza_10", "pos": Vector3(-406.211, 12.654, 559.996)},
+	{"id": "pizza_mess1", "glb": "res://assets/vc/props/mansion_pizza_mess1.glb", "rule": "g_spotlight", "pos": Vector3(-383.088, 12.950, 556.169)},
+	{"id": "pizza_mess2", "glb": "res://assets/vc/props/mansion_pizza_mess2.glb", "rule": "g_spotlight", "pos": Vector3(-385.024, 15.580, 570.197)},
+	{"id": "rubbish", "glb": "res://assets/vc/props/mansion_rubbish.glb", "rule": "g_spotlight", "pos": Vector3(-379.201, 14.695, 568.813)},
+	{"id": "gash_bags1", "glb": "res://assets/vc/props/mansion_gash_bags1.glb", "rule": "g_spotlight", "pos": Vector3(-408.239, 13.054, 563.100)},
+	{"id": "gash_bags2", "glb": "res://assets/vc/props/mansion_gash_bags2.glb", "rule": "g_spotlight", "pos": Vector3(-383.019, 19.037, 596.235)},
+	{"id": "polaroids", "glb": "res://assets/vc/props/mansion_polaroids.glb", "rule": "martha_s_mug_shot", "pos": Vector3(-374.306, 20.475, 593.350)},
+	{"id": "gun_docs", "glb": "res://assets/vc/props/mansion_gun_docs.glb", "rule": "the_job", "pos": Vector3(-381.008, 19.389, 594.382)},
+	{"id": "shovel", "glb": "res://assets/vc/props/mansion_shovel.glb", "rule": "two_bit_hit", "pos": Vector3(-375.566, 13.150, 555.540)},
 ]
 
 
@@ -1184,17 +1218,18 @@ func _setup_world_dynamic_props() -> void:
 	add_child(_bridge_barrier_root)
 
 	var closed_specs: Array[Dictionary] = [
-		{"glb": "res://assets/vc/props/comgate1_closed.glb", "pos": Vector3(-181.169, 6.092, 472.842), "box": Vector3(1.4, 5.2, 27.0)},
-		{"glb": "res://assets/vc/props/comgate2_closed.glb", "pos": Vector3(-715.225, 6.092, 490.016), "box": Vector3(27.5, 5.2, 1.4)},
-		{"glb": "res://assets/vc/props/nt_roadblock_ci.glb", "pos": Vector3(237.114, 21.221, -961.495), "box": Vector3(26.0, 5.5, 34.0)},
-		{"glb": "res://assets/vc/props/wsh_roadblock.glb", "pos": Vector3(-242.671, 10.198, 935.667), "box": Vector3(22.0, 5.5, 19.0)},
-		{"glb": "res://assets/vc/props/nt_roadblock_gf.glb", "pos": Vector3(213.420, 11.168, -245.061), "box": Vector3(17.0, 5.8, 22.0)},
+		{"glb": "res://assets/vc/props/comgate1_closed.glb", "pos": Vector3(-181.169, 6.092, 472.842), "yaw": 0.0, "box": Vector3(1.4, 5.2, 27.0)},
+		{"glb": "res://assets/vc/props/comgate2_closed.glb", "pos": Vector3(-715.225, 6.092, 490.016), "yaw": PI * 0.5, "box": Vector3(1.4, 5.2, 27.5)},
+		{"glb": "res://assets/vc/props/nt_roadblock_ci.glb", "pos": Vector3(237.114, 21.221, -961.495), "yaw": 0.0, "box": Vector3(26.0, 5.5, 34.0)},
+		{"glb": "res://assets/vc/props/wsh_roadblock.glb", "pos": Vector3(-242.671, 10.198, 935.667), "yaw": 0.0, "box": Vector3(22.0, 5.5, 19.0)},
+		{"glb": "res://assets/vc/props/nt_roadblock_gf.glb", "pos": Vector3(213.420, 11.168, -245.061), "yaw": 0.0, "box": Vector3(17.0, 5.8, 22.0)},
 	]
 	for cs_d: Dictionary in closed_specs:
 		var holder := Node3D.new()
 		holder.position = cs_d["pos"] as Vector3
 		var mdl: Node3D = VCAssetLoader.load_gltf_node(String(cs_d["glb"]), true)
 		if mdl != null:
+			mdl.rotation.y = float(cs_d.get("yaw", 0.0))
 			holder.add_child(mdl)
 		var sb := StaticBody3D.new()
 		sb.name = "BarrierCol"
@@ -1261,6 +1296,140 @@ func _setup_world_dynamic_props() -> void:
 		stad_root.add_child(sb_holder)
 		_stadium_billboards.append(sb_holder)
 
+	for st_door: Dictionary in [
+		{"glb": "res://assets/vc/props/dtn_staddoora.glb", "pos": Vector3(-1109.615, 14.372, -1330.097)},
+		{"glb": "res://assets/vc/props/dtn_staddoorb.glb", "pos": Vector3(-1109.615, 14.372, -1331.932)},
+	]:
+		var sd_holder := Node3D.new()
+		sd_holder.position = st_door["pos"] as Vector3
+		var sd_mdl: Node3D = VCAssetLoader.load_gltf_node(String(st_door["glb"]), true)
+		if sd_mdl != null:
+			sd_holder.add_child(sd_mdl)
+		stad_root.add_child(sd_holder)
+		_stadium_door_nodes.append(sd_holder)
+
+	# 4. 虾岛电影制片厂正门、后场大门与水上飞机栈桥铁门
+	var film_root := Node3D.new()
+	film_root.name = "FilmStudioGates"
+	add_child(film_root)
+	for fg_spec: Dictionary in [
+		{"closed": "res://assets/vc/props/ci_gatesclosed.glb", "open": "res://assets/vc/props/ci_gatesopen.glb", "pos": Vector3(11.697, 6.258, -963.176), "box": Vector3(1.1, 4.6, 5.8)},
+		{"closed": "res://assets/vc/props/ci_backgateclose.glb", "open": "res://assets/vc/props/ci_backgateopen.glb", "pos": Vector3(-11.853, 7.542, -884.060), "box": Vector3(6.0, 7.0, 12.1)},
+	]:
+		_film_gate_pairs.append(_create_toggle_gate_pair(film_root, fg_spec))
+	_jetty_gate_pair = _create_toggle_gate_pair(film_root, {
+		"closed": "res://assets/vc/props/ci_jetygatesclosed.glb",
+		"open": "res://assets/vc/props/ci_jetygatesopen.glb",
+		"pos": Vector3(-116.738, 5.340, -1027.729),
+		"box": Vector3(0.4, 2.9, 1.9),
+	})
+
+	# 5. 海景酒店 7 号套房与维赛迪庄园主线纪念陈列品
+	_trophy_root = Node3D.new()
+	_trophy_root.name = "ProgressionTrophies"
+	add_child(_trophy_root)
+	for ht_d: Dictionary in HOTEL_SUITE_TROPHIES:
+		var ht_holder := Node3D.new()
+		ht_holder.name = "HotelTrophy_" + String(ht_d["id"])
+		ht_holder.position = ht_d["pos"] as Vector3
+		ht_holder.visible = false
+		var ht_mdl: Node3D = VCAssetLoader.load_gltf_node(String(ht_d["glb"]), true)
+		if ht_mdl != null:
+			ht_holder.add_child(ht_mdl)
+		_trophy_root.add_child(ht_holder)
+		_hotel_trophy_nodes.append({"node": ht_holder, "mission": String(ht_d["mission"]), "id": String(ht_d["id"])})
+	for mt_d: Dictionary in MANSION_PROGRESSION_PROPS:
+		var mt_holder := Node3D.new()
+		mt_holder.name = "MansionProp_" + String(mt_d["id"])
+		mt_holder.position = mt_d["pos"] as Vector3
+		mt_holder.visible = false
+		var mt_mdl: Node3D = VCAssetLoader.load_gltf_node(String(mt_d["glb"]), true)
+		if mt_mdl != null:
+			mt_holder.add_child(mt_mdl)
+		_trophy_root.add_child(mt_holder)
+		_mansion_trophy_nodes.append({"node": mt_holder, "rule": String(mt_d["rule"]), "id": String(mt_d["id"])})
+
+
+func _create_toggle_gate_pair(parent_root: Node3D, spec: Dictionary) -> Dictionary:
+	var c_holder := Node3D.new()
+	c_holder.position = spec["pos"] as Vector3
+	var c_mdl: Node3D = VCAssetLoader.load_gltf_node(String(spec["closed"]), true)
+	if c_mdl != null:
+		c_holder.add_child(c_mdl)
+	var sb := StaticBody3D.new()
+	sb.name = "GateCol"
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var cs := CollisionShape3D.new()
+	var bx := BoxShape3D.new()
+	bx.size = spec["box"] as Vector3
+	cs.shape = bx
+	sb.add_child(cs)
+	c_holder.add_child(sb)
+	parent_root.add_child(c_holder)
+
+	var o_holder := Node3D.new()
+	o_holder.position = spec["pos"] as Vector3
+	o_holder.visible = false
+	var o_mdl: Node3D = VCAssetLoader.load_gltf_node(String(spec["open"]), true)
+	if o_mdl != null:
+		o_holder.add_child(o_mdl)
+	parent_root.add_child(o_holder)
+	return {"closed": c_holder, "open": o_holder, "col": sb}
+
+
+func _set_toggle_gate_state(pair: Dictionary, is_open: bool, outdoor: bool) -> void:
+	if pair.is_empty():
+		return
+	var c_nd: Node3D = pair["closed"] as Node3D
+	var o_nd: Node3D = pair["open"] as Node3D
+	var sb: StaticBody3D = pair["col"] as StaticBody3D
+	c_nd.visible = outdoor and (not is_open)
+	o_nd.visible = outdoor and is_open
+	sb.collision_layer = 1 if (outdoor and not is_open) else 0
+
+
+func _eval_mansion_prop_rule(rule: String) -> bool:
+	match rule:
+		"before_shakedown":
+			return not GameState.completed_missions.has("shakedown")
+		"shakedown":
+			return GameState.completed_missions.has("shakedown")
+		"packages_40":
+			return GameState.hidden_packages_collected.size() >= 40
+		"stadium_all":
+			return (
+				(GameState.side_jobs_completed.has("stadium_hotring") or GameState.completed_missions.has("stadium_hotring"))
+				and (GameState.side_jobs_completed.has("stadium_bloodring") or GameState.completed_missions.has("stadium_bloodring"))
+				and (GameState.side_jobs_completed.has("stadium_dirtring") or GameState.completed_missions.has("stadium_dirtring"))
+			)
+		"pizza_10":
+			return GameState.max_hp_bonus_unlocked or GameState.side_jobs_completed.has("pizza_10") or GameState.completed_missions.has("pizza_boy_10")
+		_:
+			return GameState.completed_missions.has(rule)
+
+
+func _refresh_interior_progression_trophies() -> void:
+	var int_id: String = GameState.active_interior_id
+	var sig: String = "%s|%d|%d|%d|%d" % [
+		int_id,
+		GameState.completed_missions.size(),
+		GameState.hidden_packages_collected.size(),
+		GameState.side_jobs_completed.size(),
+		1 if GameState.max_hp_bonus_unlocked else 0,
+	]
+	if sig == _last_trophy_sig:
+		return
+	_last_trophy_sig = sig
+	var in_hotel: bool = (int_id == "int_hotel")
+	var in_mansion: bool = (int_id == "int_mansion")
+	for ht_item: Dictionary in _hotel_trophy_nodes:
+		var h_nd: Node3D = ht_item["node"] as Node3D
+		h_nd.visible = in_hotel and GameState.completed_missions.has(String(ht_item["mission"]))
+	for mt_item: Dictionary in _mansion_trophy_nodes:
+		var m_nd: Node3D = mt_item["node"] as Node3D
+		m_nd.visible = in_mansion and _eval_mansion_prop_rule(String(mt_item["rule"]))
+
 
 func _tick_world_dynamic_props(_delta: float, pl: PlayerController) -> void:
 	var outdoor: bool = (GameState.active_interior_id == "")
@@ -1298,6 +1467,26 @@ func _tick_world_dynamic_props(_delta: float, pl: PlayerController) -> void:
 		if bi2 == day_mod:
 			_stadium_billboards[bi2].visible = outdoor
 
+	var cur_hr: float = fposmod(GameState.time_of_day, 24.0)
+	var stad_open_now: bool = (cur_hr >= 20.0 and cur_hr < 24.0)
+	for sdi: int in range(_stadium_door_nodes.size()):
+		var sd_n: Node3D = _stadium_door_nodes[sdi]
+		sd_n.visible = outdoor
+		sd_n.rotation.y = (1.28 if sdi == 0 else -1.28) if stad_open_now else 0.0
+
+	var film_owned: bool = (
+		GameState.is_property_owned("interglobal_films")
+		or GameState.active_mission_id in ["recruitment_drive", "dildo_dodo", "martha_s_mug_shot", "g_spotlight"]
+	)
+	for fg_p: Dictionary in _film_gate_pairs:
+		_set_toggle_gate_state(fg_p, film_owned, outdoor)
+	var jetty_open: bool = (
+		GameState.completed_missions.has("dildo_dodo")
+		or GameState.active_mission_id == "dildo_dodo"
+	)
+	_set_toggle_gate_state(_jetty_gate_pair, jetty_open, outdoor)
+
+	_refresh_interior_progression_trophies()
 	_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
 
 

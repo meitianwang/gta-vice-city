@@ -39,6 +39,7 @@ var _boot_district_queue: Array[Dictionary] = []
 var _boot_hlod_queue: Array[Dictionary] = []
 var _timed_nodes_by_chunk: Dictionary = {} # chunk_name -> Array
 var _last_sched_hour_bucket: int = -1
+var _last_landmark_sig: String = ""
 var _interior_chunks: Dictionary = {} # int_id -> Node3D
 var _gameplay_director: Node3D = null
 var _traffic_stops_by_chunk: Dictionary = {} # chunk_name -> Array[Dictionary]
@@ -427,12 +428,19 @@ func _mount_hlod_chunk(nm: String) -> void:
 	if nm == "" or _hlod_nodes.has(nm) or _hlod_root == null:
 		return
 	var hpath: String = "res://assets/vc/world/hlod/" + nm + "_hlod.gltf"
+	if not FileAccess.file_exists(ProjectSettings.globalize_path(hpath)):
+		var hpath_glb: String = "res://assets/vc/world/hlod/" + nm + "_hlod.glb"
+		if FileAccess.file_exists(ProjectSettings.globalize_path(hpath_glb)):
+			hpath = hpath_glb
+		else:
+			return
 	var hnode: Node3D = VCAssetLoader.load_gltf_node(hpath, false, true)
 	if hnode == null:
 		return
 	hnode.name = "HLOD_" + nm
 	hnode.position = Vector3(0.0, WORLD_Y_OFFSET, 0.0)
-	hnode.visible = not _loaded_chunks.has(nm)
+	var yacht_departed: bool = (nm == "int_yacht" and GameState.completed_missions.has("all_hands_on_deck") and GameState.active_mission_id != "all_hands_on_deck")
+	hnode.visible = (not _loaded_chunks.has(nm)) and (not yacht_departed)
 	_hlod_root.add_child(hnode)
 	_hlod_nodes[nm] = hnode
 
@@ -469,8 +477,11 @@ func set_active_interior(int_id: String) -> void:
 			_interior_chunks[int_id] = inode
 
 	for k_int: Variant in _interior_chunks.keys():
+		var k_int_s: String = String(k_int)
 		var in_nd: Node3D = _interior_chunks[k_int] as Node3D
-		_set_chunk_active(in_nd, String(k_int) == int_id)
+		_set_chunk_active(in_nd, k_int_s == int_id)
+		if k_int_s == int_id and k_int_s == "int_mall":
+			_apply_dynamic_landmark_to_chunk("int_mall", in_nd)
 
 	for k_ext: Variant in _loaded_chunks.keys():
 		var ex_nd: Node3D = _loaded_chunks[k_ext] as Node3D
@@ -770,6 +781,31 @@ func _register_chunk_timed_nodes(nm: String, root: Node3D) -> void:
 			_apply_timed_list_for_hour(arr, cur_h)
 
 
+func _attach_trimesh_body_recursive(holder: Node3D, body_name: String) -> StaticBody3D:
+	var existing: StaticBody3D = holder.get_node_or_null(body_name) as StaticBody3D
+	if existing != null:
+		return existing
+	var sb := StaticBody3D.new()
+	sb.name = body_name
+	sb.collision_layer = 1
+	sb.collision_mask = 0
+	var stack: Array[Node] = [holder]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D:
+			var mi := cur as MeshInstance3D
+			if mi.mesh != null:
+				var cs := CollisionShape3D.new()
+				cs.shape = mi.mesh.create_trimesh_shape()
+				cs.transform = holder.global_transform.affine_inverse() * mi.global_transform if holder.is_inside_tree() else mi.transform
+				sb.add_child(cs)
+		for ch_n: Node in cur.get_children():
+			if ch_n != sb:
+				stack.append(ch_n)
+	holder.add_child(sb)
+	return sb
+
+
 func _apply_dynamic_landmark_to_chunk(nm: String, root: Node3D) -> void:
 	if root == null or not is_instance_valid(root):
 		return
@@ -782,15 +818,30 @@ func _apply_dynamic_landmark_to_chunk(nm: String, root: Node3D) -> void:
 		elif not _is_standalone_interior_active():
 			_set_chunk_active(root, true)
 	elif nm == "haitin":
-		var factory_destroyed: bool = GameState.completed_missions.has("trojan_voodoo")
+		var factory_destroyed: bool = GameState.completed_missions.has("trojan_voodoo") or bool(GameState.get_meta("haitian_factory_exploded", false))
+		var in_kauf: bool = (GameState.active_interior_id == "int_kaufman")
 		for ch: Node in root.get_children():
 			if not (ch is Node3D):
 				continue
 			var cn: String = ch.name.to_lower()
-			if cn.begins_with("hdrugfactoryint"):
+			if cn.begins_with("hdrugfactoryint") or cn.begins_with("build1_"):
 				(ch as Node3D).visible = not factory_destroyed
 			elif cn.begins_with("hdrugfactorypol"):
 				(ch as Node3D).visible = factory_destroyed
+			elif cn.begins_with("haitaxidr"):
+				(ch as Node3D).visible = not in_kauf
+		var blown_nd: Node3D = root.get_node_or_null("DestroyedFactoryMesh") as Node3D
+		if factory_destroyed:
+			if blown_nd == null:
+				var b_res: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/buildblown.glb", true)
+				if b_res != null:
+					b_res.name = "DestroyedFactoryMesh"
+					b_res.position = Vector3(-1165.497, 17.582, -84.806)
+					root.add_child(b_res)
+			else:
+				blown_nd.visible = true
+		elif blown_nd != null:
+			blown_nd.visible = false
 	elif nm == "nbeachw":
 		var site_demolished: bool = GameState.completed_missions.has("demolition_man")
 		for ch2: Node in root.get_children():
@@ -819,23 +870,123 @@ func _apply_dynamic_landmark_to_chunk(nm: String, root: Node3D) -> void:
 			var cn3: String = ch3.name.to_lower()
 			if cn3.begins_with("cop_blackpoly") or cn3.begins_with("cop_entrance_fake") or cn3.begins_with("cop_hallway_fake") or cn3.begins_with("cop_pillar_fake"):
 				(ch3 as Node3D).visible = not in_polhq
-	elif nm == "haitin":
-		var in_kauf: bool = (GameState.active_interior_id == "int_kaufman")
-		for ch4: Node in root.get_children():
-			if ch4 is Node3D and ch4.name.to_lower().begins_with("haitaxidr"):
-				(ch4 as Node3D).visible = not in_kauf
 	elif nm == "downtows":
 		var in_bar: bool = (GameState.active_interior_id == "int_bar")
+		var gspot_done: bool = GameState.completed_missions.has("g_spotlight")
 		for ch5: Node in root.get_children():
-			if ch5 is Node3D and ch5.name.to_lower().begins_with("dwn_bikerbarfrnt"):
+			if not (ch5 is Node3D):
+				continue
+			var cn5: String = ch5.name.to_lower()
+			if cn5.begins_with("dwn_bikerbarfrnt"):
 				(ch5 as Node3D).visible = not in_bar
+			elif cn5.begins_with("dts_glassplane_a"):
+				var gl_nd := ch5 as Node3D
+				gl_nd.visible = not gspot_done
+				if gl_nd is MeshInstance3D:
+					var gl_mi := gl_nd as MeshInstance3D
+					var gl_sb: StaticBody3D = gl_mi.get_node_or_null("GlassPlaneCol") as StaticBody3D
+					if gl_sb == null and gl_mi.mesh != null:
+						gl_sb = StaticBody3D.new()
+						gl_sb.name = "GlassPlaneCol"
+						gl_sb.collision_mask = 0
+						var gl_cs := CollisionShape3D.new()
+						gl_cs.shape = gl_mi.mesh.create_trimesh_shape()
+						gl_sb.add_child(gl_cs)
+						gl_mi.add_child(gl_sb)
+					if gl_sb != null:
+						gl_sb.collision_layer = 0 if gspot_done else 1
+		var cur_h_dt: int = posmod(int(floor(GameState.time_of_day)), 24)
+		var show_spot: bool = gspot_done and (cur_h_dt >= 19 or cur_h_dt < 6) and not _is_standalone_interior_active()
+		var beam_nd: Node3D = root.get_node_or_null("GSpotlightBeam") as Node3D
+		var proj_nd: Node3D = root.get_node_or_null("GSpotlightProj") as Node3D
+		if gspot_done:
+			if beam_nd == null:
+				beam_nd = VCAssetLoader.load_gltf_node("res://assets/vc/props/dts_spotlight_beam.glb", true)
+				if beam_nd != null:
+					beam_nd.name = "GSpotlightBeam"
+					beam_nd.position = Vector3(-324.797, 71.708, -991.184)
+					root.add_child(beam_nd)
+			if proj_nd == null:
+				proj_nd = VCAssetLoader.load_gltf_node("res://assets/vc/props/dts_spotlight_proj.glb", true)
+				if proj_nd != null:
+					proj_nd.name = "GSpotlightProj"
+					proj_nd.position = Vector3(-419.280, 140.660, -952.886)
+					root.add_child(proj_nd)
+		if beam_nd != null:
+			beam_nd.visible = show_spot
+		if proj_nd != null:
+			proj_nd.visible = show_spot
+	elif nm == "int_mall":
+		var cafe_blown: bool = GameState.completed_missions.has("cop_land") or bool(GameState.get_meta("tarbrush_exploded", false))
+		var mall_active: bool = (GameState.active_interior_id == "int_mall")
+		var intact_nd: Node3D = root.get_node_or_null("TarbrushIntactMesh") as Node3D
+		if intact_nd == null:
+			intact_nd = VCAssetLoader.load_gltf_node("res://assets/vc/props/ml_tarbrush.glb", true)
+			if intact_nd != null:
+				intact_nd.name = "TarbrushIntactMesh"
+				intact_nd.position = Vector3(468.882, 20.681, -1006.670)
+				root.add_child(intact_nd)
+				_attach_trimesh_body_recursive(intact_nd, "TarbrushCol")
+		var dam_cafe_nd: Node3D = root.get_node_or_null("TarbrushDamagedMesh") as Node3D
+		if dam_cafe_nd == null:
+			dam_cafe_nd = VCAssetLoader.load_gltf_node("res://assets/vc/props/ml_tarbrushdamage.glb", true)
+			if dam_cafe_nd != null:
+				dam_cafe_nd.name = "TarbrushDamagedMesh"
+				dam_cafe_nd.position = Vector3(468.882, 20.681, -1006.670)
+				root.add_child(dam_cafe_nd)
+				_attach_trimesh_body_recursive(dam_cafe_nd, "TarbrushDamCol")
+		if intact_nd != null:
+			intact_nd.visible = (not cafe_blown)
+			var sb_i: StaticBody3D = intact_nd.get_node_or_null("TarbrushCol") as StaticBody3D
+			if sb_i != null:
+				sb_i.collision_layer = 1 if (mall_active and not cafe_blown) else 0
+		if dam_cafe_nd != null:
+			dam_cafe_nd.visible = cafe_blown
+			var sb_d: StaticBody3D = dam_cafe_nd.get_node_or_null("TarbrushDamCol") as StaticBody3D
+			if sb_d != null:
+				sb_d.collision_layer = 1 if (mall_active and cafe_blown) else 0
+		for mch: Node in root.get_children():
+			if mch is Node3D:
+				var mcn: String = mch.name.to_lower()
+				if mcn.begins_with("sm_ml_tartable_") or mcn.begins_with("sm_mug_169"):
+					(mch as Node3D).visible = not cafe_blown
 
 
-func _sync_all_dynamic_landmarks() -> void:
+func _sync_all_dynamic_landmarks(force: bool = false) -> void:
+	var cur_h_sig: int = posmod(int(floor(GameState.time_of_day)), 24)
+	var night_spot_sig: int = 1 if (cur_h_sig >= 19 or cur_h_sig < 6) else 0
+	var sig: String = "%d|%d|%d|%s|%s|%d|%s|%d|%d" % [
+		_loaded_chunks.size(),
+		_interior_chunks.size(),
+		GameState.completed_missions.size(),
+		"|".join(GameState.completed_missions),
+		GameState.active_mission_id,
+		night_spot_sig,
+		GameState.active_interior_id,
+		1 if bool(GameState.get_meta("tarbrush_exploded", false)) else 0,
+		1 if bool(GameState.get_meta("haitian_factory_exploded", false)) else 0,
+	]
+	if not force and sig == _last_landmark_sig:
+		return
+	_last_landmark_sig = sig
 	for nm_k: Variant in _loaded_chunks.keys():
 		var nm_s: String = String(nm_k)
 		if nm_s in ["int_yacht", "haitin", "nbeachw", "oceandn", "downtows"]:
 			_apply_dynamic_landmark_to_chunk(nm_s, _loaded_chunks[nm_k] as Node3D)
+	if _interior_chunks.has("int_mall"):
+		_apply_dynamic_landmark_to_chunk("int_mall", _interior_chunks["int_mall"] as Node3D)
+	if _hlod_nodes.has("haitin"):
+		var h_haitin: Node3D = _hlod_nodes["haitin"] as Node3D
+		var fac_blown: bool = GameState.completed_missions.has("trojan_voodoo") or bool(GameState.get_meta("haitian_factory_exploded", false))
+		var h_blown: Node3D = h_haitin.get_node_or_null("HLODDestroyedFactory") as Node3D
+		if fac_blown and h_blown == null:
+			h_blown = VCAssetLoader.load_gltf_node("res://assets/vc/props/buildblown.glb", true)
+			if h_blown != null:
+				h_blown.name = "HLODDestroyedFactory"
+				h_blown.position = Vector3(-1165.497, 17.582, -84.806)
+				h_haitin.add_child(h_blown)
+		if h_blown != null:
+			h_blown.visible = fac_blown
 	if GameState.completed_missions.has("all_hands_on_deck") and GameState.active_mission_id != "all_hands_on_deck":
 		if _hlod_nodes.has("int_yacht"):
 			(_hlod_nodes["int_yacht"] as Node3D).visible = false
@@ -905,7 +1056,8 @@ func _update_chunk_streaming() -> void:
 				_timed_nodes_by_chunk.erase(nm)
 				_traffic_stops_by_chunk.erase(nm)
 				if _hlod_nodes.has(nm):
-					(_hlod_nodes[nm] as Node3D).visible = true
+					var hide_y_hlod: bool = (nm == "int_yacht" and GameState.completed_missions.has("all_hands_on_deck") and GameState.active_mission_id != "all_hands_on_deck")
+					(_hlod_nodes[nm] as Node3D).visible = not hide_y_hlod
 
 	if _stream_queue.size() > 1:
 		_stream_queue.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -1605,7 +1757,7 @@ func _attach_chunk_traffic_signals(nm: String, root: Node3D) -> void:
 
 
 func _get_signal_phase_states() -> Dictionary:
-	if GameState.green_lights_cheat:
+	if GameState.all_green_lights_cheat:
 		return {"ns": 2, "ew": 2} # 2 = green, 1 = amber, 0 = red
 	var cyc: float = maxf(12.0, GameState.TRAFFIC_CYCLE_SEC)
 	var half: float = cyc * 0.5
@@ -1634,7 +1786,7 @@ func _get_signal_phase_states() -> Dictionary:
 
 
 func get_red_light_stop_distance(veh_pos: Vector3, veh_fwd: Vector3) -> float:
-	if GameState.green_lights_cheat or _traffic_stops_by_chunk.is_empty():
+	if GameState.all_green_lights_cheat or _traffic_stops_by_chunk.is_empty():
 		return -1.0
 	var phases: Dictionary = _get_signal_phase_states()
 	var best_d: float = 999.0

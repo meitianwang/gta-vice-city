@@ -266,6 +266,9 @@ var usj_cam_pos: Vector3 = Vector3.ZERO
 var _active_usj_id: int = 0
 var _active_usj_target: Vector3 = Vector3.ZERO
 var _usj_target_reached: bool = false
+var _air_yaw_accum: float = 0.0
+var _air_flip_accum: float = 0.0
+var _prev_air_yaw: float = 0.0
 var _ground_slope_pitch: float = 0.0
 var _ground_slope_roll: float = 0.0
 var _recent_ramp_vy: float = 0.0
@@ -972,9 +975,10 @@ func _process_water_physics(delta: float) -> void:
 	velocity.x = c_horiz.x
 	velocity.z = c_horiz.z
 
-	# 水面真实浮力波浪起伏（气垫船支持直接冲上泥滩与红树林岛屿水陆两栖滑行！）
+	# 水面真实浮力波浪起伏（随晴朗/阴雨/飓风海况动态缩放波幅）
+	var wave_sc: float = GameState.get_weather_wave_scale()
 	var base_water_y: float = -0.28 if vehicle_type in ["squalo", "jetmax", "speeder"] else -0.22
-	var bob: float = sin(_wave_phase + global_position.x * 0.12) * 0.065 + cos(_wave_phase * 0.8 + global_position.z * 0.10) * 0.045
+	var bob: float = (sin(_wave_phase + global_position.x * 0.12) * 0.065 + cos(_wave_phase * 0.8 + global_position.z * 0.10) * 0.045) * wave_sc
 	var target_y: float = base_water_y + bob
 	if is_airboat:
 		var c_gq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 2.2, 0.0), global_position + Vector3(0.0, -2.2, 0.0), 1)
@@ -1006,10 +1010,10 @@ func _process_water_physics(delta: float) -> void:
 	# V 型船体高速破浪昂首姿态 + 压舷向内切弯侧倾 + 气垫船双垂尾方向舵联动 + 螺旋桨与尾流浪花
 	if visual_root != null:
 		var bow_rise: float = clampf(v_fwd / max_speed, -0.12, 1.0) * (0.14 if vehicle_type in ["squalo", "jetmax", "speeder"] else 0.065)
-		var wave_pitch: float = cos(_wave_phase) * 0.022
+		var wave_pitch: float = cos(_wave_phase) * 0.022 * wave_sc
 		var carve_bank: float = steer_input * clampf(absf(v_fwd) / max_speed, 0.0, 1.0) * roll_factor
 		visual_root.rotation.x = lerpf(visual_root.rotation.x, bow_rise + wave_pitch + _impact_pitch, clampf(delta * 6.5, 0.0, 1.0))
-		visual_root.rotation.z = lerpf(visual_root.rotation.z, carve_bank + sin(_wave_phase * 0.9) * 0.02 + _impact_roll, clampf(delta * 6.5, 0.0, 1.0))
+		visual_root.rotation.z = lerpf(visual_root.rotation.z, carve_bank + sin(_wave_phase * 0.9) * 0.02 * wave_sc + _impact_roll, clampf(delta * 6.5, 0.0, 1.0))
 
 	for rp: Node3D in rudder_pivots:
 		if rp != null and is_instance_valid(rp):
@@ -1712,9 +1716,27 @@ func _process_land_physics(delta: float) -> void:
 			if hit_usj:
 				GameState.register_unique_stunt(_active_usj_id)
 			elif jump_dist >= 14.0:
-				var bonus: int = clampi(80 + int(jump_dist * 3.5), 100, 600)
-				GameState.add_cash(bonus, "飞跃着陆特技奖")
-				GameState.show_help_message("疯狂特技奖：$%d  距离：%.1fm  高度：%.1fm" % [bonus, jump_dist, apex_gain], 3.4)
+				var flips_cnt: int = int(floorf((_air_flip_accum + 0.45) / TAU))
+				var rot_deg: int = int(roundf(rad_to_deg(_air_yaw_accum)))
+				var dist_thresh: float = 25.0 if is_motorcycle() else 40.0
+				var h_thresh: float = 4.0 if is_motorcycle() else 6.0
+				var insane_tier: int = 0
+				if jump_dist >= dist_thresh:
+					insane_tier += 1
+				if apex_gain >= h_thresh:
+					insane_tier += 1
+				if flips_cnt >= 1:
+					insane_tier += 1
+				if rot_deg >= 300:
+					insane_tier += 1
+				insane_tier = maxi(1, insane_tier)
+				var tier_titles: Array[String] = ["疯狂特技奖", "双重疯狂特技奖", "三重疯狂特技奖", "四重完美疯狂特技奖"]
+				var t_title: String = tier_titles[clampi(insane_tier - 1, 0, 3)]
+				var bonus: int = clampi((60 + int(jump_dist * 3.0) + flips_cnt * 120 + int(float(rot_deg) * 0.35)) * insane_tier, 100, 2500)
+				GameState.add_cash(bonus, t_title)
+				GameState.show_help_message("%s：$%d  距离：%.1fm  高度：%.1fm  空翻：%d  旋转：%d°" % [t_title, bonus, jump_dist, apex_gain, flips_cnt, rot_deg], 3.8)
+			_air_yaw_accum = 0.0
+			_air_flip_accum = 0.0
 			_active_usj_id = 0
 			_usj_target_reached = false
 		elif is_stunt_jumping:
@@ -1755,6 +1777,9 @@ func _process_land_physics(delta: float) -> void:
 			_jump_start_pos = global_position
 			_jump_peak_y = global_position.y
 			_stunt_real_elapsed = 0.0
+			_air_yaw_accum = 0.0
+			_air_flip_accum = 0.0
+			_prev_air_yaw = rotation.y
 			if _recent_ramp_timer > 0.0 and _recent_ramp_vy > 1.6:
 				velocity.y = maxf(velocity.y, _recent_ramp_vy * 1.08)
 			if not is_motorcycle() and not is_tank() and (absf(_ground_slope_roll) > 0.16 or absf(lateral_g) > max_lat_g * 0.92):
@@ -1762,6 +1787,9 @@ func _process_land_physics(delta: float) -> void:
 
 		_air_time += delta
 		_jump_peak_y = maxf(_jump_peak_y, global_position.y)
+		_air_yaw_accum += absf(wrapf(rotation.y - _prev_air_yaw, -PI, PI))
+		_prev_air_yaw = rotation.y
+		_air_flip_accum += absf(_rollover_ang_vel) * delta
 		if driver_player != null and is_instance_valid(driver_player) and GameState.flying_cars_cheat and not is_tank() and abs_fwd > 12.0:
 			var target_fly_vy: float = -3.8
 			if throttle > 0.05 and v_fwd > 15.0:
@@ -2855,7 +2883,7 @@ func _is_wheel_or_occupant_node(n: Node) -> bool:
 	while cur != null and cur != visual_root and cur != self:
 		if cur is CharacterVisuals:
 			return true
-		if wheel_holders.has(cur) or wheel_spin_pivots.has(cur) or wheel_meshes.has(cur):
+		if (cur is Node3D and (wheel_holders.has(cur) or wheel_spin_pivots.has(cur))) or (cur is MeshInstance3D and wheel_meshes.has(cur)):
 			return true
 		var nm_l: String = cur.name.to_lower()
 		if nm_l.begins_with("wheel_") or nm_l.contains("_wheel"):
@@ -4321,26 +4349,31 @@ func _compute_emergency_dispatch_ai(_delta: float) -> Vector2:
 func _supports_multi_passengers() -> bool:
 	if domain != "land" or is_motorcycle() or is_tank():
 		return false
-	return visual_class in ["sedan", "suv", "van", "taxi", "luxury"] or vehicle_type in [
-		"admiral", "washington", "sentinel", "sentinel_xs", "premier", "greenwood",
+	return visual_class in ["sedan", "suv", "van", "taxi", "luxury", "limo", "wagon"] or vehicle_type in [
+		"admiral", "washington", "sentinel", "sentinel_xs", "esperanto", "greenwood",
 		"glendale", "oceanic", "perennial", "regina", "taxi", "cabbie", "kaufman_cab",
-		"zebra_cab", "stretch", "landstalker", "rancher", "moonbeam", "pony", "rumpo",
+		"zebra", "stretch", "love_fist", "landstalker", "rancher", "fbi_rancher", "fbi_washington",
+		"moonbeam", "pony", "rumpo", "burrito", "gang_burrito", "mesa_grande",
 	]
 
 
 func _pick_authentic_radio_station() -> int:
 	if has_no_music_radio() or vehicle_type in ["rc_bandit", "rc_baron", "rc_raider", "rc_goblin"]:
 		return 10
-	if vehicle_type in ["cuban_hermes", "taxi", "cabbie", "kaufman_cab", "zebra"] and randf() < 0.58:
+	if vehicle_type in ["cuban_hermes", "taxi", "cabbie", "kaufman_cab", "zebra"] and randf() < 0.65:
 		return 6
-	if vehicle_type == "voodoo" and randf() < 0.58:
+	if vehicle_type in ["voodoo", "romero"] and randf() < 0.65:
 		return 5 if (randi() % 2 == 0) else 1
-	if vehicle_type in ["angel", "freeway", "love_fist", "sabre", "sabre_turbo", "phoenix", "bloodring", "bloodring_b", "hotring", "hotring_a", "hotring_b", "bobcat", "walton", "trashmaster"] and randf() < 0.55:
+	if vehicle_type in ["angel", "freeway", "gang_burrito", "love_fist", "sabre", "sabre_turbo", "phoenix", "stallion", "bloodring", "bloodring_b", "hotring", "hotring_a", "hotring_b", "bobcat", "walton", "trashmaster", "flatbed", "linerunner", "packer", "yankee"] and randf() < 0.62:
 		return 2
-	if vehicle_type in ["infernus", "cheetah", "stinger", "comet", "banshee", "deluxo", "pcj_600"] and randf() < 0.55:
+	if vehicle_type in ["infernus", "cheetah", "stinger", "comet", "banshee", "deluxo", "pcj_600", "squalo", "jetmax", "speeder"] and randf() < 0.62:
 		return 0 if (randi() % 2 == 0) else 3
-	if vehicle_type in ["stretch", "sentinel", "sentinel_xs", "admiral", "washington", "virgo", "marquis", "tropic"] and randf() < 0.50:
+	if vehicle_type in ["stretch", "sentinel", "sentinel_xs", "admiral", "washington", "virgo", "esperanto", "oceanic", "hermes", "idaho", "marquis", "tropic", "rio"] and randf() < 0.58:
 		return 1 if (randi() % 2 == 0) else 4
+	if vehicle_type in ["caddy", "perennial", "regina", "glendale", "manana", "coach", "bus", "baggage"] and randf() < 0.55:
+		return 7 if (randi() % 2 == 0) else 8
+	if vehicle_type in ["rancher", "landstalker", "sandking", "sanchez", "bf_injection", "mesa_grande", "patriot"] and randf() < 0.55:
+		return 2 if (randi() % 2 == 0) else 7
 	return randi() % 9
 
 

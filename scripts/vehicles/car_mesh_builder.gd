@@ -99,6 +99,7 @@ const VC_VEHICLE_FILE_MAP: Dictionary = {
 	"romero": "romero.glb",
 	"perennial": "peren.glb",
 	"kaufman_cab": "kaufman.glb",
+	"zebra": "zebra.glb",
 	"zebra_cab": "zebra.glb",
 	"landstalker": "landstal.glb",
 	"mesa_grande": "mesa.glb",
@@ -139,7 +140,6 @@ static func _enhance_glb_materials(
 	glass_mat: StandardMaterial3D,
 	paint_color: Color,
 	tint_strength: float,
-	is_g63: bool,
 	out_paint_mats: Array[StandardMaterial3D],
 	rough_override: float = 0.22,
 	metal_override: float = 0.36,
@@ -154,43 +154,21 @@ static func _enhance_glb_materials(
 				var src_mat: Material = mi.get_active_material(i)
 				if src_mat == null:
 					continue
-				var mname: String = src_mat.resource_name.to_lower()
-				if is_g63:
-					if mname.contains("carpaint") or mname == "paint" or mname.contains("body_color"):
-						mi.set_surface_override_material(i, body_paint_mat)
-						continue
-					elif mname.contains("glass"):
-						mi.set_surface_override_material(i, glass_mat)
-						continue
 				if src_mat is StandardMaterial3D:
 					var dup := src_mat.duplicate() as StandardMaterial3D
 					dup.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 					var is_paint_surf: bool = false
-					if is_g63:
-						if mname.contains("tire") or mname.contains("wheel") or mname == "matte":
-							dup.roughness = 0.78
-							dup.metallic = 0.08
-						elif mname.contains("chrome"):
-							dup.roughness = 0.12
-							dup.metallic = 0.94
-						elif mname.contains("light") or mname == "lamp":
-							dup.roughness = 0.08
-							dup.clearcoat_enabled = true
-							dup.clearcoat = 1.0
-						else:
-							dup.roughness = clampf(dup.roughness, 0.14, 0.55)
+					dup.roughness = rough_override
+					dup.metallic = metal_override
+					dup.clearcoat_enabled = true
+					dup.clearcoat = 1.0
+					dup.clearcoat_roughness = 0.06
+					if tint_strength > 0.01:
+						dup.albedo_color = Color.WHITE.lerp(paint_color, tint_strength)
+						out_paint_mats.append(dup)
+						is_paint_surf = true
 					else:
-						dup.roughness = rough_override
-						dup.metallic = metal_override
-						dup.clearcoat_enabled = true
-						dup.clearcoat = 1.0
-						dup.clearcoat_roughness = 0.06
-						if tint_strength > 0.01:
-							dup.albedo_color = Color.WHITE.lerp(paint_color, tint_strength)
-							out_paint_mats.append(dup)
-							is_paint_surf = true
-						else:
-							dup.albedo_color = Color.WHITE
+						dup.albedo_color = Color.WHITE
 					mi.set_surface_override_material(i, dup)
 					out_all_mats.append({
 						"mat": dup,
@@ -202,7 +180,7 @@ static func _enhance_glb_materials(
 						"is_paint": is_paint_surf,
 					})
 	for c: Node in node.get_children():
-		_enhance_glb_materials(c, body_paint_mat, glass_mat, paint_color, tint_strength, is_g63, out_paint_mats, rough_override, metal_override, out_all_mats)
+		_enhance_glb_materials(c, body_paint_mat, glass_mat, paint_color, tint_strength, out_paint_mats, rough_override, metal_override, out_all_mats)
 
 
 static func _collect_instance_mats(node: Node, body_paint_mat: StandardMaterial3D, out_all_mats: Array[Dictionary], skip_names: Array[String] = []) -> void:
@@ -344,9 +322,8 @@ static func _build_glb_land_vehicle(
 
 	var glb_paint_mats: Array[StandardMaterial3D] = []
 	var glb_all_mats: Array[Dictionary] = []
-	var is_g63: bool = bool(cfg.get("g63", false))
 	var tint_s: float = float(cfg.get("tint", 0.0))
-	_enhance_glb_materials(glb_node, body_paint_mat, glass_mat, paint_color, tint_s, is_g63, glb_paint_mats, 0.22, 0.36, glb_all_mats)
+	_enhance_glb_materials(glb_node, body_paint_mat, glass_mat, paint_color, tint_s, glb_paint_mats, 0.22, 0.36, glb_all_mats)
 
 	var cockpit_info: Dictionary = _build_cockpit_interior(visual_root, vehicle_type, sz, dark_carbon, chrome_mat)
 	if cockpit_info["cockpit_root"] != null:
@@ -436,7 +413,7 @@ static func _build_glb_land_vehicle(
 		underglow_omni.visible = false
 		visual_root.add_child(underglow_omni)
 
-	# 优先绑定 GLB 真实独立四轮转向与滚动枢轴（ferrari_gt / g63_suv）；单网格车则使用隐形轮位锚点
+	# 优先绑定 GLB 真实独立四轮转向与滚动枢轴；单网格车则使用隐形轮位锚点
 	var wheel_rig: Dictionary = _bind_glb_wheel_rig(glb_node, visual_root, vehicle_type)
 	var fl_pivot: Node3D = null
 	var fr_pivot: Node3D = null
@@ -929,7 +906,7 @@ static func _build_marine_visuals(
 			visual_root.add_child(glb_boat)
 			var pm_arr: Array[StandardMaterial3D] = []
 			var pm_all_boat: Array[Dictionary] = []
-			_enhance_glb_materials(glb_boat, body_paint_mat, glass_mat as StandardMaterial3D, paint_color, 0.0, false, pm_arr, 0.18, 0.22, pm_all_boat)
+			_enhance_glb_materials(glb_boat, body_paint_mat, glass_mat as StandardMaterial3D, paint_color, 0.0, pm_arr, 0.18, 0.22, pm_all_boat)
 			var cockpit_g: Dictionary = _build_cockpit_interior(visual_root, vehicle_type, sz, dark_carbon, chrome_mat)
 			if cockpit_g["cockpit_root"] != null:
 				(cockpit_g["cockpit_root"] as Node3D).visible = false
@@ -1194,7 +1171,7 @@ static func _build_heli_visuals(
 		var pm_all_h: Array[Dictionary] = []
 		var h_tint: float = 0.72 if is_attack_heli else 0.0
 		var h_col: Color = Color(0.24, 0.27, 0.30) if is_attack_heli else paint_color
-		_enhance_glb_materials(heli_glb, body_paint_mat, glass_mat as StandardMaterial3D, h_col, h_tint, false, pm_h, 0.32 if is_attack_heli else 0.22, 0.42, pm_all_h)
+		_enhance_glb_materials(heli_glb, body_paint_mat, glass_mat as StandardMaterial3D, h_col, h_tint, pm_h, 0.32 if is_attack_heli else 0.22, 0.42, pm_all_h)
 		var cockpit_h: Dictionary = _build_cockpit_interior(visual_root, vehicle_type, sz, dark_carbon, chrome_mat)
 		if cockpit_h["cockpit_root"] != null:
 			(cockpit_h["cockpit_root"] as Node3D).visible = false

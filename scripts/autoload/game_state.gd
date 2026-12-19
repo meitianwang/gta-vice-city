@@ -342,7 +342,6 @@ var frontend_active: bool = false
 var pause_menu_open: bool = false
 var pay_n_spray_busy: bool = false
 var amphibious_cheat: bool = false
-var green_lights_cheat: bool = false
 var taxi_fares_completed: int = 0
 var taxi_boost_unlocked: bool = false
 var taxi_boost_jump_unlocked: bool = false
@@ -2347,6 +2346,9 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "pickup_suite":
 		_tick_cli_pickup_suite(pl)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "closure_suite":
+		_tick_cli_closure_suite(pl)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -3180,8 +3182,248 @@ func _tick_cli_automation() -> void:
 				str(stores_prog_ok), str(veh_spd_ok), boat_final_spd, boat_max_ms, str(pns_pristine_ok), str(vig_polmav_excluded), str(b_key_no_sidejob), str(vercetti_uzi_upgrade_ok), str(wep_cycle_ok), str(driver_fac_ok), str(dag_ok), str(cs_outfits_ok), str(cs_rig_props_ok), str(outfit_12_spots_ok)
 			]
 
+			# 终态全量闭环自检：154 点整数完成度、107 个 8 字符载具别名与操控参数、直升机挑战前置图、13 街区边界、天气海浪缩放、流式车库钩子与地标战利品动态切换
+			var alias_27_ids: Array[String] = [
+				"ambulan", "bfinject", "blistac", "coastg", "cuban", "esperant", "fbicar", "fbiranch",
+				"firetruk", "gangbur", "greenwoo", "kaufman", "landstal", "linerun", "lovefist", "mesa",
+				"mrwhoop", "pheonix", "polmav", "sabretur", "seaspar", "securica", "sentxs", "trash",
+				"vcnmav", "vicechee", "washing", "peren", "spand",
+			]
+			var aliases_ok: bool = true
+			for al_k: String in alias_27_ids:
+				var res_k: String = VehicleCatalog.resolve_id(al_k)
+				if res_k == "admiral" or not VehicleCatalog.VEHICLES.has(res_k):
+					aliases_ok = false
+			var phx_sp: Dictionary = VehicleCatalog.get_spec("pheonix")
+			var sab_sp: Dictionary = VehicleCatalog.get_spec("sabre")
+			var rom_sp: Dictionary = VehicleCatalog.get_spec("romero")
+			var blc_sp: Dictionary = VehicleCatalog.get_spec("blistac")
+			var veh_cfg_ok: bool = (
+				aliases_ok
+				and String(phx_sp.get("drive_type", "")) == "R"
+				and is_equal_approx(float(phx_sp.get("mass", 0.0)), 1400.0)
+				and (phx_sp.get("color_pairs", []) as Array).size() == 9
+				and String(sab_sp.get("drive_type", "")) == "R"
+				and int(sab_sp.get("gears", 0)) == 4
+				and is_equal_approx(float(sab_sp.get("steer_lock", 0.0)), 35.0)
+				and is_equal_approx(float(rom_sp.get("damage_mult", 0.0)), 1.25)
+				and (blc_sp.get("color_pairs", []) as Array).size() == 9
+			)
+
+			var sv_cm_154: Array[String] = completed_missions.duplicate()
+			var sv_sj_154: Array[String] = side_jobs_completed.duplicate()
+			var sv_ca_154: Array[String] = completed_assets.duplicate()
+			var sv_pk_154: Array[int] = hidden_packages_collected.duplicate()
+			var sv_rm_154: Array[int] = rampages_completed.duplicate()
+			var sv_us_154: Array[int] = unique_stunts_completed.duplicate()
+			var sv_rb_154: Array[String] = robbed_store_ids.duplicate()
+			var sv_im_154: Array[String] = sunshine_import_delivered.duplicate()
+			var sv_in_154: int = intro_stage
+			var sv_hp_154: bool = hundred_percent_unlocked
+			var sv_fr_154: bool = fast_reload_unlocked
+			var sv_is_154: bool = infinite_sprint_unlocked
+			var sv_fp_154: bool = fireproof_player
+			var sv_ma_154: bool = max_armor_bonus_unlocked
+			var sv_mh_154: bool = max_hp_bonus_unlocked
+			var sv_tb_154: bool = taxi_boost_unlocked
+			var sv_tf_154: int = taxi_fares_completed
+			var sv_props_154: Array[bool] = []
+			for pr_d: Dictionary in properties:
+				sv_props_154.append(bool(pr_d.get("owned", false)))
+
+			intro_stage = 4
+			completed_missions = ["rub_out"]
+			var hc_rub_ok: bool = (
+				MissionManager.is_mission_unlocked("chopper_checkpoint_vp")
+				and MissionManager.is_mission_unlocked("chopper_checkpoint_lh")
+				and MissionManager.is_mission_unlocked("chopper_checkpoint_dt")
+				and not MissionManager.is_mission_unlocked("chopper_checkpoint_ocean")
+			)
+			completed_missions = ["rub_out", "g_spotlight"]
+			var hc_gspot_ok: bool = MissionManager.is_mission_unlocked("chopper_checkpoint_ocean")
+
+			hundred_percent_unlocked = false
+			intro_stage = 1
+			completed_missions.clear()
+			side_jobs_completed.clear()
+			completed_assets.clear()
+			hidden_packages_collected.clear()
+			rampages_completed.clear()
+			unique_stunts_completed.clear()
+			robbed_store_ids.clear()
+			sunshine_import_delivered.clear()
+			fast_reload_unlocked = false
+			infinite_sprint_unlocked = false
+			fireproof_player = false
+			max_armor_bonus_unlocked = false
+			max_hp_bonus_unlocked = false
+			taxi_boost_unlocked = false
+			taxi_fares_completed = 0
+			for pr_d0: Dictionary in properties:
+				pr_d0["owned"] = false
+			var pts_zero: int = int(get_completion_stats().get("points_154", -1))
+
+			intro_stage = 4
+			completed_missions = ["an_old_friend"]
+			for m_row_all: Dictionary in MissionManager.MISSION_CATALOG:
+				completed_missions.append(String(m_row_all.get("id", "")))
+			fast_reload_unlocked = true
+			infinite_sprint_unlocked = true
+			fireproof_player = true
+			max_armor_bonus_unlocked = true
+			max_hp_bonus_unlocked = true
+			taxi_boost_unlocked = true
+			taxi_fares_completed = 100
+			completed_assets = ["pole_position", "cherry_popper"]
+			side_jobs_completed = ["stadium_bloodring", "stadium_dirtring"]
+			for pr_d1: Dictionary in properties:
+				pr_d1["owned"] = true
+			for i_im: int in range(24):
+				sunshine_import_delivered.append("car_%d" % i_im)
+			for i_pk: int in range(1, 101):
+				hidden_packages_collected.append(i_pk)
+			for i_rm: int in range(1, 36):
+				rampages_completed.append(i_rm)
+			for i_us: int in range(1, 37):
+				unique_stunts_completed.append(i_us)
+			for i_rb: int in range(15):
+				robbed_store_ids.append("store_%d" % i_rb)
+			var st_153: Dictionary = get_completion_stats()
+			var pts_153: int = int(st_153.get("points_154", 0))
+			side_jobs_completed.append("stadium_hotring")
+			var st_154: Dictionary = get_completion_stats()
+			var pts_154_full: int = int(st_154.get("points_154", 0))
+			var pct_154_full: float = float(st_154.get("percent", 0.0))
+
+			var prog_specs_full: Array[Dictionary] = spawner.call("get_unlocked_progression_vehicle_specs") if (spawner != null and spawner.has_method("get_unlocked_progression_vehicle_specs")) else []
+			var has_rhino_base: bool = false
+			var has_hunter_base: bool = false
+			var has_estate_mav: bool = false
+			var has_boatyard_pair: int = 0
+			for psp: Dictionary in prog_specs_full:
+				var pk_s: String = String(psp.get("key", ""))
+				var pp_v: Vector3 = psp.get("pos", Vector3.ZERO) as Vector3
+				if pk_s == "pkg90_rhino" and pp_v.distance_to(Vector3(-1720.30, 8.80, 239.60)) < 1.0:
+					has_rhino_base = true
+				elif pk_s == "pkg100_hunter_base" and pp_v.distance_to(Vector3(-1681.20, 8.70, 103.70)) < 1.0:
+					has_hunter_base = true
+				elif pk_s == "prog_estate_maverick" and pp_v.distance_to(Vector3(-391.00, 34.00, 573.00)) < 1.0:
+					has_estate_mav = true
+				elif pk_s in ["prog_boatyard_jetmax", "prog_boatyard_squalo"]:
+					has_boatyard_pair += 1
+
+			for idx_pr: int in range(properties.size()):
+				properties[idx_pr]["owned"] = sv_props_154[idx_pr]
+			completed_missions = sv_cm_154
+			side_jobs_completed = sv_sj_154
+			completed_assets = sv_ca_154
+			hidden_packages_collected = sv_pk_154
+			rampages_completed = sv_rm_154
+			unique_stunts_completed = sv_us_154
+			robbed_store_ids = sv_rb_154
+			sunshine_import_delivered = sv_im_154
+			intro_stage = sv_in_154
+			hundred_percent_unlocked = sv_hp_154
+			fast_reload_unlocked = sv_fr_154
+			infinite_sprint_unlocked = sv_is_154
+			fireproof_player = sv_fp_154
+			max_armor_bonus_unlocked = sv_ma_154
+			max_hp_bonus_unlocked = sv_mh_154
+			taxi_boost_unlocked = sv_tb_154
+			taxi_fares_completed = sv_tf_154
+			var score_154_ok: bool = (pts_zero == 0 and pts_153 == 153 and pts_154_full == 154 and is_equal_approx(pct_154_full, 100.0) and hc_rub_ok and hc_gspot_ok and has_rhino_base and has_hunter_base and has_estate_mav and has_boatyard_pair == 2)
+
+			var sv_dist_cur: String = current_district
+			_check_district(Vector3(-1300.0, 5.0, -100.0))
+			var d_junky: String = current_district
+			_check_district(Vector3(-1681.0, 8.0, 104.0))
+			var d_baxter: String = current_district
+			_check_district(Vector3(-950.0, 5.0, 550.0))
+			var d_havana: String = current_district
+			_check_district(Vector3(-950.0, 5.0, -100.0))
+			var d_haiti: String = current_district
+			_check_district(Vector3(-650.0, 5.0, 1450.0))
+			var d_vport: String = current_district
+			current_district = sv_dist_cur
+			var zones_13_ok: bool = (
+				d_junky == "JUNK YARD"
+				and d_baxter == "FORT BAXTER AIR BASE"
+				and d_havana == "LITTLE HAVANA"
+				and d_haiti == "LITTLE HAITI"
+				and d_vport == "VICEPORT"
+			)
+
+			var sv_wm_wv: String = weather_mode
+			var sv_ri_wv: float = rain_intensity
+			weather_mode = "EXTRASUNNY"
+			rain_intensity = 0.0
+			var wv_sunny: float = get_weather_wave_scale()
+			weather_mode = "RAINY"
+			rain_intensity = 0.8
+			var wv_rainy: float = get_weather_wave_scale()
+			weather_mode = "HURRICANE"
+			rain_intensity = 1.0
+			var wv_storm: float = get_weather_wave_scale()
+			weather_mode = sv_wm_wv
+			rain_intensity = sv_ri_wv
+			var waves_ok: bool = (wv_sunny <= 0.70 and wv_rainy > 1.8 and wv_storm > wv_rainy)
+
+			var world_landmarks_ok: bool = false
+			var vcw_test: ViceCityWorld = city_root as ViceCityWorld
+			if vcw_test == null and city_root != null and is_instance_valid(city_root):
+				vcw_test = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+			if vcw_test != null:
+				var sv_cm_lm: Array[String] = completed_missions.duplicate()
+				if not completed_missions.has("trojan_voodoo"):
+					completed_missions.append("trojan_voodoo")
+				if not completed_missions.has("g_spotlight"):
+					completed_missions.append("g_spotlight")
+				for meta_chk: Dictionary in vcw_test._chunks_meta:
+					var m_nm: String = String(meta_chk.get("name", ""))
+					if m_nm in ["littleha", "haitin", "downtows"] and not vcw_test._loaded_chunks.has(m_nm):
+						vcw_test._load_chunk_now(meta_chk)
+				vcw_test._sync_all_dynamic_landmarks(true)
+				vcw_test.set_active_interior("int_mall")
+				var mall_ch: Node3D = vcw_test._interior_chunks.get("int_mall", null) as Node3D
+				vcw_test.set_active_interior("")
+				active_interior_id = ""
+				var wgd: WorldGameplayDirector = vcw_test._gameplay_director as WorldGameplayDirector
+				var g_bindings: Dictionary = wgd._garage_door_bindings if wgd != null else {}
+				var sunshine_bound: bool = (g_bindings.has("pns_sunshine") and g_bindings.has("import_sunshine") and g_bindings.has("store_sunshine_1") and g_bindings.has("store_sunshine_4"))
+				var haitin_ch: Node3D = vcw_test._loaded_chunks.get("haitin", null) as Node3D
+				var downtows_ch: Node3D = vcw_test._loaded_chunks.get("downtows", null) as Node3D
+				var factory_blown_nd: Node3D = haitin_ch.get_node_or_null("DestroyedFactoryMesh") as Node3D if haitin_ch != null else null
+				var kaufman_door_nd: Node3D = null
+				if haitin_ch != null:
+					for h_ch: Node in haitin_ch.get_children():
+						if h_ch is Node3D and h_ch.name.to_lower().begins_with("haitaxidr"):
+							kaufman_door_nd = h_ch as Node3D
+							break
+				var glass_col_nd: StaticBody3D = downtows_ch.find_child("GlassPlaneCol", true, false) as StaticBody3D if downtows_ch != null else null
+				var gspot_beam_nd: Node3D = downtows_ch.get_node_or_null("GSpotlightBeam") as Node3D if downtows_ch != null else null
+				var tar_intact_nd: Node3D = mall_ch.get_node_or_null("TarbrushIntactMesh") as Node3D if mall_ch != null else null
+				var tar_damaged_nd: Node3D = mall_ch.get_node_or_null("TarbrushDamagedMesh") as Node3D if mall_ch != null else null
+				var trophies_cnt_ok: bool = (wgd != null and wgd._hotel_trophy_nodes.size() == 7 and wgd._mansion_trophy_nodes.size() == 14 and wgd._film_gate_pairs.size() == 2)
+				completed_missions = sv_cm_lm
+				vcw_test._sync_all_dynamic_landmarks(true)
+				world_landmarks_ok = (
+					sunshine_bound
+					and factory_blown_nd != null
+					and kaufman_door_nd != null
+					and glass_col_nd != null
+					and gspot_beam_nd != null
+					and tar_intact_nd != null
+					and tar_damaged_nd != null
+					and trophies_cnt_ok
+				)
+
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok)
+			]
+
 			var report: Dictionary = {
-				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok and respawn_ok and drops_ok and cheats_ok and veh_dmg_ok and pickups_ok and phase2c_ok and closed_univ_ok and parity_gate_ok,
+				"passed": move_ok and act_ok and hud_ok and audio_ok and combat_hp_ok and respawn_ok and drops_ok and cheats_ok and veh_dmg_ok and pickups_ok and phase2c_ok and closed_univ_ok and parity_gate_ok and final_closure_ok,
 				"perf": {
 					"fps": fps_now,
 					"process_ms": snappedf(proc_ms, 0.01),
@@ -3202,7 +3444,8 @@ func _tick_cli_automation() -> void:
 					"pickups": {"passed": pickups_ok, "detail": pickups_detail},
 					"phase2c": {"passed": phase2c_ok, "detail": phase2c_detail},
 					"closed_universe": {"passed": closed_univ_ok, "detail": closed_univ_detail},
-					"parity_runtime_gate": {"passed": parity_gate_ok, "detail": parity_gate_detail}
+					"parity_runtime_gate": {"passed": parity_gate_ok, "detail": parity_gate_detail},
+					"final_closure": {"passed": final_closure_ok, "detail": final_closure_detail}
 				}
 			}
 			VCAssetLoader.clear_cache()
@@ -3323,7 +3566,7 @@ func _present_game_window_if_needed() -> void:
 			srect.position.y + maxi(0, (srect.size.y - wsize.y) / 2)
 		)
 		DisplayServer.window_set_position(target_pos)
-	if not is_cli:
+	if _cli_self_test_path != "" or not is_cli:
 		DisplayServer.window_move_to_foreground()
 	var fe: Node = get_node_or_null("/root/FrontendMenu")
 	if fe != null and fe.has_method("_on_game_window_presented"):
@@ -3395,14 +3638,14 @@ func _update_live_gameplay_stats(dt: float) -> void:
 			distance_by_golf_cart_m += step_m
 		elif is_bk:
 			distance_by_bike_m += step_m
-			var pitch_b: float = cv.rotation.x
-			if absf(pitch_b) > 0.24 and spd_kmh > 18.0:
+			var pitch_b: float = cv.visual_root.rotation.x if cv.visual_root != null else cv.rotation.x
+			if absf(pitch_b) > 0.14 and spd_kmh > 18.0:
 				_cur_wheelie_sec += dt
 				_cur_wheelie_m += step_m
-				if pitch_b > 0.24:
+				if pitch_b < -0.18:
 					wheelie_best_sec = maxf(wheelie_best_sec, _cur_wheelie_sec)
 					wheelie_best_m = maxf(wheelie_best_m, _cur_wheelie_m)
-				else:
+				elif pitch_b > 0.14:
 					stoppie_best_sec = maxf(stoppie_best_sec, _cur_wheelie_sec)
 					stoppie_best_m = maxf(stoppie_best_m, _cur_wheelie_m)
 			else:
@@ -3410,12 +3653,18 @@ func _update_live_gameplay_stats(dt: float) -> void:
 				_cur_wheelie_m = 0.0
 		else:
 			distance_by_car_m += step_m
-			if absf(cv.rotation.z) > 0.34 and spd_kmh > 16.0:
+			var tilt_z: float = absf(cv.visual_root.rotation.z) if cv.visual_root != null else absf(cv.rotation.z)
+			if tilt_z > 0.30 and tilt_z < 1.38 and spd_kmh > 14.0:
 				_cur_two_wheel_sec += dt
 				_cur_two_wheel_m += step_m
 				two_wheels_best_sec = maxf(two_wheels_best_sec, _cur_two_wheel_sec)
 				two_wheels_best_m = maxf(two_wheels_best_m, _cur_two_wheel_m)
 			else:
+				if _cur_two_wheel_sec >= 2.0 and tilt_z <= 0.26:
+					var tw_sec: int = int(floorf(_cur_two_wheel_sec))
+					var tw_bonus: int = maxi(20, tw_sec * 15 + int(_cur_two_wheel_m * 0.4))
+					add_cash(tw_bonus)
+					show_help_message("双轮平衡行驶奖：$%d  距离：%.1fm  时间：%.1fs" % [tw_bonus, _cur_two_wheel_m, _cur_two_wheel_sec], 3.6)
 				_cur_two_wheel_sec = 0.0
 				_cur_two_wheel_m = 0.0
 		var r_idx: int = clampi(radio_station_index, 0, RADIO_STATIONS.size() - 1)
@@ -3428,6 +3677,25 @@ func _update_live_gameplay_stats(dt: float) -> void:
 		_cur_wheelie_m = 0.0
 		_cur_two_wheel_sec = 0.0
 		_cur_two_wheel_m = 0.0
+
+
+func get_weather_wave_scale() -> float:
+	var w_up: String = weather_mode.to_upper()
+	var base_s: float = 0.65
+	match w_up:
+		"EXTRASUNNY":
+			base_s = 0.45
+		"SUNNY":
+			base_s = 0.65
+		"FOGGY":
+			base_s = 0.85
+		"CLOUDY":
+			base_s = 1.05
+		"RAINY":
+			base_s = 1.95
+		"HURRICANE", "STORMY":
+			base_s = 2.85
+	return maxf(base_s, lerpf(0.65, 2.55, clampf(rain_intensity, 0.0, 1.0)))
 
 
 func _register_input_actions() -> void:
@@ -4254,19 +4522,33 @@ func get_completion_stats() -> Dictionary:
 			if is_owned:
 				purchasable_owned += 1
 	purchasable_total = maxi(15, purchasable_total)
+	var prop_pts: int = clampi(purchasable_owned, 0, 15)
 
 	var total_m: int = maxi(1, MissionManager.MISSION_CATALOG.size())
 	var m_done: int = 0
+	var catalog_pts: int = 0
+	var rifle_range_done: bool = (fast_reload_unlocked or side_jobs_completed.has("rifle_range_45") or completed_missions.has("rifle_range_challenge"))
 	for m_row: Dictionary in MissionManager.MISSION_CATALOG:
 		var mid_c: String = String(m_row.get("id", ""))
-		if mid_c != "" and completed_missions.has(mid_c):
+		if mid_c == "":
+			continue
+		if mid_c == "rifle_range_challenge":
+			if rifle_range_done:
+				m_done += 1
+				catalog_pts += 1
+		elif completed_missions.has(mid_c):
 			m_done += 1
+			catalog_pts += (2 if mid_c == "autocide" else 1)
 
-	var extra_stadium_done: int = 0
-	if side_jobs_completed.has("stadium_bloodring"):
-		extra_stadium_done += 1
-	if side_jobs_completed.has("stadium_dirtring"):
-		extra_stadium_done += 1
+	var intro_pt: int = 1 if (completed_missions.has("an_old_friend") or intro_stage >= 4 or m_done > 0) else 0
+
+	var stadium_done: int = 0
+	if side_jobs_completed.has("stadium_hotring") or completed_missions.has("stadium_hotring"):
+		stadium_done += 1
+	if side_jobs_completed.has("stadium_bloodring") or completed_missions.has("stadium_bloodring"):
+		stadium_done += 1
+	if side_jobs_completed.has("stadium_dirtring") or completed_missions.has("stadium_dirtring"):
+		stadium_done += 1
 
 	var asset_special_done: int = 0
 	if completed_assets.has("pole_position"):
@@ -4276,62 +4558,43 @@ func get_completion_stats() -> Dictionary:
 
 	var import_lists_done: int = clampi(int(sunshine_import_delivered.size() / 6), 0, 4)
 	var pkg_done: int = clampi(hidden_packages_collected.size(), 0, HIDDEN_PACKAGES_TOTAL)
+	var pkg_pts: int = clampi(int(pkg_done / 10), 0, 10)
 	var r_done: int = clampi(rampages_completed.size(), 0, RAMPAGES_TOTAL)
+	var rampage_pt: int = 1 if r_done >= RAMPAGES_TOTAL else 0
 	var u_done: int = clampi(unique_stunts_completed.size(), 0, UNIQUE_STUNTS_TOTAL)
 	var s_done: int = clampi(robbed_store_ids.size(), 0, ROBBABLE_STORES_TOTAL)
+	var stores_pt: int = 1 if s_done >= ROBBABLE_STORES_TOTAL else 0
 
-	var odd_jobs_done: int = 0
+	var vehicle_odd_jobs_done: int = 0
 	if infinite_sprint_unlocked or side_jobs_completed.has("paramedic_12"):
-		odd_jobs_done += 1
+		vehicle_odd_jobs_done += 1
 	if fireproof_player or side_jobs_completed.has("firefighter_12"):
-		odd_jobs_done += 1
+		vehicle_odd_jobs_done += 1
 	if max_armor_bonus_unlocked or side_jobs_completed.has("vigilante_12"):
-		odd_jobs_done += 1
-	if max_hp_bonus_unlocked or side_jobs_completed.has("pizza_10"):
-		odd_jobs_done += 1
+		vehicle_odd_jobs_done += 1
+	if max_hp_bonus_unlocked or side_jobs_completed.has("pizza_10") or completed_missions.has("pizza_boy_10"):
+		vehicle_odd_jobs_done += 1
 	if taxi_boost_unlocked or taxi_boost_jump_unlocked or taxi_fares_completed >= 100:
-		odd_jobs_done += 1
-	if fast_reload_unlocked or side_jobs_completed.has("rifle_range_45"):
-		odd_jobs_done += 1
+		vehicle_odd_jobs_done += 1
 
-	var raw_earned: float = (
-		float(m_done)
-		+ float(extra_stadium_done)
-		+ float(purchasable_owned)
-		+ float(asset_special_done)
-		+ float(import_lists_done)
-		+ (float(pkg_done) / float(HIDDEN_PACKAGES_TOTAL)) * 10.0
-		+ float(u_done)
-		+ float(s_done)
-		+ (float(r_done) / float(RAMPAGES_TOTAL))
-		+ float(odd_jobs_done)
+	var odd_jobs_done: int = vehicle_odd_jobs_done + (1 if rifle_range_done else 0)
+	var points_154: int = clampi(
+		intro_pt
+		+ catalog_pts
+		+ prop_pts
+		+ asset_special_done
+		+ stadium_done
+		+ vehicle_odd_jobs_done
+		+ import_lists_done
+		+ pkg_pts
+		+ u_done
+		+ rampage_pt
+		+ stores_pt,
+		0,
+		154
 	)
-	var raw_total: float = (
-		float(total_m)
-		+ 2.0
-		+ float(purchasable_total)
-		+ 2.0
-		+ 4.0
-		+ 10.0
-		+ float(UNIQUE_STUNTS_TOTAL)
-		+ float(ROBBABLE_STORES_TOTAL)
-		+ 1.0
-		+ 6.0
-	)
-	var all_done: bool = (
-		m_done >= total_m
-		and extra_stadium_done >= 2
-		and purchasable_owned >= purchasable_total
-		and asset_special_done >= 2
-		and import_lists_done >= 4
-		and pkg_done >= HIDDEN_PACKAGES_TOTAL
-		and u_done >= UNIQUE_STUNTS_TOTAL
-		and s_done >= ROBBABLE_STORES_TOTAL
-		and r_done >= RAMPAGES_TOTAL
-		and odd_jobs_done >= 6
-	)
-	var pct: float = 100.0 if all_done else minf(99.9, floorf((clampf(raw_earned / maxf(1.0, raw_total), 0.0, 1.0)) * 1000.0) / 10.0)
-	var points_154: int = 154 if all_done else mini(153, int(floorf((raw_earned / maxf(1.0, raw_total)) * 154.0 + 0.0001)))
+	var all_done: bool = (points_154 >= 154)
+	var pct: float = 100.0 if all_done else minf(99.9, floorf((float(points_154) / 154.0) * 1000.0) / 10.0)
 	if all_done and not hundred_percent_unlocked:
 		hundred_percent_unlocked = true
 		max_hp_bonus_unlocked = true
@@ -4354,6 +4617,7 @@ func get_completion_stats() -> Dictionary:
 		"unique_stunts": u_done,
 		"stores_robbed": s_done,
 		"side_jobs": odd_jobs_done,
+		"stadium_events": stadium_done,
 		"import_lists": import_lists_done,
 		"hundred_percent": hundred_percent_unlocked,
 	}
@@ -4363,46 +4627,48 @@ func _check_district(pos: Vector3) -> void:
 	var d_name: String = "DOWNTOWN"
 	var sub: String = "市中心 · 海曼纪念体育场与摩天楼群"
 	if use_real_vc_world:
-		# 全岛街区坐标边界（Godot X = VC_X, Godot Z = -VC_Y）
-		if pos.x >= -1890.0 and pos.x <= -1208.0 and pos.z >= -230.0 and pos.z <= 1780.0:
-			if pos.z <= 280.0:
-				d_name = "FORT BAXTER AIR BASE"
-				sub = "巴克斯特空军基地 · 军事禁区与阿帕奇停机坪"
-			else:
-				d_name = "ESCOBAR INT'L AIRPORT"
-				sub = "埃斯科巴国际机场 · 航站楼、跑道与停机坪"
-		elif pos.x >= -253.0 and pos.z >= 930.0:
-			d_name = "OCEAN BEACH"
-			sub = "海滩区 · 海滩大道、海景酒店与科尔特斯码头"
-		elif pos.x >= -104.0 and pos.z >= 351.0 and pos.z < 930.0:
-			d_name = "WASHINGTON BEACH"
-			sub = "华盛顿海滩 · 肯·罗森伯格律所与海滩警局"
-		elif pos.x >= 163.0 and pos.z < 351.0:
-			d_name = "VICE POINT"
-			sub = "罪恶角 · 马里布夜总会与北点购物中心"
-		elif pos.x >= -748.0 and pos.x < -104.0 and pos.z >= 241.0 and pos.z <= 818.0:
+		# 全岛街区坐标边界（Godot X = VC_X, Godot Z = -VC_Y；子街区优先匹配）
+		if pos.x >= -1396.76 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 42.9113:
+			d_name = "JUNK YARD"
+			sub = "废车回收场 · 液压粉碎机与废铁堆场"
+		elif pos.x >= -1798.05 and pos.x <= -1555.85 and pos.z >= 41.9074 and pos.z <= 315.199:
+			d_name = "FORT BAXTER AIR BASE"
+			sub = "巴克斯特空军基地 · 军事禁区与阿帕奇停机坪"
+		elif pos.x >= -1888.21 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 1779.61:
+			d_name = "ESCOBAR INTERNATIONAL"
+			sub = "埃斯科巴国际机场 · 航站楼、跑道与停机坪"
+		elif pos.x >= -748.206 and pos.x <= -104.505 and pos.z >= 241.467 and pos.z <= 818.266:
 			d_name = "STARFISH ISLAND"
-			sub = "海星岛 · 迪亚兹豪宅 / 维尔切蒂庄园"
-		elif pos.x >= -214.0 and pos.x < 163.0 and pos.z >= -798.0 and pos.z < 241.0:
-			d_name = "LEAF LINKS"
-			sub = "绿叶高尔夫俱乐部 · 热带海湾球场"
-		elif pos.x >= -214.0 and pos.x < 163.0 and pos.z < -798.0:
+			sub = "海星岛 · 维尔切蒂庄园与海湾别墅群"
+		elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -1243.47 and pos.z <= -797.605:
 			d_name = "PRAWN ISLAND"
 			sub = "虾岛 · 星际环球电影制片厂"
-		elif pos.x < -214.0 and pos.z <= -413.0:
-			d_name = "DOWNTOWN"
-			sub = "市中心 · 海曼纪念体育场与摩天楼群"
-		elif pos.x < -578.0 and pos.z > -413.0 and pos.z <= 241.0:
-			d_name = "LITTLE HAITI"
-			sub = "小海地 · 印钞厂与考夫曼出租车行"
-		elif pos.x < -748.0 and pos.z > 241.0 and pos.z <= 899.0:
+		elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -797.605 and pos.z <= 241.429:
+			d_name = "LEAF LINKS"
+			sub = "绿叶高尔夫俱乐部 · 热带海湾球场"
+		elif pos.x >= -1208.21 and pos.x <= -748.206 and pos.z >= 241.467 and pos.z <= 898.738:
 			d_name = "LITTLE HAVANA"
 			sub = "小哈瓦那 · 阳光车行与古巴帮街区"
-		elif pos.x < -253.0 and pos.z > 899.0:
+		elif pos.x >= -1208.21 and pos.x <= -578.289 and pos.z >= -412.66 and pos.z <= 241.467:
+			d_name = "LITTLE HAITI"
+			sub = "小海地 · 印钞厂与考夫曼出租车行"
+		elif pos.x >= -1208.21 and pos.x <= -253.206 and pos.z >= 898.738 and pos.z <= 1779.61:
 			d_name = "VICEPORT"
 			sub = "罪恶港 · 造船厂与远洋深水码头"
+		elif pos.x >= -1613.03 and pos.x <= -213.73 and pos.z >= -1677.32 and pos.z <= -413.128:
+			d_name = "DOWNTOWN"
+			sub = "市中心 · 海曼纪念体育场与摩天楼群"
+		elif pos.x >= -253.206 and pos.x <= 1254.9 and pos.z >= 930.526 and pos.z <= 1805.37:
+			d_name = "OCEAN BEACH"
+			sub = "海洋海滩 · 海景酒店、灯塔与游艇码头"
+		elif pos.x >= -103.97 and pos.x <= 1246.03 and pos.z >= 351.153 and pos.z <= 930.526:
+			d_name = "WASHINGTON BEACH"
+			sub = "华盛顿海滩 · 罗森伯格律所与海滩警局"
+		elif pos.x >= 163.656 and pos.x <= 1246.03 and pos.z >= -1398.85 and pos.z <= 351.153:
+			d_name = "VICE POINT"
+			sub = "罪恶角 · 马里布夜总会与北角购物中心"
 		else:
-			d_name = "VICE BAY"
+			d_name = "VICE CITY"
 			sub = "罪恶海湾"
 		if d_name != current_district:
 			current_district = d_name
@@ -5808,6 +6074,88 @@ func _tick_cli_pickup_suite(pl: PlayerController) -> void:
 		var im4: Image = get_viewport().get_texture().get_image()
 		if im4 != null:
 			im4.save_png(base_p + "_4_hidden_package.png")
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+
+
+func _tick_cli_closure_suite(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null and is_instance_valid(city_root):
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 6:
+		set_clock_time(14, 0, 0)
+		set_weather_mode("EXTRASUNNY", false, true)
+		_pickup_suite_cam = Camera3D.new()
+		_pickup_suite_cam.fov = 58.0
+		get_tree().current_scene.add_child(_pickup_suite_cam)
+		_pickup_suite_cam.make_current()
+		active_interior_id = "int_mall"
+		if vcw != null:
+			vcw.set_active_interior("int_mall")
+			set_meta("tarbrush_exploded", true)
+			vcw._sync_all_dynamic_landmarks(true)
+		pl.teleport_to_world_pos(Vector3(454.5, 12.2, -1006.7), 0.0, true)
+		_pickup_suite_cam.look_at_from_position(Vector3(452.5, 14.3, -1012.5), Vector3(468.5, 13.8, -1006.7), Vector3.UP)
+	elif _cli_frame_counter == 30:
+		var im1: Image = get_viewport().get_texture().get_image()
+		if im1 != null:
+			im1.save_png(base_p + "_1_tarbrush_damaged.png")
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+			if not completed_missions.has("trojan_voodoo"):
+				completed_missions.append("trojan_voodoo")
+			vcw.force_load_around(Vector3(-1165.5, 12.0, -84.8), 10.0)
+			vcw._sync_all_dynamic_landmarks(true)
+		pl.teleport_to_world_pos(Vector3(-1125.0, 6.0, -85.0), 0.0)
+		_pickup_suite_cam.look_at_from_position(Vector3(-1118.0, 19.5, -62.0), Vector3(-1165.5, 13.5, -84.8), Vector3.UP)
+	elif _cli_frame_counter == 54:
+		var im2: Image = get_viewport().get_texture().get_image()
+		if im2 != null:
+			im2.save_png(base_p + "_2_factory_blown.png")
+		bridges_unlocked = false
+		var sf_gate := Vector3(-715.2, 6.1, 490.0)
+		if vcw != null:
+			vcw.force_load_around(sf_gate, 10.0)
+		pl.teleport_to_world_pos(Vector3(-695.0, 6.0, 490.0), 0.0)
+		_pickup_suite_cam.look_at_from_position(Vector3(-692.0, 10.2, 494.5), Vector3(-716.0, 6.2, 490.0), Vector3.UP)
+	elif _cli_frame_counter == 78:
+		var im3: Image = get_viewport().get_texture().get_image()
+		if im3 != null:
+			im3.save_png(base_p + "_3_starfish_west_gate.png")
+		bridges_unlocked = true
+		sunshine_import_delivered.clear()
+		for i_s: int in range(24):
+			sunshine_import_delivered.append("imp_%d" % i_s)
+		var sa_pos := Vector3(-1018.5, 6.2, 868.8)
+		if vcw != null:
+			vcw.force_load_around(sa_pos, 10.0)
+		pl.teleport_to_world_pos(Vector3(-1018.5, 6.2, 858.0), 0.0)
+		_pickup_suite_cam.look_at_from_position(Vector3(-1018.5, 8.2, 858.5), Vector3(-1018.5, 6.5, 869.0), Vector3.UP)
+	elif _cli_frame_counter == 102:
+		var im4: Image = get_viewport().get_texture().get_image()
+		if im4 != null:
+			im4.save_png(base_p + "_4_sunshine_showroom.png")
+		for trophy_m: String in ["shakedown", "bar_brawl", "cop_land", "cap_the_collector", "keep_your_friends_close", "g_spotlight", "martha_s_mug_shot", "gun_runner", "boomshine_saigon", "the_job", "demolition_man"]:
+			if not completed_missions.has(trophy_m):
+				completed_missions.append(trophy_m)
+		for st_m: String in ["stadium_hotring", "stadium_bloodring", "stadium_dirtring", "pizza_10"]:
+			if not side_jobs_completed.has(st_m):
+				side_jobs_completed.append(st_m)
+		hidden_packages_collected.clear()
+		for pk_i: int in range(1, 50):
+			hidden_packages_collected.append(pk_i)
+		max_hp_bonus_unlocked = true
+		active_interior_id = "int_mansion"
+		if vcw != null:
+			vcw.set_active_interior("int_mansion")
+		pl.teleport_to_world_pos(Vector3(-378.3, 19.5, 591.5), 0.0, true)
+		_pickup_suite_cam.look_at_from_position(Vector3(-379.5, 20.5, 588.8), Vector3(-375.2, 19.6, 594.0), Vector3.UP)
+	elif _cli_frame_counter == 126:
+		var im5: Image = get_viewport().get_texture().get_image()
+		if im5 != null:
+			im5.save_png(base_p + "_5_mansion_trophies.png")
 		VCAssetLoader.clear_cache()
 		get_tree().quit(0)
 

@@ -274,7 +274,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "carbine", "name": "M4 军用突击步枪 (M4)", "short": "M4 步枪",
 		"slot": 6, "category": "long_gun", "fire_type": "INSTANT_HIT",
-		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "move_aim": false, "move_fire": false, "aim_move": false,
+		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "move_aim": true, "move_fire": false, "aim_move": false,
 		"damage": 40.0, "range": 90.0, "fire_rate": 0.100, "pellets": 1, "spread": 0.011,
 		"clip_size": 30, "reserve_max": 9999, "reload_time": 1.00,
 		"auto": true, "drive_by": false, "crouch_fire": true,
@@ -285,7 +285,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "rpg", "name": "RPG-7 火箭筒 (Rocket Launcher)", "short": "RPG-7",
 		"slot": 7, "category": "heavy", "fire_type": "PROJECTILE",
-		"aim_mode": "first_person_rocket", "sight_kind": "rocket", "move_aim": true, "move_fire": false, "aim_move": true,
+		"aim_mode": "first_person_rocket", "sight_kind": "rocket", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 320.0, "range": 55.0, "fire_rate": 1.20, "pellets": 1, "spread": 0.004,
 		"clip_size": 1, "reserve_max": 9999, "reload_time": 1.20,
 		"auto": false, "drive_by": false, "crouch_fire": false,
@@ -295,7 +295,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "flamethrower", "name": "军用火焰喷射器 (Flamethrower)", "short": "喷火器",
 		"slot": 7, "category": "heavy", "fire_type": "AREA_EFFECT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": true, "move_fire": false, "aim_move": false,
 		"damage": 25.0, "range": 5.1, "fire_rate": 0.033, "pellets": 1, "spread": 0.08,
 		"clip_size": 500, "reserve_max": 9999, "reload_time": 0.10,
 		"auto": true, "drive_by": false, "crouch_fire": false,

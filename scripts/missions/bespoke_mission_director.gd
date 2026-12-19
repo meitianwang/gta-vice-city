@@ -1684,6 +1684,9 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			AudioManager.play_mission_voice("bud2_1", "汤米：带上弟兄去海滨咖啡馆，看看是哪家安保公司敢在我的地盘收钱！")
 
 		"cop_land":
+			GameState.set_meta("tarbrush_exploded", false)
+			if GameState.city_root != null and GameState.city_root.has_method("_sync_all_dynamic_landmarks"):
+				GameState.city_root.call("_sync_all_dynamic_landmarks")
 			var lance_cl: NpcActor = spawner.spawn_npc("gang", _ground(pl.global_position + Vector3(2.4, 0.0, 1.2), 0.1), "lance_copland")
 			if lance_cl != null:
 				if lance_cl.visuals != null:
@@ -3624,7 +3627,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 
 	if active_mid == "cop_land":
 		var lockup_p := Vector3(157.4, 3.4, 1277.0)
-		var tarbrush_p := Vector3(422.5, 12.1, -1082.0)
+		var tarbrush_p := Vector3(466.8, 12.2, -1005.2)
 		var estate_ret := Vector3(-378.5, 12.5, 552.7)
 		if sub_stage == 1:
 			if pl.global_position.distance_to(lockup_p) < 28.0 and GameState.wanted_stars < 2:
@@ -3652,6 +3655,9 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 			aux_timer -= delta
 			if aux_timer <= 0.0:
 				sub_stage = 4
+				GameState.set_meta("tarbrush_exploded", true)
+				if GameState.city_root != null and GameState.city_root.has_method("_sync_all_dynamic_landmarks"):
+					GameState.city_root.call("_sync_all_dynamic_landmarks")
 				WeaponSystem.spawn_explosion(get_parent(), tarbrush_p, 9.5, 220.0, null)
 				GameState.ensure_min_wanted_stars(5, 240.0, "北角购物中心爆炸案", pl.global_position, true)
 				_set_obj("咖啡厅已被炸毁！突破五星联邦重围逃回海星岛维尔切蒂庄园！", estate_ret, Color(0.98, 0.42, 0.84), true)

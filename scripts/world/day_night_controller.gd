@@ -791,10 +791,13 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	var ocean_smat: ShaderMaterial = _resolve_ocean_shader_mat()
 	if ocean_smat != null:
 		var w_rgb := Color(tc_water.r, tc_water.g, tc_water.b, 1.0)
+		var wave_sc: float = GameState.get_weather_wave_scale()
 		ocean_smat.set_shader_parameter("shallow_color", w_rgb.lightened(0.14))
 		ocean_smat.set_shader_parameter("lagoon_color", w_rgb.darkened(0.18))
 		ocean_smat.set_shader_parameter("deep_color", w_rgb.darkened(0.48))
 		ocean_smat.set_shader_parameter("sunset_glint", tc_sun_core.lerp(light_col, 0.45))
+		ocean_smat.set_shader_parameter("wave_height", 0.20 * wave_sc)
+		ocean_smat.set_shader_parameter("wave_speed", lerpf(1.05, 1.95, clampf((wave_sc - 0.45) / 2.4, 0.0, 1.0)))
 
 	if rain_amt > 0.01:
 		var storm_fog := Color(0.025, 0.045, 0.095) if night_weight > 0.35 else Color(0.34, 0.40, 0.48)

@@ -735,7 +735,7 @@ const CATALOG: Array[Dictionary] = [
 		"title": "海洋海滩直升机赛 (Ocean Beach Chopper)",
 		"contact": "海洋海滩楼顶停机坪 [HC]",
 		"reward": 100,
-		"requires": ["phnom_penh_86"],
+		"requires": ["g_spotlight"],
 		"start_pos": Vector3(92.00, 14.80, 1118.00),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机限时穿越海洋海滩高空航线光环检查点。"
@@ -746,7 +746,7 @@ const CATALOG: Array[Dictionary] = [
 		"title": "罪恶角直升机赛 (Vice Point Chopper)",
 		"contact": "罪恶角公寓草坪停机坪 [HC]",
 		"reward": 100,
-		"requires": ["phnom_penh_86"],
+		"requires": ["rub_out"],
 		"start_pos": Vector3(424.00, 5.20, -498.00),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机限时穿越罪恶角与北角上空航线检查点。"
@@ -757,7 +757,7 @@ const CATALOG: Array[Dictionary] = [
 		"title": "小海地直升机赛 (Little Haiti Chopper)",
 		"contact": "小海地天台停机坪 [HC]",
 		"reward": 100,
-		"requires": ["phnom_penh_86"],
+		"requires": ["rub_out"],
 		"start_pos": Vector3(-928.00, 14.60, -142.00),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机限时穿越小海地与小哈瓦那低空走廊检查点。"
@@ -768,7 +768,7 @@ const CATALOG: Array[Dictionary] = [
 		"title": "市中心直升机赛 (Downtown Chopper)",
 		"contact": "市中心写字楼停机坪 [HC]",
 		"reward": 100,
-		"requires": ["phnom_penh_86"],
+		"requires": ["rub_out"],
 		"start_pos": Vector3(-638.00, 18.50, -906.00),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机穿梭市中心摩天大楼峡谷光环检查点。"
