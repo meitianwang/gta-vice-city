@@ -394,7 +394,7 @@ const MELEE_RUNNING_PUNCH: Dictionary = {
 
 const CHEAT_PACKS: Dictionary = {
 	"THUGSTOOLS": ["brass_knuckle", "baseball_bat", "molotov", "pistol", "chromegun", "tec9", "ruger", "flamethrower", "sniper"],
-	"PROFESSIONALTOOLS": ["katana", "grenade", "python", "stubby", "smg", "carbine", "rpg", "laserscope"],
+	"PROFESSIONALTOOLS": ["katana", "remote_grenade", "python", "stubby", "smg", "carbine", "rpg", "laserscope"],
 	"NUTTERTOOLS": ["chainsaw", "grenade", "python", "shotgun", "mp5", "carbine", "minigun", "laserscope"],
 }
 
@@ -412,7 +412,7 @@ const CHEAT_PACK_AMMO: Dictionary = {
 	},
 	"PROFESSIONALTOOLS": {
 		"katana": 1,
-		"grenade": 10,
+		"remote_grenade": 10,
 		"python": 40,
 		"stubby": 25,
 		"smg": 100,

@@ -811,43 +811,6 @@ func _maintain_police_response() -> void:
 			cop_car_vc.current_speed = 15.5
 			cop_car_vc.velocity = cop_fwd * 15.5
 			return
-		return
-
-	for _attempt: int in range(22):
-		var rx_cand: float = GameState.road_x_coords[randi() % GameState.road_x_coords.size()]
-		if absf(rx_cand - p_pos.x) > 260.0:
-			continue
-		var z_offset: float = randf_range(125.0, 220.0) * (1.0 if randi() % 2 == 0 else -1.0)
-		var cz: float = clampf(p_pos.z + z_offset, -435.0, 435.0)
-		var lane_x: float = rx_cand + (-4.6 if p_pos.z > cz else 4.6)
-		var dry_y: float = _sample_dry_ground(lane_x, cz)
-		if dry_y < -50.0:
-			continue
-		var cand := Vector3(lane_x, dry_y + 0.24, cz)
-		if not _is_hidden_from_player_camera(cand, 118.0, 220.0):
-			continue
-		if not _is_vehicle_space_free(cand, 15.0):
-			continue
-		var cop_yaw: float = PI if p_pos.z > cz else 0.0
-		# 1~6 星阶梯式警力部署：
-		# 1~2★ VCPD 巡逻警车 | 3★ VCPD 缉毒便衣猎豹跑车 | 4★ SWAT 特警装甲车 Enforcer | 5★ FBI 联邦重装越野 | 6★ 美军 Rhino 坦克与军用运兵车！
-		var cop_arch: String = "police"
-		var cop_paint: Color = Color(0, 0, 0, 0)
-		if stars >= 6:
-			cop_arch = "rhino_tank" if randf() < 0.48 else "barracks_ol"
-			cop_paint = Color(0.28, 0.34, 0.22)
-		elif stars == 5:
-			cop_arch = "fbi_rancher"
-			cop_paint = Color(0.08, 0.10, 0.14)
-		elif stars == 4:
-			cop_arch = "enforcer" if randf() < 0.65 else "police"
-			cop_paint = Color(0.10, 0.16, 0.28) if cop_arch == "enforcer" else Color(0, 0, 0, 0)
-		elif stars == 3 and randf() < 0.45:
-			cop_arch = "vice_cheetah"
-			cop_paint = Color(0.16, 0.18, 0.24)
-		var cop_car: VehicleActor = spawn_vehicle(cop_arch, cand, cop_yaw, "POLICE_PURSUIT", cop_paint)
-		cop_car.has_ai_driver = true
-		return
 
 
 func _sample_node_ground(node_pos: Vector3, max_up: float = 2.4, max_down: float = 3.2, check_headroom: bool = false) -> float:
@@ -1004,67 +967,6 @@ func _spawn_random_traffic_car(is_initial: bool = false, forced_type: String = "
 				car_vc.current_speed = spd_vc
 				car_vc.velocity = fwd_vc * spd_vc
 				return
-		return
-
-	for _attempt: int in range(22):
-		var cand_x: float = 0.0
-		var cand_z: float = 0.0
-		var yaw: float = 0.0
-		var lane_off: float = 2.45 if (randi() % 2 == 0) else 7.15
-		var span_r: float = 135.0 if is_initial else 155.0
-
-		if randf() < 0.28:
-			var bz: float = GameState.causeway_z_coords[randi() % GameState.causeway_z_coords.size()]
-			var dir_east: bool = (randi() % 2 == 0)
-			cand_x = clampf(ref_pos.x + randf_range(-span_r, span_r), -460.0, 265.0)
-			cand_z = bz + (lane_off if dir_east else -lane_off)
-			yaw = -PI * 0.5 if dir_east else PI * 0.5
-		else:
-			var near_roads: Array[float] = []
-			for rx: float in GameState.road_x_coords:
-				if absf(rx - ref_pos.x) < 185.0:
-					near_roads.append(rx)
-			if near_roads.is_empty():
-				near_roads = GameState.road_x_coords
-			var rx_pick: float = near_roads[randi() % near_roads.size()]
-			var dir_south: bool = (randi() % 2 == 0)
-			cand_x = rx_pick + (-lane_off if dir_south else lane_off)
-			cand_z = clampf(ref_pos.z + randf_range(-span_r, span_r), -430.0, 430.0)
-			yaw = PI if dir_south else 0.0
-
-		# 不直接刷在十字路口正中心，保证初始车流均位于标准路段车道内
-		var inside_junction: bool = false
-		for ax_chk: float in GameState.all_avenue_x:
-			for az_chk: float in GameState.road_z_coords:
-				if absf(cand_x - ax_chk) < 16.0 and absf(cand_z - az_chk) < 16.0:
-					inside_junction = true
-					break
-			if inside_junction:
-				break
-		if inside_junction:
-			continue
-
-		var dry_y: float = _sample_dry_ground(cand_x, cand_z)
-		if dry_y < -50.0:
-			continue
-		var pos := Vector3(cand_x, dry_y + 0.24, cand_z)
-
-		if is_initial:
-			if pos.distance_to(ref_pos) < 28.0:
-				continue
-		else:
-			if not _is_hidden_from_player_camera(pos, 65.0, 142.0):
-				continue
-
-		if _is_vehicle_space_free(pos, 16.0):
-			var chosen: String = forced_type if forced_type != "" else _pick_district_vehicle_type(pos)
-			var car: VehicleActor = spawn_vehicle(chosen, pos, yaw, "TRAFFIC")
-			# 出生自带顺滑巡航初速度，直接无缝汇入正常行驶车流！
-			var fwd_c := Vector3(-sin(yaw), 0.0, -cos(yaw))
-			var init_spd: float = randf_range(9.5, 13.0)
-			car.current_speed = init_spd
-			car.velocity = fwd_c * init_spd
-			return
 
 
 func _is_vehicle_space_free(pos: Vector3, min_dist: float) -> bool:
@@ -1107,75 +1009,6 @@ func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = 
 			if spawned_p != null and cid_p >= 0 and nid_p >= 0:
 				spawned_p.bind_vc_ped_link(cid_p, nid_p, int(p_samp.get("cross", 0)))
 			return
-		return
-	var span_p: float = 105.0 if is_initial else 108.0
-	for _attempt: int in range(24):
-		var px: float = 266.0
-		var pz: float = 215.0
-		if role_override == "civ" and ref_pos.x > 130.0 and randf() < 0.24:
-			px = randf_range(316.0, 378.0) # 海滨木栈长廊与黄金白沙滩市民
-			pz = clampf(ref_pos.z + randf_range(-span_p, span_p), -430.0, 430.0)
-		elif randf() < 0.30:
-			# 横向街区人行道市民 (严格位于 rz ± 12.0 人行道台阶上，绝不刷进机动车道)
-			var rz_pick: float = _nearest_road_z(ref_pos.z + randf_range(-90.0, 90.0))
-			pz = rz_pick + (12.0 if randi() % 2 == 0 else -12.0)
-			px = clampf(ref_pos.x + randf_range(-span_p, span_p), -540.0, 302.0)
-		else:
-			# 南北大道人行道市民 (严格位于 rx ± 12.0 人行道台阶上)
-			var rx: float = _nearest_road_x(ref_pos.x + randf_range(-90.0, 90.0))
-			px = rx + (12.0 if randi() % 2 == 0 else -12.0)
-			pz = clampf(ref_pos.z + randf_range(-span_p, span_p), -430.0, 430.0)
-
-		# 严格排除机动车道沥青路面与路口斑马线正中
-		var on_roadbed: bool = false
-		for ax_c: float in GameState.all_avenue_x:
-			if absf(px - ax_c) < 10.6:
-				on_roadbed = true
-				break
-		for az_c: float in GameState.road_z_coords:
-			if absf(pz - az_c) < 10.6:
-				on_roadbed = true
-				break
-		if on_roadbed:
-			continue
-
-		var dry_y: float = _sample_dry_ground(px, pz)
-		if dry_y < -50.0:
-			continue
-		var cand := Vector3(px, dry_y + 0.14, pz)
-		if is_initial:
-			if cand.distance_to(ref_pos) < 14.0:
-				continue
-		else:
-			if not _is_hidden_from_player_camera(cand, 34.0, 84.0):
-				continue
-		var lead_npc: NpcActor = spawn_npc(role_override, cand)
-		# 30% 概率两两结伴并肩逛街
-		if role_override == "civ" and randf() < 0.30:
-			var buddy_pos := cand + Vector3(0.95 if absf(px - 280.0) > 12.0 else 0.0, 0.0, 1.05)
-			var by: float = _sample_dry_ground(buddy_pos.x, buddy_pos.z)
-			if by > -50.0:
-				buddy_pos.y = by + 0.14
-				var buddy: NpcActor = spawn_npc("civ", buddy_pos)
-				if buddy != null and lead_npc != null:
-					buddy._walk_dir = lead_npc._walk_dir
-		return
-
-
-func _nearest_road_x(x_val: float) -> float:
-	var best: float = GameState.road_x_coords[0]
-	for rx: float in GameState.road_x_coords:
-		if absf(rx - x_val) < absf(best - x_val):
-			best = rx
-	return best
-
-
-func _nearest_road_z(z_val: float) -> float:
-	var best: float = GameState.road_z_coords[0]
-	for rz: float in GameState.road_z_coords:
-		if absf(rz - z_val) < absf(best - z_val):
-			best = rz
-	return best
 
 
 func _cleanup_police_roadblocks() -> void:
@@ -1252,77 +1085,6 @@ func deploy_police_roadblock_ahead(immediate_for_test: bool = false) -> Node3D:
 			add_child(rb_vc)
 			rb_vc.setup_roadblock(self, rb_pos_vc, app_yaw_vc, 1.0)
 			return rb_vc
-		return null
-
-	var prefer_ns: bool = absf(travel_dir.z) >= absf(travel_dir.x)
-	var dist_candidates: Array[float] = []
-	if immediate_for_test:
-		dist_candidates.assign([56.0, 68.0, 80.0, 46.0, 94.0])
-	else:
-		dist_candidates.assign([138.0, 155.0, 172.0, 190.0])
-
-	for pass_idx: int in range(2):
-		var use_ns: bool = prefer_ns if pass_idx == 0 else (not prefer_ns)
-		for d_ahead: float in dist_candidates:
-			var cand_x: float = 0.0
-			var cand_z: float = 0.0
-			var approach_yaw: float = 0.0
-			var mirror_s: float = 1.0
-
-			if use_ns:
-				var rx: float = _nearest_road_x(p_pos.x)
-				if absf(rx - p_pos.x) > 48.0 and pass_idx == 0:
-					break
-				var dir_z: float = -1.0 if travel_dir.z <= 0.0 else 1.0
-				approach_yaw = 0.0 if dir_z < 0.0 else PI
-				cand_x = rx
-				cand_z = clampf(p_pos.z + dir_z * d_ahead, -430.0, 430.0)
-				for az: float in GameState.road_z_coords:
-					if absf(cand_z - az) < 16.5:
-						cand_z += dir_z * 18.5
-						break
-				cand_z = clampf(cand_z, -430.0, 430.0)
-				# 根据玩家所在车道智能选择封锁侧，确保钉刺带精准横铺在前方行车逃生通道上
-				var rel_right: float = (p_pos.x - rx) * (-dir_z)
-				mirror_s = -1.0 if rel_right < -1.8 else 1.0
-			else:
-				var rz: float = _nearest_road_z(p_pos.z)
-				if absf(rz - p_pos.z) > 48.0 and pass_idx == 0:
-					break
-				var dir_x: float = 1.0 if travel_dir.x >= 0.0 else -1.0
-				approach_yaw = -PI * 0.5 if dir_x > 0.0 else PI * 0.5
-				cand_z = rz
-				cand_x = clampf(p_pos.x + dir_x * d_ahead, -520.0, 295.0)
-				for ax: float in GameState.all_avenue_x:
-					if absf(cand_x - ax) < 16.5:
-						cand_x += dir_x * 18.5
-						break
-				cand_x = clampf(cand_x, -520.0, 295.0)
-				var rel_right_ew: float = (p_pos.z - rz) * dir_x
-				mirror_s = -1.0 if rel_right_ew < -1.8 else 1.0
-
-			var ground_y: float = _sample_dry_ground(cand_x, cand_z)
-			if ground_y < -50.0:
-				continue
-			var rb_pos := Vector3(cand_x, ground_y, cand_z)
-			if rb_pos.distance_to(p_pos) < 34.0:
-				continue
-			if not immediate_for_test and not _is_hidden_from_player_camera(rb_pos, 115.0, 150.0):
-				continue
-
-			var too_close_rb: bool = false
-			for ex_node: Node in active_rbs:
-				var ex_rb: Node3D = ex_node as Node3D
-				if ex_rb != null and is_instance_valid(ex_rb) and ex_rb.global_position.distance_to(rb_pos) < 78.0:
-					too_close_rb = true
-					break
-			if too_close_rb or not _is_vehicle_space_free(rb_pos, 9.5):
-				continue
-
-			var rb := PoliceRoadblock.new()
-			add_child(rb)
-			rb.setup_roadblock(self, rb_pos, approach_yaw, mirror_s)
-			return rb
 	return null
 
 
@@ -1450,23 +1212,16 @@ func _maintain_fort_baxter_garrison(p_pos: Vector3) -> void:
 func _maybe_spawn_cop_chasing_criminal(p_pos: Vector3) -> void:
 	_good_citizen_cd = randf_range(42.0, 68.0)
 	var vc_world: ViceCityWorld = _get_vc_world()
-	var spawn_base := Vector3.ZERO
-	if GameState.use_real_vc_world and vc_world != null:
-		var samp: Dictionary = vc_world.sample_ped_spawn_near(p_pos, 32.0, 68.0)
-		if samp.is_empty():
-			return
-		spawn_base = samp["pos"] as Vector3
-		var gy: float = _sample_node_ground(spawn_base, 2.2, 3.0, true)
-		if gy < -50.0:
-			return
-		spawn_base.y = gy + 0.14
-	else:
-		var rx: float = _nearest_road_x(p_pos.x) + 12.0
-		var rz: float = clampf(p_pos.z + 38.0, -400.0, 400.0)
-		var gy_f: float = _sample_dry_ground(rx, rz)
-		if gy_f < -50.0:
-			return
-		spawn_base = Vector3(rx, gy_f + 0.14, rz)
+	if vc_world == null:
+		return
+	var samp: Dictionary = vc_world.sample_ped_spawn_near(p_pos, 32.0, 68.0)
+	if samp.is_empty():
+		return
+	var spawn_base: Vector3 = samp["pos"] as Vector3
+	var gy: float = _sample_node_ground(spawn_base, 2.2, 3.0, true)
+	if gy < -50.0:
+		return
+	spawn_base.y = gy + 0.14
 	var crim: NpcActor = spawn_npc("civ", spawn_base)
 	var cop: NpcActor = spawn_npc("police", spawn_base + Vector3(0.0, 0.0, 4.8))
 	if crim != null and cop != null:

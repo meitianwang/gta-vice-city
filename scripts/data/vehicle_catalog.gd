@@ -1134,16 +1134,16 @@ const VEHICLES: Dictionary = {
 
 const DISTRICT_TRAFFIC_POOLS: Dictionary = {
 	"Ocean Beach": ["oceanic", "stinger", "cheetah", "banshee", "admiral", "taxi", "cabbie", "faggio", "pcj_600", "stallion", "bf_injection", "comet", "perennial", "regina"],
-	"Washington Beach": ["admiral", "sentinel", "washington", "stinger", "taxi", "cabbie", "blista_compact", "pcj_600", "faggio", "pizza_boy", "moonbeam", "regina"],
-	"Vice Point": ["cheetah", "banshee", "comet", "sentinel", "admiral", "blista_compact", "taxi", "pcj_600", "stallion", "stretch", "moonbeam", "perennial"],
-	"Starfish Island": ["infernus", "cheetah", "comet", "sentinel_xs", "admiral", "stinger", "stretch", "banshee", "deluxo"],
+	"Washington Beach": ["admiral", "sentinel", "washington", "stinger", "taxi", "cabbie", "blista_compact", "pcj_600", "faggio", "moonbeam", "regina"],
+	"Vice Point": ["cheetah", "banshee", "comet", "sentinel", "admiral", "blista_compact", "taxi", "pcj_600", "stallion", "moonbeam", "perennial"],
+	"Starfish Island": ["infernus", "cheetah", "comet", "sentinel_xs", "admiral", "stinger", "banshee", "phoenix"],
 	"Leaf Links": ["caddy", "caddy", "sentinel", "admiral", "comet", "stinger"],
 	"Prawn Island": ["gang_burrito", "sabre", "phoenix", "sentinel", "pony", "burrito", "pcj_600", "rumpo", "moonbeam"],
-	"Downtown": ["sentinel", "washington", "banshee", "freeway", "angel", "taxi", "bus", "coach", "sabre_turbo", "deluxo", "love_fist", "benson", "boxville"],
+	"Downtown": ["sentinel", "washington", "banshee", "freeway", "angel", "taxi", "bus", "virgo", "sabre", "benson", "boxville"],
 	"Little Haiti": ["voodoo", "voodoo", "pony", "bobcat", "manana", "idaho", "burrito", "kaufman_cab", "sanchez", "perennial", "walton", "rumpo"],
-	"Little Havana": ["cuban_hermes", "cuban_hermes", "hermes", "sabre", "kaufman_cab", "kaufman_cab", "esperanto", "mr_whoopee", "pizza_boy", "perennial", "regina", "rumpo"],
-	"Viceport": ["linerunner", "trashmaster", "pony", "bobcat", "rancher", "securicar", "burrito", "glendale", "flatbed", "packer", "yankee", "mule", "benson", "boxville", "spand_express"],
-	"Escobar International": ["taxi", "cabbie", "coach", "bus", "landstalker", "admiral", "rancher", "baggage", "perennial", "rumpo"],
+	"Little Havana": ["cuban_hermes", "cuban_hermes", "hermes", "sabre", "kaufman_cab", "kaufman_cab", "esperanto", "perennial", "regina", "rumpo"],
+	"Viceport": ["linerunner", "trashmaster", "pony", "bobcat", "rancher", "securicar", "burrito", "glendale", "flatbed", "packer", "yankee", "mule", "benson", "boxville"],
+	"Escobar International": ["taxi", "cabbie", "bus", "landstalker", "admiral", "rancher", "baggage", "perennial", "rumpo"],
 	"Fort Baxter Air Base": ["patriot", "barracks_ol", "mesa_grande", "flatbed"],
 }
 

@@ -136,23 +136,57 @@ const RACE_AND_CHOPPER_CONFIGS: Dictionary = {
 		"line": "地下赛事主办人：环岛耐力总决赛报名费 $10,000 已缴清，击败群雄拿走 $40,000 总冠军头奖！",
 	},
 	"chopper_checkpoint_ocean": {
-		"timer": 195.0, "veh_pos": Vector3(92.0, 15.2, 1112.0),
-		"pts": [Vector3(215.0, 34.0, 1280.0), Vector3(310.0, 38.0, 860.0), Vector3(380.0, 42.0, 320.0), Vector3(185.0, 36.0, 520.0), Vector3(92.0, 22.0, 1112.0)],
+		"timer": 240.0, "veh_pos": Vector3(28.446, 10.471, 1311.761),
+		"pts": [
+			Vector3(77.8, 11.9, 1224.7), Vector3(103.5, 12.2, 1127.9), Vector3(203.4, 15.5, 1135.5),
+			Vector3(260.3, 7.1, 1217.5), Vector3(164.6, 15.9, 1245.7), Vector3(70.0, 13.1, 1278.6),
+			Vector3(37.7, 13.5, 1373.5), Vector3(-61.6, 24.4, 1381.0), Vector3(-155.6, 11.5, 1349.1),
+			Vector3(-185.5, 8.7, 1444.6), Vector3(-113.9, 23.4, 1513.1), Vector3(-27.1, 13.2, 1561.8),
+			Vector3(53.0, 26.7, 1502.8), Vector3(128.6, 13.4, 1438.5), Vector3(178.8, 17.4, 1351.7),
+			Vector3(140.4, 17.3, 1259.0), Vector3(49.5, 12.2, 1300.5),
+		],
 		"obj": "驾驶麻雀直升机限时穿过海洋海滩高空检查点",
 	},
 	"chopper_checkpoint_vp": {
-		"timer": 195.0, "veh_pos": Vector3(424.0, 5.6, -498.0),
-		"pts": [Vector3(495.0, 34.0, -780.0), Vector3(395.0, 38.0, -1120.0), Vector3(215.0, 34.0, -760.0), Vector3(315.0, 32.0, -260.0), Vector3(424.0, 18.0, -498.0)],
+		"timer": 240.0, "veh_pos": Vector3(375.845, 5.516, -332.919),
+		"pts": [
+			Vector3(418.9, 17.9, -424.2), Vector3(468.3, 11.8, -511.3), Vector3(388.0, 18.8, -570.6),
+			Vector3(402.4, 13.5, -669.8), Vector3(414.7, 20.3, -769.0), Vector3(404.7, 30.1, -868.3),
+			Vector3(431.2, 19.8, -964.5), Vector3(530.7, 13.6, -954.3), Vector3(560.1, 16.9, -858.4),
+			Vector3(535.7, 28.4, -761.9), Vector3(436.7, 14.3, -759.5), Vector3(416.7, 8.1, -661.6),
+			Vector3(365.7, 7.7, -575.4), Vector3(368.5, 15.7, -475.0), Vector3(325.9, 10.9, -384.4),
+			Vector3(362.1, 16.9, -291.0), Vector3(299.0, 38.0, -366.2),
+		],
 		"obj": "驾驶麻雀直升机限时穿过罪恶角高空检查点",
 	},
 	"chopper_checkpoint_lh": {
-		"timer": 195.0, "veh_pos": Vector3(-928.0, 15.0, -142.0),
-		"pts": [Vector3(-1080.0, 34.0, 120.0), Vector3(-1060.0, 36.0, 520.0), Vector3(-860.0, 34.0, 380.0), Vector3(-880.0, 32.0, -120.0), Vector3(-928.0, 22.0, -142.0)],
+		"timer": 270.0, "veh_pos": Vector3(-886.594, 7.977, -236.569),
+		"pts": [
+			Vector3(-884.3, 8.9, -236.4), Vector3(-877.3, 9.9, -136.6), Vector3(-962.6, 9.4, -84.4),
+			Vector3(-1009.0, 14.9, 4.2), Vector3(-1024.4, 10.5, 103.2), Vector3(-1047.1, 6.7, 200.7),
+			Vector3(-1089.4, 15.6, 291.0), Vector3(-1107.4, 10.5, 389.6), Vector3(-1071.7, 6.8, 483.0),
+			Vector3(-1041.9, 18.6, 578.1), Vector3(-1097.6, 20.5, 661.4), Vector3(-1171.6, 17.4, 594.1),
+			Vector3(-1151.2, 17.7, 495.9), Vector3(-1150.5, 8.4, 396.0), Vector3(-1120.8, 13.9, 300.6),
+			Vector3(-1154.2, 22.9, 206.2), Vector3(-1174.7, 10.1, 109.1), Vector3(-1093.5, 13.4, 50.4),
+			Vector3(-1040.0, 16.2, -34.2), Vector3(-1011.1, 8.8, -129.9), Vector3(-945.0, 11.2, -204.9),
+			Vector3(-894.8, 21.5, -291.0),
+		],
 		"obj": "驾驶麻雀直升机限时穿过小海地空中检查点",
 	},
 	"chopper_checkpoint_dt": {
-		"timer": 210.0, "veh_pos": Vector3(-638.0, 19.0, -906.0),
-		"pts": [Vector3(-585.0, 44.0, -1140.0), Vector3(-785.0, 48.0, -1210.0), Vector3(-890.0, 42.0, -880.0), Vector3(-720.0, 38.0, -660.0), Vector3(-638.0, 26.0, -906.0)],
+		"timer": 300.0, "veh_pos": Vector3(-569.145, 16.840, -851.092),
+		"pts": [
+			Vector3(-649.1, 52.3, -818.0), Vector3(-687.4, 13.2, -877.9), Vector3(-681.0, 8.8, -1029.7),
+			Vector3(-685.8, 34.8, -1160.2), Vector3(-681.2, 23.1, -1228.0), Vector3(-715.1, 13.0, -1268.3),
+			Vector3(-739.7, 21.2, -1298.5), Vector3(-772.6, 23.6, -1323.5), Vector3(-778.6, 22.0, -1364.6),
+			Vector3(-737.9, 11.7, -1385.7), Vector3(-693.8, 12.1, -1391.2), Vector3(-621.2, 19.8, -1392.3),
+			Vector3(-568.4, 11.0, -1334.9), Vector3(-500.5, 18.2, -1338.8), Vector3(-450.3, 13.1, -1330.7),
+			Vector3(-437.3, 13.6, -1292.0), Vector3(-437.2, 14.7, -1241.4), Vector3(-434.3, 30.3, -1171.0),
+			Vector3(-433.3, 53.1, -1130.9), Vector3(-471.9, 59.1, -1085.2), Vector3(-527.0, 74.0, -1030.0),
+			Vector3(-526.2, 76.0, -894.1), Vector3(-479.9, 32.7, -829.3), Vector3(-496.4, 17.9, -746.3),
+			Vector3(-534.4, 13.1, -739.8), Vector3(-574.5, 12.4, -742.6), Vector3(-654.6, 13.9, -751.5),
+			Vector3(-673.6, 14.4, -819.6), Vector3(-658.5, 16.9, -917.8),
+		],
 		"obj": "驾驶麻雀直升机限时穿过市中心摩天楼检查点",
 	},
 }
@@ -943,23 +977,23 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"demolition_man":
 			# 登上 Top Fun 遥控厢车 -> 操控 RC Goblin 抓起炸药桶逐层投放到在建大楼 4 处油桶（工地工人与保安阻截），首次抓弹才启动 7 分钟计时，全炸后实时坍塌
-			var van_p := Vector3(236.5, 4.8, -206.0)
+			var van_p := Vector3(229.99, 4.20, 348.74)
 			if vcw != null:
-				vcw.force_load_around(Vector3(195.0, 10.0, -215.0), 240.0)
+				vcw.force_load_around(Vector3(125.0, 12.0, 365.0), 240.0)
 			_rc_host_van = _spawn_veh(spawner, "top_fun", van_p, deg_to_rad(90.0), "PARKED", Color(0.86, 0.88, 0.94), "demo_top_fun")
 			_pending_targets = [
-				Vector3(176.0, 5.2, -218.0),
-				Vector3(178.0, 11.4, -226.0),
-				Vector3(172.0, 17.6, -214.0),
-				Vector3(180.0, 23.8, -222.0),
+				Vector3(97.57, 1.97, 381.66),
+				Vector3(156.55, 10.85, 348.03),
+				Vector3(88.15, 20.08, 361.87),
+				Vector3(140.01, 29.32, 383.12),
 			]
 			for bp: Vector3 in _pending_targets:
 				_spawn_glow_marker(bp, Color(1.0, 0.36, 0.22), 1.35, 2.2)
-			_spawn_glow_marker(Vector3(231.0, 4.8, -206.0), Color(0.28, 0.95, 0.54), 1.5, 2.0)
-			_spawn_foe(spawner, Vector3(179.0, 5.2, -214.0), "worker", "hammer", 90.0, "demo_worker")
-			_spawn_foe(spawner, Vector3(175.0, 11.4, -222.0), "worker", "hammer", 90.0, "demo_worker")
-			_spawn_foe(spawner, Vector3(174.0, 17.6, -218.0), "security", "pistol", 110.0, "demo_guard")
-			_spawn_foe(spawner, Vector3(182.0, 23.8, -219.0), "security", "pistol", 115.0, "demo_guard")
+			_spawn_glow_marker(Vector3(224.5, 4.2, 348.7), Color(0.28, 0.95, 0.54), 1.5, 2.0)
+			_spawn_foe(spawner, Vector3(101.0, 2.0, 378.0), "worker", "hammer", 90.0, "demo_worker")
+			_spawn_foe(spawner, Vector3(152.5, 10.9, 352.0), "worker", "hammer", 90.0, "demo_worker")
+			_spawn_foe(spawner, Vector3(92.0, 20.1, 365.0), "security", "pistol", 110.0, "demo_guard")
+			_spawn_foe(spawner, Vector3(136.0, 29.3, 379.5), "security", "pistol", 115.0, "demo_guard")
 			mm.set("mission_timer", -1.0)
 			score_pts = 0
 			target_goal = 4
@@ -991,12 +1025,18 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			GameState.show_subtitle("普莱特阿姨：古巴帮正把快艇停在海星岛岸边，开遥控双翼机去把船和人都炸上天！", 6.0)
 
 		"top_fun_rc_challenge":
-			var tf1 := Vector3(558.0, 4.2, -165.0)
-			_rc_host_van = _adopt_or_spawn_veh(pl, spawner, "top_fun", tf1, 0.0, Color(0.88, 0.90, 0.95), "tf_bandit_van")
+			var tf1 := Vector3(718.465, 6.394, -701.400)
+			_rc_host_van = _adopt_or_spawn_veh(pl, spawner, "top_fun", tf1, deg_to_rad(320.8), Color(0.88, 0.90, 0.95), "tf_bandit_van")
 			_pending_targets = [
-				Vector3(585.0, 4.0, -280.0), Vector3(602.0, 4.0, -440.0),
-				Vector3(582.0, 4.0, -555.0), Vector3(545.0, 4.2, -460.0),
-				Vector3(548.0, 4.2, -295.0), Vector3(564.0, 4.2, -158.0),
+				Vector3(720.2, 5.1, -724.0), Vector3(772.4, 9.7, -737.4), Vector3(801.9, 8.0, -755.2),
+				Vector3(818.4, 7.9, -723.4), Vector3(789.7, 7.7, -689.7), Vector3(840.7, 6.0, -673.8),
+				Vector3(881.6, 5.5, -694.4), Vector3(869.7, 12.0, -734.2), Vector3(857.4, 5.8, -775.2),
+				Vector3(879.9, 6.7, -804.5), Vector3(888.1, 7.7, -838.5), Vector3(874.3, 7.1, -866.9),
+				Vector3(815.8, 5.9, -881.5), Vector3(808.5, 3.7, -851.4), Vector3(824.7, 2.6, -827.1),
+				Vector3(795.4, 4.5, -821.6), Vector3(766.2, 6.0, -835.1), Vector3(750.1, 7.6, -882.1),
+				Vector3(726.1, 8.1, -840.0), Vector3(756.2, 11.7, -792.2), Vector3(727.6, 5.4, -776.0),
+				Vector3(700.2, 6.5, -800.8), Vector3(673.1, 8.8, -831.9), Vector3(672.2, 6.7, -798.6),
+				Vector3(692.8, 4.7, -761.7), Vector3(741.0, 5.2, -716.3),
 			]
 			lap_current = 1
 			lap_total = 2
@@ -1004,12 +1044,19 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			_set_obj("进入沙滩 Top Fun 厢车：操控 RC Bandit 跑完 2 圈击败 3 辆对手遥控车", tf1, col, true)
 
 		"top_fun_rc_baron":
-			var tf2 := Vector3(518.0, 21.6, -1108.0)
-			_rc_host_van = _adopt_or_spawn_veh(pl, spawner, "top_fun", tf2, PI, Color(0.88, 0.90, 0.95), "tf_baron_van")
+			var tf2 := Vector3(307.900, 21.500, -1254.600)
+			_rc_host_van = _adopt_or_spawn_veh(pl, spawner, "top_fun", tf2, deg_to_rad(180.5), Color(0.88, 0.90, 0.95), "tf_baron_van")
 			_pending_targets = [
-				Vector3(495.0, 32.0, -820.0), Vector3(470.0, 30.0, -480.0),
-				Vector3(435.0, 28.0, -120.0), Vector3(385.0, 28.0, 240.0),
-				Vector3(285.0, 26.0, 560.0), Vector3(245.0, 24.0, 820.0),
+				Vector3(313.0, 21.5, -1238.3), Vector3(321.4, 25.4, -1102.1), Vector3(317.8, 23.2, -949.3),
+				Vector3(289.4, 21.4, -789.5), Vector3(201.6, 21.9, -689.7), Vector3(378.6, 14.8, -564.2),
+				Vector3(346.6, 13.2, -445.9), Vector3(331.9, 12.4, -344.5), Vector3(337.1, 18.4, -243.4),
+				Vector3(407.5, 18.1, -102.4), Vector3(332.6, 19.1, 12.2), Vector3(284.9, 16.0, 144.5),
+				Vector3(225.0, 13.9, 271.5), Vector3(194.3, 13.1, 365.0), Vector3(179.9, 11.3, 500.0),
+				Vector3(171.7, 11.3, 638.9), Vector3(149.8, 10.0, 738.3), Vector3(95.3, 9.5, 838.3),
+				Vector3(-22.7, 10.1, 869.5), Vector3(-107.2, 12.4, 895.3), Vector3(-190.5, 14.1, 944.9),
+				Vector3(-186.3, 26.1, 1075.0), Vector3(-193.0, 10.7, 1232.9), Vector3(-164.5, 10.3, 1402.9),
+				Vector3(-115.3, 9.5, 1512.7), Vector3(-11.8, 10.0, 1576.6), Vector3(110.6, 10.5, 1588.1),
+				Vector3(174.5, 14.7, 1527.7), Vector3(259.5, 26.4, 1234.8),
 			]
 			lap_current = 1
 			lap_total = 1
@@ -1017,19 +1064,19 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			_set_obj("进入商场顶楼 Top Fun 厢车：操控 RC Baron 双翼机击败 3 架对手飞机夺得第 1 名", tf2, col, true)
 
 		"top_fun_rc_raider":
-			var tf3 := Vector3(-1312.0, 5.5, 1084.0)
-			_rc_host_van = _adopt_or_spawn_veh(pl, spawner, "top_fun", tf3, 0.0, Color(0.88, 0.90, 0.95), "tf_raider_van")
+			var tf3 := Vector3(-1235.171, 8.770, 1235.171)
+			_rc_host_van = _adopt_or_spawn_veh(pl, spawner, "top_fun", tf3, deg_to_rad(337.8), Color(0.88, 0.90, 0.95), "tf_raider_van")
 			_pending_targets = [
-				Vector3(-1348.0, 10.0, 1135.0), Vector3(-1385.0, 12.0, 1180.0),
-				Vector3(-1445.0, 15.0, 1140.0), Vector3(-1490.0, 14.0, 1060.0),
-				Vector3(-1510.0, 13.0, 980.0), Vector3(-1475.0, 16.0, 905.0),
-				Vector3(-1420.0, 12.0, 845.0), Vector3(-1360.0, 12.0, 820.0),
-				Vector3(-1295.0, 15.0, 855.0), Vector3(-1245.0, 12.0, 920.0),
-				Vector3(-1235.0, 14.0, 995.0), Vector3(-1275.0, 11.0, 1045.0),
-				Vector3(-1335.0, 17.0, 1010.0), Vector3(-1395.0, 18.0, 955.0),
-				Vector3(-1450.0, 11.0, 1015.0), Vector3(-1410.0, 9.5, 1095.0),
-				Vector3(-1365.0, 14.5, 1155.0), Vector3(-1305.0, 16.0, 1130.0),
-				Vector3(-1265.0, 10.5, 1075.0), Vector3(-1308.0, 8.5, 1084.0),
+				Vector3(-1290.8, 15.4, 1253.5), Vector3(-1369.8, 12.2, 1256.4),
+				Vector3(-1482.5, 8.9, 1254.7), Vector3(-1573.5, 15.8, 1239.7),
+				Vector3(-1785.9, 10.0, 1343.8), Vector3(-1793.3, 16.1, 1248.6),
+				Vector3(-1689.2, 8.0, 1103.1), Vector3(-1774.5, 9.0, 1060.9),
+				Vector3(-1793.9, 8.9, 908.7), Vector3(-1788.0, 36.3, 884.2),
+				Vector3(-1646.7, 7.9, 929.4), Vector3(-1563.5, 10.2, 814.6),
+				Vector3(-1514.8, 9.2, 951.4), Vector3(-1488.3, 20.2, 892.7),
+				Vector3(-1355.3, 9.2, 951.8), Vector3(-1352.4, 19.8, 751.1),
+				Vector3(-1240.3, 16.3, 841.2), Vector3(-1253.9, 7.9, 1056.7),
+				Vector3(-1270.1, 16.3, 1151.5), Vector3(-1270.5, 8.9, 1272.4),
 			]
 			score_pts = 0
 			target_goal = _pending_targets.size()
@@ -1226,15 +1273,15 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"cone_crazy":
 			# 多层车库顶楼 Stallion 穿桩挑战：首检前计时冻结，每吃 1 点 +12 秒，碰倒或撞碎任意一个交通雪糕筒立即判定失败！
-			var cc_sp := Vector3(156.0, 19.3, 1192.0)
+			var cc_sp := Vector3(127.0, 26.0, 1158.0)
 			if vcw != null:
 				vcw.force_load_around(cc_sp, 180.0)
-			var stal: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "stallion", cc_sp, 0.0, Color(0.94, 0.24, 0.22), "cone_stallion")
+			var stal: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "stallion", cc_sp, PI, Color(0.94, 0.24, 0.22), "cone_stallion")
 			mm.set("_target_vehicle", stal)
 			_pending_targets = [
-				Vector3(172.0, 19.3, 1212.0), Vector3(138.0, 19.3, 1216.0),
-				Vector3(140.0, 19.3, 1176.0), Vector3(174.0, 19.3, 1174.0),
-				Vector3(156.0, 19.3, 1195.0),
+				Vector3(108.8, 27.7, 1228.8), Vector3(112.6, 27.7, 1232.9),
+				Vector3(140.3, 25.5, 1209.5), Vector3(115.2, 25.5, 1147.5),
+				Vector3(131.5, 25.5, 1182.9),
 			]
 			var cone_pts: Array[Vector3] = []
 			for pt_c: Vector3 in _pending_targets:
@@ -1251,17 +1298,22 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			_set_obj("驾驶敞篷跑车吃下第 1 个光圈启动加时赛（严禁碰倒任何雪糕筒，0/%d）" % target_goal, _pending_targets[0], col, true)
 
 		"pcj_playground":
-			var pcj_sp := Vector3(268.0, 4.5, 488.0)
-			var pcj_v: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "pcj_600", pcj_sp, 0.0, Color(0.18, 0.56, 0.94), "playground_pcj")
+			var pcj_sp := Vector3(507.4, 6.8, 308.8)
+			var pcj_v: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "pcj_600", pcj_sp, deg_to_rad(176.0), Color(0.18, 0.56, 0.94), "playground_pcj")
 			mm.set("_target_vehicle", pcj_v)
-			_spawn_ramp_prop(Vector3(248.0, 4.6, 595.0), 0.0, 3.6, 6.8, -18.0, false)
-			_spawn_ramp_prop(Vector3(202.0, 4.6, 865.0), 0.0, 3.6, 6.8, -18.0, false)
 			_pending_targets = [
-				Vector3(256.0, 4.6, 555.0), Vector3(248.0, 6.8, 602.0),
-				Vector3(236.0, 4.6, 680.0), Vector3(218.0, 4.6, 780.0),
-				Vector3(202.0, 6.8, 872.0), Vector3(192.0, 4.6, 935.0),
-				Vector3(182.0, 4.6, 1015.0), Vector3(164.0, 4.6, 1085.0),
-				Vector3(145.0, 4.6, 1140.0), Vector3(132.0, 4.6, 1210.0),
+				Vector3(450.0, 20.5, 389.0), Vector3(460.0, 12.0, 400.4),
+				Vector3(460.0, 11.5, 441.5), Vector3(453.0, 15.0, 517.8),
+				Vector3(429.5, 5.0, 580.6), Vector3(392.0, 5.5, 661.3),
+				Vector3(366.5, 17.3, 719.2), Vector3(349.5, 18.0, 762.2),
+				Vector3(342.3, 5.5, 802.3), Vector3(316.0, 5.5, 858.0),
+				Vector3(285.0, 5.5, 890.0), Vector3(256.7, 11.0, 955.0),
+				Vector3(242.5, 5.5, 1111.8), Vector3(228.6, 5.5, 1147.9),
+				Vector3(193.5, 5.2, 1303.3), Vector3(201.4, 5.2, 1318.7),
+				Vector3(188.6, 5.2, 1357.5), Vector3(167.2, 5.2, 1369.2),
+				Vector3(129.6, 3.5, 1337.8), Vector3(78.7, 7.5, 1300.0),
+				Vector3(70.1, 5.0, 1220.4), Vector3(12.5, 5.4, 1192.0),
+				Vector3(5.0, 15.6, 1253.5), Vector3(19.8, 11.3, 1308.9),
 			]
 			score_pts = 0
 			target_goal = _pending_targets.size()
@@ -1270,12 +1322,14 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"trial_by_dirt":
 			# 桑切斯泥地 2 圈计时赛：第 2 圈触发持砍刀的海地帮摩托伏击手！
-			var td_sp := Vector3(-924.0, 5.5, -518.0)
-			var td_bike: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "sanchez", td_sp, 0.0, Color(0.96, 0.58, 0.14), "dirt_sanchez")
+			var td_sp := Vector3(-425.8, 3.8, -1407.0)
+			var td_bike: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "sanchez", td_sp, deg_to_rad(80.0), Color(0.96, 0.58, 0.14), "dirt_sanchez")
 			mm.set("_target_vehicle", td_bike)
 			var loop_td: Array[Vector3] = [
-				Vector3(-965.0, 5.8, -555.0), Vector3(-992.0, 6.0, -512.0),
-				Vector3(-952.0, 5.6, -478.0), Vector3(-916.0, 5.5, -512.0),
+				Vector3(-456.0, 8.2, -1417.9), Vector3(-488.4, 8.5, -1425.9),
+				Vector3(-529.6, 3.6, -1430.0), Vector3(-560.0, 4.3, -1460.0),
+				Vector3(-535.0, 3.8, -1500.0), Vector3(-500.6, 3.8, -1507.1),
+				Vector3(-450.2, 3.8, -1481.4), Vector3(-418.0, 4.0, -1432.1),
 			]
 			_pending_targets.clear()
 			for _l: int in range(2):
@@ -1285,19 +1339,21 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			lap_total = 2
 			score_pts = 0
 			target_goal = _pending_targets.size()
-			mm.set("mission_timer", 150.0)
+			mm.set("mission_timer", 180.0)
 			GameState.active_mission_counter_label = "LAP"
 			GameState.active_mission_counter_text = "1 / 2"
 			_set_obj("骑乘桑切斯越野摩托完成 2 圈泥地赛道（小心第 2 圈海地帮砍刀骑手伏击）", td_sp, col, true)
 
 		"test_track":
 			# 陆地巡洋四驱车反向 2 圈泥地陡坡计时挑战
-			var tt_sp := Vector3(-938.0, 5.5, -532.0)
-			var tt_suv: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "landstalker", tt_sp, PI, Color(0.24, 0.52, 0.34), "dirt_landstalker")
+			var tt_sp := Vector3(-426.0, 4.5, -1412.5)
+			var tt_suv: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "landstalker", tt_sp, deg_to_rad(80.0), Color(0.24, 0.52, 0.34), "dirt_landstalker")
 			mm.set("_target_vehicle", tt_suv)
 			var loop_tt: Array[Vector3] = [
-				Vector3(-916.0, 5.5, -512.0), Vector3(-952.0, 5.6, -478.0),
-				Vector3(-992.0, 6.0, -512.0), Vector3(-965.0, 5.8, -555.0),
+				Vector3(-418.0, 4.0, -1432.1), Vector3(-450.2, 3.8, -1481.4),
+				Vector3(-500.6, 3.8, -1507.1), Vector3(-535.0, 3.8, -1500.0),
+				Vector3(-560.0, 4.3, -1460.0), Vector3(-529.6, 3.6, -1430.0),
+				Vector3(-488.4, 8.5, -1425.9), Vector3(-456.0, 8.2, -1417.9),
 			]
 			_pending_targets.clear()
 			for _l2: int in range(2):
@@ -1307,32 +1363,32 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			lap_total = 2
 			score_pts = 0
 			target_goal = _pending_targets.size()
-			mm.set("mission_timer", 165.0)
+			mm.set("mission_timer", 195.0)
 			GameState.active_mission_counter_label = "LAP"
 			GameState.active_mission_counter_text = "1 / 2"
 			_set_obj("驾驶 Landstalker 四驱越野车反向跑完 2 圈泥地陡坡测试线", tt_sp, col, true)
 
 		"checkpoint_charlie", "stunt_boat_challenge":
 			var is_cc: bool = (mid == "checkpoint_charlie")
-			var b_sp: Vector3 = Vector3(-632.0, -0.22, 1506.0) if is_cc else Vector3(168.0, -0.22, -296.0)
-			var b_type: String = "squalo" if is_cc else "speeder"
-			var b_veh: VehicleActor = _adopt_or_spawn_veh(pl, spawner, b_type, b_sp, 0.0, Color(0.24, 0.82, 0.98) if is_cc else Color(0.96, 0.36, 0.18), "boat_trial_" + mid)
+			var b_sp: Vector3 = Vector3(-576.4, -0.28, 1505.2) if is_cc else Vector3(168.0, -0.22, -296.0)
+			var b_type: String = (pl.current_vehicle.vehicle_type if (is_cc and pl != null and pl.current_vehicle != null and pl.current_vehicle.vehicle_type in ["squalo", "jetmax"]) else ("squalo" if is_cc else "speeder"))
+			var b_veh: VehicleActor = _adopt_or_spawn_veh(pl, spawner, b_type, b_sp, deg_to_rad(250.0) if is_cc else 0.0, Color(0.24, 0.82, 0.98) if is_cc else Color(0.96, 0.36, 0.18), "boat_trial_" + mid)
 			mm.set("_target_vehicle", b_veh)
 			if is_cc:
 				_pending_targets = [
-					Vector3(-565.0, 0.2, 1465.0), Vector3(-495.0, 0.2, 1445.0),
-					Vector3(-420.0, 0.2, 1420.0), Vector3(-355.0, 0.2, 1345.0),
-					Vector3(-285.0, 2.6, 1265.0), Vector3(-245.0, 0.2, 1190.0),
-					Vector3(-215.0, 0.2, 1120.0), Vector3(-185.0, 0.2, 995.0),
-					Vector3(-155.0, 0.2, 880.0), Vector3(-125.0, 2.6, 760.0),
-					Vector3(-145.0, 0.2, 640.0), Vector3(-175.0, 0.2, 520.0),
-					Vector3(-225.0, 0.2, 415.0), Vector3(-285.0, 0.2, 320.0),
-					Vector3(-350.0, 0.2, 410.0), Vector3(-415.0, 0.2, 525.0),
-					Vector3(-455.0, 0.2, 685.0), Vector3(-480.0, 0.2, 860.0),
-					Vector3(-515.0, 0.2, 975.0), Vector3(-540.0, 0.2, 1080.0),
-					Vector3(-560.0, 0.2, 1180.0), Vector3(-585.0, 0.2, 1275.0),
-					Vector3(-605.0, 0.2, 1355.0), Vector3(-620.0, 0.2, 1425.0),
-					Vector3(-638.0, 0.2, 1475.0), Vector3(-632.0, 0.2, 1506.0),
+					Vector3(-540.1, 0.2, 1526.9), Vector3(-458.2, 0.2, 1575.2),
+					Vector3(-361.2, 0.2, 1599.6), Vector3(-333.0, 0.2, 1678.1),
+					Vector3(-401.3, 0.2, 1730.7), Vector3(-312.3, 0.2, 1715.6),
+					Vector3(-273.3, 0.2, 1556.2), Vector3(-272.4, 2.6, 1449.7),
+					Vector3(-275.4, 2.6, 1360.2), Vector3(-305.6, 2.6, 1214.4),
+					Vector3(-298.6, 0.2, 1074.4), Vector3(-252.0, 0.2, 939.9),
+					Vector3(-85.0, 0.2, 766.0), Vector3(158.0, 0.2, 634.0),
+					Vector3(279.0, 0.2, 475.0), Vector3(410.0, 0.2, 269.0),
+					Vector3(392.0, 0.2, -20.0), Vector3(249.0, 0.2, -100.0),
+					Vector3(194.0, 0.2, 170.0), Vector3(49.0, 0.2, 150.0),
+					Vector3(-64.0, 0.2, 156.0), Vector3(-93.0, 0.2, -67.0),
+					Vector3(-70.0, 0.2, -294.0), Vector3(25.0, 0.2, -394.0),
+					Vector3(196.0, 0.2, -403.0), Vector3(304.4, 0.2, -540.6),
 				]
 				_spawn_ramp_prop(Vector3(-295.0, 0.15, 1280.0), deg_to_rad(25.0), 4.8, 8.2, -16.0, true, false)
 				_spawn_ramp_prop(Vector3(-135.0, 0.15, 780.0), deg_to_rad(10.0), 4.8, 8.2, -16.0, true, true)
@@ -1376,7 +1432,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"g_spotlight":
 			# 骑 PCJ-600 进入市中心写字楼升降梯 -> 升至高层飞跃连环天台斜坡 -> 抵达顶楼调整巨型探照灯投射女郎广告牌
-			var gs_sp := Vector3(-16.0, 4.9, -952.0)
+			var gs_sp := Vector3(-65.0, 3.9, -932.5)
 			var gs_bike: VehicleActor = _spawn_veh(spawner, "pcj_600", gs_sp, deg_to_rad(90.0), "PARKED", Color(0.96, 0.28, 0.74), "spotlight_pcj")
 			mm.set("_target_vehicle", gs_bike)
 			_pending_targets = [
@@ -1574,7 +1630,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"check_out_at_the_check_in":
 			# 第 1 阶段：在航站楼棕榈花坛后拾取狙击枪；第 2 阶段：保持隐蔽距离槽 (DISTANCE) 观察女人向目标问路离开后远程狙杀目标与保镖；第 3 阶段：拾取手提箱顶着 3★ 与黑衣杀手车送往市中心枪店
-			var plant_p := Vector3(-1426.0, 8.2, 832.0)
+			var plant_p := Vector3(-1468.0, 7.88, 830.5)
 			if vcw != null:
 				vcw.force_load_around(plant_p, 220.0)
 			_spawn_glow_marker(plant_p, Color(0.32, 0.94, 1.0), 1.1, 2.0)
@@ -1613,8 +1669,8 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"v_i_p":
 			# 1:00 限时驾驶考夫曼出租车赶抵海星岛豪宅门前按喇叭 -> 死对头出租车抢走贵宾 -> 撞毁对手车逼贵宾改乘我方出租车 -> 护送贵宾抵国际机场
-			var kc_p := Vector3(-1002.0, 5.1, -192.0)
-			var kc_v: VehicleActor = _spawn_veh(spawner, "kaufman_cab", kc_p, 0.0, "PARKED", Color(0.98, 0.82, 0.16), "vip_kaufman_cab")
+			var kc_p := Vector3(-1003.1, 4.0, -207.0)
+			var kc_v: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "kaufman_cab", kc_p, 0.0, Color(0.98, 0.82, 0.16), "vip_kaufman_cab")
 			mm.set("_target_vehicle", kc_v)
 			mm.set("mission_timer", 90.0)
 			_set_obj("1 分半内驾驶考夫曼出租车赶赴海星岛豪宅门前按喇叭迎客", Vector3(-542.0, 8.5, 534.0), col, true)
@@ -1622,7 +1678,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"friendly_rivalry":
 			# 西岛三条主干道上正有 3 辆对手 VC 出租车巡游抢客，逐一追击并彻底摧毁 3 辆移动敌车
-			var fr_cab: VehicleActor = _spawn_veh(spawner, "kaufman_cab", Vector3(-1002.0, 5.1, -192.0), 0.0, "PARKED", Color(0.98, 0.82, 0.16), "fr_kaufman_cab")
+			var fr_cab: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "kaufman_cab", Vector3(-1003.1, 4.0, -207.0), 0.0, Color(0.98, 0.82, 0.16), "fr_kaufman_cab")
 			mm.set("_target_vehicle", fr_cab)
 			var rival_pts: Array[Vector3] = [
 				Vector3(-925.0, 5.1, 165.0),
@@ -1641,7 +1697,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 
 		"cabmaggedon":
 			# 第 1 阶段：驾驶考夫曼出租车驶入罪恶港空地按喇叭；第 2 阶段：陷入 6 辆敌方出租车围攻，撑过 60 秒死亡冲撞；第 3 阶段：斑马王牌首领车 Zebra Cab 登场，彻底击败首领车！
-			var cm_cab: VehicleActor = _spawn_veh(spawner, "kaufman_cab", Vector3(-1002.0, 5.1, -192.0), 0.0, "PARKED", Color(0.98, 0.82, 0.16), "cm_kaufman_cab")
+			var cm_cab: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "kaufman_cab", Vector3(-1003.1, 4.0, -207.0), 0.0, Color(0.98, 0.82, 0.16), "cm_kaufman_cab")
 			mm.set("_target_vehicle", cm_cab)
 			var arena_cm := Vector3(-738.0, 5.2, 1285.0)
 			_spawn_glow_marker(arena_cm, Color(1.0, 0.84, 0.18), 2.5, 2.6)
@@ -1694,10 +1750,10 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 					lance_cl.visuals.set_loadout_visuals("pistol", "", "")
 				_ally_npcs.append(lance_cl)
 				_reg_entity(lance_cl)
-			var lure_cops_garage := Vector3(157.4, 3.4, 1277.0)
+			var lure_cops_garage := Vector3(457.28, 4.80, -333.10)
 			_spawn_glow_marker(lure_cops_garage, col, 2.8, 2.6)
-			_set_obj("与兰斯前往华盛顿海滩秘密车库，引燃两星通缉并将 2 名巡警诱入车库夺取警服！", lure_cops_garage, col, true)
-			AudioManager.play_mission_voice("bud3_1", "汤米：先把两个警察骗进海滩车库扒下警服，再混进北角商场把咖啡厅炸上天！")
+			_set_obj("与兰斯前往罪恶角秘密车库，引燃两星通缉并将 2 名巡警诱入车库夺取警服！", lure_cops_garage, col, true)
+			AudioManager.play_mission_voice("bud3_1", "汤米：先把两个警察骗进罪恶角车库扒下警服，再混进北角商场把咖啡厅炸上天！")
 
 		"the_job":
 			var crew_styles: Array[String] = ["cam", "phil", "hilary"]
@@ -1719,8 +1775,8 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 				{"id": "boatyard", "name": "罪恶港船厂", "pos": Vector3(-640.9, 6.8, 1491.8)},
 				{"id": "sunshine_autos", "name": "阳光车行", "pos": Vector3(-1014.5, 6.0, 833.3)},
 				{"id": "cherry_popper", "name": "樱桃波普雪糕厂", "pos": Vector3(-878.5, 5.2, 575.1)},
-				{"id": "kaufman_cabs", "name": "考夫曼出租车公司", "pos": Vector3(-1011.0, 5.0, -195.0)},
-				{"id": "interglobal_films", "name": "虾岛电影制片厂", "pos": Vector3(-8.4, 4.9, -958.5)},
+				{"id": "kaufman_cabs", "name": "考夫曼出租车公司", "pos": Vector3(-1003.1, 4.0, -207.0)},
+				{"id": "interglobal_films", "name": "虾岛电影制片厂", "pos": Vector3(-65.0, 3.9, -932.5)},
 				{"id": "malibu_club", "name": "马里布俱乐部", "pos": Vector3(499.8, 4.5, 63.8)},
 			]
 			_collector_idx = 0
@@ -2273,14 +2329,14 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				sub_stage = 2
 				var ret_tf: Vector3 = _rc_host_van.global_position + Vector3(2.4, 0.2, 0.0)
 				if active_mid == "top_fun_rc_challenge":
-					var sp_rc1 := Vector3(564.0, 4.3, -158.0)
-					_rc_unit = _spawn_veh(spawner, "rc_bandit", sp_rc1, PI, "PARKED", Color(0.96, 0.24, 0.24), "player_rc_bandit")
+					var sp_rc1 := Vector3(740.8, 5.0, -721.6)
+					_rc_unit = _spawn_veh(spawner, "rc_bandit", sp_rc1, deg_to_rad(320.0), "PARKED", Color(0.96, 0.24, 0.24), "player_rc_bandit")
 					pl.enter_rc_remote_vehicle(_rc_unit, ret_tf, 0.0)
 					var m1: Array[String] = ["rc_bandit", "rc_bandit", "rc_bandit"]
 					_spawn_ai_racers(spawner, sp_rc1, _pending_targets, m1, 18.5, 2)
 					_set_obj("沙滩遥控赛车：击败 3 辆对手 RC Bandit 率先跑完 2 圈赛道！", _pending_targets[0], Color(0.96, 0.88, 0.26), true)
 				elif active_mid == "top_fun_rc_baron":
-					var sp_rc2 := Vector3(518.0, 25.0, -1090.0)
+					var sp_rc2 := Vector3(316.0, 21.2, -1238.3)
 					_rc_unit = _spawn_veh(spawner, "rc_baron", sp_rc2, 0.0, "PARKED", Color(0.96, 0.26, 0.20), "player_rc_baron")
 					if _rc_unit != null:
 						_rc_unit._fw_speed = 21.0
@@ -2290,7 +2346,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 					_spawn_ai_racers(spawner, sp_rc2, _pending_targets, m2, 22.0, 1)
 					_set_obj("遥控双翼机竞速：击败 3 架对手 RC Baron 率先飞抵大洋海滩终点！", _pending_targets[0], Color(0.96, 0.88, 0.26), true)
 				else:
-					var sp_rc3 := Vector3(-1308.0, 7.0, 1084.0)
+					var sp_rc3 := Vector3(-1237.8, 13.3, 1227.2)
 					_rc_unit = _spawn_veh(spawner, "rc_raider", sp_rc3, 0.0, "PARKED", Color(0.24, 0.78, 0.96), "player_rc_raider")
 					pl.enter_rc_remote_vehicle(_rc_unit, ret_tf, 0.0)
 					GameState.active_mission_counter_label = "GATES"
@@ -3626,7 +3682,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 		return
 
 	if active_mid == "cop_land":
-		var lockup_p := Vector3(157.4, 3.4, 1277.0)
+		var lockup_p := Vector3(457.28, 4.80, -333.10)
 		var tarbrush_p := Vector3(466.8, 12.2, -1005.2)
 		var estate_ret := Vector3(-378.5, 12.5, 552.7)
 		if sub_stage == 1:
@@ -3964,12 +4020,18 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 
 	if active_mid == "sir_yes_sir":
 		var tank_v: VehicleActor = mm.get("_target_vehicle") as VehicleActor
-		var lockup_tank := Vector3(-822.0, 5.2, 1335.0)
+		var lockup_tank := Vector3(-832.72, 5.20, 1498.45)
+		var army_depot := Vector3(-1047.51, 4.40, 477.14)
 		if tank_v == null or not is_instance_valid(tank_v) or tank_v.is_destroyed:
 			_fail("军方犀牛主战坦克已被摧毁！")
 			return
 		if sub_stage == 1:
-			tank_v.global_position.z += 3.6 * delta
+			var to_depot: Vector3 = army_depot - tank_v.global_position
+			to_depot.y = 0.0
+			if to_depot.length() < 8.0:
+				_fail("军方护送车队已抵达小哈瓦那军用仓库，任务失败！")
+				return
+			tank_v.global_position += to_depot.normalized() * (3.6 * delta)
 			GameState.set_gps_target(tank_v.global_position, "押运中的犀牛坦克", Color(0.98, 0.78, 0.24))
 			if pl.current_vehicle == tank_v:
 				sub_stage = 2

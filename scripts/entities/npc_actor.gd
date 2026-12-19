@@ -7,6 +7,7 @@ var faction: String = "civ"
 var mission_tag: String = ""
 var max_hp: float = 100.0
 var hp: float = 100.0
+var armor: float = 0.0
 var is_dead: bool = false
 
 var visuals: CharacterVisuals = null
@@ -230,6 +231,7 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 	var f_spec: Dictionary = PedFactionData.get_faction(faction)
 	max_hp = float(f_spec.get("hp", 100.0)) if role != "clerk" else 100.0
 	hp = max_hp
+	armor = float(f_spec.get("armor", 0.0)) if role != "clerk" else 0.0
 
 	safe_margin = 0.02
 	var cs := CollisionShape3D.new()
@@ -715,7 +717,7 @@ func _physics_process(delta: float) -> void:
 		_sync_police_weapon_for_wanted()
 		if GameState.wanted_level > 0:
 			ai_state = "combat"
-		elif faction == "army" and player_ref != null and is_instance_valid(player_ref) and not bool(player_ref.get("is_wasted")) and not GameState.is_wearing_cop_uniform() and dist_to_player < 38.0:
+		elif faction == "army" and player_ref != null and is_instance_valid(player_ref) and not bool(player_ref.get("is_wasted")) and not GameState.is_wearing_cop_uniform() and not (player_ref.get("current_vehicle") != null and is_instance_valid(player_ref.get("current_vehicle")) and String(player_ref.get("current_vehicle").get("vehicle_type")) == "hunter") and dist_to_player < 38.0:
 			_combat_enemy = player_ref
 			ai_state = "combat"
 		elif ai_state == "cop_chase_crim" and _chased_criminal != null and is_instance_valid(_chased_criminal) and not _chased_criminal.is_dead:
@@ -1556,30 +1558,6 @@ func start_crash_driver_reaction(impact_speed: float, vehicle_type: String = "",
 func _init_ped_route() -> void:
 	_ped_route_ready = true
 	_walk_speed_mult = lerpf(0.84, 1.22, float(absi(get_instance_id()) % 17) / 16.0)
-	if global_position.x >= 313.0:
-		_walk_axis = "beach"
-		_avenue_coord = clampf(global_position.x, 316.0, 386.0)
-		return
-
-	var best_rx: float = GameState.all_avenue_x[0]
-	for ax: float in GameState.all_avenue_x:
-		if absf(ax - global_position.x) < absf(best_rx - global_position.x):
-			best_rx = ax
-	var best_rz: float = GameState.road_z_coords[0]
-	for az: float in GameState.road_z_coords:
-		if absf(az - global_position.z) < absf(best_rz - global_position.z):
-			best_rz = az
-
-	var err_ns_sw: float = absf(absf(global_position.x - best_rx) - 11.8)
-	var err_ew_sw: float = absf(absf(global_position.z - best_rz) - 11.8)
-	if err_ew_sw + 1.5 < err_ns_sw:
-		_walk_axis = "ew"
-		_avenue_coord = best_rz
-		_sidewalk_side = 1.0 if global_position.z >= best_rz else -1.0
-	else:
-		_walk_axis = "ns"
-		_avenue_coord = best_rx
-		_sidewalk_side = 1.0 if global_position.x >= best_rx else -1.0
 
 
 func _compute_vc_real_pedestrian_velocity() -> Vector3:
@@ -1628,96 +1606,10 @@ func _compute_vc_real_pedestrian_velocity() -> Vector3:
 func _compute_city_pedestrian_velocity() -> Vector3:
 	if not _ped_route_ready:
 		_init_ped_route()
-	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
+	if GameState.city_root is ViceCityWorld:
 		return _compute_vc_real_pedestrian_velocity()
 	_waiting_at_light = false
-
-	if _walk_axis == "beach":
-		if absf(global_position.z) > 445.0 or (absf(global_position.z) < 12.0 and _avenue_coord > 325.0):
-			_walk_dir = -_walk_dir
-		var bx_err: float = clampf((_avenue_coord - global_position.x) * 1.5, -1.0, 1.0)
-		return Vector3(bx_err, 0.0, _walk_dir * 1.48)
-
-	if _walk_axis == "ns":
-		var max_z_lim: float = 88.0 if absf(_avenue_coord - 10.0) < 2.0 else 455.0
-		if absf(global_position.z) > max_z_lim and (global_position.z * _walk_dir > 0.0):
-			_walk_dir = -_walk_dir
-
-		var sidewalk_x: float = _avenue_coord + _sidewalk_side * 11.8 + _personal_offset
-		if _crossing_active:
-			var cross_x: float = _avenue_coord + _sidewalk_side * 11.8 + _personal_offset * 0.45
-			if (global_position.z - _crossing_target_end) * _walk_dir >= 0.0:
-				_crossing_active = false
-				if (get_instance_id() + int(absf(_crossing_junction))) % 4 == 0:
-					var turn_dir_x: float = -_sidewalk_side
-					var test_x: float = _avenue_coord + turn_dir_x * 28.0
-					if not GameState.is_water_xz(test_x, _crossing_junction) and test_x > -550.0 and test_x < 304.0:
-						_walk_axis = "ew"
-						_sidewalk_side = _walk_dir
-						_avenue_coord = _crossing_junction
-						_walk_dir = turn_dir_x
-			return Vector3(clampf((cross_x - global_position.x) * 3.0, -1.4, 1.4), 0.0, _walk_dir * 2.08)
-
-		for rz: float in GameState.road_z_coords:
-			if not GameState.has_intersection(_avenue_coord, rz):
-				continue
-			var dz_to_j: float = (rz - global_position.z) * _walk_dir
-			if dz_to_j > 9.9 and dz_to_j < 14.9:
-				if GameState.can_ped_cross(_avenue_coord, rz, "ns"):
-					_crossing_active = true
-					_crossing_junction = rz
-					_crossing_target_end = rz + _walk_dir * 14.0
-					var cx: float = _avenue_coord + _sidewalk_side * 11.8 + _personal_offset * 0.45
-					return Vector3(clampf((cx - global_position.x) * 3.0, -1.4, 1.4), 0.0, _walk_dir * 2.08)
-				else:
-					var wait_z: float = rz - _walk_dir * (13.85 + absf(_personal_offset) * 0.55)
-					var to_wait := Vector3(sidewalk_x - global_position.x, 0.0, wait_z - global_position.z)
-					_waiting_at_light = true
-					_wait_facing_yaw = PI if _walk_dir > 0.0 else 0.0
-					if to_wait.length() < 0.35:
-						return Vector3.ZERO
-					return to_wait.normalized() * minf(1.35, to_wait.length() * 2.4)
-
-		return Vector3(clampf((sidewalk_x - global_position.x) * 2.6, -1.5, 1.5), 0.0, _walk_dir * (2.65 if GameState.rain_intensity > 0.45 else 1.56 * _walk_speed_mult))
-
-	var next_x_probe: float = global_position.x + _walk_dir * 8.0
-	if GameState.is_water_xz(next_x_probe, global_position.z) or next_x_probe < -550.0 or next_x_probe > 304.0:
-		_walk_dir = -_walk_dir
-
-	var sidewalk_z: float = _avenue_coord + _sidewalk_side * 11.8 + _personal_offset
-	if _crossing_active:
-		var cross_z: float = _avenue_coord + _sidewalk_side * 11.8 + _personal_offset * 0.45
-		if (global_position.x - _crossing_target_end) * _walk_dir >= 0.0:
-			_crossing_active = false
-			if (get_instance_id() + int(absf(_crossing_junction))) % 4 == 0:
-				var turn_dir_z: float = -_sidewalk_side
-				_walk_axis = "ns"
-				_sidewalk_side = _walk_dir
-				_avenue_coord = _crossing_junction
-				_walk_dir = turn_dir_z
-		return Vector3(_walk_dir * 2.08, 0.0, clampf((cross_z - global_position.z) * 3.0, -1.4, 1.4))
-
-	for rx: float in GameState.all_avenue_x:
-		if not GameState.has_intersection(rx, _avenue_coord):
-			continue
-		var dx_to_j: float = (rx - global_position.x) * _walk_dir
-		if dx_to_j > 9.9 and dx_to_j < 14.9:
-			if GameState.can_ped_cross(rx, _avenue_coord, "ew"):
-				_crossing_active = true
-				_crossing_junction = rx
-				_crossing_target_end = rx + _walk_dir * 14.0
-				var cz: float = _avenue_coord + _sidewalk_side * 11.8 + _personal_offset * 0.45
-				return Vector3(_walk_dir * 2.08, 0.0, clampf((cz - global_position.z) * 3.0, -1.4, 1.4))
-			else:
-				var wait_x: float = rx - _walk_dir * (13.85 + absf(_personal_offset) * 0.55)
-				var to_wait_ew := Vector3(wait_x - global_position.x, 0.0, sidewalk_z - global_position.z)
-				_waiting_at_light = true
-				_wait_facing_yaw = -PI * 0.5 if _walk_dir > 0.0 else PI * 0.5
-				if to_wait_ew.length() < 0.35:
-					return Vector3.ZERO
-				return to_wait_ew.normalized() * minf(1.35, to_wait_ew.length() * 2.4)
-
-	return Vector3(_walk_dir * (2.65 if GameState.rain_intensity > 0.45 else 1.56 * _walk_speed_mult), 0.0, clampf((sidewalk_z - global_position.z) * 2.6, -1.5, 1.5))
+	return Vector3.ZERO
 
 
 func _try_trigger_vehicle_evasion(dist_to_player: float) -> void:
@@ -2124,6 +2016,10 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 	if rel_y < 0.78 and not is_headshot and not _in_melee_hit:
 		_leg_cripple_timer = 3.5
 
+	if not is_headshot and armor > 0.0:
+		var absorbed: float = minf(armor, final_dmg)
+		armor -= absorbed
+		final_dmg -= absorbed
 	hp -= final_dmg
 	if hp > 0.0 and not _last_hit_from_vehicle:
 		_play_voice("grunt", true)

@@ -164,6 +164,84 @@ const TABLES: Dictionary = {
 	],
 }
 
+## 24 组室内独立环境光照表：[amb, amb_obj, dir, sky_top, sky_bot, blur, far_clip, fog_start]
+const EXTRA_COLOURS: Array = [
+	[Color(0.086, 0.078, 0.086), Color(0.086, 0.078, 0.086), Color(0.086, 0.086, 0.078), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.039), 300.0, 0.0],
+	[Color(0.165, 0.125, 0.125), Color(0.165, 0.125, 0.125), Color(0.173, 0.173, 0.173), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.125, 0.125, 0.125), Color(0.216, 0.216, 0.216), Color(0.490, 0.490, 0.490), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.086, 0.086, 0.086), Color(0.086, 0.086, 0.086), Color(0.086, 0.086, 0.086), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.004), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.275, 0.275, 0.275), Color(0.275, 0.275, 0.275), Color(0.235, 0.235, 0.235), Color(0.004, 0.004, 0.004), Color(0.020, 0.020, 0.020), Color(0.129, 0.129, 0.129), 2000.0, 100.0],
+	[Color(0.275, 0.275, 0.275), Color(0.275, 0.275, 0.275), Color(0.235, 0.235, 0.235), Color(0.004, 0.004, 0.004), Color(0.020, 0.020, 0.020), Color(0.392, 0.392, 0.392), 2000.0, 100.0],
+	[Color(0.275, 0.275, 0.275), Color(0.275, 0.275, 0.275), Color(0.235, 0.235, 0.235), Color(0.004, 0.004, 0.004), Color(0.020, 0.020, 0.020), Color(0.129, 0.129, 0.129), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.086, 0.086, 0.086), Color(0.086, 0.086, 0.086), Color(0.086, 0.086, 0.086), Color(0.004, 0.004, 0.004), Color(0.004, 0.004, 0.004), Color(0.259, 0.227, 0.196), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.086, 0.086, 0.086), Color(0.086, 0.086, 0.086), Color(0.004, 0.004, 0.004), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.086, 0.047, 0.008), 2000.0, 100.0],
+	[Color(0.008, 0.008, 0.008), Color(0.008, 0.008, 0.008), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.090, 0.090, 0.090), Color(0.090, 0.090, 0.090), Color(0.004, 0.004, 0.004), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.169, 0.169, 0.129), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+	[Color(0.216, 0.216, 0.216), Color(0.216, 0.216, 0.216), Color(0.871, 0.871, 0.871), Color(0.000, 0.000, 0.000), Color(0.000, 0.000, 0.000), Color(0.220, 0.149, 0.000), 2000.0, 100.0],
+]
+
+const INTERIOR_EXTRA_COLOUR_INDEX: Dictionary = {
+	"int_club": 0,
+	"int_stripclb": 1,
+	"int_hotel": 2,
+	"int_bank": 3,
+	"int_polhq": 4,
+	"int_mall": 5,
+	"int_range": 6,
+	"int_mansion": 7,
+	"int_stadint": 8,
+	"int_concerth": 11,
+	"int_poulet": 12,
+	"int_bar": 14,
+	"int_recstudio": 16,
+	"int_printworks": 17,
+	"int_caferobina": 18,
+	"int_kaufman": 19,
+	"int_lawyers": 20,
+	"int_apt3c": 21,
+}
+
+
+static func resolve_extra_colour_index(interior_id: String, active_mission: String = "") -> int:
+	if interior_id == "":
+		return -1
+	if interior_id == "int_stadint":
+		if active_mission == "stadium_bloodring":
+			return 9
+		if active_mission == "stadium_hotring":
+			return 10
+		return 8
+	return int(INTERIOR_EXTRA_COLOUR_INDEX.get(interior_id, -1))
+
+
+static func sample_extra_colour(idx: int) -> Dictionary:
+	var row: Array = EXTRA_COLOURS[clampi(idx, 0, EXTRA_COLOURS.size() - 1)]
+	return {
+		"amb": row[0] as Color,
+		"ambient": row[0] as Color,
+		"amb_obj": row[1] as Color,
+		"dir": row[2] as Color,
+		"sun_color": row[2] as Color,
+		"sky_top": row[3] as Color,
+		"sky_bot": row[4] as Color,
+		"blur": row[5] as Color,
+		"far_clip": float(row[6]),
+		"fog_start": float(row[7]),
+	}
+
+
 static func sample(weather: String, hour: float) -> Dictionary:
 	var key: String = weather if TABLES.has(weather) else "SUNNY"
 	var arr: Array = TABLES[key]
@@ -173,9 +251,13 @@ static func sample(weather: String, hour: float) -> Dictionary:
 	var t: float = h_wrap - floor(h_wrap)
 	var a: Array = arr[h0]
 	var b: Array = arr[h1]
+	var amb_c: Color = (a[0] as Color).lerp(b[0] as Color, t)
+	var dir_c: Color = (a[1] as Color).lerp(b[1] as Color, t)
 	return {
-		"ambient": (a[0] as Color).lerp(b[0] as Color, t),
-		"sun_color": (a[1] as Color).lerp(b[1] as Color, t),
+		"amb": amb_c,
+		"ambient": amb_c,
+		"dir": dir_c,
+		"sun_color": dir_c,
 		"sky_top": (a[2] as Color).lerp(b[2] as Color, t),
 		"sky_bot": (a[3] as Color).lerp(b[3] as Color, t),
 		"sun_core": (a[4] as Color).lerp(b[4] as Color, t),

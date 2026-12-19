@@ -149,8 +149,6 @@ func get_water_cells_snapshot() -> PackedByteArray:
 
 
 func has_water_cell_xz(x: float, z: float) -> bool:
-	if not use_real_vc_world:
-		return is_water_xz(x, z)
 	_ensure_vc_water_mask_loaded()
 	if _vc_water_cells.size() == 2048:
 		var ix: int = floori((x - WATER_GRID_MIN_X) / WATER_CELL_STEP)
@@ -167,56 +165,22 @@ func is_swamp_xz(_x: float, _z: float) -> bool:
 
 
 func is_water_xz(x: float, z: float) -> bool:
-	if use_real_vc_world:
-		_ensure_vc_water_mask_loaded()
-		if _vc_open_water_subcells.size() == 8192:
-			var sx: int = floori((x - WATER_GRID_MIN_X) / WATER_SUBCELL_STEP)
-			var sy: int = floori(((-z) - WATER_GRID_MIN_VY) / WATER_SUBCELL_STEP)
-			if sx < 0 or sx >= WATER_SUBCELL_DIM or sy < 0 or sy >= WATER_SUBCELL_DIM:
-				return true
-			var sidx: int = sx * WATER_SUBCELL_DIM + sy
-			return (_vc_open_water_subcells[sidx >> 3] & (1 << (sidx & 7))) != 0
-		# 备用双主岛与中湾岛屿粗略范围兜底判定
-		if x >= -160.0 and x <= 680.0 and z >= -1380.0 and z <= 1780.0:
-			if x >= 110.0 or z >= 920.0:
-				return false
-		if x >= -1880.0 and x <= -580.0 and z >= -1680.0 and z <= 1760.0:
+	_ensure_vc_water_mask_loaded()
+	if _vc_open_water_subcells.size() == 8192:
+		var sx: int = floori((x - WATER_GRID_MIN_X) / WATER_SUBCELL_STEP)
+		var sy: int = floori(((-z) - WATER_GRID_MIN_VY) / WATER_SUBCELL_STEP)
+		if sx < 0 or sx >= WATER_SUBCELL_DIM or sy < 0 or sy >= WATER_SUBCELL_DIM:
+			return true
+		var sidx: int = sx * WATER_SUBCELL_DIM + sy
+		return (_vc_open_water_subcells[sidx >> 3] & (1 << (sidx & 7))) != 0
+	if x >= -160.0 and x <= 680.0 and z >= -1380.0 and z <= 1780.0:
+		if x >= 110.0 or z >= 920.0:
 			return false
-		if x >= -760.0 and x <= -110.0 and z >= 250.0 and z <= 810.0:
-			return false
-		if x >= -220.0 and x <= 165.0 and z >= -1240.0 and z <= 240.0:
-			return false
-		return true
-	# 1. 三座跨海大桥（北桥经虾岛 Z=-260、中桥经海星岛 Z=0、南桥连海滩与罪恶港 Z=+260）与东海岸观景木栈桥
-	if absf(z + 260.0) <= 12.6 and x >= -125.0 and x <= 155.0:
+	if x >= -1880.0 and x <= -580.0 and z >= -1680.0 and z <= 1760.0:
 		return false
-	if absf(z - 260.0) <= 12.6 and x >= -125.0 and x <= 155.0:
+	if x >= -760.0 and x <= -110.0 and z >= 250.0 and z <= 810.0:
 		return false
-	if absf(z) <= 12.6 and ((x >= -125.0 and x <= -52.0) or (x >= 72.0 and x <= 155.0)):
-		return false
-	if absf(z) <= 8.4 and x >= 325.0 and x <= 478.0:
-		return false
-	# 绿叶高尔夫俱乐部连接东岛的步行/球车桥 (Z = -175, X: +112..+154)
-	if absf(z + 175.0) <= 9.0 and x >= 112.0 and x <= 154.0:
-		return false
-	# 海湾游艇码头（Ocean Bay Marina，科尔特斯上校游艇泊位）
-	if x >= 112.0 and x <= 154.0 and z >= 280.0 and z <= 356.0:
-		return false
-	# 2. 中湾三座核心岛屿：海星岛 (Starfish Island)、绿叶高尔夫球场 (Leaf Links)、虾岛 (Prawn Island)
-	if x >= -55.0 and x <= 75.0 and absf(z) <= 115.0:
-		return false
-	if x >= 26.0 and x <= 118.0 and z >= -224.0 and z <= -132.0:
-		return false
-	if x >= -48.0 and x <= 68.0 and z >= -364.0 and z <= -244.0:
-		return false
-	# 3. 西岸主大陆（Downtown / Little Haiti / Little Havana / Viceport）
-	if x >= -600.0 and x <= -120.0 and absf(z) <= 520.0:
-		return false
-	# 4. 西南半岛：埃斯科巴国际机场 (Escobar International Airport) 与巴克斯特空军基地 (Fort Baxter)
-	if x >= -620.0 and x <= -118.0 and z >= 520.0 and z <= 910.0:
-		return false
-	# 5. 东岸罪恶海滩长岛（Vice Point / Washington Beach / Ocean Beach 及黄金沙滩）
-	if x >= 150.0 and x <= 404.0 and absf(z) <= 520.0:
+	if x >= -220.0 and x <= 165.0 and z >= -1240.0 and z <= 240.0:
 		return false
 	return true
 
@@ -545,21 +509,6 @@ var unique_stunts_completed: Array[int] = []
 var completed_assets: Array[String] = []
 var stored_garage_vehicles: Dictionary = {}
 var sunshine_import_delivered: Array[String] = []
-var road_x_coords: Array[float] = [-520.0, -380.0, -250.0, -150.0, 185.0, 280.0]
-var all_avenue_x: Array[float] = [-520.0, -380.0, -250.0, -150.0, 10.0, 185.0, 280.0]
-var road_z_coords: Array[float] = [-440.0, -260.0, -130.0, 0.0, 130.0, 260.0, 440.0]
-var causeway_z_coords: Array[float] = [-260.0, 0.0, 260.0]
-
-
-func has_intersection(rx: float, rz: float) -> bool:
-	if absf(rx - 10.0) < 2.0:
-		return absf(rz) < 2.0
-	for vx: float in road_x_coords:
-		if absf(vx - rx) < 2.0:
-			for vz: float in road_z_coords:
-				if absf(vz - rz) < 2.0:
-					return true
-	return false
 
 
 func get_signal_group(rx: float, rz: float) -> int:
@@ -585,11 +534,6 @@ func get_group_signal_state(group_id: int) -> Dictionary:
 
 func get_intersection_light(rx: float, rz: float) -> Dictionary:
 	return get_group_signal_state(get_signal_group(rx, rz))
-
-
-func can_ped_cross(rx: float, rz: float, walk_axis: String) -> bool:
-	var st: Dictionary = get_intersection_light(rx, rz)
-	return bool(st["ped_ns"]) if walk_axis == "ns" else bool(st["ped_ew"])
 
 ## GPS 导航状态
 var has_gps_target: bool = false
@@ -1222,7 +1166,7 @@ func trigger_cheat_code(code_raw: String) -> void:
 			if pl != null and is_instance_valid(pl) and pl.has_method("trigger_suicide"):
 				pl.call("trigger_suicide")
 		"YOUWONTTAKEMEALIVE":
-			var tgt_stars: int = mini(6, wanted_level + 2)
+			var tgt_stars: int = mini(get_max_wanted_stars(), wanted_level + 2)
 			ensure_min_wanted_stars(tgt_stars, 140.0, "", pl.global_position if pl != null else Vector3.ZERO, tgt_stars >= 2)
 			_notify_cheat_activated("CHEAT5")
 		"LEAVEMEALONE":
@@ -3234,13 +3178,13 @@ func _tick_cli_automation() -> void:
 			intro_stage = 4
 			completed_missions = ["rub_out"]
 			var hc_rub_ok: bool = (
-				MissionManager.is_mission_unlocked("chopper_checkpoint_vp")
+				MissionManager.is_mission_unlocked("chopper_checkpoint_ocean")
+				and MissionManager.is_mission_unlocked("chopper_checkpoint_vp")
 				and MissionManager.is_mission_unlocked("chopper_checkpoint_lh")
-				and MissionManager.is_mission_unlocked("chopper_checkpoint_dt")
-				and not MissionManager.is_mission_unlocked("chopper_checkpoint_ocean")
+				and not MissionManager.is_mission_unlocked("chopper_checkpoint_dt")
 			)
 			completed_missions = ["rub_out", "g_spotlight"]
-			var hc_gspot_ok: bool = MissionManager.is_mission_unlocked("chopper_checkpoint_ocean")
+			var hc_gspot_ok: bool = MissionManager.is_mission_unlocked("chopper_checkpoint_dt")
 
 			hundred_percent_unlocked = false
 			intro_stage = 1
@@ -3417,9 +3361,121 @@ func _tick_cli_automation() -> void:
 					and trophies_cnt_ok
 				)
 
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok)
+			var sv_cm_7: Array[String] = completed_missions.duplicate()
+			var sv_br_7: bool = bridges_unlocked
+			var sv_ve_7: bool = vercetti_estate_owned
+			completed_missions.clear()
+			bridges_unlocked = false
+			vercetti_estate_owned = false
+			var cap_s0: int = get_max_wanted_stars()
+			clear_wanted(false)
+			ensure_min_wanted_stars(6, 800.0, "", Vector3.ZERO, true)
+			var clamped_4_ok: bool = (wanted_level == 4)
+			clear_wanted(false)
+			var east_gated_hosp: Dictionary = pick_nearest_respawn_site(Vector3(-1100.0, 5.0, 500.0), false)
+			var east_gated_cop: Dictionary = pick_nearest_respawn_site(Vector3(-1100.0, 5.0, 680.0), true)
+			completed_missions = ["phnom_penh_86"]
+			var cap_s1: int = get_max_wanted_stars()
+			var west_open_hosp: Dictionary = pick_nearest_respawn_site(Vector3(-1100.0, 5.0, 500.0), false)
+			completed_missions = ["phnom_penh_86", "rub_out"]
+			var cap_s2: int = get_max_wanted_stars()
+			completed_missions = sv_cm_7
+			bridges_unlocked = sv_br_7
+			vercetti_estate_owned = sv_ve_7
+			var sv_cash_fee: int = cash
+			var sv_tb_fee: int = times_busted
+			var sv_hb_fee: int = hospital_bail_spent
+			var sv_cd_fee: int = clock_days_passed
+			var sv_ch_fee: int = clock_hours
+			var sv_cmin_fee: int = clock_minutes
+			cash = 500
+			var busted_6_fee: int = apply_hospital_or_busted_fee(true, 6)
+			cash = sv_cash_fee
+			times_busted = sv_tb_fee
+			hospital_bail_spent = sv_hb_fee
+			clock_days_passed = sv_cd_fee
+			set_clock_time(sv_ch_fee, sv_cmin_fee, 0)
+			var wanted_respawn_ok: bool = (
+				cap_s0 == 4 and cap_s1 == 5 and cap_s2 == 6 and clamped_4_ok
+				and String(east_gated_hosp.get("island", "")) == "east"
+				and String(east_gated_cop.get("island", "")) == "east"
+				and String(west_open_hosp.get("island", "")) == "west"
+				and busted_6_fee == 100
+			)
+
+			var surface_clean_ok: bool = (
+				is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.SAND).get("grip_mult", 0.0)), 0.533)
+				and is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.GRASS).get("grip_mult", 0.0)), 0.444)
+				and is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.LOOSE).get("grip_mult", 0.0)), 0.71)
+				and not ("all_avenue_x" in self)
+			)
+
+			var traffic_no_ignore: bool = true
+			for pool_k: Variant in VehicleCatalog.DISTRICT_TRAFFIC_POOLS.keys():
+				for vid_p: String in (VehicleCatalog.DISTRICT_TRAFFIC_POOLS[pool_k] as Array):
+					if vid_p in ["deluxo", "sabre_turbo", "love_fist", "mr_whoopee", "pizza_boy", "spand_express", "stretch", "coach"]:
+						traffic_no_ignore = false
+			var sv_cm_gang: Array[String] = completed_missions.duplicate()
+			completed_missions.clear()
+			var gang_pre_ok: bool = (not PedFactionData.is_faction_hostile_to_player("cubans") and not PedFactionData.is_faction_hostile_to_player("haitians"))
+			completed_missions = ["trojan_voodoo"]
+			var gang_post_ok: bool = (not PedFactionData.is_faction_hostile_to_player("cubans") and PedFactionData.is_faction_hostile_to_player("haitians"))
+			completed_missions = sv_cm_gang
+			var law_armor_ok: bool = (
+				is_equal_approx(float(PedFactionData.get_faction("swat").get("hp", 0.0)), 100.0)
+				and is_equal_approx(float(PedFactionData.get_faction("fbi").get("hp", 0.0)), 100.0)
+				and is_equal_approx(float(PedFactionData.get_faction("fbi").get("armor", 0.0)), 100.0)
+				and is_equal_approx(float(PedFactionData.get_faction("army").get("armor", 0.0)), 150.0)
+			)
+			var pro_pack: Array = WeaponCatalog.CHEAT_PACKS.get("PROFESSIONALTOOLS", []) as Array
+			var extra24_ok: bool = (
+				pro_pack.has("remote_grenade")
+				and not pro_pack.has("grenade")
+				and TimeCycleData.EXTRA_COLOURS.size() == 24
+				and TimeCycleData.INTERIOR_EXTRA_COLOUR_INDEX.size() == 18
+			)
+
+			var slot8_p: String = _save_slot_path(8)
+			var slot8_had: bool = FileAccess.file_exists(slot8_p)
+			var slot8_bak: String = FileAccess.get_file_as_string(slot8_p) if slot8_had else ""
+			var sv_bf_rt: int = bullets_fired
+			var sv_hs_rt: int = headshots_count
+			var sv_dc_rt: float = distance_by_car_m
+			var sv_ic_rt: int = ice_cream_deals_total
+			var sv_by_rt: int = boatyard_cc_level
+			bullets_fired = 432
+			headshots_count = 29
+			distance_by_car_m = 6789.5
+			ice_cream_deals_total = 55
+			boatyard_cc_level = 4
+			var saved8_ok: bool = save_game_to_slot(8, "ClosureRoundTrip")
+			var raw8: Variant = JSON.parse_string(FileAccess.get_file_as_string(slot8_p)) if saved8_ok else {}
+			var d8: Dictionary = raw8 as Dictionary if typeof(raw8) == TYPE_DICTIONARY else {}
+			var stats_rt_ok: bool = (
+				saved8_ok
+				and int(d8.get("bullets_fired", 0)) == 432
+				and int(d8.get("headshots_count", 0)) == 29
+				and is_equal_approx(float(d8.get("distance_by_car_m", 0.0)), 6789.5)
+				and int(d8.get("ice_cream_deals_total", 0)) == 55
+				and int(d8.get("boatyard_cc_level", 0)) == 4
+			)
+			bullets_fired = sv_bf_rt
+			headshots_count = sv_hs_rt
+			distance_by_car_m = sv_dc_rt
+			ice_cream_deals_total = sv_ic_rt
+			boatyard_cc_level = sv_by_rt
+			if slot8_had:
+				var fb8 := FileAccess.open(slot8_p, FileAccess.WRITE)
+				if fb8 != null:
+					fb8.store_string(slot8_bak)
+					fb8.close()
+			else:
+				delete_save_slot(8)
+
+			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok)
 			]
 
 			var report: Dictionary = {
@@ -3766,11 +3822,8 @@ func spend_cash(cost: int) -> bool:
 	return false
 
 
-func apply_hospital_or_busted_fee(is_busted: bool = false, prior_wanted: int = -1) -> int:
-	var stars: int = prior_wanted if prior_wanted >= 0 else wanted_level
-	var bail_tiers: Array[int] = [100, 100, 200, 400, 600, 900, 1500]
-	var fee: int = bail_tiers[clampi(stars, 0, 6)] if is_busted else 100
-	var lost_cash: int = mini(cash, fee)
+func apply_hospital_or_busted_fee(is_busted: bool = false, _prior_wanted: int = -1) -> int:
+	var lost_cash: int = mini(cash, 100)
 	cash = maxi(0, cash - lost_cash)
 	hospital_bail_spent += lost_cash
 	if is_busted:
@@ -3907,6 +3960,43 @@ func are_bridges_open() -> bool:
 	return bridges_unlocked or completed_missions.has("phnom_penh_86") or completed_missions.has("rub_out") or vercetti_estate_owned
 
 
+func get_max_wanted_stars() -> int:
+	if completed_missions.has("rub_out") or vercetti_estate_owned:
+		return 6
+	if are_bridges_open():
+		return 5
+	return 4
+
+
+func pick_nearest_respawn_site(from_pos: Vector3, was_busted: bool) -> Dictionary:
+	var sites: Array[Dictionary] = []
+	if was_busted:
+		sites = [
+			{"name": "Washington Beach VCPD", "pos": Vector3(396.70, 4.70, 471.30), "yaw": deg_to_rad(323.1), "island": "east"},
+			{"name": "Vice Point VCPD", "pos": Vector3(497.40, 4.30, -513.30), "yaw": deg_to_rad(139.0), "island": "east"},
+			{"name": "Downtown VCPD HQ", "pos": Vector3(-663.60, 4.50, -756.70), "yaw": deg_to_rad(133.2), "island": "west"},
+			{"name": "Little Havana VCPD", "pos": Vector3(-871.90, 4.20, 682.30), "yaw": deg_to_rad(328.1), "island": "west"},
+		]
+	else:
+		sites = [
+			{"name": "Ocean View Medical", "pos": Vector3(-108.30, 3.40, 974.40), "yaw": deg_to_rad(283.9), "island": "east"},
+			{"name": "Shady Palms Hospital", "pos": Vector3(486.00, 5.10, -706.50), "yaw": deg_to_rad(57.2), "island": "east"},
+			{"name": "Schuman Health Care", "pos": Vector3(-822.70, 4.10, -1157.90), "yaw": deg_to_rad(4.0), "island": "west"},
+			{"name": "West Haven Medical", "pos": Vector3(-883.10, 6.10, 470.50), "yaw": deg_to_rad(276.4), "island": "west"},
+		]
+	var west_allowed: bool = are_bridges_open()
+	var best_h: Dictionary = sites[0]
+	var best_d: float = INF
+	for h: Dictionary in sites:
+		if not west_allowed and String(h.get("island", "east")) == "west":
+			continue
+		var d: float = from_pos.distance_to(h["pos"])
+		if d < best_d:
+			best_d = d
+			best_h = h
+	return best_h
+
+
 func enter_pay_n_spray_probation() -> void:
 	spray_visits_count += 1
 	var prev_stars: int = wanted_level
@@ -3918,9 +4008,10 @@ func enter_pay_n_spray_probation() -> void:
 
 
 func ensure_min_wanted_stars(min_stars: int, extra_heat: float, reason: String, crime_pos: Vector3, is_violent: bool = false) -> void:
-	var eff_stars: int = min_stars
+	var max_s: int = get_max_wanted_stars()
+	var eff_stars: int = mini(min_stars, max_s)
 	if wanted_probation_timer > 0.0 and wanted_probation_stars > 0:
-		eff_stars = maxi(eff_stars, wanted_probation_stars)
+		eff_stars = mini(maxi(eff_stars, wanted_probation_stars), max_s)
 		wanted_probation_stars = 0
 		wanted_probation_timer = 0.0
 	var target_h: float = maxf(wanted_heat + extra_heat, _min_heat_for_stars(eff_stars))
@@ -4089,11 +4180,13 @@ func report_crime_event(amount: float, reason: String, crime_pos: Vector3, is_vi
 
 
 func add_crime_heat(amount: float, reason: String = "") -> void:
+	var max_s: int = get_max_wanted_stars()
 	if wanted_probation_timer > 0.0 and wanted_probation_stars > 0:
-		wanted_heat = maxf(wanted_heat, _min_heat_for_stars(wanted_probation_stars))
+		wanted_heat = maxf(wanted_heat, _min_heat_for_stars(mini(wanted_probation_stars, max_s)))
 		wanted_probation_stars = 0
 		wanted_probation_timer = 0.0
-	wanted_heat = clampf(wanted_heat + amount, 0.0, 850.0)
+	var max_cap_heat: float = 850.0 if max_s >= 6 else (680.0 if max_s == 5 else 505.0)
+	wanted_heat = clampf(wanted_heat + amount, 0.0, max_cap_heat)
 	wanted_cooldown_timer = 11.0 + float(wanted_level) * 4.2
 	if player != null and is_instance_valid(player):
 		last_seen_crime_pos = player.global_position
@@ -4104,7 +4197,7 @@ func add_crime_heat(amount: float, reason: String = "") -> void:
 		last_seen_player_vel = Vector3(p_v0.x, 0.0, p_v0.z)
 		_time_since_last_seen = 0.0
 
-	var new_stars: int = _stars_for_heat(wanted_heat)
+	var new_stars: int = mini(_stars_for_heat(wanted_heat), max_s)
 	if new_stars != wanted_level:
 		var increased: bool = new_stars > wanted_level
 		wanted_level = new_stars
@@ -4282,67 +4375,6 @@ func clear_gps_target() -> void:
 	has_gps_target = false
 	gps_target_label = ""
 	gps_updated.emit(false, Vector3.ZERO, "", Color.WHITE)
-
-
-func compute_gps_route(from_pos: Vector3) -> PackedVector3Array:
-	var pts := PackedVector3Array()
-	if not has_gps_target:
-		return pts
-	pts.append(from_pos)
-	var dist: float = Vector2(from_pos.x - gps_target_pos.x, from_pos.z - gps_target_pos.z).length()
-	var non_road_travel: bool = false
-	if player != null and is_instance_valid(player) and "current_vehicle" in player:
-		var cv: Object = player.get("current_vehicle")
-		if cv != null and is_instance_valid(cv) and "domain" in cv and String(cv.get("domain")) != "land":
-			non_road_travel = true
-	if dist > 28.0 and not non_road_travel:
-		var from_east: bool = from_pos.x > 130.0
-		var to_east: bool = gps_target_pos.x > 130.0
-		var from_west: bool = from_pos.x < -105.0
-		var to_west: bool = gps_target_pos.x < -105.0
-		var crosses_bay: bool = (from_east and not to_east) or (to_east and not from_east) or (from_west and not to_west) or (to_west and not from_west)
-
-		if crosses_bay:
-			var best_bz: float = causeway_z_coords[0]
-			var best_cost: float = 999999.0
-			for bz: float in causeway_z_coords:
-				var c: float = absf(from_pos.z - bz) + absf(gps_target_pos.z - bz)
-				if c < best_cost:
-					best_cost = c
-					best_bz = bz
-			var start_rx: float = _nearest_coord(from_pos.x, road_x_coords)
-			var end_rx: float = _nearest_coord(gps_target_pos.x, road_x_coords)
-			for wp: Vector3 in [
-				Vector3(start_rx, 0.25, from_pos.z),
-				Vector3(start_rx, 0.25, best_bz),
-				Vector3(end_rx, 0.25, best_bz),
-				Vector3(end_rx, 0.25, gps_target_pos.z),
-			]:
-				if pts[pts.size() - 1].distance_to(wp) > 8.0:
-					pts.append(wp)
-		else:
-			var snap_x: float = _nearest_coord(from_pos.x, road_x_coords)
-			var snap_z: float = _nearest_coord(gps_target_pos.z, road_z_coords)
-			for wp2: Vector3 in [
-				Vector3(snap_x, 0.25, from_pos.z),
-				Vector3(snap_x, 0.25, snap_z),
-				Vector3(gps_target_pos.x, 0.25, snap_z),
-			]:
-				if pts[pts.size() - 1].distance_to(wp2) > 8.0:
-					pts.append(wp2)
-	pts.append(gps_target_pos)
-	return pts
-
-
-func _nearest_coord(val: float, coords: Array[float]) -> float:
-	var best: float = coords[0]
-	var best_d: float = absf(val - best)
-	for c: float in coords:
-		var d: float = absf(val - c)
-		if d < best_d:
-			best_d = d
-			best = c
-	return best
 
 
 func show_banner(title: String, subtitle: String, accent: Color = Color(1.0, 0.78, 0.22)) -> void:
@@ -4626,97 +4658,49 @@ func get_completion_stats() -> Dictionary:
 func _check_district(pos: Vector3) -> void:
 	var d_name: String = "DOWNTOWN"
 	var sub: String = "市中心 · 海曼纪念体育场与摩天楼群"
-	if use_real_vc_world:
-		# 全岛街区坐标边界（Godot X = VC_X, Godot Z = -VC_Y；子街区优先匹配）
-		if pos.x >= -1396.76 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 42.9113:
-			d_name = "JUNK YARD"
-			sub = "废车回收场 · 液压粉碎机与废铁堆场"
-		elif pos.x >= -1798.05 and pos.x <= -1555.85 and pos.z >= 41.9074 and pos.z <= 315.199:
-			d_name = "FORT BAXTER AIR BASE"
-			sub = "巴克斯特空军基地 · 军事禁区与阿帕奇停机坪"
-		elif pos.x >= -1888.21 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 1779.61:
-			d_name = "ESCOBAR INTERNATIONAL"
-			sub = "埃斯科巴国际机场 · 航站楼、跑道与停机坪"
-		elif pos.x >= -748.206 and pos.x <= -104.505 and pos.z >= 241.467 and pos.z <= 818.266:
-			d_name = "STARFISH ISLAND"
-			sub = "海星岛 · 维尔切蒂庄园与海湾别墅群"
-		elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -1243.47 and pos.z <= -797.605:
-			d_name = "PRAWN ISLAND"
-			sub = "虾岛 · 星际环球电影制片厂"
-		elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -797.605 and pos.z <= 241.429:
-			d_name = "LEAF LINKS"
-			sub = "绿叶高尔夫俱乐部 · 热带海湾球场"
-		elif pos.x >= -1208.21 and pos.x <= -748.206 and pos.z >= 241.467 and pos.z <= 898.738:
-			d_name = "LITTLE HAVANA"
-			sub = "小哈瓦那 · 阳光车行与古巴帮街区"
-		elif pos.x >= -1208.21 and pos.x <= -578.289 and pos.z >= -412.66 and pos.z <= 241.467:
-			d_name = "LITTLE HAITI"
-			sub = "小海地 · 印钞厂与考夫曼出租车行"
-		elif pos.x >= -1208.21 and pos.x <= -253.206 and pos.z >= 898.738 and pos.z <= 1779.61:
-			d_name = "VICEPORT"
-			sub = "罪恶港 · 造船厂与远洋深水码头"
-		elif pos.x >= -1613.03 and pos.x <= -213.73 and pos.z >= -1677.32 and pos.z <= -413.128:
-			d_name = "DOWNTOWN"
-			sub = "市中心 · 海曼纪念体育场与摩天楼群"
-		elif pos.x >= -253.206 and pos.x <= 1254.9 and pos.z >= 930.526 and pos.z <= 1805.37:
-			d_name = "OCEAN BEACH"
-			sub = "海洋海滩 · 海景酒店、灯塔与游艇码头"
-		elif pos.x >= -103.97 and pos.x <= 1246.03 and pos.z >= 351.153 and pos.z <= 930.526:
-			d_name = "WASHINGTON BEACH"
-			sub = "华盛顿海滩 · 罗森伯格律所与海滩警局"
-		elif pos.x >= 163.656 and pos.x <= 1246.03 and pos.z >= -1398.85 and pos.z <= 351.153:
-			d_name = "VICE POINT"
-			sub = "罪恶角 · 马里布夜总会与北角购物中心"
-		else:
-			d_name = "VICE CITY"
-			sub = "罪恶海湾"
-		if d_name != current_district:
-			current_district = d_name
-			district_changed.emit(d_name, sub)
-		return
-	if pos.z > 518.0 and pos.x <= -110.0:
-		if pos.x <= -410.0 and pos.z <= 690.0:
-			d_name = "FORT BAXTER AIR BASE"
-			sub = "巴克斯特空军基地 · 军事禁区与阿帕奇停机坪"
-		else:
-			d_name = "ESCOBAR INT'L AIRPORT"
-			sub = "埃斯科巴国际机场 · 双跑道、弧形航站楼与指挥塔台"
-	elif pos.x >= 148.0:
-		if pos.z <= -160.0:
-			d_name = "VICE POINT"
-			sub = "罪恶角 · 北点购物中心与马里布夜总会"
-		elif pos.z < 125.0:
-			d_name = "WASHINGTON BEACH"
-			sub = "华盛顿海滩 · 罗森伯格律师事务所与海滩警局"
-		else:
-			d_name = "OCEAN BEACH"
-			sub = "海滩区 · 海景酒店、海滩灯塔与科尔特斯游艇码头"
-	elif pos.x > -120.0:
-		if pos.z >= -120.0 and pos.z <= 120.0:
-			d_name = "STARFISH ISLAND"
-			sub = "海星岛 · 迪亚兹豪宅 / 维尔切蒂庄园"
-		elif pos.z >= -232.0 and pos.z < -120.0 and pos.x >= 18.0:
-			d_name = "LEAF LINKS"
-			sub = "绿叶高尔夫俱乐部 · 热带岛屿球场"
-		elif pos.z >= -372.0 and pos.z < -232.0:
-			d_name = "PRAWN ISLAND"
-			sub = "虾岛 · 星际环球电影制片厂"
-		else:
-			d_name = "VICE BAY CAUSEWAY"
-			sub = "罪恶海湾跨海大桥"
+	# 全岛街区坐标边界（Godot X = VC_X, Godot Z = -VC_Y；子街区优先匹配）
+	if pos.x >= -1396.76 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 42.9113:
+		d_name = "JUNK YARD"
+		sub = "废车回收场 · 液压粉碎机与废铁堆场"
+	elif pos.x >= -1798.05 and pos.x <= -1555.85 and pos.z >= 41.9074 and pos.z <= 315.199:
+		d_name = "FORT BAXTER AIR BASE"
+		sub = "巴克斯特空军基地 · 军事禁区与阿帕奇停机坪"
+	elif pos.x >= -1888.21 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 1779.61:
+		d_name = "ESCOBAR INTERNATIONAL"
+		sub = "埃斯科巴国际机场 · 航站楼、跑道与停机坪"
+	elif pos.x >= -748.206 and pos.x <= -104.505 and pos.z >= 241.467 and pos.z <= 818.266:
+		d_name = "STARFISH ISLAND"
+		sub = "海星岛 · 维尔切蒂庄园与海湾别墅群"
+	elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -1243.47 and pos.z <= -797.605:
+		d_name = "PRAWN ISLAND"
+		sub = "虾岛 · 星际环球电影制片厂"
+	elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -797.605 and pos.z <= 241.429:
+		d_name = "LEAF LINKS"
+		sub = "绿叶高尔夫俱乐部 · 热带海湾球场"
+	elif pos.x >= -1208.21 and pos.x <= -748.206 and pos.z >= 241.467 and pos.z <= 898.738:
+		d_name = "LITTLE HAVANA"
+		sub = "小哈瓦那 · 阳光车行与古巴帮街区"
+	elif pos.x >= -1208.21 and pos.x <= -578.289 and pos.z >= -412.66 and pos.z <= 241.467:
+		d_name = "LITTLE HAITI"
+		sub = "小海地 · 印钞厂与考夫曼出租车行"
+	elif pos.x >= -1208.21 and pos.x <= -253.206 and pos.z >= 898.738 and pos.z <= 1779.61:
+		d_name = "VICEPORT"
+		sub = "罪恶港 · 造船厂与远洋深水码头"
+	elif pos.x >= -1613.03 and pos.x <= -213.73 and pos.z >= -1677.32 and pos.z <= -413.128:
+		d_name = "DOWNTOWN"
+		sub = "市中心 · 海曼纪念体育场与摩天楼群"
+	elif pos.x >= -253.206 and pos.x <= 1254.9 and pos.z >= 930.526 and pos.z <= 1805.37:
+		d_name = "OCEAN BEACH"
+		sub = "海洋海滩 · 海景酒店、灯塔与游艇码头"
+	elif pos.x >= -103.97 and pos.x <= 1246.03 and pos.z >= 351.153 and pos.z <= 930.526:
+		d_name = "WASHINGTON BEACH"
+		sub = "华盛顿海滩 · 罗森伯格律所与海滩警局"
+	elif pos.x >= 163.656 and pos.x <= 1246.03 and pos.z >= -1398.85 and pos.z <= 351.153:
+		d_name = "VICE POINT"
+		sub = "罪恶角 · 马里布夜总会与北角购物中心"
 	else:
-		if pos.z <= -185.0:
-			d_name = "DOWNTOWN"
-			sub = "市中心 · 海曼纪念体育场与 VCN 新闻大楼"
-		elif pos.z <= 45.0:
-			d_name = "LITTLE HAITI"
-			sub = "小海地 · 印钞厂与考夫曼出租车行"
-		elif pos.z <= 268.0:
-			d_name = "LITTLE HAVANA"
-			sub = "小哈瓦那 · 阳光车行、罗宾娜咖啡馆与樱桃波普冰淇淋厂"
-		else:
-			d_name = "VICEPORT"
-			sub = "罪恶港 · 造船厂与远洋深水集装箱码头"
+		d_name = "VICE CITY"
+		sub = "罪恶海湾"
 	if d_name != current_district:
 		current_district = d_name
 		district_changed.emit(d_name, sub)
@@ -5149,10 +5133,58 @@ func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
 		"cash": cash,
 		"total_kills": total_kills,
 		"stunts_completed": stunts_completed,
+		"stunt_jumps_completed": stunt_jumps_completed,
 		"stores_robbed": stores_robbed,
 		"good_citizen_bonuses": good_citizen_bonuses,
 		"keepie_uppy_best": keepie_uppy_best,
 		"pole_position_spent": pole_position_spent,
+		"play_time_sec": play_time_sec,
+		"radio_listen_seconds": radio_listen_seconds.duplicate(true),
+		"media_attention_peak": media_attention_peak,
+		"distance_on_foot_m": distance_on_foot_m,
+		"distance_by_car_m": distance_by_car_m,
+		"distance_by_bike_m": distance_by_bike_m,
+		"distance_by_boat_m": distance_by_boat_m,
+		"distance_by_heli_m": distance_by_heli_m,
+		"distance_by_golf_cart_m": distance_by_golf_cart_m,
+		"flight_hours_sec": flight_hours_sec,
+		"top_speed_kmh": top_speed_kmh,
+		"wheelie_best_sec": wheelie_best_sec,
+		"wheelie_best_m": wheelie_best_m,
+		"stoppie_best_sec": stoppie_best_sec,
+		"stoppie_best_m": stoppie_best_m,
+		"two_wheels_best_sec": two_wheels_best_sec,
+		"two_wheels_best_m": two_wheels_best_m,
+		"bullets_fired": bullets_fired,
+		"bullets_hit": bullets_hit,
+		"headshots_count": headshots_count,
+		"gang_members_killed": gang_members_killed,
+		"criminals_killed": criminals_killed,
+		"law_killed": law_killed,
+		"road_vehicles_destroyed": road_vehicles_destroyed,
+		"boats_destroyed": boats_destroyed,
+		"aircraft_destroyed": aircraft_destroyed,
+		"tires_popped": tires_popped,
+		"times_busted": times_busted,
+		"hospital_visits": hospital_visits,
+		"hospital_bail_spent": hospital_bail_spent,
+		"times_drowned": times_drowned,
+		"safehouse_saves_count": safehouse_saves_count,
+		"spray_visits_count": spray_visits_count,
+		"weapon_budget_spent": weapon_budget_spent,
+		"property_budget_spent": property_budget_spent,
+		"auto_repair_budget_spent": auto_repair_budget_spent,
+		"highest_vigilante_level": highest_vigilante_level,
+		"highest_paramedic_level": highest_paramedic_level,
+		"highest_firefighter_level": highest_firefighter_level,
+		"pizzas_delivered_total": pizzas_delivered_total,
+		"taxi_cash_earned": taxi_cash_earned,
+		"people_saved_ambulance": people_saved_ambulance,
+		"fires_extinguished_total": fires_extinguished_total,
+		"seagulls_sniped": seagulls_sniped,
+		"ice_cream_deals_total": ice_cream_deals_total,
+		"boatyard_cc_level": boatyard_cc_level,
+		"bloodring_goal_sec": bloodring_goal_sec,
 		"has_cheated": has_cheated,
 		"times_cheated": times_cheated,
 		"completion_pct": get_completion_percentage(),
@@ -5305,6 +5337,10 @@ func prepare_new_game_state() -> void:
 	taxi_boost_jump_unlocked = false
 	cone_crazy_best_sec = 999999
 	cone_crazy_records_count = 0
+	ice_cream_deals_session = 0
+	ice_cream_deals_total = 0
+	boatyard_cc_level = 1
+	bloodring_goal_sec = 60
 	fireproof_player = false
 	fast_reload_unlocked = false
 	infinite_sprint_unlocked = false
@@ -5369,10 +5405,62 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	cash = int(d.get("cash", 0))
 	total_kills = int(d.get("total_kills", 0))
 	stunts_completed = int(d.get("stunts_completed", 0))
+	stunt_jumps_completed = int(d.get("stunt_jumps_completed", stunts_completed))
 	stores_robbed = int(d.get("stores_robbed", 0))
 	good_citizen_bonuses = int(d.get("good_citizen_bonuses", 0))
 	keepie_uppy_best = int(d.get("keepie_uppy_best", 0))
 	pole_position_spent = int(d.get("pole_position_spent", 0))
+	play_time_sec = float(d.get("play_time_sec", 0.0))
+	radio_listen_seconds.clear()
+	if typeof(d.get("radio_listen_seconds")) == TYPE_DICTIONARY:
+		var r_saved: Dictionary = d["radio_listen_seconds"] as Dictionary
+		for rk: Variant in r_saved.keys():
+			radio_listen_seconds[String(rk)] = float(r_saved[rk])
+	media_attention_peak = float(d.get("media_attention_peak", 0.0))
+	distance_on_foot_m = float(d.get("distance_on_foot_m", 0.0))
+	distance_by_car_m = float(d.get("distance_by_car_m", 0.0))
+	distance_by_bike_m = float(d.get("distance_by_bike_m", 0.0))
+	distance_by_boat_m = float(d.get("distance_by_boat_m", 0.0))
+	distance_by_heli_m = float(d.get("distance_by_heli_m", 0.0))
+	distance_by_golf_cart_m = float(d.get("distance_by_golf_cart_m", 0.0))
+	flight_hours_sec = float(d.get("flight_hours_sec", 0.0))
+	top_speed_kmh = float(d.get("top_speed_kmh", 0.0))
+	wheelie_best_sec = float(d.get("wheelie_best_sec", 0.0))
+	wheelie_best_m = float(d.get("wheelie_best_m", 0.0))
+	stoppie_best_sec = float(d.get("stoppie_best_sec", 0.0))
+	stoppie_best_m = float(d.get("stoppie_best_m", 0.0))
+	two_wheels_best_sec = float(d.get("two_wheels_best_sec", 0.0))
+	two_wheels_best_m = float(d.get("two_wheels_best_m", 0.0))
+	bullets_fired = int(d.get("bullets_fired", 0))
+	bullets_hit = int(d.get("bullets_hit", 0))
+	headshots_count = int(d.get("headshots_count", 0))
+	gang_members_killed = int(d.get("gang_members_killed", 0))
+	criminals_killed = int(d.get("criminals_killed", 0))
+	law_killed = int(d.get("law_killed", 0))
+	road_vehicles_destroyed = int(d.get("road_vehicles_destroyed", 0))
+	boats_destroyed = int(d.get("boats_destroyed", 0))
+	aircraft_destroyed = int(d.get("aircraft_destroyed", 0))
+	tires_popped = int(d.get("tires_popped", 0))
+	times_busted = int(d.get("times_busted", 0))
+	hospital_visits = int(d.get("hospital_visits", 0))
+	hospital_bail_spent = int(d.get("hospital_bail_spent", 0))
+	times_drowned = int(d.get("times_drowned", 0))
+	safehouse_saves_count = int(d.get("safehouse_saves_count", 0))
+	spray_visits_count = int(d.get("spray_visits_count", 0))
+	weapon_budget_spent = int(d.get("weapon_budget_spent", 0))
+	property_budget_spent = int(d.get("property_budget_spent", 0))
+	auto_repair_budget_spent = int(d.get("auto_repair_budget_spent", 0))
+	highest_vigilante_level = int(d.get("highest_vigilante_level", 0))
+	highest_paramedic_level = int(d.get("highest_paramedic_level", 0))
+	highest_firefighter_level = int(d.get("highest_firefighter_level", 0))
+	pizzas_delivered_total = int(d.get("pizzas_delivered_total", 0))
+	taxi_cash_earned = int(d.get("taxi_cash_earned", 0))
+	people_saved_ambulance = int(d.get("people_saved_ambulance", 0))
+	fires_extinguished_total = int(d.get("fires_extinguished_total", 0))
+	seagulls_sniped = int(d.get("seagulls_sniped", 0))
+	ice_cream_deals_total = int(d.get("ice_cream_deals_total", 0))
+	boatyard_cc_level = maxi(1, int(d.get("boatyard_cc_level", 1)))
+	bloodring_goal_sec = maxi(60, int(d.get("bloodring_goal_sec", 60)))
 	vercetti_estate_owned = bool(d.get("vercetti_estate_owned", false))
 	completed_missions.clear()
 	for m_v: Variant in (d.get("completed_missions", []) as Array):

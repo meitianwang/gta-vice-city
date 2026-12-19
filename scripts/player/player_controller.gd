@@ -191,6 +191,10 @@ func give_weapon(weapon_id: String, equip_now: bool = false) -> void:
 		var grant_total: int = int(PickupCatalog.STREET_DEFAULT_AMMO.get(weapon_id, maxi(cmax * 3, 12)))
 		clip_ammo[idx] = cmax
 		reserve_ammo[idx] = mini(rmax, reserve_ammo[idx] + maxi(0, grant_total - cmax))
+	if weapon_id == "remote_grenade":
+		var det_i: int = WeaponSystem.find_index("detonator")
+		if det_i > 0 and det_i < owned_weapons.size():
+			owned_weapons[det_i] = true
 	if equip_now:
 		_equip_weapon(idx)
 
@@ -361,6 +365,10 @@ func grant_weapon_pack(pack_spec: Variant) -> void:
 				var rmax: int = int(w.get("reserve_max", cmax))
 				clip_ammo[idx] = cmax
 				reserve_ammo[idx] = mini(rmax, maxi(reserve_ammo[idx] + cmax * 2, rmax))
+		if wid == "remote_grenade":
+			var det_idx_p: int = WeaponSystem.find_index("detonator")
+			if det_idx_p > 0 and det_idx_p < owned_weapons.size():
+				owned_weapons[det_idx_p] = true
 		if slot_idx == 5:
 			driveby_smg_idx = idx
 		last_granted_idx = idx
@@ -3121,43 +3129,7 @@ func _respawn_at_clinic() -> void:
 	if visuals != null and is_instance_valid(visuals):
 		visuals.visible = true
 		visuals.stop_ragdoll_and_knockdown()
-	var sites: Array[Dictionary] = []
-	if GameState.use_real_vc_world:
-		if was_busted:
-			sites = [
-				{"name": "Washington Beach VCPD", "pos": Vector3(398.80, 4.70, 469.70), "yaw": deg_to_rad(323.0)},
-				{"name": "Vice Point VCPD", "pos": Vector3(508.90, 4.30, -506.80), "yaw": deg_to_rad(174.0)},
-				{"name": "Downtown VCPD HQ", "pos": Vector3(-659.50, 4.50, -760.40), "yaw": deg_to_rad(133.0)},
-				{"name": "Little Havana VCPD", "pos": Vector3(-871.90, 4.20, 682.30), "yaw": deg_to_rad(328.1)},
-			]
-		else:
-			sites = [
-				{"name": "Ocean View Medical", "pos": Vector3(-108.30, 3.40, 974.40), "yaw": deg_to_rad(283.9)},
-				{"name": "Shady Palms Hospital", "pos": Vector3(493.50, 5.10, -703.10), "yaw": deg_to_rad(90.0)},
-				{"name": "Schuman Health Care", "pos": Vector3(-822.70, 4.10, -1157.90), "yaw": deg_to_rad(4.0)},
-				{"name": "West Haven Medical", "pos": Vector3(-885.20, 6.10, 470.40), "yaw": deg_to_rad(276.0)},
-			]
-	elif was_busted:
-		sites = [
-			{"name": "Washington Beach VCPD", "pos": Vector3(260.0, 0.25, -65.0), "yaw": 0.0},
-			{"name": "Vice Point VCPD", "pos": Vector3(268.0, 0.25, -275.0), "yaw": 0.0},
-			{"name": "Downtown VCPD HQ", "pos": Vector3(-245.0, 0.25, -245.0), "yaw": 0.0},
-			{"name": "Little Havana VCPD", "pos": Vector3(-245.0, 0.25, 195.0), "yaw": 0.0},
-		]
-	else:
-		sites = [
-			{"name": "Ocean View Medical", "pos": Vector3(266.0, 0.25, 215.0), "yaw": 0.0},
-			{"name": "Shady Palms Hospital", "pos": Vector3(268.0, 0.25, -245.0), "yaw": 0.0},
-			{"name": "Schuman Health Care", "pos": Vector3(-265.0, 0.25, -245.0), "yaw": 0.0},
-			{"name": "West Haven Medical", "pos": Vector3(-265.0, 0.25, 215.0), "yaw": 0.0},
-		]
-	var best_h: Dictionary = sites[0]
-	var best_d: float = global_position.distance_to(best_h["pos"])
-	for h: Dictionary in sites:
-		var d: float = global_position.distance_to(h["pos"])
-		if d < best_d:
-			best_d = d
-			best_h = h
+	var best_h: Dictionary = GameState.pick_nearest_respawn_site(global_position, was_busted)
 	var respawn_yaw: float = float(best_h["yaw"]) if best_h.has("yaw") else NAN
 	teleport_to_world_pos(best_h["pos"], respawn_yaw)
 	if GameState.spawner != null and is_instance_valid(GameState.spawner) and GameState.spawner.has_method("reset_world_for_respawn"):

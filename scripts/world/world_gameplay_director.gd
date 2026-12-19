@@ -272,6 +272,8 @@ func _tick_portals_and_special_interiors(delta: float, pl: PlayerController) -> 
 		if not in_veh and _portal_cd <= 0.0 and not pl.is_wasted and not pl.is_busted and not GameState.cutscene_active:
 			var rad: float = float(pd.get("radius", 1.8))
 			if absf(ppos.y - trig.y) <= 2.6 and Vector2(ppos.x - trig.x, ppos.z - trig.z).length() <= rad:
+				if cur_int == "" and _is_blocked_by_active_mission_corona(trig):
+					continue
 				_execute_portal_transition(pl, pd)
 				return
 
@@ -718,6 +720,8 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 		var kind: String = String(g["kind"])
 		var center: Vector3 = g["center"] as Vector3
 		var armed: bool = bool(_garage_rearm.get(gid, true))
+		if kind == "mission_lockup":
+			continue
 
 		# 已购置房产藏车库：靠近 54m 时自动生成已存多辆载具（最多 1..4 辆），驶入下车离开后持久化保存车型、双色车漆与车位
 		if kind == "storage":
@@ -1174,6 +1178,9 @@ const GARAGE_DOOR_NODE_NAMES: Dictionary = {
 	"store_hyman_2": ["dt_savedrc_407"],
 	"store_hyman_3": ["dt_savedrd_408"],
 	"store_vercetti": ["man_frntstepgd_93"],
+	"mission_copland": ["nbtgardoor_456"],
+	"mission_sir_yes_sir": ["dk_waretankdoor1_147"],
+	"mission_havana_tank": ["lhtankdoor_546"],
 }
 
 const SUNSHINE_PRIZE_BAYS: Array[Dictionary] = [
@@ -1579,6 +1586,25 @@ func on_district_chunk_mounted(_chunk_name: String, root: Node3D) -> void:
 				_garage_door_bindings[gid] = list_arr
 
 
+func _is_blocked_by_active_mission_corona(portal_pos: Vector3) -> bool:
+	if GameState.active_mission_id != "" or GameState.mission_manager == null:
+		return false
+	if not GameState.mission_manager.has_method("is_mission_unlocked"):
+		return false
+	for m: Dictionary in MissionCatalogData.CATALOG:
+		if String(m.get("interior", "")) != "":
+			continue
+		var mid: String = String(m.get("id", ""))
+		if MissionManager.VEHICLE_ENTRY_CHALLENGES.has(mid):
+			continue
+		if not bool(GameState.mission_manager.call("is_mission_unlocked", mid)):
+			continue
+		var spos: Vector3 = m.get("start_pos", Vector3.ZERO) as Vector3
+		if Vector2(portal_pos.x - spos.x, portal_pos.z - spos.z).length() <= 3.6 and absf(portal_pos.y - spos.y) <= 2.6:
+			return true
+	return false
+
+
 func _should_garage_door_open(g: Dictionary, pl: PlayerController) -> bool:
 	var gid: String = String(g["id"])
 	var kind: String = String(g["kind"])
@@ -1587,6 +1613,11 @@ func _should_garage_door_open(g: Dictionary, pl: PlayerController) -> bool:
 	var center: Vector3 = g["center"] as Vector3
 	var ppos: Vector3 = pl.global_position
 	var d_pl: float = ppos.distance_to(center)
+	if kind == "mission_lockup":
+		var req_mid: String = String(g.get("mission_id", ""))
+		if GameState.active_mission_id != req_mid:
+			return false
+		return d_pl <= (24.0 if gid == "mission_havana_tank" else 22.0)
 	if d_pl > 17.5:
 		return false
 	if _is_point_in_garage(ppos, g, 1.4):

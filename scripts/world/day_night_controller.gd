@@ -24,6 +24,7 @@ var _last_applied_hour: float = -999.0
 var _last_applied_rain: float = -1.0
 var _last_applied_flash: float = -1.0
 var _last_applied_weather: String = ""
+var _last_applied_extra_idx: int = -2
 var _applied_preset: String = ""
 var _last_vp_width: int = -1
 var _indoor_cutscene_active: bool = false
@@ -717,16 +718,18 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 
 	var rain_amt: float = GameState.rain_intensity
 	var w_mode: String = GameState.weather_mode
+	var cur_extra_idx: int = TimeCycleData.resolve_extra_colour_index(GameState.active_interior_id, GameState.active_mission_id)
 	if not force_apply:
 		var hour_diff: float = absf(hour - _last_applied_hour)
 		var rain_diff: float = absf(rain_amt - _last_applied_rain)
 		var flash_active: bool = _lightning_flash > 0.005 or _last_applied_flash > 0.005
-		if hour_diff < 0.025 and rain_diff < 0.015 and w_mode == _last_applied_weather and not flash_active:
+		if hour_diff < 0.025 and rain_diff < 0.015 and w_mode == _last_applied_weather and cur_extra_idx == _last_applied_extra_idx and not flash_active:
 			return
 	_last_applied_hour = hour
 	_last_applied_rain = rain_amt
 	_last_applied_flash = _lightning_flash
 	_last_applied_weather = w_mode
+	_last_applied_extra_idx = cur_extra_idx
 
 	var env: Environment = world_env.environment
 	var tc: Dictionary = TimeCycleData.sample(w_mode, hour)
@@ -842,6 +845,30 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		env.volumetric_fog_density = 0.0
 		env.tonemap_exposure = 1.04
 		env.glow_intensity = 0.42
+	elif cur_extra_idx >= 0:
+		var ec: Dictionary = TimeCycleData.sample_extra_colour(cur_extra_idx)
+		var ec_amb: Color = ec["amb"] as Color
+		var ec_dir: Color = ec["dir"] as Color
+		var ec_blur: Color = ec["blur"] as Color
+		var dir_lum: float = maxf(ec_dir.r, maxf(ec_dir.g, ec_dir.b))
+		tc_far_clip = float(ec.get("far_clip", tc_far_clip))
+		sun_light.visible = (dir_lum > 0.03)
+		if sun_light.visible:
+			sun_light.rotation_degrees = Vector3(-52.0, -96.0, 0.0)
+			sun_light.light_color = ec_dir.lerp(Color(1.0, 0.96, 0.92), 0.35)
+			sun_light.light_energy = lerpf(0.32, 1.18, clampf(dir_lum / 0.871, 0.0, 1.0))
+		if _sky_mat != null and dir_lum <= 0.30 and not WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS.has(GameState.active_interior_id):
+			_sky_mat.sky_top_color = ec["sky_top"] as Color
+			_sky_mat.sky_horizon_color = (ec["sky_bot"] as Color).lerp(ec_blur, 0.18)
+			_sky_mat.sun_angle_max = 0.0
+			_sky_mat.energy_multiplier = 0.22
+		env.ambient_light_sky_contribution = 0.08 if dir_lum <= 0.30 else 0.22
+		env.ambient_light_color = ec_amb.lerp(ec_blur, 0.28).lerp(Color(0.72, 0.70, 0.68), 0.52 if dir_lum > 0.30 else 0.38)
+		env.ambient_light_energy = lerpf(0.56, 0.72, clampf(dir_lum / 0.871, 0.0, 1.0))
+		env.fog_density = 0.0
+		env.volumetric_fog_density = 0.0
+		env.tonemap_exposure = 1.04
+		env.glow_intensity = 0.44
 	else:
 		sun_light.visible = true
 		var tunnel_boost: float = 1.18 if ((GameState.active_cull_zone_flags & 32) != 0 and night_weight < 0.45) else 1.0
@@ -853,7 +880,7 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 
 	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
 	if active_cam != null:
-		active_cam.far = clampf(tc_far_clip * 1.35, 900.0, 3200.0)
+		active_cam.far = clampf(tc_far_clip * 1.35, 380.0, 3200.0)
 
 	GameState.night_factor = GameState.compute_night_factor(hour)
 	GameState.road_wetness = GameState.compute_road_wetness(GameState.night_factor, rain_amt)

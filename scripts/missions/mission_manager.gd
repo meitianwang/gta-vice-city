@@ -32,18 +32,18 @@ const SUNSHINE_RACE_IDS: Array[String] = [
 ]
 
 const VEHICLE_ENTRY_CHALLENGES: Dictionary = {
-	"top_fun_rc_challenge": {"veh": "top_fun", "pos": Vector3(558.0, 4.2, -165.0), "yaw": 0.0, "color": Color(0.88, 0.90, 0.95)},
-	"top_fun_rc_baron": {"veh": "top_fun", "pos": Vector3(518.0, 21.6, -1108.0), "yaw": PI, "color": Color(0.88, 0.90, 0.95)},
-	"top_fun_rc_raider": {"veh": "top_fun", "pos": Vector3(-1312.0, 5.5, 1084.0), "yaw": 0.0, "color": Color(0.88, 0.90, 0.95)},
-	"pcj_playground": {"veh": "pcj_600", "pos": Vector3(268.0, 4.5, 488.0), "yaw": 0.0, "color": Color(0.18, 0.56, 0.94)},
-	"cone_crazy": {"veh": "stallion", "pos": Vector3(156.0, 19.3, 1192.0), "yaw": 0.0, "color": Color(0.94, 0.24, 0.22)},
-	"trial_by_dirt": {"veh": "sanchez", "pos": Vector3(-924.0, 5.5, -518.0), "yaw": 0.0, "color": Color(0.96, 0.58, 0.14)},
-	"test_track": {"veh": "landstalker", "pos": Vector3(-938.0, 5.5, -532.0), "yaw": PI, "color": Color(0.24, 0.52, 0.34)},
-	"checkpoint_charlie": {"veh": "squalo", "pos": Vector3(-632.0, -0.22, 1506.0), "yaw": 0.0, "color": Color(0.24, 0.82, 0.98)},
-	"chopper_checkpoint_ocean": {"veh": "sparrow", "pos": Vector3(92.0, 15.0, 1118.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
-	"chopper_checkpoint_vp": {"veh": "sparrow", "pos": Vector3(424.0, 5.4, -498.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
-	"chopper_checkpoint_lh": {"veh": "sparrow", "pos": Vector3(-928.0, 14.8, -142.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
-	"chopper_checkpoint_dt": {"veh": "sparrow", "pos": Vector3(-638.0, 18.7, -906.0), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
+	"top_fun_rc_challenge": {"veh": "top_fun", "pos": Vector3(718.465, 6.394, -701.400), "yaw": deg_to_rad(320.8), "color": Color(0.88, 0.90, 0.95)},
+	"top_fun_rc_baron": {"veh": "top_fun", "pos": Vector3(307.900, 21.500, -1254.600), "yaw": deg_to_rad(180.5), "color": Color(0.88, 0.90, 0.95)},
+	"top_fun_rc_raider": {"veh": "top_fun", "pos": Vector3(-1235.171, 8.770, 1235.171), "yaw": deg_to_rad(337.8), "color": Color(0.88, 0.90, 0.95)},
+	"pcj_playground": {"veh": "pcj_600", "pos": Vector3(507.400, 6.800, 308.800), "yaw": deg_to_rad(176.0), "color": Color(0.18, 0.56, 0.94)},
+	"cone_crazy": {"veh": "stallion", "pos": Vector3(127.000, 26.000, 1158.000), "yaw": PI, "color": Color(0.94, 0.24, 0.22)},
+	"trial_by_dirt": {"veh": "sanchez", "pos": Vector3(-425.800, 3.800, -1407.000), "yaw": deg_to_rad(80.0), "color": Color(0.96, 0.58, 0.14)},
+	"test_track": {"veh": "landstalker", "pos": Vector3(-426.000, 4.500, -1412.500), "yaw": deg_to_rad(80.0), "color": Color(0.24, 0.52, 0.34)},
+	"checkpoint_charlie": {"veh": "squalo", "pos": Vector3(-576.400, -0.280, 1505.200), "alt_veh": "jetmax", "alt_pos": Vector3(-592.300, -0.280, 1510.300), "yaw": deg_to_rad(250.0), "color": Color(0.24, 0.82, 0.98)},
+	"chopper_checkpoint_dt": {"veh": "sparrow", "pos": Vector3(-569.145, 16.840, -851.092), "yaw": deg_to_rad(88.2), "color": Color(0.36, 0.94, 0.78)},
+	"chopper_checkpoint_ocean": {"veh": "sparrow", "pos": Vector3(28.446, 10.471, 1311.761), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
+	"chopper_checkpoint_vp": {"veh": "sparrow", "pos": Vector3(375.845, 5.516, -332.919), "yaw": 0.0, "color": Color(0.36, 0.94, 0.78)},
+	"chopper_checkpoint_lh": {"veh": "sparrow", "pos": Vector3(-886.594, 7.977, -236.569), "yaw": PI, "color": Color(0.36, 0.94, 0.78)},
 }
 
 const MISSION_CATALOG: Array[Dictionary] = MissionCatalogData.CATALOG
@@ -578,7 +578,8 @@ func _ensure_sunshine_race_board_3d() -> void:
 		return
 	_sunshine_board_root = Node3D.new()
 	_sunshine_board_root.name = "SunshineRaceMapBoard3D"
-	_sunshine_board_root.position = Vector3(-1003.50, 3.75, 833.55)
+	_sunshine_board_root.position = Vector3(-965.65, 1.35, 827.25)
+	_sunshine_board_root.rotation.y = -PI * 0.5
 	add_child(_sunshine_board_root)
 
 	var backing := MeshInstance3D.new()
@@ -1646,7 +1647,8 @@ func refresh_corona_visibility() -> void:
 		var holder: Node3D = entry["node"] as Node3D
 		if holder == null:
 			continue
-		if not allow_free_coronas or not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
+		var req_int: String = String(m.get("interior", ""))
+		if not allow_free_coronas or not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid) or (req_int != "" and GameState.active_interior_id != req_int) or (req_int == "" and GameState.active_interior_id == "int_range"):
 			holder.visible = false
 			continue
 		var spos: Vector3 = m["start_pos"]
@@ -1989,9 +1991,8 @@ func _update_rampage(delta: float) -> void:
 		if not GameState.rampages_completed.has(rid):
 			GameState.rampages_completed.append(rid)
 		var done_cnt: int = GameState.rampages_completed.size()
-		var reward: int = int(_active_rampage.get("reward", done_cnt * 50))
-		if done_cnt >= GameState.RAMPAGES_TOTAL:
-			reward += 1000
+		var reward: int = 1000 if done_cnt >= GameState.RAMPAGES_TOTAL else int(_active_rampage.get("reward", done_cnt * 50))
+		GameState.clear_wanted(false)
 		GameState.add_cash(reward, "暴走挑战通关奖金")
 		AudioManager.play_sfx("mission_pass", -2.5, 1.1)
 		GameState.show_banner("RAMPAGE PASSED!", "暴走挑战达成！奖金 +$%d（进度 %d/%d）" % [reward, done_cnt, GameState.RAMPAGES_TOTAL], Color(1.0, 0.34, 0.84))
@@ -2069,7 +2070,8 @@ func _animate_coronas(delta: float) -> void:
 		var m: Dictionary = entry["data"]
 		var mid: String = String(m.get("id", ""))
 		var holder: Node3D = entry["node"] as Node3D
-		if not allow_coronas or not is_mission_unlocked(mid):
+		var req_int_a: String = String(m.get("interior", ""))
+		if not allow_coronas or not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid) or (req_int_a != "" and GameState.active_interior_id != req_int_a) or (req_int_a == "" and GameState.active_interior_id == "int_range"):
 			holder.visible = false
 			continue
 		var spos: Vector3 = m["start_pos"]
@@ -2079,10 +2081,13 @@ func _animate_coronas(delta: float) -> void:
 			continue
 		seen_spots[key] = true
 		if not bool(entry.get("ground_snapped", false)) and p_ref.distance_to(spos) < 125.0:
-			var snapped: Vector3 = _ground_pos(spos, 0.04)
-			if absf(snapped.y - spos.y) < 5.0:
-				holder.position = snapped
+			if mid in SUNSHINE_RACE_IDS or req_int_a != "":
 				entry["ground_snapped"] = true
+			else:
+				var snapped: Vector3 = _ground_pos(spos, 0.04)
+				if absf(snapped.y - spos.y) < 2.6:
+					holder.position = snapped
+					entry["ground_snapped"] = true
 		holder.visible = true
 		holder.rotation.y += delta * 1.1
 	for p_entry: Dictionary in _property_nodes:
@@ -2140,7 +2145,10 @@ func get_nearby_corona_hint(p_pos: Vector3) -> String:
 	for entry: Dictionary in _corona_nodes:
 		var m: Dictionary = entry["data"]
 		var mid: String = String(m.get("id", ""))
-		if not is_mission_unlocked(mid):
+		if not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
+			continue
+		var req_int_h: String = String(m.get("interior", ""))
+		if req_int_h != "" and GameState.active_interior_id != req_int_h:
 			continue
 		var holder: Node3D = entry["node"] as Node3D
 		var spos: Vector3 = holder.position if holder != null else (m["start_pos"] as Vector3)
@@ -2175,16 +2183,25 @@ func _check_corona_triggers() -> void:
 		if _sync_parked_challenge_vehicles(p_pos, pl_c):
 			return
 	if not _sunshine_rearm_away:
-		if Vector2(p_pos.x - (-1003.50), p_pos.z - 836.00).length() > 4.6:
+		if Vector2(p_pos.x - (-967.71), p_pos.z - 827.30).length() > 4.6:
 			_sunshine_rearm_away = true
 	for entry: Dictionary in _corona_nodes:
 		var m: Dictionary = entry["data"]
 		var mid: String = String(m.get("id", ""))
 		if not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
 			continue
+		var req_int_t: String = String(m.get("interior", ""))
+		if req_int_t != "" and GameState.active_interior_id != req_int_t:
+			continue
 		var holder: Node3D = entry["node"] as Node3D
 		var spos: Vector3 = holder.position if holder != null else (m["start_pos"] as Vector3)
-		if Vector2(p_pos.x - spos.x, p_pos.z - spos.z).length() < 3.2 and absf(p_pos.y - spos.y) < 3.5:
+		var is_kaufman_mission: bool = (mid in ["v_i_p", "friendly_rivalry", "cabmaggedon"])
+		var trig_rad: float = 4.2 if is_kaufman_mission else 3.2
+		if Vector2(p_pos.x - spos.x, p_pos.z - spos.z).length() < trig_rad and absf(p_pos.y - spos.y) < 3.5:
+			if is_kaufman_mission:
+				if pl_c == null or pl_c.current_vehicle == null or not is_instance_valid(pl_c.current_vehicle) or pl_c.current_vehicle.vehicle_type != "kaufman_cab":
+					GameState.show_help_message("请驾驶考夫曼出租车驶入调度光圈接取车行任务。", 2.8)
+					continue
 			if mid in SUNSHINE_RACE_IDS:
 				if _sunshine_rearm_away:
 					_open_sunshine_race_selector()
@@ -2206,6 +2223,16 @@ func _sync_parked_challenge_vehicles(p_pos: Vector3, pl_c: PlayerController) -> 
 		var spec: Dictionary = VEHICLE_ENTRY_CHALLENGES[mid]
 		var vpos: Vector3 = spec["pos"] as Vector3
 		var dist_xz: float = Vector2(p_pos.x - vpos.x, p_pos.z - vpos.z).length()
+		if mid == "checkpoint_charlie":
+			if not is_mission_unlocked(mid):
+				continue
+			if pl_c != null and pl_c.current_vehicle != null and is_instance_valid(pl_c.current_vehicle) and pl_c.current_vehicle != _challenge_ignore_vehicle:
+				var pv: VehicleActor = pl_c.current_vehicle
+				if pv.vehicle_type in ["squalo", "jetmax"] and (pv.global_position.distance_to(vpos) < 18.0 or pv.global_position.distance_to(spec.get("alt_pos", vpos) as Vector3) < 18.0):
+					_challenge_ignore_vehicle = pv
+					start_mission(mid)
+					return true
+			continue
 		var existing: VehicleActor = _parked_challenge_vehicles.get(mid, null) as VehicleActor
 		if not is_mission_unlocked(mid) or dist_xz > 145.0:
 			if existing != null and is_instance_valid(existing) and (pl_c == null or pl_c.current_vehicle != existing):
@@ -2353,26 +2380,26 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 		_set_objective("登上摇滚乐队加长礼车护送乐队成员前往演唱会场", limo_pos, col, true)
 		AudioManager.play_mission_stage_dialogue("publicity_tour", 1, "杰兹：汤米老兄，快开车送我们去会场，今晚全场爆满！")
 	elif active_id == "waste_the_wife":
-		var comet_p := Vector3(328.50, 4.50, -328.00)
+		var comet_p := Vector3(452.00, 4.50, -768.00)
 		_target_vehicle = spawner.spawn_vehicle("comet", _ground_pos(comet_p, 0.16), 0.0, "TRAFFIC", Color(0.92, 0.18, 0.26), "mrs_dawson_comet")
 		if _target_vehicle != null:
 			_target_vehicle.max_hp = 850.0
 			_target_vehicle.hp = 850.0
 			_mission_entities.append(_target_vehicle)
-		_set_objective("驾车猛烈撞击目标跑车直至起火报废（禁止开枪射击）", comet_p, col, false)
+		_set_objective("赶往罪恶角珠宝行外守候，驾车猛烈撞击目标跑车直至起火报废（禁止开枪射击）", comet_p, col, false)
 		AudioManager.play_mission_stage_dialogue("waste_the_wife", 1, "神秘雇主：记住，这必须看起来像一场纯粹的交通事故，绝不能留下弹孔！")
 	elif active_id == "martha_s_mug_shot":
 		if GameState.player != null and GameState.player.has_method("give_weapon"):
 			GameState.player.call("give_weapon", "camera", true)
-		var studio_heli: VehicleActor = spawner.spawn_vehicle("sparrow", _ground_pos(Vector3(-18.5, 4.9, -942.0), 0.18), PI, "PARKED", Color(0.94, 0.96, 0.98), "mugshot_sparrow")
+		var studio_heli: VehicleActor = spawner.spawn_vehicle("sparrow", _ground_pos(Vector3(-42.5, 4.2, -972.0), 0.18), PI, "PARKED", Color(0.94, 0.96, 0.98), "mugshot_sparrow")
 		if studio_heli != null:
 			_mission_entities.append(studio_heli)
 		_secondary_vehicles.clear()
-		var candy_limo: VehicleActor = spawner.spawn_vehicle("stretch", _ground_pos(Vector3(46.0, 4.6, -928.0), 0.16), PI, "PARKED", Color(0.96, 0.96, 0.98), "candy_stretch_limo")
+		var candy_limo: VehicleActor = spawner.spawn_vehicle("stretch", _ground_pos(Vector3(-12.0, 4.3, -942.0), 0.16), deg_to_rad(270.0), "PARKED", Color(0.96, 0.96, 0.98), "candy_stretch_limo")
 		if candy_limo != null:
 			candy_limo.has_ai_driver = true
 			candy_limo._sync_ai_driver_visual()
-			var candy_pax: NpcActor = spawner.spawn_npc("candy", _ground_pos(Vector3(47.2, 4.6, -928.0), 0.1), "limo_candy_pax")
+			var candy_pax: NpcActor = spawner.spawn_npc("candy", _ground_pos(Vector3(-10.8, 4.3, -942.0), 0.1), "limo_candy_pax")
 			if candy_pax != null:
 				candy_pax.force_board_vehicle_immediately(candy_limo, 1)
 				_mission_entities.append(candy_pax)
@@ -2380,7 +2407,7 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 			_mission_entities.append(candy_limo)
 		_publicity_bomb_meter = 0.0
 		_publicity_defuse_progress = 0.0
-		_set_objective("驾驶制片厂麻雀直升机或汽车，保持距离秘密跟踪坎蒂的加长礼宾车前往幽会酒店", Vector3(46.0, 4.6, -928.0), col, false)
+		_set_objective("驾驶制片厂麻雀直升机或汽车，保持距离秘密跟踪坎蒂的加长礼宾车前往罪恶角海滨酒店", Vector3(-12.0, 4.3, -942.0), col, false)
 		AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 1, "史蒂夫：坎蒂正乘加长礼宾车离开虾岛去见施拉布议员，开院里的麻雀直升机跟上她，别惊动他们！")
 
 	GameState.mission_state_changed.emit()
@@ -2658,18 +2685,19 @@ func _update_active_mission(delta: float) -> void:
 					_complete_mission(2000)
 
 		"martha_s_mug_shot":
-			var vantage_m := Vector3(246.80, 11.40, 818.50)
-			var hotel_entry := Vector3(246.80, 4.40, 818.50)
+			var vantage_m := Vector3(463.40, 24.10, -29.50)
+			var hotel_entry := Vector3(463.40, 4.50, -29.50)
+			var hotel_balcony := Vector3(563.40, 23.90, -26.80)
 			if stage == 1:
 				var limo: VehicleActor = _secondary_vehicles[0] if not _secondary_vehicles.is_empty() else null
 				if limo == null or not is_instance_valid(limo) or limo.is_destroyed:
 					_fail_mission("坎蒂的加长礼宾车已被惊动损毁，偷拍行动败露")
 					return
 				var limo_wps: Array[Vector3] = [
-					Vector3(245.0, 4.5, -620.0),
-					Vector3(338.0, 4.5, -180.0),
-					Vector3(312.0, 4.5, 360.0),
-					Vector3(282.0, 4.4, 804.0),
+					Vector3(185.0, 8.5, -955.0),
+					Vector3(420.0, 4.8, -760.0),
+					Vector3(512.0, 4.5, -340.0),
+					Vector3(568.7, 7.3, -55.2),
 				]
 				var wp_i: int = clampi(int(_publicity_bomb_meter), 0, limo_wps.size() - 1)
 				var dst_wp: Vector3 = limo_wps[wp_i]
@@ -2681,8 +2709,8 @@ func _update_active_mission(delta: float) -> void:
 						limo.current_speed = 0.0
 						limo.velocity = Vector3.ZERO
 						stage = 2
-						_set_objective("坎蒂已步入海滨酒店！潜入街对面酒店大门登上顶层偷拍露台", hotel_entry, Color(0.96, 0.42, 0.92), true)
-						AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 2, "汤米：就是这家海滨酒店！去马路对面酒店顶楼阳台架好长焦相机。")
+						_set_objective("坎蒂已步入战车大酒店！潜入马里布旁街对面酒店大门登上顶层偷拍窗口", hotel_entry, Color(0.96, 0.42, 0.92), true)
+						AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 2, "汤米：就是这家海滨酒店！去马路对面酒店顶楼窗口架好长焦相机。")
 						return
 				else:
 					var dist_pl_limo: float = pl.global_position.distance_to(limo.global_position)
@@ -2702,7 +2730,7 @@ func _update_active_mission(delta: float) -> void:
 					GameState.set_gps_target(limo.global_position, "坎蒂的加长礼宾车", Color(0.96, 0.42, 0.92))
 			elif stage == 2:
 				if Vector2(pl.global_position.x - hotel_entry.x, pl.global_position.z - hotel_entry.z).length() < 6.5:
-					if pl.global_position.y < 9.0:
+					if pl.global_position.y < 14.0:
 						if pl.current_vehicle != null:
 							pl.exit_current_vehicle()
 						pl.teleport_to_world_pos(vantage_m, deg_to_rad(-90.0))
@@ -2711,7 +2739,6 @@ func _update_active_mission(delta: float) -> void:
 					_publicity_defuse_progress = 0.0
 					GameState.active_mission_counter_label = "PHOTOS"
 					GameState.active_mission_counter_text = "0 / 3"
-					var hotel_balcony := Vector3(282.00, 12.20, 818.50)
 					if spawner != null:
 						var shrub_npc: NpcActor = spawner.spawn_npc("alex_shrub", hotel_balcony + Vector3(-0.7, 0.0, 0.0), "balcony_shrub")
 						var candy_npc: NpcActor = spawner.spawn_npc("candy", hotel_balcony + Vector3(0.7, 0.0, 0.0), "balcony_candy")
@@ -2721,13 +2748,13 @@ func _update_active_mission(delta: float) -> void:
 						if candy_npc != null:
 							candy_npc.ai_state = "clerk_idle"
 							_mission_entities.append(candy_npc)
-					_set_objective("举起长焦相机对准对面酒店露台连拍 3 张清晰把柄照片 (0/3)", hotel_balcony, Color(0.96, 0.42, 0.92), false)
+					_set_objective("举起长焦相机对准对面战车酒店顶层露台连拍 3 张清晰把柄照片 (0/3)", hotel_balcony, Color(0.96, 0.42, 0.92), false)
 					AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 3, "阿历克斯·施拉布：坎蒂宝贝，没人会知道议员今晚在这儿……")
 			elif stage == 3:
 				_publicity_defuse_progress = maxf(0.0, _publicity_defuse_progress - delta)
 				if pl._camera_shutter_flash > 0.05 and _publicity_defuse_progress <= 0.0:
 					var cam_fwd_m: Vector3 = -pl.camera.global_transform.basis.z.normalized() if pl.camera != null else Vector3.FORWARD
-					var to_balc: Vector3 = (Vector3(282.00, 12.20, 818.50) - pl.global_position).normalized()
+					var to_balc: Vector3 = (hotel_balcony - pl.global_position).normalized()
 					if cam_fwd_m.dot(to_balc) > 0.72:
 						_publicity_defuse_progress = 0.55
 						_publicity_bomb_meter += 1.0
@@ -2740,17 +2767,17 @@ func _update_active_mission(delta: float) -> void:
 							GameState.active_mission_counter_text = ""
 							GameState.ensure_min_wanted_stars(5, 180.0, "联邦探员封锁偷拍现场", pl.global_position, true)
 							if spawner != null:
-								var fbi_suv: VehicleActor = spawner.spawn_vehicle("fbi_rancher", _ground_pos(Vector3(236.5, 4.4, 818.5), 0.16), 0.0, "PARKED", Color(0.08, 0.08, 0.10), "mugshot_fbi_blockade")
+								var fbi_suv: VehicleActor = spawner.spawn_vehicle("fbi_rancher", _ground_pos(Vector3(454.5, 4.4, -29.5), 0.16), 0.0, "PARKED", Color(0.08, 0.08, 0.10), "mugshot_fbi_blockade")
 								if fbi_suv != null:
 									_mission_entities.append(fbi_suv)
-								_spawn_enemies_ring(spawner, Vector3(239.0, 4.4, 818.5), [Vector3(-2.5, 0.0, -3.0), Vector3(2.5, 0.0, -3.0), Vector3(-2.5, 0.0, 3.0), Vector3(2.5, 0.0, 3.0)], "fbi", "mugshot_fbi_agent", 165.0)
-							var film_ret := Vector3(-8.40, 4.90, -958.50)
+								_spawn_enemies_ring(spawner, Vector3(458.0, 4.4, -29.5), [Vector3(-2.5, 0.0, -3.0), Vector3(2.5, 0.0, -3.0), Vector3(-2.5, 0.0, 3.0), Vector3(2.5, 0.0, 3.0)], "fbi", "mugshot_fbi_agent", 165.0)
+							var film_ret := Vector3(-69.40, 3.90, -932.70)
 							_set_objective("3 张关键底片全部到手！突破楼下 FBI 探员封锁将胶卷送回虾岛电影制片厂", film_ret, Color(0.96, 0.42, 0.92), true)
 							AudioManager.play_mission_stage_dialogue("martha_s_mug_shot", 4)
 						else:
 							GameState.active_mission_objective = "继续对准露台抓拍剩余照片 (%d/3)" % p_cnt
 			elif stage == 4:
-				if Vector2(pl.global_position.x - (-8.40), pl.global_position.z - (-958.50)).length() < 11.0:
+				if Vector2(pl.global_position.x - (-69.40), pl.global_position.z - (-932.70)).length() < 11.0:
 					GameState.clear_wanted(false)
 					_complete_mission(4000)
 

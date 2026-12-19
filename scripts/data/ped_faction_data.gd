@@ -109,7 +109,7 @@ const FACTIONS: Dictionary = {
 	},
 	"police": {
 		"label": "VCPD 罪恶都市巡警",
-		"hp": 100.0, "fear": 10, "temper": 35, "lawfulness": 100,
+		"hp": 100.0, "armor": 0.0, "fear": 10, "temper": 35, "lawfulness": 100,
 		"attack_mult": 1.05, "speed_mult": 1.08,
 		"weapons": ["pistol", "nightstick"],
 		"hostile_to": [],
@@ -117,7 +117,7 @@ const FACTIONS: Dictionary = {
 	},
 	"vice_squad": {
 		"label": "VCPD 便衣缉毒警",
-		"hp": 125.0, "fear": 8, "temper": 45, "lawfulness": 100,
+		"hp": 100.0, "armor": 0.0, "fear": 8, "temper": 45, "lawfulness": 100,
 		"attack_mult": 1.20, "speed_mult": 1.12,
 		"weapons": ["uzi", "mp5"],
 		"hostile_to": [],
@@ -125,7 +125,7 @@ const FACTIONS: Dictionary = {
 	},
 	"swat": {
 		"label": "VCPD 特警 (SWAT)",
-		"hp": 150.0, "fear": 5, "temper": 45, "lawfulness": 100,
+		"hp": 100.0, "armor": 50.0, "fear": 5, "temper": 45, "lawfulness": 100,
 		"attack_mult": 1.30, "speed_mult": 1.06,
 		"weapons": ["mp5", "shotgun"],
 		"hostile_to": [],
@@ -133,7 +133,7 @@ const FACTIONS: Dictionary = {
 	},
 	"fbi": {
 		"label": "FBI 联邦特工",
-		"hp": 175.0, "fear": 5, "temper": 50, "lawfulness": 100,
+		"hp": 100.0, "armor": 100.0, "fear": 5, "temper": 50, "lawfulness": 100,
 		"attack_mult": 1.38, "speed_mult": 1.12,
 		"weapons": ["mp5", "carbine"],
 		"hostile_to": [],
@@ -141,7 +141,7 @@ const FACTIONS: Dictionary = {
 	},
 	"army": {
 		"label": "美军国民警卫队 (US Army)",
-		"hp": 200.0, "fear": 2, "temper": 60, "lawfulness": 100,
+		"hp": 100.0, "armor": 150.0, "fear": 2, "temper": 60, "lawfulness": 100,
 		"attack_mult": 1.50, "speed_mult": 1.08,
 		"weapons": ["carbine", "m60"],
 		"hostile_to": [],
@@ -157,7 +157,7 @@ const FACTIONS: Dictionary = {
 	},
 	"fireman": {
 		"label": "罪恶都市消防员",
-		"hp": 120.0, "fear": 10, "temper": 20, "lawfulness": 80,
+		"hp": 100.0, "fear": 10, "temper": 20, "lawfulness": 80,
 		"attack_mult": 1.15, "speed_mult": 1.02,
 		"weapons": ["fists"],
 		"hostile_to": [],
@@ -249,10 +249,8 @@ static func is_gang_faction(faction_id: String) -> bool:
 static func is_faction_hostile_to_player(faction_id: String) -> bool:
 	if faction_id == "haitians":
 		return GameState.completed_missions.has("trojan_voodoo")
-	if faction_id in ["sharks", "forelli"]:
+	if faction_id == "forelli":
 		return true
-	if faction_id == "diaz_cartel":
-		return not GameState.is_property_owned("vercetti_estate") and not GameState.completed_missions.has("rub_out")
 	return false
 
 

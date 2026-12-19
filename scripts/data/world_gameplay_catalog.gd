@@ -108,6 +108,9 @@ const GARAGES: Array[Dictionary] = [
 	{"id": "store_sunshine_2", "name": "阳光车行二号藏车库", "kind": "storage", "property_id": "sunshine_autos", "center": Vector3(-997.153, 2.528, 812.065), "half_extents": Vector3(4.74, 2.4, 9.8)},
 	{"id": "store_sunshine_3", "name": "阳光车行三号藏车库", "kind": "storage", "property_id": "sunshine_autos", "center": Vector3(-1008.507, 2.528, 812.065), "half_extents": Vector3(4.74, 2.4, 9.8)},
 	{"id": "store_sunshine_4", "name": "阳光车行四号藏车库", "kind": "storage", "property_id": "sunshine_autos", "center": Vector3(-1020.173, 2.528, 812.065), "half_extents": Vector3(4.74, 2.4, 9.8)},
+	{"id": "mission_copland", "name": "罪恶角诱警车库", "kind": "mission_lockup", "mission_id": "cop_land", "property_id": "", "center": Vector3(457.28, 6.75, -333.10), "half_extents": Vector3(7.1, 2.9, 7.6)},
+	{"id": "mission_sir_yes_sir", "name": "海港装甲交付仓库", "kind": "mission_lockup", "mission_id": "sir_yes_sir", "property_id": "", "center": Vector3(-832.72, 7.51, 1498.45), "half_extents": Vector3(8.5, 3.6, 15.2)},
+	{"id": "mission_havana_tank", "name": "小哈瓦那军方车库", "kind": "mission_lockup", "mission_id": "sir_yes_sir", "property_id": "", "center": Vector3(-1047.51, 6.40, 477.14), "half_extents": Vector3(7.6, 3.0, 4.5)},
 ]
 
 const WEAPON_SHOWCASE_STORES: Array[Dictionary] = [

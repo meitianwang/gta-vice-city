@@ -163,7 +163,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "兰斯·万斯 · 海星岛大桥东侧 [D]",
 		"reward": 50000,
 		"requires": ["death_row"],
-		"start_pos": Vector3(-288.20, 3.80, 487.50),
+		"start_pos": Vector3(-244.60, 4.60, 491.30),
 		"color": Color(1.0, 0.26, 0.42),
 		"desc": "在海星岛大桥与兰斯领取重火力步枪，正面攻入迪亚兹豪宅中庭，彻底铲除里卡多·迪亚兹并夺取整座庄园控制权！"
 	},
@@ -303,7 +303,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
 		"reward": 500,
 		"requires": ["riot"],
-		"start_pos": Vector3(244.50, 4.80, -214.60),
+		"start_pos": Vector3(257.10, 4.00, 231.70),
 		"color": Color(0.96, 0.76, 0.22),
 		"desc": "换上绿叶高尔夫装潜入乡村俱乐部球场，用高尔夫球杆解决拒不出售地皮的地产商及其保镖。"
 	},
@@ -314,7 +314,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
 		"reward": 1000,
 		"requires": ["four_iron"],
-		"start_pos": Vector3(244.50, 4.80, -214.60),
+		"start_pos": Vector3(257.10, 4.00, 231.70),
 		"color": Color(0.96, 0.76, 0.22),
 		"desc": "登上工地 Top Fun 厢式工程车，限时突入对手在建高楼逐层安放 4 枚定时炸药炸毁承重柱。"
 	},
@@ -325,7 +325,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "埃弗里·卡林顿 · 罪恶角工地 [A]",
 		"reward": 2500,
 		"requires": ["demolition_man", "phnom_penh_86"],
-		"start_pos": Vector3(244.50, 4.80, -214.60),
+		"start_pos": Vector3(257.10, 4.00, 231.70),
 		"color": Color(0.96, 0.76, 0.22),
 		"desc": "换上小哈瓦那古巴衫闯入小海地海地帮头目葬礼车队，击毙海地帮首领以彻底挑起两派地盘火并。"
 	},
@@ -336,7 +336,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
 		"reward": 1000,
 		"requires": ["two_bit_hit"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
+		"start_pos": Vector3(-1170.00, 4.60, 606.90),
 		"color": Color(0.98, 0.48, 0.18),
 		"desc": "前往高尔夫岛北码头驾驶古巴帮高速快艇，限时穿越内海湾航道检查点证明你的胆识。"
 	},
@@ -347,7 +347,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
 		"reward": 2000,
 		"requires": ["stunt_boat_challenge"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
+		"start_pos": Vector3(-1170.00, 4.60, 606.90),
 		"color": Color(0.98, 0.48, 0.18),
 		"desc": "率古巴帮弟兄强攻小海地制毒工厂大院，肃清狙击手与海地帮守卫，夺走装满白粉的厢式货车送回咖啡屋。"
 	},
@@ -358,7 +358,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
 		"reward": 4000,
 		"requires": ["cannon_fodder"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
+		"start_pos": Vector3(-1170.00, 4.60, 606.90),
 		"color": Color(0.98, 0.48, 0.18),
 		"desc": "乘里科的快艇突袭海星岛南岸码头毒品交易，全歼海地帮与鲨鱼帮武装，夺走货箱顶着四星追捕撤回咖啡屋。"
 	},
@@ -369,7 +369,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "乌贝托·罗宾娜 · 罗宾娜咖啡屋 [U]",
 		"reward": 10000,
 		"requires": ["naval_engagement", "dirty_lickin_s"],
-		"start_pos": Vector3(-1168.50, 4.90, 616.20),
+		"start_pos": Vector3(-1170.00, 4.60, 606.90),
 		"color": Color(0.98, 0.48, 0.18),
 		"desc": "抢夺一辆海地帮巫毒座驾混入小海地制药主厂区，安放烈性炸弹将海地帮制毒工厂彻底夷为平地！"
 	},
@@ -380,7 +380,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "普莱特阿姨 · 小海地木屋 [P]",
 		"reward": 1000,
 		"requires": ["stunt_boat_challenge"],
-		"start_pos": Vector3(-962.80, 5.10, -104.20),
+		"start_pos": Vector3(-962.40, 2.20, -143.00),
 		"color": Color(0.58, 0.36, 0.96),
 		"desc": "警方即将搜查小海地藏货点！限时顶着特警围捕依次取回 3 处巫毒药粉手提箱并撤回木屋。"
 	},
@@ -391,7 +391,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "普莱特阿姨 · 小海地木屋 [P]",
 		"reward": 2000,
 		"requires": ["juju_scramble"],
-		"start_pos": Vector3(-962.80, 5.10, -104.20),
+		"start_pos": Vector3(-962.40, 2.20, -143.00),
 		"color": Color(0.58, 0.36, 0.96),
 		"desc": "操控遥控双翼轰炸机飞临海星岛泊位，投弹炸毁古巴帮走私快艇队与岸上留守人员。"
 	},
@@ -402,7 +402,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "普莱特阿姨 · 小海地木屋 [P]",
 		"reward": 5000,
 		"requires": ["bombs_away"],
-		"start_pos": Vector3(-962.80, 5.10, -104.20),
+		"start_pos": Vector3(-962.40, 2.20, -143.00),
 		"color": Color(0.58, 0.36, 0.96),
 		"desc": "登上小海地街对面天台狙击点，使用狙击步枪暗中射杀巷战中的古巴帮援军，助海地帮赢得街头斗殴。"
 	},
@@ -413,7 +413,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
 		"reward": 2000,
 		"requires": ["rub_out"],
-		"start_pos": Vector3(-866.50, 5.00, -1161.20),
+		"start_pos": Vector3(-875.50, 4.20, -1159.30),
 		"color": Color(1.0, 0.32, 0.68),
 		"desc": "替摇滚乐队前往市中心接头交易配方原料，追击卷款私逃的毒贩夺回手提箱，并接梅赛德斯赶赴录音棚。"
 	},
@@ -424,7 +424,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
 		"reward": 4000,
 		"requires": ["love_juice"],
-		"start_pos": Vector3(-866.50, 5.00, -1161.20),
+		"start_pos": Vector3(-875.50, 4.20, -1159.30),
 		"color": Color(1.0, 0.32, 0.68),
 		"desc": "驾驶乐队豪华礼车前往唱片行签售现场引出连环跟踪狂杀手，在市中心街道将其彻底截杀！"
 	},
@@ -435,7 +435,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
 		"reward": 1000,
 		"requires": ["love_juice"],
-		"start_pos": Vector3(-597.20, 5.00, -646.50),
+		"start_pos": Vector3(-597.30, 4.00, -652.90),
 		"color": Color(0.88, 0.44, 0.24),
 		"desc": "跨上重型巡航机车沿市中心环线飞驰冲过全部赛段检查点，向飞车党老大米奇·贝克证明车技。"
 	},
@@ -446,7 +446,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
 		"reward": 2000,
 		"requires": ["alloy_wheels_of_steel"],
-		"start_pos": Vector3(-597.20, 5.00, -646.50),
+		"start_pos": Vector3(-597.30, 4.00, -652.90),
 		"color": Color(0.88, 0.44, 0.24),
 		"desc": "限时 2 分钟在市中心街头痛击敌对帮派与巡逻力量打满混乱槽，向飞车党展示无所畏惧的狠劲！"
 	},
@@ -457,7 +457,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "米奇·贝克 · 市中心机车酒吧 [B]",
 		"reward": 4000,
 		"requires": ["messing_with_the_man"],
-		"start_pos": Vector3(-597.20, 5.00, -646.50),
+		"start_pos": Vector3(-597.30, 4.00, -652.90),
 		"color": Color(0.88, 0.44, 0.24),
 		"desc": "飞车冲上阿莫科大楼天台杀入街头鲨鱼帮老巢，夺回米奇·贝克被盗的专属机车送回酒吧，赢得演出安保承诺。"
 	},
@@ -468,7 +468,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "爱拳乐队 · 市中心摇滚录音棚 [LF]",
 		"reward": 8000,
 		"requires": ["psycho_killer", "hog_tied"],
-		"start_pos": Vector3(-866.50, 5.00, -1161.20),
+		"start_pos": Vector3(-875.50, 4.20, -1159.30),
 		"color": Color(1.0, 0.32, 0.68),
 		"desc": "疯狂粉丝在乐队豪华加长礼车上安装了减速炸弹！保持高速狂飙直至乐手拆弹完毕，随后安全护送至演唱会场！"
 	},
@@ -479,7 +479,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "菲尔·卡西迪 · 小海地军火大院 [PH]",
 		"reward": 2000,
 		"requires": ["the_job"],
-		"start_pos": Vector3(-1104.50, 5.20, -334.00),
+		"start_pos": Vector3(-1101.10, 4.20, -343.20),
 		"color": Color(0.56, 0.84, 0.32),
 		"desc": "在小海地与小哈瓦那干道追击墨西哥走私军火商车队，撞毁货车夺取散落重武器箱并歼灭残党。"
 	},
@@ -490,7 +490,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "菲尔·卡西迪 · 小海地军火大院 [PH]",
 		"reward": 4000,
 		"requires": ["gun_runner"],
-		"start_pos": Vector3(-1104.50, 5.20, -334.00),
+		"start_pos": Vector3(-1101.10, 4.20, -343.20),
 		"color": Color(0.56, 0.84, 0.32),
 		"desc": "菲尔试爆自制烈酒炸弹时炸伤右臂！顶着眩晕视线火速驾车将失血不止的菲尔送往退休军医诊所抢救！"
 	},
@@ -501,7 +501,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "神秘雇主 · 华盛顿公用电话 [TEL]",
 		"reward": 500,
 		"requires": ["jury_fury"],
-		"start_pos": Vector3(-37.80, 4.40, 934.20),
+		"start_pos": Vector3(36.80, 3.45, 1024.40),
 		"color": Color(0.32, 0.92, 1.0),
 		"desc": "接听街边公用电话暗杀委托：在披萨外卖员送完单前将其拦截铲除。"
 	},
@@ -512,7 +512,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "神秘雇主 · 罪恶角公用电话 [TEL]",
 		"reward": 2000,
 		"requires": ["road_kill", "mall_shootout"],
-		"start_pos": Vector3(312.40, 4.50, -342.80),
+		"start_pos": Vector3(482.53, 4.09, -244.28),
 		"color": Color(0.32, 0.92, 1.0),
 		"desc": "伪装成意外交通事故：驾车猛烈撞击离开珠宝店的目标跑车直至起火报废，并在车毁前迅速撤离现场。"
 	},
@@ -523,7 +523,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "神秘雇主 · 华盛顿海滩公用电话 [TEL]",
 		"reward": 4000,
 		"requires": ["waste_the_wife", "the_fastest_boat"],
-		"start_pos": Vector3(28.40, 4.50, 1026.50),
+		"start_pos": Vector3(38.24, 3.45, 1024.25),
 		"color": Color(0.32, 0.92, 1.0),
 		"desc": "限时按雇主留下的武器补给，逐一猎杀潜伏在华盛顿与罪恶角的欧洲抢劫团伙成员。"
 	},
@@ -534,7 +534,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "神秘雇主 · 国际机场公用电话 [TEL]",
 		"reward": 8000,
 		"requires": ["autocide", "shakedown"],
-		"start_pos": Vector3(-1432.50, 8.20, 822.40),
+		"start_pos": Vector3(-1481.87, 7.88, 825.31),
 		"color": Color(0.32, 0.92, 1.0),
 		"desc": "在国际机场航站楼取走狙击步枪远距离击毙目标与保镖，夺取手提箱顶着追兵送达市中心武装国度。"
 	},
@@ -545,7 +545,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "神秘雇主 · 小哈瓦那公用电话 [TEL]",
 		"reward": 16000,
 		"requires": ["check_out_at_the_check_in", "the_shootist"],
-		"start_pos": Vector3(-1042.50, 5.10, 294.00),
+		"start_pos": Vector3(-978.02, 3.95, 530.70),
 		"color": Color(0.32, 0.92, 1.0),
 		"desc": "杀穿雪糕厂后院与天台重兵防线，夺取交易手提箱并驾驶天台直升机送往机场停机坪完成终极委托。"
 	},
@@ -557,7 +557,7 @@ const CATALOG: Array[Dictionary] = [
 		"reward": 1000,
 		"requires": ["shakedown"],
 		"requires_property": "kaufman_cabs",
-		"start_pos": Vector3(-1008.20, 5.20, -198.50),
+		"start_pos": Vector3(-1003.10, 4.00, -207.00),
 		"color": Color(1.0, 0.84, 0.18),
 		"desc": "赶往海星岛豪宅抢回被死对头出租车公司截胡的贵宾乘客，撞毁对手出租车并将贵宾准时送达机场。"
 	},
@@ -569,7 +569,7 @@ const CATALOG: Array[Dictionary] = [
 		"reward": 2000,
 		"requires": ["v_i_p"],
 		"requires_property": "kaufman_cabs",
-		"start_pos": Vector3(-1008.20, 5.20, -198.50),
+		"start_pos": Vector3(-1003.10, 4.00, -207.00),
 		"color": Color(1.0, 0.84, 0.18),
 		"desc": "敌对车队全城恶意抢客！前往西岛各主干道逐一截停并彻底摧毁 3 辆竞争对手出租车。"
 	},
@@ -581,7 +581,7 @@ const CATALOG: Array[Dictionary] = [
 		"reward": 5000,
 		"requires": ["friendly_rivalry"],
 		"requires_property": "kaufman_cabs",
-		"start_pos": Vector3(-1008.20, 5.20, -198.50),
+		"start_pos": Vector3(-1003.10, 4.00, -207.00),
 		"color": Color(1.0, 0.84, 0.18),
 		"desc": "在罪恶港空地迎战对手公司的疯狂出租车围攻并击毁斑马王牌首领车，彻底掌控考夫曼车行每日分红！"
 	},
@@ -591,9 +591,10 @@ const CATALOG: Array[Dictionary] = [
 		"title": "乘风破浪 (Checkpoint Charlie)",
 		"contact": "罪恶港造船厂 · 快艇泊位 [BY]",
 		"reward": 5000,
+		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "boatyard",
-		"start_pos": Vector3(-646.50, 1.20, 1502.40),
+		"start_pos": Vector3(-576.40, -1.00, 1505.20),
 		"color": Color(0.24, 0.86, 1.0),
 		"desc": "驾驶船坞走私快艇限时冲过海湾全部水上包裹检查点，解锁罪恶港造船厂每日 $2,000 走私分红！"
 	},
@@ -605,7 +606,7 @@ const CATALOG: Array[Dictionary] = [
 		"reward": 1000,
 		"requires": ["shakedown"],
 		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
+		"start_pos": Vector3(-69.40, 3.90, -932.70),
 		"color": Color(0.96, 0.42, 0.92),
 		"desc": "前往市中心击毙恶霸经纪人解救女主演坎蒂·苏克斯，再赴披萨店邀约梅赛德斯一同返回虾岛摄影棚。"
 	},
@@ -617,7 +618,7 @@ const CATALOG: Array[Dictionary] = [
 		"reward": 2000,
 		"requires": ["recruitment_drive"],
 		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
+		"start_pos": Vector3(-69.40, 3.90, -932.70),
 		"color": Color(0.96, 0.42, 0.92),
 		"desc": "驾驶制片厂后码头的水上飞机升空，在燃油耗尽前穿过全城各大街区上空播撒新片宣传单！"
 	},
@@ -629,7 +630,7 @@ const CATALOG: Array[Dictionary] = [
 		"reward": 4000,
 		"requires": ["dildo_dodo"],
 		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
+		"start_pos": Vector3(-69.40, 3.90, -932.70),
 		"color": Color(0.96, 0.42, 0.92),
 		"desc": "追踪坎蒂的礼车潜入海滨酒店对面套房，用长焦相机拍下政客阿历克斯·施拉布的把柄照片并突围送回电影厂！"
 	},
@@ -641,7 +642,7 @@ const CATALOG: Array[Dictionary] = [
 		"reward": 8000,
 		"requires": ["martha_s_mug_shot"],
 		"requires_property": "interglobal_films",
-		"start_pos": Vector3(-8.40, 4.90, -958.50),
+		"start_pos": Vector3(-69.40, 3.90, -932.70),
 		"color": Color(0.96, 0.42, 0.92),
 		"desc": "骑越野摩托飞跃市中心摩天楼天台，将顶楼巨型探照灯改装为新片宣传光束，解锁制片厂每日 $7,000 分红！"
 	},
@@ -655,7 +656,7 @@ const CATALOG: Array[Dictionary] = [
 		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
+		"start_pos": Vector3(-967.71, -0.23, 827.30),
 		"color": Color(1.0, 0.56, 0.20),
 		"desc": "报名费 $100：围绕国际机场与罪恶港高速直道展开短程街头冲刺赛，夺冠赢取 $400！"
 	},
@@ -669,7 +670,7 @@ const CATALOG: Array[Dictionary] = [
 		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
+		"start_pos": Vector3(-967.71, -0.23, 827.30),
 		"color": Color(1.0, 0.56, 0.20),
 		"desc": "报名费 $500：纵贯海洋海滩与华盛顿海滨霓虹大道的高速竞速，夺冠赢取 $2,000！"
 	},
@@ -683,7 +684,7 @@ const CATALOG: Array[Dictionary] = [
 		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
+		"start_pos": Vector3(-967.71, -0.23, 827.30),
 		"color": Color(1.0, 0.56, 0.20),
 		"desc": "报名费 $1,000：穿梭小哈瓦那与小海地街巷急弯的技术型赛道，夺冠赢取 $4,000！"
 	},
@@ -697,7 +698,7 @@ const CATALOG: Array[Dictionary] = [
 		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
+		"start_pos": Vector3(-967.71, -0.23, 827.30),
 		"color": Color(1.0, 0.56, 0.20),
 		"desc": "报名费 $2,000：横跨市中心摩天楼大道与北大桥的高速巡航赛，夺冠赢取 $8,000！"
 	},
@@ -711,7 +712,7 @@ const CATALOG: Array[Dictionary] = [
 		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
+		"start_pos": Vector3(-967.71, -0.23, 827.30),
 		"color": Color(1.0, 0.56, 0.20),
 		"desc": "报名费 $5,000：环绕罪恶角、北角商场与华盛顿海滩的全程超跑对抗赛，夺冠赢取 $20,000！"
 	},
@@ -725,7 +726,7 @@ const CATALOG: Array[Dictionary] = [
 		"repeatable": true,
 		"requires": ["shakedown"],
 		"requires_property": "sunshine_autos",
-		"start_pos": Vector3(-1003.50, 2.50, 836.00),
+		"start_pos": Vector3(-967.71, -0.23, 827.30),
 		"color": Color(1.0, 0.56, 0.20),
 		"desc": "报名费 $10,000：横跨东西双岛全境的最长距离街头耐力总决赛，夺冠赢取 $40,000 头奖！"
 	},
@@ -735,8 +736,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "海洋海滩直升机赛 (Ocean Beach Chopper)",
 		"contact": "海洋海滩楼顶停机坪 [HC]",
 		"reward": 100,
-		"requires": ["g_spotlight"],
-		"start_pos": Vector3(92.00, 14.80, 1118.00),
+		"repeatable": true,
+		"requires": ["rub_out"],
+		"start_pos": Vector3(28.45, 10.47, 1311.76),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机限时穿越海洋海滩高空航线光环检查点。"
 	},
@@ -746,8 +748,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "罪恶角直升机赛 (Vice Point Chopper)",
 		"contact": "罪恶角公寓草坪停机坪 [HC]",
 		"reward": 100,
+		"repeatable": true,
 		"requires": ["rub_out"],
-		"start_pos": Vector3(424.00, 5.20, -498.00),
+		"start_pos": Vector3(375.85, 5.52, -332.92),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机限时穿越罪恶角与北角上空航线检查点。"
 	},
@@ -757,8 +760,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "小海地直升机赛 (Little Haiti Chopper)",
 		"contact": "小海地天台停机坪 [HC]",
 		"reward": 100,
+		"repeatable": true,
 		"requires": ["rub_out"],
-		"start_pos": Vector3(-928.00, 14.60, -142.00),
+		"start_pos": Vector3(-886.59, 7.98, -236.57),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机限时穿越小海地与小哈瓦那低空走廊检查点。"
 	},
@@ -768,8 +772,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "市中心直升机赛 (Downtown Chopper)",
 		"contact": "市中心写字楼停机坪 [HC]",
 		"reward": 100,
-		"requires": ["rub_out"],
-		"start_pos": Vector3(-638.00, 18.50, -906.00),
+		"repeatable": true,
+		"requires": ["g_spotlight"],
+		"start_pos": Vector3(-569.15, 16.84, -851.09),
 		"color": Color(0.38, 0.96, 0.78),
 		"desc": "驾驶麻雀轻型直升机穿梭市中心摩天大楼峡谷光环检查点。"
 	},
@@ -779,8 +784,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "沙滩遥控赛车 (RC Bandit Race)",
 		"contact": "北角沙滩 Top Fun 竞技车 [RC]",
 		"reward": 100,
+		"repeatable": true,
 		"requires": [],
-		"start_pos": Vector3(558.00, 4.20, -165.00),
+		"start_pos": Vector3(718.47, 6.39, -701.40),
 		"color": Color(0.96, 0.88, 0.26),
 		"desc": "操控 RC Bandit 遥控越野车在北角海滩沙丘赛道限时冲过全部检查点。"
 	},
@@ -790,8 +796,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "商场天台遥控飞机赛 (RC Baron Race)",
 		"contact": "北角商场立体车库顶层 Top Fun [RC]",
 		"reward": 100,
+		"repeatable": true,
 		"requires": [],
-		"start_pos": Vector3(518.00, 21.50, -1108.00),
+		"start_pos": Vector3(307.90, 21.50, -1254.60),
 		"color": Color(0.96, 0.88, 0.26),
 		"desc": "操控 RC Baron 遥控双翼飞机从北角商场楼顶起飞，沿东岛海岸线冲过空中检查点。"
 	},
@@ -801,8 +808,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "机场遥控直升机挑战 (RC Raider Pickup)",
 		"contact": "国际机场货运区 Top Fun [RC]",
 		"reward": 100,
+		"repeatable": true,
 		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-1312.00, 5.40, 1084.00),
+		"start_pos": Vector3(-1235.17, 8.77, 1235.17),
 		"color": Color(0.96, 0.88, 0.26),
 		"desc": "操控 RC Raider 遥控直升机限时穿越国际机场机库与货场全部高难度检查点。"
 	},
@@ -812,8 +820,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "街车游乐场 (PCJ Playground)",
 		"contact": "华盛顿海滩街车挑战 [OR]",
 		"reward": 1000,
+		"repeatable": true,
 		"requires": [],
-		"start_pos": Vector3(268.00, 4.50, 492.00),
+		"start_pos": Vector3(507.40, 6.80, 308.80),
 		"color": Color(0.36, 0.92, 0.44),
 		"desc": "跨上 PCJ-600 高转速街车，限时飞跃华盛顿后巷阶梯与天台斜坡收集全部检查点。"
 	},
@@ -823,8 +832,9 @@ const CATALOG: Array[Dictionary] = [
 		"title": "疯狂桩桶 (Cone Crazy)",
 		"contact": "海洋海滩多层车库顶楼 [OR]",
 		"reward": 200,
+		"repeatable": true,
 		"requires": [],
-		"start_pos": Vector3(156.00, 19.20, 1196.00),
+		"start_pos": Vector3(127.00, 26.00, 1158.00),
 		"color": Color(0.36, 0.92, 0.44),
 		"desc": "驾驶敞篷跑车在多层停车场天台精准穿桩冲过全部检查点。"
 	},
@@ -832,10 +842,11 @@ const CATALOG: Array[Dictionary] = [
 		"id": "trial_by_dirt",
 		"letter": "OR",
 		"title": "泥地越野试炼 (Trial By Dirt)",
-		"contact": "小海地北侧泥地越野场 [OR]",
+		"contact": "市中心北侧泥地越野场 [OR]",
 		"reward": 100,
+		"repeatable": true,
 		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-924.00, 5.40, -522.00),
+		"start_pos": Vector3(-425.80, 3.80, -1407.00),
 		"color": Color(0.36, 0.92, 0.44),
 		"desc": "骑乘桑切斯越野摩托在泥地坡道赛场完成两圈极限计时挑战。"
 	},
@@ -843,12 +854,13 @@ const CATALOG: Array[Dictionary] = [
 		"id": "test_track",
 		"letter": "OR",
 		"title": "四驱测试赛道 (Test Track)",
-		"contact": "小海地北侧越野测试场 [OR]",
+		"contact": "市中心北侧越野测试场 [OR]",
 		"reward": 100,
+		"repeatable": true,
 		"requires": ["phnom_penh_86"],
-		"start_pos": Vector3(-938.00, 5.40, -536.00),
+		"start_pos": Vector3(-426.00, 4.50, -1412.50),
 		"color": Color(0.36, 0.92, 0.44),
-		"desc": "驾驶陆地巡洋越野车征服小海地泥泞陡坡测试环线。"
+		"desc": "驾驶陆地巡洋越野车征服市中心泥泞陡坡测试环线。"
 	},
 	{
 		"id": "rifle_range_challenge",
@@ -857,8 +869,9 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "市中心武装国度靶场 [AR]",
 		"reward": 500,
 		"repeatable": true,
+		"interior": "int_range",
 		"requires": ["the_shootist"],
-		"start_pos": Vector3(-667.80, 4.30, -1219.50),
+		"start_pos": Vector3(-665.63, 4.10, -1231.86),
 		"color": Color(1.0, 0.44, 0.28),
 		"desc": "限时击碎靶场全部 45 积分目标！达成挑战即可赢取 $500 奖金并永久解锁【极速换弹】特技！"
 	}

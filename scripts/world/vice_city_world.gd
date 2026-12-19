@@ -1316,6 +1316,47 @@ func pick_next_car_link_toward(cur_nid: int, prev_nid: int, target_pos: Vector3,
 	}
 
 
+func is_on_car_road(pos: Vector3, max_dist: float = 17.5) -> bool:
+	if _car_nodes.is_empty():
+		return false
+	var cx: int = int(floor(pos.x / NAV_GRID_CELL))
+	var cz: int = int(floor(pos.z / NAV_GRID_CELL))
+	var max_d2: float = max_dist * max_dist
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			var cell := Vector2i(cx + dx, cz + dz)
+			if not _car_grid.has(cell):
+				continue
+			var ids: PackedInt32Array = _car_grid[cell]
+			for u: int in ids:
+				var pu: Vector3 = get_car_node_pos(u)
+				if absf(pu.y - pos.y) > 8.5:
+					continue
+				var ddx: float = pu.x - pos.x
+				var ddz: float = pu.z - pos.z
+				if ddx * ddx + ddz * ddz <= max_d2:
+					return true
+				var adj: Array = (_car_nodes[u] as Dictionary).get("a", []) as Array
+				for lk_raw: Variant in adj:
+					var lk: Array = lk_raw as Array
+					var w: int = int(lk[0])
+					if w <= u:
+						continue
+					var pw: Vector3 = get_car_node_pos(w)
+					var vx: float = pw.x - pu.x
+					var vz: float = pw.z - pu.z
+					var len2: float = vx * vx + vz * vz
+					if len2 < 0.25:
+						continue
+					var t: float = clampf(((pos.x - pu.x) * vx + (pos.z - pu.z) * vz) / len2, 0.0, 1.0)
+					var px: float = pu.x + vx * t
+					var pz: float = pu.z + vz * t
+					var py: float = lerpf(pu.y, pw.y, t)
+					if absf(py - pos.y) <= 8.5 and ((pos.x - px) * (pos.x - px) + (pos.z - pz) * (pos.z - pz)) <= max_d2:
+						return true
+	return false
+
+
 func snap_vehicle_to_car_graph(pos: Vector3, fwd_dir: Vector3, allow_disabled: bool = false) -> Dictionary:
 	if _car_nodes.is_empty():
 		return {}

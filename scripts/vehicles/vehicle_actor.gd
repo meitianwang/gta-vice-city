@@ -1710,7 +1710,14 @@ func _process_land_physics(delta: float) -> void:
 				WeaponSystem.spawn_impact_sparks(w_root, global_position + new_right * 0.88 + Vector3(0.0, 0.18, 0.0))
 			var hit_usj: bool = (
 				_active_usj_id > 0
-				and (_usj_target_reached or Vector2(global_position.x - _active_usj_target.x, global_position.z - _active_usj_target.z).length() <= 16.5)
+				and (
+					_usj_target_reached
+					or (
+						absf(global_position.x - _active_usj_target.x) <= 10.0
+						and absf(global_position.y - _active_usj_target.y) <= 10.0
+						and absf(global_position.z - _active_usj_target.z) <= 10.0
+					)
+				)
 				and jump_dist >= 11.0
 			)
 			if hit_usj:
@@ -1819,7 +1826,7 @@ func _process_land_physics(delta: float) -> void:
 				):
 					matched_usj = sr
 					break
-			var ramp_qualified: bool = (not matched_usj.is_empty() and absf(v_fwd) > 12.0 and velocity.y > 1.6)
+			var ramp_qualified: bool = (not matched_usj.is_empty() and absf(v_fwd) >= 25.0 and velocity.y > 1.6)
 			if ramp_qualified:
 				is_stunt_jumping = true
 				_stunt_reward_pending = true
@@ -1838,7 +1845,11 @@ func _process_land_physics(delta: float) -> void:
 
 		if is_stunt_jumping:
 			if _active_usj_id > 0 and not _usj_target_reached:
-				if Vector2(global_position.x - _active_usj_target.x, global_position.z - _active_usj_target.z).length() <= 14.5:
+				if (
+					absf(global_position.x - _active_usj_target.x) <= 10.0
+					and absf(global_position.y - _active_usj_target.y) <= 10.0
+					and absf(global_position.z - _active_usj_target.z) <= 10.0
+				):
 					_usj_target_reached = true
 			var real_dt: float = delta / maxf(Engine.time_scale, 0.05)
 			_stunt_real_elapsed += real_dt
@@ -3608,236 +3619,9 @@ func _compute_traffic_ai(delta: float) -> Vector2:
 	var right := Vector3(global_transform.basis.x.x, 0.0, global_transform.basis.x.z).normalized()
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 
-	if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
+	if GameState.city_root is ViceCityWorld:
 		return _compute_vc_real_traffic_ai(delta, fwd, right, space)
-
-	# 平滑弯道右转执行状态（彻底消除路口 90° 瞬移折角！）
-	if _turning_active:
-		var yaw_diff: float = wrapf(_turn_target_yaw - rotation.y, -PI, PI)
-		if absf(yaw_diff) < 0.09 or _turn_cooldown < 1.2:
-			_turning_active = false
-		else:
-			var arc_steer: float = clampf(yaw_diff * 1.45, -0.88, 0.88)
-			var turn_spd_err: float = 8.4 - current_speed
-			var turn_thr: float = clampf(turn_spd_err * 0.25, -0.35, 0.42)
-			return Vector2(turn_thr, arc_steer)
-
-	var nearest_ns: float = GameState.all_avenue_x[0]
-	var d_ns: float = absf(nearest_ns - global_position.x)
-	for ax: float in GameState.all_avenue_x:
-		var da: float = absf(ax - global_position.x)
-		if da < d_ns:
-			d_ns = da
-			nearest_ns = ax
-	var nearest_ew: float = GameState.road_z_coords[0]
-	var d_ew: float = absf(nearest_ew - global_position.z)
-	for az: float in GameState.road_z_coords:
-		var dz: float = absf(az - global_position.z)
-		if dz < d_ew:
-			d_ew = dz
-			nearest_ew = az
-
-	# 按实际所在道路轴线锁定车道（防止车辆被撞偏角度后误切垂直道路、横着冲上人行道！）
-	var is_ns: bool = absf(fwd.z) >= absf(fwd.x)
-	if d_ns < 11.5 and d_ew > 14.5:
-		is_ns = true
-	elif d_ew < 11.5 and d_ns > 14.5:
-		is_ns = false
-	var steer_cmd: float = 0.0
-	var cur_road_coord: float = 0.0
-	var dir_sign_axis: float = 1.0
-
-	# 鸣笛警车从后方逼近时：民车自动靠最外侧慢车道减速让行
-	var yielding_to_siren: bool = false
-	if not is_police and ai_mode == "TRAFFIC" and GameState.wanted_level > 0:
-		for pv_n: Node in get_tree().get_nodes_in_group("vehicles"):
-			var pv_c: VehicleActor = pv_n as VehicleActor
-			if pv_c == null or pv_c == self or not is_instance_valid(pv_c) or pv_c.is_destroyed:
-				continue
-			if pv_c.is_police and (pv_c.ai_mode == "POLICE_PURSUIT" or pv_c.driver_player != null):
-				var to_me_p: Vector3 = global_position - pv_c.global_position
-				to_me_p.y = 0.0
-				var d_cop_v: float = to_me_p.length()
-				if d_cop_v < 28.0 and d_cop_v > 1.5:
-					var cop_f := Vector3(-pv_c.global_transform.basis.z.x, 0.0, -pv_c.global_transform.basis.z.z).normalized()
-					if cop_f.dot(to_me_p / d_cop_v) > 0.35:
-						yielding_to_siren = true
-						break
-
-	if is_ns:
-		cur_road_coord = nearest_ns
-		dir_sign_axis = 1.0 if fwd.z >= 0.0 else -1.0 # +1 南行(+Z, 西半幅 -X), -1 北行(-Z, 东半幅 +X)
-		var cur_off: float = absf(global_position.x - cur_road_coord)
-		preferred_lane_offset = 7.85 if yielding_to_siren else (2.45 if cur_off < 4.8 else 7.15)
-		var target_x: float = cur_road_coord + (-preferred_lane_offset if dir_sign_axis > 0.0 else preferred_lane_offset)
-		var aim_pt := Vector3(target_x, global_position.y, global_position.z + dir_sign_axis * 15.0)
-		var to_aim: Vector3 = (aim_pt - global_position).normalized()
-		steer_cmd = clampf(-right.dot(to_aim) * 2.5, -0.72, 0.72)
-	else:
-		cur_road_coord = nearest_ew
-		dir_sign_axis = 1.0 if fwd.x >= 0.0 else -1.0 # +1 东行(+X, 南半幅 +Z), -1 西行(-X, 北半幅 -Z)
-		var cur_off_z: float = absf(global_position.z - cur_road_coord)
-		preferred_lane_offset = 7.85 if yielding_to_siren else (2.45 if cur_off_z < 4.8 else 7.15)
-		var target_z: float = cur_road_coord + (preferred_lane_offset if dir_sign_axis > 0.0 else -preferred_lane_offset)
-		var aim_pt_ew := Vector3(global_position.x + dir_sign_axis * 15.0, global_position.y, target_z)
-		var to_aim_ew: Vector3 = (aim_pt_ew - global_position).normalized()
-		steer_cmd = clampf(-right.dot(to_aim_ew) * 2.5, -0.72, 0.72)
-
-	var panic_mode: bool = (ai_mode == "TRAFFIC_PANIC") or GameState.mad_drivers_cheat
-	var max_allowed_spd: float = (27.5 if GameState.mad_drivers_cheat else 23.5) if panic_mode else (4.2 if yielding_to_siren else 14.2)
-	if _blocked_horn_cd > 0.0:
-		_blocked_horn_cd = maxf(0.0, _blocked_horn_cd - delta)
-
-	# 1. 前方同车道前车跟车排队 & 斑马线行人礼让检测（三束前向雷达射线覆盖整个车身宽度）
-	var min_obs_dist: float = 999.0
-	var hit_static_wall: bool = false
-	var queued_behind_traffic: bool = false
-	var nose_orig: Vector3 = global_position + fwd * 2.15 + Vector3(0.0, 0.72, 0.0)
-	for lat_s: float in [-0.78, 0.0, 0.78]:
-		var r_from: Vector3 = nose_orig + right * lat_s
-		var q := PhysicsRayQueryParameters3D.create(r_from, r_from + fwd * 15.5, 1 | 2 | 4 | 8)
-		q.exclude = [get_rid()]
-		var hit: Dictionary = space.intersect_ray(q)
-		if not hit.is_empty():
-			var d_hit: float = r_from.distance_to(hit["position"])
-			var col_obj: Object = hit["collider"]
-			if col_obj is StaticBody3D:
-				var hn: Vector3 = hit["normal"]
-				if absf(hn.y) < 0.45 and d_hit < 8.5:
-					hit_static_wall = true
-					if d_hit < min_obs_dist:
-						min_obs_dist = d_hit
-						queued_behind_traffic = false
-			elif d_hit < min_obs_dist:
-				min_obs_dist = d_hit
-				if col_obj is VehicleActor:
-					var fv: VehicleActor = col_obj as VehicleActor
-					queued_behind_traffic = (
-						fv.has_ai_driver
-						and fv.driver_player == null
-						and fv.ai_mode == "TRAFFIC"
-						and not fv.is_destroyed
-						and not fv.is_on_fire
-					)
-				else:
-					queued_behind_traffic = false
-
-	if hit_static_wall:
-		_stuck_timer += delta
-		if _stuck_timer > 1.6 and _turn_cooldown <= 0.0:
-			_stuck_timer = 0.0
-			_turn_cooldown = 2.6
-			rotation.y += PI
-		return Vector2(-0.65, 0.0)
-	_stuck_timer = 0.0
-
-	if min_obs_dist < 15.5:
-		# 前方有排队等红灯车辆或正在走斑马线的行人：保持 3.8m 安全车距平稳刹停；被堵超时会鸣笛并尝试绕开！
-		if min_obs_dist <= 3.9:
-			if queued_behind_traffic and not panic_mode:
-				_blocked_horn_timer = 0.0
-				is_braking = true
-				return Vector2(-1.0 if current_speed > 0.08 else 0.0, steer_cmd * 0.2)
-			var wasted_now: bool = (GameState.player != null and is_instance_valid(GameState.player) and bool(GameState.player.get("is_wasted")))
-			_blocked_horn_timer += delta
-			if not wasted_now and _blocked_horn_timer >= 2.3 and _blocked_horn_cd <= 0.0:
-				_blocked_horn_cd = 4.2
-				AudioManager.play_vehicle_horn_3d(vehicle_type, global_position, -8.5, 50.0)
-			if not wasted_now and _blocked_horn_timer >= 5.2 and not hit_static_wall:
-				# 长时间被障碍车堵死时轻微变道绕行
-				return Vector2(0.32, 0.55 if (get_instance_id() % 2 == 0) else -0.55)
-			is_braking = true
-			return Vector2(-1.0 if current_speed > 0.08 else 0.0, steer_cmd * 0.2)
-		_blocked_horn_timer = maxf(0.0, _blocked_horn_timer - delta * 2.0)
-		max_allowed_spd = minf(max_allowed_spd, maxf(0.0, (min_obs_dist - 3.9) * (1.45 if panic_mode else 1.05)))
-	else:
-		_blocked_horn_timer = 0.0
-
-	# 2. 十字路口红黄绿交通信号灯识别 + 停止线精准停车（枪战/爆炸惊慌逃窜模式无视红灯！）
-	if not panic_mode and is_ns:
-		for rz_j: float in GameState.road_z_coords:
-			if not GameState.has_intersection(cur_road_coord, rz_j):
-				continue
-			var dz_ahead: float = (rz_j - global_position.z) * dir_sign_axis
-			# 停止线位于距路口中心 14.2m 处，车头前探 2.3m，因此车体中心停在 16.7m 处正好齐平白实停止线！
-			var dist_stop: float = dz_ahead - 16.7
-			if dz_ahead > 13.6 and dist_stop < 44.0:
-				var sig_ns: String = String(GameState.get_intersection_light(cur_road_coord, rz_j)["ns"])
-				var must_stop: bool = (sig_ns == "RED") or (sig_ns == "YELLOW" and (dist_stop > 6.0 or current_speed < 5.5))
-				if must_stop:
-					if dist_stop <= 1.65:
-						is_braking = true
-						return Vector2(-1.0 if current_speed > 0.08 else 0.0, steer_cmd * 0.15)
-					var stop_curve: float = minf(maxf(0.0, dist_stop - 1.2) * 0.95, sqrt(maxf(0.0, dist_stop - 1.2) * 4.4))
-					max_allowed_spd = minf(max_allowed_spd, stop_curve)
-				elif sig_ns == "GREEN" and dz_ahead < 18.0 and _ped_on_crosswalk_near(Vector2(cur_road_coord, rz_j)):
-					max_allowed_spd = minf(max_allowed_spd, 0.0)
-			# 绿灯驶入路口时，20% 概率沿真实转弯半径平滑右转进入横向干道（不再瞬间 90° 跳角！）
-			elif dz_ahead < 9.5 and dz_ahead > -2.5 and _turn_cooldown <= 0.0:
-				var j_key := Vector2(cur_road_coord, rz_j)
-				if _last_turned_junction.distance_to(j_key) > 5.0:
-					_last_turned_junction = j_key
-					if (get_instance_id() + int(absf(rz_j))) % 5 == 0:
-						var right_test: Vector3 = global_position + right * 24.0
-						if not GameState.is_water_xz(right_test.x, right_test.z) and right_test.x > -545.0 and right_test.x < 298.0:
-							_turn_target_yaw = wrapf(rotation.y - PI * 0.5, -PI, PI)
-							_turning_active = true
-							_turn_cooldown = 4.2
-	elif not panic_mode:
-		for rx_j: float in GameState.all_avenue_x:
-			if not GameState.has_intersection(rx_j, cur_road_coord):
-				continue
-			var dx_ahead: float = (rx_j - global_position.x) * dir_sign_axis
-			var dist_stop_ew: float = dx_ahead - 16.7
-			if dx_ahead > 13.6 and dist_stop_ew < 44.0:
-				var sig_ew: String = String(GameState.get_intersection_light(rx_j, cur_road_coord)["ew"])
-				var must_stop_ew: bool = (sig_ew == "RED") or (sig_ew == "YELLOW" and (dist_stop_ew > 6.0 or current_speed < 5.5))
-				if must_stop_ew:
-					if dist_stop_ew <= 1.65:
-						is_braking = true
-						return Vector2(-1.0 if current_speed > 0.08 else 0.0, steer_cmd * 0.15)
-					var stop_curve_ew: float = minf(maxf(0.0, dist_stop_ew - 1.2) * 0.95, sqrt(maxf(0.0, dist_stop_ew - 1.2) * 4.4))
-					max_allowed_spd = minf(max_allowed_spd, stop_curve_ew)
-				elif sig_ew == "GREEN" and dx_ahead < 18.0 and _ped_on_crosswalk_near(Vector2(rx_j, cur_road_coord)):
-					max_allowed_spd = minf(max_allowed_spd, 0.0)
-			# 横向主干道绿灯驶入路口同样支持 20% 概率平滑右转进入南北大道！
-			elif dx_ahead < 9.5 and dx_ahead > -2.5 and _turn_cooldown <= 0.0:
-				var j_key_ew := Vector2(rx_j, cur_road_coord)
-				if _last_turned_junction.distance_to(j_key_ew) > 5.0:
-					_last_turned_junction = j_key_ew
-					if (get_instance_id() + int(absf(rx_j))) % 5 == 0:
-						var right_test_ew: Vector3 = global_position + right * 24.0
-						if not GameState.is_water_xz(right_test_ew.x, right_test_ew.z) and absf(right_test_ew.z) < 435.0:
-							_turn_target_yaw = wrapf(rotation.y - PI * 0.5, -PI, PI)
-							_turning_active = true
-							_turn_cooldown = 4.2
-
-	# 3. 道路尽头或海岸线前安全掉头并切入对向合法右侧车道
-	var ahead_pt: Vector3 = global_position + fwd * 16.5
-	var ground_probe := PhysicsRayQueryParameters3D.create(
-		ahead_pt + Vector3(0.0, 4.0, 0.0),
-		ahead_pt + Vector3(0.0, -1.5, 0.0),
-		1
-	)
-	var g_res: Dictionary = space.intersect_ray(ground_probe)
-	var over_water_ahead: bool = GameState.is_water_xz(ahead_pt.x, ahead_pt.z)
-	var no_road_ahead: bool = over_water_ahead or g_res.is_empty() or float(g_res["position"].y) < -0.15
-	if no_road_ahead or global_position.x < -550.0 or global_position.x > 304.0 or global_position.z < -465.0 or global_position.z > 645.0:
-		if _turn_cooldown <= 0.0:
-			rotation.y += PI
-			global_position += right * 9.6 # 掉头同时切入反向右侧车道
-			_turn_cooldown = 2.8
-		return Vector2(-0.5, 0.0)
-
-	if max_allowed_spd <= 0.15:
-		is_braking = true
-		return Vector2(-1.0 if current_speed > 0.18 else 0.0, steer_cmd * 0.25)
-
-	var spd_err: float = max_allowed_spd - current_speed
-	if spd_err < -0.35:
-		is_braking = true
-		return Vector2(clampf(spd_err * 0.55, -1.0, -0.22), steer_cmd)
-	return Vector2(clampf(spd_err * 0.18, -0.35, 0.45), steer_cmd)
+	return Vector2.ZERO
 
 
 func _ped_on_crosswalk_near(j_center: Vector2) -> bool:
