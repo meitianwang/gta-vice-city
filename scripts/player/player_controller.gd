@@ -1095,6 +1095,7 @@ func _process_on_foot_state(delta: float) -> void:
 			hp = maxf(0.0, hp - 38.0 * delta)
 			GameState.protagonist_profiles["tommy"]["hp"] = hp
 			if hp <= 0.0:
+				GameState.times_drowned += 1
 				_trigger_wasted()
 				return
 	elif is_on_floor():
@@ -1152,6 +1153,18 @@ func _process_on_foot_state(delta: float) -> void:
 		if step_h_spd > 1.25:
 			var surf_kind: String = "sand" if (GameState.use_real_vc_world and global_position.x > 292.0 and global_position.z > 850.0) else "concrete"
 			AudioManager.play_footstep(surf_kind, _loco_sprint_blend > 0.35 and step_h_spd > 6.5)
+			if WorldFxDecalManager.is_pos_in_blood_pool(global_position):
+				set_meta("bloody_steps", 10)
+			var rem_bp: int = int(get_meta("bloody_steps", 0))
+			if rem_bp > 0:
+				var acc_bp: float = float(get_meta("bloody_dist", 0.0)) + step_h_spd * delta
+				if acc_bp >= 0.68:
+					acc_bp = fmod(acc_bp, 0.68)
+					var is_l_fp: bool = not bool(get_meta("bloody_left", false))
+					set_meta("bloody_left", is_l_fp)
+					set_meta("bloody_steps", rem_bp - 1)
+					WorldFxDecalManager.drop_bloody_footprint(self, global_position, visuals.rotation.y, is_l_fp, float(rem_bp) / 10.0)
+				set_meta("bloody_dist", acc_bp)
 	_was_on_floor = on_floor_now
 	_prev_vert_vel = velocity.y
 	visuals.set_airborne_state(not on_floor_now and not is_drowning, velocity.y)
@@ -1667,7 +1680,8 @@ func force_eject_from_explosion() -> void:
 	visuals.rotation = Vector3(0.0, cam_yaw, 0.0)
 	visuals.set_seated_scale(1.0)
 	AudioManager.update_radio_playback(false, "")
-	apply_damage(55.0, global_position, null)
+	if not GameState.fireproof_player:
+		apply_damage(55.0, global_position, null)
 
 
 func force_eject_into_water(surface_pos: Vector3) -> void:
@@ -1692,7 +1706,10 @@ func force_eject_into_water(surface_pos: Vector3) -> void:
 
 func _cycle_carried_weapon(step: int) -> void:
 	if get_active_sight_mode() in ["sniper", "laserscope", "camera"]:
+		var prev_zfov: float = sniper_zoom_fov
 		sniper_zoom_fov = clampf(sniper_zoom_fov - float(step) * 4.5, 11.0, 52.0)
+		if not is_equal_approx(prev_zfov, sniper_zoom_fov):
+			AudioManager.play_sfx("sniper_zoom", -7.5, 1.04 if step > 0 else 0.94)
 		return
 	if GameState.mission_manager != null and is_instance_valid(GameState.mission_manager) and GameState.mission_manager.has_method("is_rampage_weapon_locked"):
 		if bool(GameState.mission_manager.call("is_rampage_weapon_locked")):
@@ -1778,8 +1795,18 @@ func _start_reload() -> void:
 	var max_clip: int = int(wcfg["clip_size"])
 	if clip_ammo[weapon_index] >= max_clip or reserve_ammo[weapon_index] <= 0:
 		return
+	if GameState.fast_reload_unlocked:
+		is_reloading = false
+		reload_timer = 0.0
+		var needed_fast: int = max_clip - clip_ammo[weapon_index]
+		var take_fast: int = needed_fast if GameState.hundred_percent_unlocked else mini(needed_fast, reserve_ammo[weapon_index])
+		clip_ammo[weapon_index] += take_fast
+		if not GameState.hundred_percent_unlocked:
+			reserve_ammo[weapon_index] -= take_fast
+		AudioManager.play_sfx("reload", -7.5, 1.24)
+		return
 	is_reloading = true
-	reload_timer = float(wcfg["reload_time"]) * (0.28 if GameState.fast_reload_unlocked else 1.0)
+	reload_timer = float(wcfg["reload_time"])
 	var r_cat: String = String(wcfg["category"])
 	var r_sfx: String = "reload_rocket" if String(wcfg["id"]) == "rpg" else ("reload_rifle" if r_cat in ["long_gun", "heavy", "sniper"] else "reload_pistol")
 	AudioManager.play_sfx(r_sfx, -5.5, randf_range(0.97, 1.04))
@@ -1834,8 +1861,9 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 	if fire_type == "CAMERA":
 		fire_cooldown = float(wcfg["fire_rate"])
 		_camera_shutter_flash = 0.92
-		AudioManager.play_sfx("ui_click", -3.0, 1.35)
+		AudioManager.play_sfx("camera_shutter", -2.2, 1.0)
 		clip_ammo[weapon_index] = maxi(0, clip_ammo[weapon_index] - 1)
+		GameState.photographs_taken += 1
 		return true
 	if fire_type == "DETONATOR":
 		fire_cooldown = float(wcfg["fire_rate"])
@@ -1867,6 +1895,8 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 					_start_reload()
 
 	fire_cooldown = 0.11 if wid == "chainsaw" else float(wcfg["fire_rate"])
+	if not is_melee_w and fire_type in ["INSTANT_HIT", "AREA_EFFECT", "PROJECTILE"] and wid not in ["flamethrower", "molotov", "grenade", "tear_gas", "remote_grenade"]:
+		GameState.bullets_fired += int(wcfg.get("pellets", 1))
 	if not is_melee_w and not from_vehicle and aim_mode in ["third_person", "first_person_rifle"]:
 		_aim_hold_timer = 0.36
 	AudioManager.play_sfx(String(wcfg["sfx"]), -4.2, randf_range(0.96, 1.04))
@@ -1895,21 +1925,49 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 			visuals.rotation.y = cam_yaw
 
 		var horiz_spd_m: float = Vector2(velocity.x, velocity.z).length()
+		var is_unarmed_slot: bool = wid in ["fists", "brass_knuckle"]
 		var use_ground_move: bool = (engage_npc != null and engage_downed and wid != "chainsaw")
-		var use_run_punch: bool = (not use_ground_move and horiz_spd_m > 4.4 and wid in ["fists", "brass_knuckle"] and is_on_floor())
-		var move_def: Dictionary = WeaponCatalog.MELEE_GROUND_KICK if use_ground_move else (WeaponCatalog.MELEE_RUNNING_PUNCH if use_run_punch else WeaponCatalog.MELEE_COMBO_CHAIN[_melee_combo % WeaponCatalog.MELEE_COMBO_CHAIN.size()])
-		var swing_style: String = String(move_def.get("style", "jab"))
-		var swing_idx: int = _melee_combo % 3
+		var use_run_punch: bool = (not use_ground_move and horiz_spd_m > 4.4 and is_unarmed_slot and is_on_floor())
+		var raw_move_in := Vector2(
+			Input.get_action_strength("move_right") - Input.get_action_strength("move_left"),
+			Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
+		)
+		var basis_f := Vector2(-sin(visuals.rotation.y), -cos(visuals.rotation.y))
+		var basis_r := Vector2(cos(visuals.rotation.y), -sin(visuals.rotation.y))
+		var cam_f2 := Vector2(-sin(cam_yaw), -cos(cam_yaw))
+		var cam_r2 := Vector2(cos(cam_yaw), -sin(cam_yaw))
+		var world_in2: Vector2 = cam_r2 * raw_move_in.x + cam_f2 * raw_move_in.y
+		var local_in := Vector2(world_in2.dot(basis_r), world_in2.dot(basis_f))
+		var local_tgt := Vector2(0.0, 1.0)
+		var has_live_tgt: bool = (engage_npc != null and is_instance_valid(engage_npc))
+		if has_live_tgt:
+			var t_vec := Vector2(engage_npc.global_position.x - global_position.x, engage_npc.global_position.z - global_position.z)
+			if t_vec.length_squared() > 0.01:
+				t_vec = t_vec.normalized()
+				local_tgt = Vector2(t_vec.dot(basis_r), t_vec.dot(basis_f))
+		var move_def: Dictionary = WeaponCatalog.select_fistfite_move(
+			_melee_combo, local_in, has_live_tgt, local_tgt, engage_dist, use_ground_move, use_run_punch
+		)
+		var move_name: String = String(move_def.get("name", "Jab"))
+		var explicit_clip: String = String(move_def.get("anim_clip", "")) if is_unarmed_slot else ""
+		if has_live_tgt and not use_ground_move and move_name in WeaponCatalog.DIRECTIONAL_FIST_MOVES and is_unarmed_slot:
+			var to_dir_t := Vector3(engage_npc.global_position.x - global_position.x, 0.0, engage_npc.global_position.z - global_position.z)
+			if to_dir_t.length() > 0.12 and move_name in ["FwdLeft", "FwdRight", "RightSweep"]:
+				visuals.rotation.y = atan2(-to_dir_t.x, -to_dir_t.z)
+		elif has_live_tgt and not (move_name in ["BackKick", "BackFlip", "BackLeft", "BackRight"]):
+			var to_eng2 := Vector3(engage_npc.global_position.x - global_position.x, 0.0, engage_npc.global_position.z - global_position.z)
+			if to_eng2.length() > 0.12:
+				visuals.rotation.y = atan2(-to_eng2.x, -to_eng2.z)
+		var swing_style: String = move_name.to_snake_case()
+		var swing_idx: int = _melee_combo % 5
 		if use_ground_move:
 			swing_idx = 3
-			swing_style = "ground_kick" if wid in ["fists", "brass_knuckle"] else "ground_smash"
-			fire_cooldown = maxf(fire_cooldown, 0.42)
+			swing_style = "ground_kick" if is_unarmed_slot else "ground_smash"
+			fire_cooldown = maxf(fire_cooldown, float(move_def.get("end_sec", 0.50)))
 		elif use_run_punch:
 			swing_idx = 1
 			swing_style = "run_punch"
-			fire_cooldown = 0.36
-		elif wid == "fists" and swing_idx == 1 and engage_npc != null and not engage_downed and engage_dist < 0.96:
-			swing_style = "knee"
+			fire_cooldown = maxf(0.28, float(move_def.get("end_sec", 0.27)) + 0.08)
 		elif wid in ["baseball_bat", "golf_club"]:
 			swing_style = "bat"
 		elif wid in ["nightstick", "hammer"]:
@@ -1923,33 +1981,46 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 		elif wid == "chainsaw":
 			swing_style = "chainsaw"
 
-		var combo_knockdown: bool = (not use_ground_move) and (bool(move_def.get("knockdown", false)) or (wid in ["baseball_bat", "golf_club", "nightstick", "hammer"] and swing_idx == 2))
-		visuals.trigger_melee_swing(swing_idx, swing_style)
+		var combo_knockdown: bool = (not use_ground_move) and (bool(move_def.get("knockdown", false)) or (wid in ["baseball_bat", "golf_club", "nightstick", "hammer"] and (swing_idx % 3 == 2)))
+		visuals.trigger_melee_swing(swing_idx, swing_style, explicit_clip)
 		var adren_active: bool = (GameState.adrenaline_timer > 0.0)
-		var combo_dmg: float = float(wcfg["damage"]) * (1.0 if wid in ["chainsaw", "screwdriver"] else float(move_def["dmg_mult"]))
+		var combo_dmg: float = float(wcfg["damage"]) * (float(move_def.get("dmg_mult", 1.0)) if is_unarmed_slot else 1.0)
+		if use_ground_move and is_unarmed_slot:
+			combo_dmg = float(wcfg["damage"]) * float(WeaponCatalog.MELEE_GROUND_KICK.get("damage", 3))
 		if adren_active:
 			combo_dmg = maxf(combo_dmg * 4.5, 150.0)
 			combo_knockdown = true
-		var reach_m: float = float(wcfg["range"]) * (1.0 if wid not in ["fists", "brass_knuckle"] and not use_ground_move else float(move_def["reach_mult"]))
+		var reach_m: float = (
+			float(wcfg["range"]) * float(move_def.get("reach_mult", 1.0))
+			if (is_unarmed_slot or use_ground_move)
+			else float(wcfg["range"]) * WeaponCatalog.MELEE_WEAPON_RANGE_FACTOR
+		)
+		var strike_rad: float = float(move_def.get("radius", 0.35)) if (is_unarmed_slot or use_ground_move) else 0.42
 		var punch_origin: Vector3 = global_position + Vector3(0.0, 1.05, 0.0)
 		var punch_fwd: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
+		if move_name in ["BackKick", "BackFlip"] and is_unarmed_slot:
+			punch_fwd = -punch_fwd
+		elif move_name == "BackLeft" and is_unarmed_slot:
+			punch_fwd = (-punch_fwd - Basis(Vector3.UP, visuals.rotation.y).x).normalized()
+		elif move_name == "BackRight" and is_unarmed_slot:
+			punch_fwd = (-punch_fwd + Basis(Vector3.UP, visuals.rotation.y).x).normalized()
 		if is_on_floor() and current_vehicle == null and not use_run_punch:
 			var step_imp: float = 0.75
-			if use_ground_move:
-				step_imp = 0.25
+			if use_ground_move or move_name in ["BackKick", "BackFlip", "BackLeft", "BackRight"]:
+				step_imp = 0.22
 			elif engage_npc != null:
-				var desired_gap: float = maxf(0.90, reach_m - 0.32)
+				var desired_gap: float = maxf(0.85, reach_m - 0.32)
 				step_imp = clampf((engage_dist - desired_gap) * 4.0, 0.0, 2.2)
 			else:
-				step_imp = 1.25 if swing_idx == 2 else 0.75
+				step_imp = 1.15 if bool(move_def.get("knockdown", false)) else 0.72
 			velocity.x += punch_fwd.x * step_imp
 			velocity.z += punch_fwd.z * step_imp
 		if wid == "chainsaw":
 			WeaponSystem.spawn_impact_sparks(world_root, punch_origin + punch_fwd * 0.95, Color(1.0, 0.78, 0.25))
 		if not use_ground_move:
-			_melee_combo = 1 if use_run_punch else ((_melee_combo + 1) % 3)
-		_melee_combo_reset = 1.15
-		_melee_hit_scan(punch_origin, punch_fwd, reach_m, combo_dmg, combo_knockdown, use_ground_move)
+			_melee_combo = 1 if use_run_punch else ((_melee_combo + 1) % WeaponCatalog.FRONTAL_FIST_CHAIN.size())
+		_melee_combo_reset = 1.25
+		_melee_hit_scan(punch_origin, punch_fwd, reach_m, combo_dmg, combo_knockdown, use_ground_move, strike_rad)
 		return true
 
 	if fire_type == "PROJECTILE" and wid in ["grenade", "molotov", "teargas", "remote_grenade"]:
@@ -2152,7 +2223,7 @@ func _find_melee_engagement_target(pref_fwd: Vector3) -> Dictionary:
 	return {}
 
 
-func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, combo_knockdown: bool = false, ground_only: bool = false) -> void:
+func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, combo_knockdown: bool = false, ground_only: bool = false, strike_radius: float = 0.36) -> void:
 	var space_m: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var wid_m: String = String(WeaponSystem.WEAPONS[weapon_index]["id"])
 	var fwd_flat := Vector3(fwd.x, 0.0, fwd.z)
@@ -2182,10 +2253,10 @@ func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, co
 				continue
 			var flat_v := Vector3(npc_t.global_position.x - global_position.x, 0.0, npc_t.global_position.z - global_position.z)
 			var flat_d: float = flat_v.length()
-			var max_d: float = minf(reach, 1.24) if is_downed_npc else reach
+			var max_d: float = minf(reach + strike_radius, 1.35) if is_downed_npc else (reach + strike_radius * 0.35)
 			if flat_d > max_d:
 				continue
-			var cone_ok: bool = (flat_d < 0.42) or ((flat_v / flat_d).dot(fwd_flat) >= (0.42 if is_downed_npc else 0.52))
+			var cone_ok: bool = (flat_d < maxf(0.42, strike_radius * 1.15)) or ((flat_v / flat_d).dot(fwd_flat) >= (0.38 if is_downed_npc else 0.48))
 			if not cone_ok:
 				continue
 			var hit_pt: Vector3 = npc_t.global_position + Vector3(0.0, 0.28 if is_downed_npc else 0.96, 0.0)
@@ -2249,8 +2320,7 @@ func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, co
 			AudioManager.play_sfx("bat_hit", -3.2, randf_range(0.95, 1.06))
 		elif wid_m == "chainsaw":
 			AudioManager.play_sfx("blade_hit", -3.4, randf_range(0.92, 1.08))
-			if global_position.distance_to(chosen_pt) <= 2.15:
-				GameState.headshot_triggered.emit()
+			GameState.headshot_triggered.emit()
 		else:
 			AudioManager.play_sfx("fist_hit", -2.8, randf_range(0.95, 1.06))
 		var final_melee_dmg: float = maxf(dmg, 16.0) if was_downed else dmg
@@ -2444,6 +2514,7 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 				return
 			if not GameState.spend_cash(s_price):
 				return
+			GameState.weapon_budget_spent += s_price
 			armor = max_armor
 			AudioManager.play_sfx("pickup_armor", -3.8, 1.0)
 			AudioManager.play_sfx("cash", -4.5, 1.04)
@@ -2459,6 +2530,7 @@ func _trigger_shop_service(shop: Dictionary) -> void:
 			return
 		if not GameState.spend_cash(s_price):
 			return
+		GameState.weapon_budget_spent += s_price
 		try_collect_dropped_weapon(s_wid, maxi(1, s_ammo), true)
 		AudioManager.play_sfx("weapon_pickup", -3.6, 1.02)
 		AudioManager.play_sfx("cash", -4.5, 1.04)
@@ -3138,6 +3210,8 @@ func _respawn_at_clinic() -> void:
 		var taxi_yaw: float = 0.0 if is_nan(respawn_yaw) else respawn_yaw
 		GameState.mission_manager.call("spawn_hospital_retry_taxi", global_position, taxi_yaw)
 	AudioManager.flush_world_audio_for_respawn()
+	if was_busted:
+		AudioManager.play_busted_release_bark()
 	_refresh_carried_visuals()
 
 

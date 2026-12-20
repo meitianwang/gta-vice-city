@@ -3,6 +3,7 @@ class_name WorldGameplayDirector
 ## 全城步入式室内门户、喷漆/改装/藏车库、枪械五金展柜镜头、15 家可劫商铺、快餐恢复台与街头动态可撞毁物件调度器
 
 const BREAKABLE_PROPS_PATH: String = "res://scripts/data/vc_breakable_props.json"
+const SCM_DYNAMIC_OBJS_PATH: String = "res://scripts/data/vc_scm_dynamic_objects.json"
 const BreakablePropScript = preload("res://scripts/world/breakable_prop.gd")
 
 const SUNSHINE_IMPORT_LISTS: Array[Array] = [
@@ -124,10 +125,23 @@ var _portal_deny_cd: float = 0.0
 var _stadium_portal_node: MeshInstance3D = null
 
 var _prop_cells_data: Dictionary = {}
+var _prop_interiors_data: Dictionary = {}
+var _beachballs_data: Array = []
+var _spawned_beachballs: Array[Node3D] = []
 var _prop_cell_size: float = 80.0
 var _active_prop_cells: Dictionary = {} # "cx,cz" -> Node3D
+var _active_prop_int_id: String = ""
+var _active_prop_int_root: Node3D = null
 var _broken_prop_keys: Dictionary = {}
-var _stream_tick: float = 0.0
+var _stream_tick: float = 0.45
+var _scm_dyn_root: Node3D = null
+var _scm_shop_wall_nodes: Array[Dictionary] = []
+var _scm_door_entries: Array[Dictionary] = []
+var _last_scm_dyn_sig: String = ""
+var _mission_garage_overrides: Dictionary = {} # gid -> int (-1 auto, 0 closed, 1 open)
+var _bomb_shop_busy_timer: float = 0.0
+var _bomb_shop_target_veh: VehicleActor = null
+var _bomb_shop_target_gid: String = ""
 
 var _corona_mat_gold: Material = null
 var _corona_mat_pink: Material = null
@@ -140,11 +154,21 @@ func setup(world_node: Node3D) -> void:
 
 func reset_runtime_world_state() -> void:
 	_broken_prop_keys.clear()
+	_mission_garage_overrides.clear()
+	_bomb_shop_busy_timer = 0.0
+	_bomb_shop_target_veh = null
+	_bomb_shop_target_gid = ""
 	for k_cell: Variant in _active_prop_cells.keys():
 		var cell_n: Node3D = _active_prop_cells[k_cell] as Node3D
 		if cell_n != null and is_instance_valid(cell_n):
 			cell_n.queue_free()
 	_active_prop_cells.clear()
+	if _active_prop_int_root != null and is_instance_valid(_active_prop_int_root):
+		_active_prop_int_root.queue_free()
+	_active_prop_int_root = null
+	_active_prop_int_id = ""
+	_last_scm_dyn_sig = ""
+	_spawn_exact_ipl_beachballs()
 	for k_prz: Variant in _sunshine_prize_cars.keys():
 		var prz_v: VehicleActor = _sunshine_prize_cars[k_prz] as VehicleActor
 		if prz_v != null and is_instance_valid(prz_v):
@@ -175,6 +199,7 @@ func _ready() -> void:
 	_init_shared_marker_materials()
 	_build_portal_and_counter_markers()
 	_setup_world_dynamic_props()
+	_setup_scm_dynamic_objects()
 	_load_breakable_props_table()
 
 
@@ -253,6 +278,42 @@ func _load_breakable_props_table() -> void:
 		var d := parsed as Dictionary
 		_prop_cell_size = maxf(32.0, float(d.get("cell_size", 80.0)))
 		_prop_cells_data = d.get("cells", {}) as Dictionary
+		_prop_interiors_data = d.get("interiors", {}) as Dictionary
+		_beachballs_data = d.get("beachballs", []) as Array
+	_spawn_exact_ipl_beachballs()
+
+
+func _spawn_exact_ipl_beachballs() -> void:
+	for bb_old: Node3D in _spawned_beachballs:
+		if bb_old != null and is_instance_valid(bb_old):
+			bb_old.queue_free()
+	_spawned_beachballs.clear()
+	for bb_raw: Variant in _beachballs_data:
+		if not (bb_raw is Dictionary):
+			continue
+		var pa: Array = (bb_raw as Dictionary).get("p", []) as Array
+		if pa.size() < 3:
+			continue
+		var ball := WorldSpawner.BeachBallProp.new()
+		ball.position = Vector3(float(pa[0]), float(pa[1]) + 0.42, float(pa[2]))
+		add_child(ball)
+		_spawned_beachballs.append(ball)
+
+
+func _on_breakable_prop_shattered(prop: BreakableProp) -> void:
+	if prop != null and prop.prop_cell_key != "":
+		_broken_prop_keys[prop.prop_cell_key] = true
+
+
+func is_breakable_prop_shattered(pkey: String) -> bool:
+	return _broken_prop_keys.has(pkey)
+
+
+func set_mission_garage_override(gid: String, force_open: int) -> void:
+	if force_open < 0:
+		_mission_garage_overrides.erase(gid)
+	else:
+		_mission_garage_overrides[gid] = force_open
 
 
 func _process(delta: float) -> void:
@@ -285,6 +346,9 @@ func _process(delta: float) -> void:
 
 	if _respray_busy_timer > 0.0:
 		_tick_respray_sequence(delta)
+		return
+	if _bomb_shop_busy_timer > 0.0:
+		_tick_bomb_shop_sequence(delta, pl)
 		return
 
 	if _showcase_active:
@@ -490,7 +554,12 @@ func _execute_portal_transition(pl: PlayerController, pd: Dictionary) -> void:
 		_stored_weapons_snapshot.clear()
 
 	GameState.screen_fade_requested.emit(0.34, Color.BLACK)
-	AudioManager.play_sfx("door_open" if AudioManager.has_method("has_sfx") else "ui_select", -6.0, 0.92)
+	var pid_s: String = String(pd.get("id", ""))
+	if "roof" in pid_s or "lift" in pid_s:
+		AudioManager.play_sfx("lift_bell", -4.5, 1.0)
+		AudioManager.play_sfx("lift_open", -5.0, 1.0)
+	else:
+		AudioManager.play_sfx("door_open", -6.0, 0.96)
 	if _world != null and _world.has_method("set_active_interior"):
 		_world.call("set_active_interior", to_int)
 		if (to_int == "" or WorldGameplayCatalog.ADDITIVE_SUB_INTERIORS.has(to_int)) and _world.has_method("force_load_around"):
@@ -499,7 +568,7 @@ func _execute_portal_transition(pl: PlayerController, pd: Dictionary) -> void:
 		GameState.active_interior_id = to_int
 
 	var ride_bike: VehicleActor = null
-	if bool(pd.get("allow_bike", false)) and pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.is_motorcycle:
+	if bool(pd.get("allow_bike", false)) and pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.is_motorcycle():
 		ride_bike = pl.current_vehicle
 	if ride_bike != null:
 		ride_bike.velocity = Vector3.ZERO
@@ -1006,22 +1075,21 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 			if absf(veh.current_speed) > 12.0:
 				continue
 			_garage_rearm[gid] = false
+			if veh.is_motorcycle() or veh.domain != "land" or veh.is_tank():
+				AudioManager.play_sfx("buzzer_deny", -4.5, 1.0)
+				GameState.show_help_message("抱歉，炸弹改装工坊仅承接四轮陆地汽车。", 3.0)
+				continue
 			if bool(veh.get_meta("car_bomb_armed", false)) or veh.bomb_armed or veh.bomb_primed:
-				GameState.show_help_message("该载具已加装无线电遥控车载炸弹。", 2.8)
+				GameState.show_help_message("该载具已加装点火引爆与遥控起爆炸弹。", 2.8)
 				continue
 			if GameState.cash < 500:
 				AudioManager.play_sfx("buzzer_deny", -4.5, 1.0)
-				GameState.show_help_message("加装遥控车载炸弹需要 $500。", 3.2)
+				GameState.show_help_message("加装车载炸弹需要 $500。", 3.2)
 				continue
 			if GameState.spend_cash(500):
-				veh.set_meta("car_bomb_armed", true)
-				veh.bomb_armed = false
-				veh.bomb_primed = false
-				if pl.has_method("try_collect_dropped_weapon"):
-					pl.call("try_collect_dropped_weapon", "detonator", 1, true)
-				AudioManager.play_sfx("reload", -3.5, 0.92)
-				AudioManager.play_sfx("cash", -4.0, 1.05)
-				GameState.show_help_message("已加装无线电遥控炸弹（-$500）并配备【遥控起爆器】！停妥撤离后切至特殊装备槽按下开火键即可远程引爆。", 4.5)
+				GameState.auto_repair_budget_spent += 500
+				_start_bomb_shop_sequence(veh, gid)
+				return
 
 		elif kind == "import_export":
 			if not GameState.is_property_owned("sunshine_autos"):
@@ -1089,9 +1157,39 @@ func _tick_respray_sequence(delta: float) -> void:
 		else:
 			GameState.show_help_message("新引擎与新漆面（-$100）！载具已完全翻新。", 3.2)
 		if not _respray_was_free:
+			GameState.auto_repair_budget_spent += 100
 			AudioManager.play_sfx("cash", -3.8, 1.06)
 	_respray_target_veh = null
 	_respray_target_gid = ""
+
+
+func _start_bomb_shop_sequence(veh: VehicleActor, gid: String) -> void:
+	_bomb_shop_target_veh = veh
+	_bomb_shop_target_gid = gid
+	_bomb_shop_busy_timer = 1.45
+	GameState.pay_n_spray_busy = true
+	veh.current_speed = 0.0
+	veh.velocity = Vector3.ZERO
+	AudioManager.play_sfx("reload", -3.5, 0.92)
+
+
+func _tick_bomb_shop_sequence(delta: float, pl: PlayerController) -> void:
+	_bomb_shop_busy_timer -= delta
+	if _bomb_shop_target_veh != null and is_instance_valid(_bomb_shop_target_veh):
+		_bomb_shop_target_veh.current_speed = 0.0
+		_bomb_shop_target_veh.velocity = Vector3.ZERO
+	if _bomb_shop_busy_timer > 0.0:
+		return
+	GameState.pay_n_spray_busy = false
+	if _bomb_shop_target_veh != null and is_instance_valid(_bomb_shop_target_veh):
+		_bomb_shop_target_veh.set_meta("car_bomb_armed", true)
+		_bomb_shop_target_veh.arm_ignition_bomb()
+		if pl != null and is_instance_valid(pl) and pl.has_method("try_collect_dropped_weapon"):
+			pl.call("try_collect_dropped_weapon", "detonator", 1, true)
+		AudioManager.play_sfx("cash", -4.0, 1.05)
+		GameState.show_help_message("已加装点火引爆炸弹（-$500）：车内按【开火键】上膛后下车，下次有人发动即刻引爆；亦可用【遥控引爆器】远程起爆。", 4.8)
+	_bomb_shop_target_veh = null
+	_bomb_shop_target_gid = ""
 	_respray_was_free = false
 
 
@@ -1309,7 +1407,37 @@ func _stream_clerks_and_props(pl: PlayerController) -> void:
 					existing.queue_free()
 				_store_clerks.erase(ckey)
 
-	# 2. 室外街头可撞毁道具 (消防栓/路灯/计时器/长椅/垃圾桶/油桶) 3x3 空间网格流式挂载
+	# 2. 室内/室外可破坏物件流式挂载
+	for bb_n: Node3D in _spawned_beachballs:
+		if bb_n != null and is_instance_valid(bb_n):
+			bb_n.visible = (cur_int == "")
+
+	if cur_int != _active_prop_int_id:
+		if _active_prop_int_root != null and is_instance_valid(_active_prop_int_root):
+			_active_prop_int_root.queue_free()
+		_active_prop_int_root = null
+		_active_prop_int_id = cur_int
+		if cur_int != "" and _prop_interiors_data.has(cur_int):
+			_active_prop_int_root = Node3D.new()
+			_active_prop_int_root.name = "PropInt_" + cur_int
+			add_child(_active_prop_int_root)
+			var int_items: Array = _prop_interiors_data[cur_int] as Array
+			for idx_i: int in range(int_items.size()):
+				var ikey: String = "int:%s:%d" % [cur_int, idx_i]
+				if _broken_prop_keys.has(ikey):
+					continue
+				if not (int_items[idx_i] is Dictionary):
+					continue
+				var irec: Dictionary = int_items[idx_i] as Dictionary
+				var ipa: Array = irec.get("p", []) as Array
+				if ipa.size() < 3:
+					continue
+				var ibp: BreakableProp = BreakablePropScript.new() as BreakableProp
+				ibp.position = Vector3(float(ipa[0]), float(ipa[1]), float(ipa[2]))
+				_active_prop_int_root.add_child(ibp)
+				ibp.setup_from_record(irec, ikey)
+				ibp.shattered.connect(_on_breakable_prop_shattered)
+
 	if _prop_cells_data.is_empty():
 		return
 	if cur_int != "":
@@ -1323,11 +1451,17 @@ func _stream_clerks_and_props(pl: PlayerController) -> void:
 	var cx: int = int(floor(ppos.x / _prop_cell_size))
 	var cz: int = int(floor(ppos.z / _prop_cell_size))
 	var wanted_cells: Dictionary = {}
-	for dx: int in range(-1, 2):
-		for dz: int in range(-1, 2):
+	var mounted_this_pass: int = 0
+	var has_pending_cell: bool = false
+	for dx: int in [0, -1, 1]:
+		for dz: int in [0, -1, 1]:
 			var ck: String = "%d,%d" % [cx + dx, cz + dz]
 			wanted_cells[ck] = true
 			if not _active_prop_cells.has(ck) and _prop_cells_data.has(ck):
+				if mounted_this_pass >= 1:
+					has_pending_cell = true
+					continue
+				mounted_this_pass += 1
 				var bucket := Node3D.new()
 				bucket.name = "PropCell_" + ck
 				add_child(bucket)
@@ -1336,15 +1470,28 @@ func _stream_clerks_and_props(pl: PlayerController) -> void:
 					var pkey: String = "%s:%d" % [ck, idx_p]
 					if _broken_prop_keys.has(pkey):
 						continue
-					var row: Array = items[idx_p] as Array
-					if row.size() < 6:
-						continue
-					var bp: Node3D = BreakablePropScript.new()
-					bp.position = Vector3(float(row[1]), float(row[2]), float(row[3]))
-					bucket.add_child(bp)
-					if bp.has_method("setup_prop"):
-						bp.call("setup_prop", String(row[0]), float(row[4]), String(row[5]))
+					var raw_it: Variant = items[idx_p]
+					if raw_it is Dictionary:
+						var rec: Dictionary = raw_it as Dictionary
+						var pa: Array = rec.get("p", []) as Array
+						if pa.size() < 3:
+							continue
+						var bp: BreakableProp = BreakablePropScript.new() as BreakableProp
+						bp.position = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+						bucket.add_child(bp)
+						bp.setup_from_record(rec, pkey)
+						bp.shattered.connect(_on_breakable_prop_shattered)
+					elif raw_it is Array and (raw_it as Array).size() >= 6:
+						var row: Array = raw_it as Array
+						var bp_l: BreakableProp = BreakablePropScript.new() as BreakableProp
+						bp_l.position = Vector3(float(row[1]), float(row[2]), float(row[3]))
+						bp_l.prop_cell_key = pkey
+						bucket.add_child(bp_l)
+						bp_l.setup_prop(String(row[0]), float(row[4]), String(row[5]))
+						bp_l.shattered.connect(_on_breakable_prop_shattered)
 				_active_prop_cells[ck] = bucket
+	if has_pending_cell:
+		_stream_tick = 0.42
 
 	for existing_ck: Variant in _active_prop_cells.keys().duplicate():
 		var e_str: String = String(existing_ck)
@@ -1694,7 +1841,229 @@ func _tick_world_dynamic_props(_delta: float, pl: PlayerController) -> void:
 	_set_toggle_gate_state(_jetty_gate_pair, jetty_open, outdoor)
 
 	_refresh_interior_progression_trophies()
+	_refresh_scm_dynamic_objects()
 	_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
+
+
+func _setup_scm_dynamic_objects() -> void:
+	if _scm_dyn_root != null and is_instance_valid(_scm_dyn_root):
+		return
+	var abs_p: String = ProjectSettings.globalize_path(SCM_DYNAMIC_OBJS_PATH)
+	if not FileAccess.file_exists(abs_p):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(abs_p))
+	if not (parsed is Dictionary):
+		return
+	var data: Dictionary = parsed as Dictionary
+	_scm_dyn_root = Node3D.new()
+	_scm_dyn_root.name = "ScmDynamicObjects"
+	add_child(_scm_dyn_root)
+
+	var wall_arr: Array = data.get("shop_wall_items", []) as Array
+	for w_raw: Variant in wall_arr:
+		if not (w_raw is Dictionary):
+			continue
+		var wd: Dictionary = w_raw as Dictionary
+		var pa: Array = wd.get("pos", []) as Array
+		var ra: Array = wd.get("rot_deg", [0.0, 0.0, 0.0]) as Array
+		if pa.size() < 3:
+			continue
+		var wh := Node3D.new()
+		wh.position = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+		wh.rotation_degrees = Vector3(float(ra[0]), float(ra[1]), float(ra[2]))
+		var wmdl: Node3D = VCAssetLoader.load_gltf_node(String(wd.get("glb", "")), true)
+		if wmdl != null:
+			wh.add_child(wmdl)
+		_scm_dyn_root.add_child(wh)
+		_scm_shop_wall_nodes.append({"node": wh, "int": String(wd.get("interior_id", ""))})
+
+	var doors_arr: Array = data.get("doors", []) as Array
+	for d_raw: Variant in doors_arr:
+		if not (d_raw is Dictionary):
+			continue
+		var dd: Dictionary = d_raw as Dictionary
+		var dpa: Array = dd.get("pos", []) as Array
+		if dpa.size() < 3:
+			continue
+		var base_pos := Vector3(float(dpa[0]), float(dpa[1]), float(dpa[2]))
+		var c_holder := Node3D.new()
+		c_holder.name = "ScmDoor_" + String(dd.get("id", "door"))
+		c_holder.position = base_pos
+		c_holder.rotation_degrees.y = float(dd.get("yaw_deg", 0.0))
+		var c_mdl: Node3D = VCAssetLoader.load_gltf_node(String(dd.get("closed_glb", "")), true)
+		var sb_col: StaticBody3D = null
+		if c_mdl != null:
+			c_holder.add_child(c_mdl)
+			var m_aabb: AABB = _collect_local_aabb(c_mdl)
+			if m_aabb.size.length() > 0.25 and not String(dd.get("rule", "")).begins_with("prop_"):
+				sb_col = StaticBody3D.new()
+				sb_col.name = "ScmDoorCol"
+				sb_col.collision_layer = 1
+				sb_col.collision_mask = 0
+				var cs := CollisionShape3D.new()
+				var bx := BoxShape3D.new()
+				bx.size = Vector3(maxf(0.28, m_aabb.size.x), maxf(0.60, m_aabb.size.y), maxf(0.28, m_aabb.size.z))
+				cs.shape = bx
+				cs.position = m_aabb.get_center()
+				sb_col.add_child(cs)
+				c_holder.add_child(sb_col)
+		_scm_dyn_root.add_child(c_holder)
+
+		var o_holder: Node3D = null
+		var oglb: String = String(dd.get("open_glb", ""))
+		if oglb != "":
+			o_holder = Node3D.new()
+			o_holder.name = "ScmDoorOpen_" + String(dd.get("id", "door"))
+			var opa: Array = dd.get("open_pos", dpa) as Array
+			o_holder.position = Vector3(float(opa[0]), float(opa[1]), float(opa[2]))
+			o_holder.rotation_degrees.y = float(dd.get("open_yaw_deg", dd.get("yaw_deg", 0.0)))
+			o_holder.visible = false
+			var o_mdl: Node3D = VCAssetLoader.load_gltf_node(oglb, true)
+			if o_mdl != null:
+				o_holder.add_child(o_mdl)
+			_scm_dyn_root.add_child(o_holder)
+
+		_scm_door_entries.append({
+			"id": String(dd.get("id", "")),
+			"closed": c_holder,
+			"open": o_holder,
+			"col": sb_col,
+			"base_pos": base_pos,
+			"closed_yaw": float(dd.get("yaw_deg", 0.0)),
+			"open_yaw": float(dd.get("open_yaw_deg", dd.get("yaw_deg", 0.0))),
+			"open_offset": dd.get("open_offset", []),
+			"rule": String(dd.get("rule", "always_closed")),
+			"int": String(dd.get("interior_id", "")),
+		})
+
+
+func _collect_local_aabb(root: Node3D) -> AABB:
+	var found: bool = false
+	var acc := AABB()
+	var stack: Array[Node] = [root]
+	while not stack.is_empty():
+		var cur: Node = stack.pop_back()
+		if cur is MeshInstance3D and (cur as MeshInstance3D).mesh != null:
+			var ab: AABB = (cur as MeshInstance3D).get_aabb()
+			acc = ab if not found else acc.merge(ab)
+			found = true
+		for ch: Node in cur.get_children():
+			stack.append(ch)
+	return acc if found else AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 2.2, 1.0))
+
+
+func _eval_scm_door_state(rule: String) -> Dictionary:
+	# returns {"open": bool, "show_closed": bool}
+	var cm: Array = GameState.completed_missions
+	var am: String = GameState.active_mission_id
+	match rule:
+		"polhq_open":
+			var is_cop_suit: bool = (int(GameState.get_active_profile().get("outfit_idx", 0)) == 5)
+			var o1: bool = (is_cop_suit or am in ["no_escape", "cop_land"] or cm.has("no_escape"))
+			return {"open": o1, "show_closed": not o1}
+		"no_escape_done":
+			var o2: bool = cm.has("no_escape")
+			return {"open": o2, "show_closed": not o2}
+		"malibu_open":
+			var o3: bool = (GameState.is_property_owned("malibu_club") or am in ["kent_paul", "no_escape", "the_shootist", "the_driver", "the_job", "keep_your_friends_close"] or cm.has("kent_paul"))
+			return {"open": o3, "show_closed": not o3}
+		"pole_vip_locked":
+			var o4: bool = (GameState.is_property_owned("pole_position") and GameState.completed_assets.has("pole_position"))
+			return {"open": o4, "show_closed": not o4}
+		"before_rub_out":
+			var show_m: bool = not cm.has("rub_out") and am != "rub_out"
+			return {"open": not show_m, "show_closed": show_m}
+		"rub_out_done":
+			var o5: bool = cm.has("rub_out") or am in ["rub_out", "shakedown", "baron_4", "cap_the_collector", "keep_your_friends_close"]
+			return {"open": o5, "show_closed": not o5}
+		"before_kaufman":
+			var show_k: bool = not GameState.is_property_owned("kaufman_cabs")
+			return {"open": not show_k, "show_closed": show_k}
+		"before_boatyard":
+			var show_b: bool = not GameState.is_property_owned("boatyard")
+			return {"open": not show_b, "show_closed": show_b}
+		"haitian_gate":
+			var o6: bool = (am in ["juju_scramble", "bombs_away", "dirty_lickin_s", "trojan_voodoo"] or cm.has("juju_scramble"))
+			return {"open": o6, "show_closed": true}
+		"g_spotlight_active", "prop_g_spotlight":
+			var g_on: bool = (am == "g_spotlight" or cm.has("g_spotlight"))
+			if rule == "prop_g_spotlight":
+				return {"open": false, "show_closed": g_on}
+			return {"open": g_on, "show_closed": true}
+		"trojan_voodoo_done":
+			var tv: bool = cm.has("trojan_voodoo")
+			return {"open": tv, "show_closed": not tv}
+		"sunshine_owned":
+			var so: bool = GameState.is_property_owned("sunshine_autos")
+			return {"open": so, "show_closed": not so}
+		"cherry_owned":
+			var co: bool = GameState.is_property_owned("cherry_popper")
+			return {"open": co, "show_closed": not co}
+		"golf_open":
+			var go: bool = (am == "four_iron" or cm.has("four_iron"))
+			return {"open": go, "show_closed": not go}
+		"printworks_open":
+			var po: bool = (GameState.is_property_owned("print_works") or am in ["spilling_the_beans", "hit_the_courier", "cap_the_collector"])
+			return {"open": po, "show_closed": true}
+		"dildo_dodo_done":
+			var dd_done: bool = (am == "dildo_dodo" or cm.has("dildo_dodo"))
+			return {"open": dd_done, "show_closed": not dd_done}
+		"bank_job_active":
+			var bj: bool = (am == "the_job")
+			return {"open": bj, "show_closed": true}
+		_:
+			return {"open": false, "show_closed": true}
+
+
+func _refresh_scm_dynamic_objects() -> void:
+	if _scm_dyn_root == null:
+		return
+	var cur_int: String = GameState.active_interior_id
+	var cur_outfit_idx: int = int(GameState.get_active_profile().get("outfit_idx", 0))
+	var owned_p_cnt: int = 0
+	for pd_chk: Dictionary in GameState.properties:
+		if bool(pd_chk.get("owned", false)):
+			owned_p_cnt += 1
+	var sig: String = "%s|%s|%d|%d|%d|%d" % [
+		cur_int,
+		GameState.active_mission_id,
+		cur_outfit_idx,
+		GameState.completed_missions.size(),
+		owned_p_cnt,
+		GameState.completed_assets.size(),
+	]
+	if sig == _last_scm_dyn_sig:
+		return
+	_last_scm_dyn_sig = sig
+
+	for sw: Dictionary in _scm_shop_wall_nodes:
+		var sw_n: Node3D = sw["node"] as Node3D
+		sw_n.visible = (String(sw["int"]) == cur_int)
+
+	for de: Dictionary in _scm_door_entries:
+		var req_int: String = String(de["int"])
+		var in_scope: bool = (req_int == cur_int)
+		var st: Dictionary = _eval_scm_door_state(String(de["rule"]))
+		var is_open: bool = bool(st["open"])
+		var show_closed: bool = bool(st["show_closed"])
+		var c_nd: Node3D = de["closed"] as Node3D
+		var o_nd: Node3D = de["open"] as Node3D
+		var sb: StaticBody3D = de["col"] as StaticBody3D
+		var base_p: Vector3 = de["base_pos"] as Vector3
+		var off_a: Array = de["open_offset"] as Array
+		if o_nd != null:
+			c_nd.visible = in_scope and (not is_open) and show_closed
+			o_nd.visible = in_scope and is_open
+		else:
+			c_nd.visible = in_scope and show_closed
+			if is_open and off_a.size() >= 3:
+				c_nd.position = base_p + Vector3(float(off_a[0]), float(off_a[1]), float(off_a[2]))
+			else:
+				c_nd.position = base_p
+			c_nd.rotation_degrees.y = float(de["open_yaw"]) if is_open else float(de["closed_yaw"])
+		if sb != null:
+			var blocking: bool = in_scope and (not is_open) and show_closed
+			sb.collision_layer = 1 if blocking else 0
 
 
 func _refresh_sunshine_chalkboard_and_prizes(player_pos: Vector3) -> void:
@@ -1808,7 +2177,9 @@ func _is_blocked_by_active_mission_corona(portal_pos: Vector3) -> bool:
 func _should_garage_door_open(g: Dictionary, pl: PlayerController) -> bool:
 	var gid: String = String(g["id"])
 	var kind: String = String(g["kind"])
-	if _respray_busy_timer > 0.0 and gid == _respray_target_gid:
+	if _mission_garage_overrides.has(gid):
+		return int(_mission_garage_overrides[gid]) == 1
+	if (_respray_busy_timer > 0.0 and gid == _respray_target_gid) or (_bomb_shop_busy_timer > 0.0 and gid == _bomb_shop_target_gid):
 		return false
 	var center: Vector3 = g["center"] as Vector3
 	var ppos: Vector3 = pl.global_position

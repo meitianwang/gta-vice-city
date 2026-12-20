@@ -336,6 +336,7 @@ var _sunshine_rearm_away: bool = true
 var _sunshine_input_cd: float = 0.0
 var _sunshine_cam: Camera3D = null
 var _sunshine_board_root: Node3D = null
+var _sunshine_poster_mat: StandardMaterial3D = null
 var _sunshine_route_mi: MeshInstance3D = null
 var _sunshine_prev_cam: Camera3D = null
 var _sunshine_last_drawn_idx: int = -1
@@ -633,12 +634,13 @@ func _ensure_sunshine_race_board_3d() -> void:
 	poster.mesh = qm
 	poster.position = Vector3(0.0, 0.0, 0.046)
 	var p_mat := StandardMaterial3D.new()
-	p_mat.albedo_texture = VCAssetLoader.load_texture("res://assets/vc/hud/vc_pause_map_neon.png")
-	p_mat.roughness = 0.42
+	p_mat.albedo_texture = VCAssetLoader.load_texture("res://assets/vc/props/lh_race01.png")
+	p_mat.roughness = 0.36
 	p_mat.emission_enabled = true
 	p_mat.emission_texture = p_mat.albedo_texture
-	p_mat.emission_energy_multiplier = 0.45
+	p_mat.emission_energy_multiplier = 0.52
 	poster.material_override = p_mat
+	_sunshine_poster_mat = p_mat
 	_sunshine_board_root.add_child(poster)
 
 	_sunshine_route_mi = MeshInstance3D.new()
@@ -665,42 +667,17 @@ func _ensure_sunshine_race_board_3d() -> void:
 
 func _refresh_sunshine_board_route(idx: int) -> void:
 	_ensure_sunshine_race_board_3d()
-	if _sunshine_route_mi == null or idx == _sunshine_last_drawn_idx:
+	if idx == _sunshine_last_drawn_idx:
 		return
 	_sunshine_last_drawn_idx = idx
-	var routes_uv: Array = [
-		[Vector2(0.24, 0.56), Vector2(0.18, 0.66), Vector2(0.26, 0.75), Vector2(0.35, 0.68), Vector2(0.24, 0.56)],
-		[Vector2(0.68, 0.82), Vector2(0.75, 0.62), Vector2(0.72, 0.44), Vector2(0.65, 0.60), Vector2(0.68, 0.82)],
-		[Vector2(0.34, 0.62), Vector2(0.30, 0.46), Vector2(0.40, 0.42), Vector2(0.42, 0.58), Vector2(0.34, 0.62)],
-		[Vector2(0.32, 0.36), Vector2(0.26, 0.20), Vector2(0.42, 0.18), Vector2(0.43, 0.34), Vector2(0.32, 0.36)],
-		[Vector2(0.64, 0.78), Vector2(0.76, 0.56), Vector2(0.70, 0.26), Vector2(0.58, 0.38), Vector2(0.60, 0.66), Vector2(0.64, 0.78)],
-		[Vector2(0.34, 0.64), Vector2(0.28, 0.22), Vector2(0.66, 0.26), Vector2(0.74, 0.76), Vector2(0.52, 0.62), Vector2(0.34, 0.64)],
-	]
-	var pts: Array = routes_uv[clampi(idx, 0, routes_uv.size() - 1)]
-	var im := ImmediateMesh.new()
-	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var col := Color(1.0, 0.26, 0.76, 1.0)
-	for i: int in range(pts.size() - 1):
-		var u0: Vector2 = pts[i] as Vector2
-		var u1: Vector2 = pts[i + 1] as Vector2
-		var p0 := Vector2((u0.x - 0.5) * 2.20, (0.5 - u0.y) * 1.62)
-		var p1 := Vector2((u1.x - 0.5) * 2.20, (0.5 - u1.y) * 1.62)
-		var dir: Vector2 = (p1 - p0).normalized()
-		var nrm := Vector2(-dir.y, dir.x) * 0.022
-		im.surface_set_color(col)
-		im.surface_add_vertex(Vector3(p0.x - nrm.x, p0.y - nrm.y, 0.0))
-		im.surface_set_color(col)
-		im.surface_add_vertex(Vector3(p0.x + nrm.x, p0.y + nrm.y, 0.0))
-		im.surface_set_color(col)
-		im.surface_add_vertex(Vector3(p1.x + nrm.x, p1.y + nrm.y, 0.0))
-		im.surface_set_color(col)
-		im.surface_add_vertex(Vector3(p0.x - nrm.x, p0.y - nrm.y, 0.0))
-		im.surface_set_color(col)
-		im.surface_add_vertex(Vector3(p1.x + nrm.x, p1.y + nrm.y, 0.0))
-		im.surface_set_color(col)
-		im.surface_add_vertex(Vector3(p1.x - nrm.x, p1.y - nrm.y, 0.0))
-	im.surface_end()
-	_sunshine_route_mi.mesh = im
+	var clamped_i: int = clampi(idx, 0, 5)
+	if _sunshine_poster_mat != null:
+		var map_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/props/lh_race0%d.png" % (clamped_i + 1))
+		if map_tex != null:
+			_sunshine_poster_mat.albedo_texture = map_tex
+			_sunshine_poster_mat.emission_texture = map_tex
+	if _sunshine_route_mi != null:
+		_sunshine_route_mi.mesh = null
 
 
 func _open_sunshine_race_selector() -> void:
@@ -2545,6 +2522,7 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 			return
 
 	active_id = mission_id
+	GameState.mission_attempts += 1
 	stage = 1
 	_prev_voice_stage = 1
 	mission_timer = -1.0
@@ -3733,6 +3711,7 @@ func _update_vehicle_side_job(delta: float) -> void:
 		else:
 			var level: int = _side_job_level
 			var bounty: int = 50 * level * level
+			GameState.vigilante_criminals_killed += maxi(1, _side_job_criminals.size())
 			GameState.highest_vigilante_level = maxi(GameState.highest_vigilante_level, level)
 			GameState.add_cash(bounty, "VCPD 义警第 %d 级悬赏" % level)
 			AudioManager.play_sfx("mission_pass", -3.5, 1.08)

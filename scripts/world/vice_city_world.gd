@@ -4,6 +4,8 @@ class_name ViceCityWorld
 
 const MANIFEST_PATH: String = "res://scripts/data/vc_world_manifest.json"
 const NAV_GRAPH_PATH: String = "res://scripts/data/vc_nav_graph.json"
+const OCCLUDERS_PATH: String = "res://scripts/data/vc_occluders.json"
+const FX_2DFX_PATH: String = "res://scripts/data/vc_2dfx.json"
 const WorldGameplayDirectorScript = preload("res://scripts/world/world_gameplay_director.gd")
 const WORLD_Y_OFFSET: float = -6.0
 const PRELOAD_DISTRICTS: Array[String] = ["oceandrv", "oceandn", "washints", "washintn", "landmarks_ext"]
@@ -50,6 +52,21 @@ var _lighthouse_spot_a: SpotLight3D = null
 var _lighthouse_spot_b: SpotLight3D = null
 var _lighthouse_cone_mat: StandardMaterial3D = null
 var _ambient_planes: Array[Dictionary] = []
+var _occluder_root: Node3D = null
+var _fx_2dfx_cells: Dictionary = {}
+var _fx_2dfx_interiors: Dictionary = {}
+var _fx_2dfx_cell_size: float = 120.0
+var _active_2dfx_cells: Dictionary = {} # cell_key -> Node3D
+var _active_2dfx_int_id: String = ""
+var _active_2dfx_int_root: Node3D = null
+var _active_ped_attractors: Array[Dictionary] = []
+var _fx_2dfx_timer: float = 0.0
+var _fx_corona_quad: QuadMesh = null
+var _fx_pool_quad: QuadMesh = null
+var _fx_corona_mats: Dictionary = {}
+var _fx_pool_mats: Dictionary = {}
+var _fx_night_lights: Array[Node3D] = []
+var _fx_day_glares: Array[Node3D] = []
 
 
 static func set_preloaded_bundle(bundle: Dictionary) -> void:
@@ -411,6 +428,7 @@ func step_streaming_boot() -> bool:
 						hnode.visible = not _loaded_chunks.has(h_nm)
 						_hlod_root.add_child(hnode)
 						_hlod_nodes[h_nm] = hnode
+						_register_chunk_timed_nodes("hlod_" + h_nm, hnode)
 				else:
 					_mount_hlod_chunk(h_nm)
 			elif not h_parsed.is_empty():
@@ -443,6 +461,7 @@ func _mount_hlod_chunk(nm: String) -> void:
 	hnode.visible = (not _loaded_chunks.has(nm)) and (not yacht_departed)
 	_hlod_root.add_child(hnode)
 	_hlod_nodes[nm] = hnode
+	_register_chunk_timed_nodes("hlod_" + nm, hnode)
 
 
 func _set_chunk_active(root: Node3D, active: bool) -> void:
@@ -475,6 +494,7 @@ func set_active_interior(int_id: String) -> void:
 			add_child(inode)
 			VCAssetLoader.attach_district_collision(inode, int_id)
 			_interior_chunks[int_id] = inode
+			_register_chunk_timed_nodes("int_" + int_id, inode)
 
 	for k_int: Variant in _interior_chunks.keys():
 		var k_int_s: String = String(k_int)
@@ -501,6 +521,8 @@ func set_active_interior(int_id: String) -> void:
 
 
 func _spawn_vc_interactive_props() -> void:
+	_mount_world_occluders()
+	_load_2dfx_table()
 	_setup_lighthouse_and_ambient_aircraft()
 	if _gameplay_director != null and is_instance_valid(_gameplay_director):
 		return
@@ -517,6 +539,7 @@ func _spawn_vc_interactive_props() -> void:
 func _process(delta: float) -> void:
 	_update_world_time_state(GameState.time_of_day, false)
 	_update_traffic_signals_and_sky(delta)
+	_tick_2dfx_streaming(delta)
 	if not _boot_complete or GameState.frontend_active:
 		return
 	if not _hlod_pending.is_empty():
@@ -862,6 +885,10 @@ func _apply_dynamic_landmark_to_chunk(nm: String, root: Node3D) -> void:
 				dam_existing.visible = true
 		elif dam_existing != null:
 			dam_existing.visible = false
+	elif nm == "starisl":
+		for ch_s: Node in root.get_children():
+			if ch_s is Node3D and ch_s.name.to_lower().begins_with("beachball"):
+				(ch_s as Node3D).visible = false
 	elif nm == "oceandn":
 		var in_polhq: bool = (GameState.active_interior_id == "int_polhq")
 		for ch3: Node in root.get_children():
@@ -971,7 +998,7 @@ func _sync_all_dynamic_landmarks(force: bool = false) -> void:
 	_last_landmark_sig = sig
 	for nm_k: Variant in _loaded_chunks.keys():
 		var nm_s: String = String(nm_k)
-		if nm_s in ["int_yacht", "haitin", "nbeachw", "oceandn", "downtows"]:
+		if nm_s in ["int_yacht", "haitin", "nbeachw", "oceandn", "downtows", "starisl"]:
 			_apply_dynamic_landmark_to_chunk(nm_s, _loaded_chunks[nm_k] as Node3D)
 	if _interior_chunks.has("int_mall"):
 		_apply_dynamic_landmark_to_chunk("int_mall", _interior_chunks["int_mall"] as Node3D)
@@ -1115,6 +1142,302 @@ func get_ped_paths() -> Array:
 
 func get_car_generators() -> Array:
 	return _car_generators
+
+
+func _mount_world_occluders() -> void:
+	if _occluder_root != null and is_instance_valid(_occluder_root):
+		return
+	var abs_p: String = ProjectSettings.globalize_path(OCCLUDERS_PATH)
+	if not FileAccess.file_exists(abs_p):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(abs_p))
+	if not (parsed is Dictionary):
+		return
+	var arr_v: Variant = (parsed as Dictionary).get("occluders", [])
+	if not (arr_v is Array):
+		return
+	_occluder_root = Node3D.new()
+	_occluder_root.name = "WorldOccluders"
+	add_child(_occluder_root)
+	for oc_raw: Variant in (arr_v as Array):
+		if not (oc_raw is Dictionary):
+			continue
+		var od: Dictionary = oc_raw as Dictionary
+		var pa: Array = od.get("p", []) as Array
+		var sa: Array = od.get("s", []) as Array
+		if pa.size() < 3 or sa.size() < 3:
+			continue
+		var oi := OccluderInstance3D.new()
+		var box_oc := BoxOccluder3D.new()
+		box_oc.size = Vector3(float(sa[0]), float(sa[1]), float(sa[2]))
+		oi.occluder = box_oc
+		oi.position = Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+		oi.rotation.y = float(od.get("yaw", 0.0))
+		_occluder_root.add_child(oi)
+
+
+func _load_2dfx_table() -> void:
+	if not _fx_2dfx_cells.is_empty():
+		return
+	var abs_p: String = ProjectSettings.globalize_path(FX_2DFX_PATH)
+	if not FileAccess.file_exists(abs_p):
+		return
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(abs_p))
+	if parsed is Dictionary:
+		var d: Dictionary = parsed as Dictionary
+		_fx_2dfx_cell_size = maxf(40.0, float(d.get("cell_size", 120.0)))
+		_fx_2dfx_cells = d.get("cells", {}) as Dictionary
+		_fx_2dfx_interiors = d.get("interiors", {}) as Dictionary
+	_fx_corona_quad = QuadMesh.new()
+	_fx_corona_quad.size = Vector2(1.0, 1.0)
+	_fx_pool_quad = QuadMesh.new()
+	_fx_pool_quad.size = Vector2(1.0, 1.0)
+
+
+func _get_2dfx_corona_mat(tex_key: String, col_rgb: Array) -> StandardMaterial3D:
+	var r8: int = clampi(int(col_rgb[0]) if col_rgb.size() > 0 else 255, 0, 255)
+	var g8: int = clampi(int(col_rgb[1]) if col_rgb.size() > 1 else 230, 0, 255)
+	var b8: int = clampi(int(col_rgb[2]) if col_rgb.size() > 2 else 190, 0, 255)
+	var k: String = "%s_%d_%d_%d" % [tex_key, r8 >> 3, g8 >> 3, b8 >> 3]
+	if _fx_corona_mats.has(k):
+		return _fx_corona_mats[k] as StandardMaterial3D
+	var tk: String = tex_key.to_lower()
+	var tex_p: String = "res://assets/vc/fx/coronastar.png"
+	if tk.contains("moon"):
+		tex_p = "res://assets/vc/fx/coronamoon.png"
+	elif tk.contains("ring"):
+		tex_p = "res://assets/vc/fx/coronaringa.png"
+	elif tk.contains("reflect"):
+		tex_p = "res://assets/vc/fx/coronareflect.png"
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale = true
+	mat.no_depth_test = false
+	mat.albedo_color = Color(float(r8) / 255.0, float(g8) / 255.0, float(b8) / 255.0, 0.78)
+	var tx: Texture2D = VCAssetLoader.load_texture(tex_p, false)
+	if tx != null:
+		mat.albedo_texture = tx
+	_fx_corona_mats[k] = mat
+	return mat
+
+
+func _get_2dfx_pool_mat(tex_key: String, col_rgb: Array) -> StandardMaterial3D:
+	var r8: int = clampi(int(col_rgb[0]) if col_rgb.size() > 0 else 255, 0, 255)
+	var g8: int = clampi(int(col_rgb[1]) if col_rgb.size() > 1 else 220, 0, 255)
+	var b8: int = clampi(int(col_rgb[2]) if col_rgb.size() > 2 else 175, 0, 255)
+	var k: String = "p_%s_%d_%d_%d" % [tex_key, r8 >> 3, g8 >> 3, b8 >> 3]
+	if _fx_pool_mats.has(k):
+		return _fx_pool_mats[k] as StandardMaterial3D
+	var tk: String = tex_key.to_lower()
+	var tex_p: String = "res://assets/vc/fx/shad_exp.png" if tk.contains("exp") else "res://assets/vc/fx/lamp_shad_64.png"
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_color = Color(float(r8) / 255.0, float(g8) / 255.0, float(b8) / 255.0, 0.34)
+	var tx: Texture2D = VCAssetLoader.load_texture(tex_p, false)
+	if tx != null:
+		mat.albedo_texture = tx
+	_fx_pool_mats[k] = mat
+	return mat
+
+
+func _populate_2dfx_bucket(bucket: Node3D, items: Array, is_interior: bool) -> void:
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state if get_world_3d() != null else null
+	for raw_it: Variant in items:
+		if not (raw_it is Dictionary):
+			continue
+		var rec: Dictionary = raw_it as Dictionary
+		var ft: int = int(rec.get("t", -1))
+		var pa: Array = rec.get("p", []) as Array
+		if pa.size() < 3:
+			continue
+		var wp := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+		var col_a: Array = rec.get("c", [255, 230, 190]) as Array
+		if ft == 0:
+			var sz: float = clampf(float(rec.get("sz", 0.7)) * 1.35, 0.25, 3.6)
+			var dist_end: float = clampf(float(rec.get("dist", 95.0)), 36.0, 190.0)
+			var flag_v: int = int(rec.get("flag", 1))
+			# flag 1 = LOS_CHECK / NIGHT_ONLY street & building lights; interior lights stay active
+			var night_only: bool = (not is_interior) and ((flag_v & 2) == 0 or float(rec.get("range", 0.0)) >= 4.0)
+			var holder := Node3D.new()
+			holder.position = wp
+			bucket.add_child(holder)
+			var c_mi := MeshInstance3D.new()
+			c_mi.mesh = _fx_corona_quad
+			c_mi.scale = Vector3(sz, sz, sz)
+			c_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			c_mi.visibility_range_end = dist_end
+			c_mi.material_override = _get_2dfx_corona_mat(String(rec.get("ctex", "coronastar")), col_a)
+			holder.add_child(c_mi)
+			var ssz: float = float(rec.get("ssz", 0.0))
+			var stex: String = String(rec.get("stex", ""))
+			if ssz > 0.6 and stex != "" and stex != "none" and space != null:
+				var rq := PhysicsRayQueryParameters3D.create(wp + Vector3(0.0, 0.2, 0.0), wp + Vector3(0.0, -11.5, 0.0), 1)
+				var rh: Dictionary = space.intersect_ray(rq)
+				if not rh.is_empty():
+					var gp: Vector3 = rh["position"]
+					var pool := MeshInstance3D.new()
+					pool.mesh = _fx_pool_quad
+					var psz: float = clampf(ssz * 1.35, 1.5, 11.0)
+					pool.scale = Vector3(psz, psz, psz)
+					pool.rotation.x = -PI * 0.5
+					pool.position = Vector3(0.0, gp.y - wp.y + 0.045, 0.0)
+					pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+					pool.visibility_range_end = minf(dist_end, 95.0)
+					pool.material_override = _get_2dfx_pool_mat(stex, col_a)
+					holder.add_child(pool)
+			if night_only:
+				holder.set_meta("night_only", true)
+				_fx_night_lights.append(holder)
+		elif ft == 1:
+			var pt_idx: int = int(rec.get("pt", 0))
+			var pnames: Array = ParticleCatalog.get_all_names()
+			var pcfg: Dictionary = ParticleCatalog.get_particle(String(pnames[clampi(pt_idx, 0, maxi(0, pnames.size() - 1))])) if not pnames.is_empty() else {}
+			var cp := CPUParticles3D.new()
+			cp.position = wp
+			cp.amount = 14
+			cp.lifetime = clampf(float(pcfg.get("default_life", 1.2)), 0.45, 2.6)
+			var da: Array = rec.get("d", [0.0, 1.0, 0.0]) as Array
+			var dv := Vector3(float(da[0]), maxf(0.15, float(da[1])), float(da[2]))
+			cp.direction = dv.normalized()
+			cp.spread = 22.0
+			cp.gravity = Vector3(0.0, 0.9, 0.0)
+			cp.initial_velocity_min = 0.45
+			cp.initial_velocity_max = 1.45
+			var sc_p: float = clampf(float(rec.get("sc", 0.5)), 0.2, 1.8)
+			var pmat := StandardMaterial3D.new()
+			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			pmat.albedo_color = Color(float(col_a[0]) / 255.0, float(col_a[1]) / 255.0, float(col_a[2]) / 255.0, 0.30)
+			var qm := QuadMesh.new()
+			qm.size = Vector2(sc_p, sc_p)
+			qm.material = pmat
+			cp.mesh = qm
+			cp.visibility_range_end = 75.0
+			bucket.add_child(cp)
+		elif ft == 3:
+			bucket.set_meta("has_attractors", true)
+			_active_ped_attractors.append({
+				"pos": wp,
+				"kind": int(rec.get("at", 1)),
+				"yaw": float(rec.get("yaw", 0.0)),
+				"cell": bucket.name,
+			})
+		elif ft == 4:
+			var gl := MeshInstance3D.new()
+			gl.mesh = _fx_corona_quad
+			gl.position = wp
+			gl.scale = Vector3(1.65, 1.65, 1.65)
+			gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			gl.visibility_range_end = 135.0
+			gl.material_override = _get_2dfx_corona_mat("coronastar", [255, 250, 225])
+			bucket.add_child(gl)
+			_fx_day_glares.append(gl)
+
+
+func _tick_2dfx_streaming(delta: float) -> void:
+	if _fx_2dfx_cells.is_empty():
+		return
+	_fx_2dfx_timer -= delta
+	if _fx_2dfx_timer > 0.0:
+		return
+	_fx_2dfx_timer = 0.55
+
+	var cur_int: String = GameState.active_interior_id
+	var is_night: bool = _compute_night_emission_factor(GameState.time_of_day) > 0.22
+	var is_sunny_day: bool = (not is_night) and GameState.rain_intensity < 0.15 and GameState.cloud_coverage < 0.55
+
+	if _occluder_root != null and is_instance_valid(_occluder_root):
+		_occluder_root.visible = not _is_standalone_interior_active()
+
+	if cur_int != _active_2dfx_int_id:
+		if _active_2dfx_int_root != null and is_instance_valid(_active_2dfx_int_root):
+			var rm_nm: String = _active_2dfx_int_root.name
+			_active_ped_attractors = _active_ped_attractors.filter(func(d: Dictionary) -> bool: return String(d.get("cell", "")) != rm_nm)
+			_active_2dfx_int_root.queue_free()
+		_active_2dfx_int_root = null
+		_active_2dfx_int_id = cur_int
+		if cur_int != "" and _fx_2dfx_interiors.has(cur_int):
+			_active_2dfx_int_root = Node3D.new()
+			_active_2dfx_int_root.name = "FX2D_Int_" + cur_int
+			add_child(_active_2dfx_int_root)
+			_populate_2dfx_bucket(_active_2dfx_int_root, _fx_2dfx_interiors[cur_int] as Array, true)
+
+	if _is_standalone_interior_active():
+		for ck_old: Variant in _active_2dfx_cells.keys():
+			var ob: Node3D = _active_2dfx_cells[ck_old] as Node3D
+			if ob != null and is_instance_valid(ob):
+				ob.visible = false
+		return
+
+	var focus: Vector3 = GameState.player.global_position if (GameState.player != null and is_instance_valid(GameState.player)) else Vector3(244.0, 4.0, 1265.0)
+	var cx: int = int(floor(focus.x / _fx_2dfx_cell_size))
+	var cz: int = int(floor(focus.z / _fx_2dfx_cell_size))
+	var wanted: Dictionary = {}
+	for dx: int in range(-1, 2):
+		for dz: int in range(-1, 2):
+			var ck: String = "%d,%d" % [cx + dx, cz + dz]
+			wanted[ck] = true
+			if _active_2dfx_cells.has(ck):
+				var eb: Node3D = _active_2dfx_cells[ck] as Node3D
+				if eb != null and is_instance_valid(eb):
+					eb.visible = true
+			elif _fx_2dfx_cells.has(ck):
+				var nb := Node3D.new()
+				nb.name = "FX2D_" + ck
+				add_child(nb)
+				_populate_2dfx_bucket(nb, _fx_2dfx_cells[ck] as Array, false)
+				_active_2dfx_cells[ck] = nb
+
+	for ex_k: Variant in _active_2dfx_cells.keys().duplicate():
+		var ks: String = String(ex_k)
+		if not wanted.has(ks):
+			var old_n: Node3D = _active_2dfx_cells[ks] as Node3D
+			if old_n != null and is_instance_valid(old_n):
+				var bnm: String = old_n.name
+				_active_ped_attractors = _active_ped_attractors.filter(func(d: Dictionary) -> bool: return String(d.get("cell", "")) != bnm)
+				old_n.queue_free()
+			_active_2dfx_cells.erase(ks)
+
+	var nw: int = 0
+	for i: int in range(_fx_night_lights.size()):
+		var nl: Node3D = _fx_night_lights[i]
+		if nl != null and is_instance_valid(nl):
+			nl.visible = is_night
+			_fx_night_lights[nw] = nl
+			nw += 1
+	if nw < _fx_night_lights.size():
+		_fx_night_lights.resize(nw)
+
+	var gw: int = 0
+	for j: int in range(_fx_day_glares.size()):
+		var gl_n: Node3D = _fx_day_glares[j]
+		if gl_n != null and is_instance_valid(gl_n):
+			gl_n.visible = is_sunny_day
+			_fx_day_glares[gw] = gl_n
+			gw += 1
+	if gw < _fx_day_glares.size():
+		_fx_day_glares.resize(gw)
+
+
+func find_nearby_ped_attractor(pos: Vector3, max_radius: float = 11.0) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d2: float = max_radius * max_radius
+	for at: Dictionary in _active_ped_attractors:
+		var ap: Vector3 = at["pos"] as Vector3
+		if absf(ap.y - pos.y) > 2.4:
+			continue
+		var d2: float = (ap.x - pos.x) * (ap.x - pos.x) + (ap.z - pos.z) * (ap.z - pos.z)
+		if d2 < best_d2:
+			best_d2 = d2
+			best = at
+	return best
 
 
 func _load_nav_graph() -> void:

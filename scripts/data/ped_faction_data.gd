@@ -352,10 +352,104 @@ static func are_factions_hostile(a: String, b: String) -> bool:
 	return b in hostile
 
 
+const IDE_PED_STATS: Dictionary = {
+	"STAT_PLAYER": {"id": "STAT_PLAYER", "flee_distance": 0.0, "heading_change_rate": 15.0, "fear": 50, "temper": 50, "lawfulness": 50, "sexiness": 50, "attack_strength": 3.0, "attack_mult": 3.0, "defend_weakness": 0.4, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_COP": {"id": "STAT_COP", "flee_distance": 20.0, "heading_change_rate": 7.5, "fear": 10, "temper": 30, "lawfulness": 100, "sexiness": 50, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 2, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_MEDIC": {"id": "STAT_MEDIC", "flee_distance": 20.0, "heading_change_rate": 7.5, "fear": 70, "temper": 30, "lawfulness": 60, "sexiness": 40, "attack_strength": 0.8, "attack_mult": 0.8, "defend_weakness": 1.4, "flags": 128, "punch_only": false, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_FIREMAN": {"id": "STAT_FIREMAN", "flee_distance": 20.0, "heading_change_rate": 7.5, "fear": 10, "temper": 20, "lawfulness": 60, "sexiness": 80, "attack_strength": 1.2, "attack_mult": 1.2, "defend_weakness": 0.8, "flags": 2, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_GANG1": {"id": "STAT_GANG1", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 20, "temper": 65, "lawfulness": 10, "sexiness": 40, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_GANG2": {"id": "STAT_GANG2", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 20, "temper": 65, "lawfulness": 10, "sexiness": 40, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 14, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": true, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_GANG3": {"id": "STAT_GANG3", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 20, "temper": 65, "lawfulness": 10, "sexiness": 40, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_GANG4": {"id": "STAT_GANG4", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 20, "temper": 65, "lawfulness": 10, "sexiness": 40, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_GANG5": {"id": "STAT_GANG5", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 20, "temper": 65, "lawfulness": 10, "sexiness": 40, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 14, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": true, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_GANG6": {"id": "STAT_GANG6", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 20, "temper": 65, "lawfulness": 10, "sexiness": 40, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_GANG7": {"id": "STAT_GANG7", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 20, "temper": 65, "lawfulness": 10, "sexiness": 40, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_STREET_GUY": {"id": "STAT_STREET_GUY", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 45, "temper": 30, "lawfulness": 30, "sexiness": 60, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_SUIT_GUY": {"id": "STAT_SUIT_GUY", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 35, "temper": 60, "lawfulness": 60, "sexiness": 30, "attack_strength": 0.8, "attack_mult": 0.8, "defend_weakness": 1.2, "flags": 130, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_SENSIBLE_GUY": {"id": "STAT_SENSIBLE_GUY", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 65, "temper": 30, "lawfulness": 70, "sexiness": 20, "attack_strength": 0.7, "attack_mult": 0.7, "defend_weakness": 1.1, "flags": 128, "punch_only": false, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_GEEK_GUY": {"id": "STAT_GEEK_GUY", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 56, "temper": 10, "lawfulness": 40, "sexiness": 5, "attack_strength": 0.5, "attack_mult": 0.5, "defend_weakness": 1.7, "flags": 129, "punch_only": true, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_OLD_GUY": {"id": "STAT_OLD_GUY", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 40, "temper": 10, "lawfulness": 40, "sexiness": 5, "attack_strength": 0.4, "attack_mult": 0.4, "defend_weakness": 2.5, "flags": 19, "punch_only": true, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": true, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_TOUGH_GUY": {"id": "STAT_TOUGH_GUY", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 30, "temper": 70, "lawfulness": 50, "sexiness": 60, "attack_strength": 1.1, "attack_mult": 1.1, "defend_weakness": 1.5, "flags": 130, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_STREET_GIRL": {"id": "STAT_STREET_GIRL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 45, "temper": 30, "lawfulness": 30, "sexiness": 60, "attack_strength": 0.9, "attack_mult": 0.9, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_SUIT_GIRL": {"id": "STAT_SUIT_GIRL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 30, "temper": 60, "lawfulness": 60, "sexiness": 30, "attack_strength": 0.6, "attack_mult": 0.6, "defend_weakness": 1.6, "flags": 130, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_SENSIBLE_GIRL": {"id": "STAT_SENSIBLE_GIRL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 65, "temper": 30, "lawfulness": 70, "sexiness": 20, "attack_strength": 0.5, "attack_mult": 0.5, "defend_weakness": 1.1, "flags": 128, "punch_only": false, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_GEEK_GIRL": {"id": "STAT_GEEK_GIRL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 80, "temper": 10, "lawfulness": 40, "sexiness": 5, "attack_strength": 0.4, "attack_mult": 0.4, "defend_weakness": 1.9, "flags": 129, "punch_only": true, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_OLD_GIRL": {"id": "STAT_OLD_GIRL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 80, "temper": 10, "lawfulness": 40, "sexiness": 5, "attack_strength": 0.3, "attack_mult": 0.3, "defend_weakness": 3.0, "flags": 177, "punch_only": true, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": true, "one_hit_knockdown": true, "shopping_bags": false, "gun_panic": true},
+	"STAT_TOUGH_GIRL": {"id": "STAT_TOUGH_GIRL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 30, "temper": 70, "lawfulness": 50, "sexiness": 60, "attack_strength": 1.1, "attack_mult": 1.1, "defend_weakness": 1.5, "flags": 2, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_TRAMP_MALE": {"id": "STAT_TRAMP_MALE", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 60, "temper": 50, "lawfulness": 20, "sexiness": 10, "attack_strength": 0.9, "attack_mult": 0.9, "defend_weakness": 1.6, "flags": 18, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": true, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_TRAMP_FEMALE": {"id": "STAT_TRAMP_FEMALE", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 30, "temper": 30, "lawfulness": 20, "sexiness": 10, "attack_strength": 0.9, "attack_mult": 0.9, "defend_weakness": 1.6, "flags": 18, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": true, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_TOURIST": {"id": "STAT_TOURIST", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 100, "temper": 20, "lawfulness": 70, "sexiness": 30, "attack_strength": 0.8, "attack_mult": 0.8, "defend_weakness": 1.8, "flags": 132, "punch_only": false, "can_knee_head": false, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_PROSTITUTE": {"id": "STAT_PROSTITUTE", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 40, "temper": 20, "lawfulness": 40, "sexiness": 100, "attack_strength": 0.7, "attack_mult": 0.7, "defend_weakness": 1.0, "flags": 2, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_CRIMINAL": {"id": "STAT_CRIMINAL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 30, "temper": 55, "lawfulness": 10, "sexiness": 60, "attack_strength": 1.2, "attack_mult": 1.2, "defend_weakness": 1.3, "flags": 14, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": true, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_BUSKER": {"id": "STAT_BUSKER", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 49, "temper": 20, "lawfulness": 40, "sexiness": 90, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 17, "punch_only": true, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": true, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_TAXIDRIVER": {"id": "STAT_TAXIDRIVER", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 16, "temper": 80, "lawfulness": 30, "sexiness": 30, "attack_strength": 0.8, "attack_mult": 0.8, "defend_weakness": 1.5, "flags": 130, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_PSYCHO": {"id": "STAT_PSYCHO", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 0, "temper": 100, "lawfulness": 0, "sexiness": 50, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 134, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_STEWARD": {"id": "STAT_STEWARD", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 40, "temper": 30, "lawfulness": 70, "sexiness": 20, "attack_strength": 0.7, "attack_mult": 0.7, "defend_weakness": 1.1, "flags": 128, "punch_only": false, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_SPORTSFAN": {"id": "STAT_SPORTSFAN", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 40, "temper": 50, "lawfulness": 70, "sexiness": 20, "attack_strength": 0.7, "attack_mult": 0.7, "defend_weakness": 1.1, "flags": 142, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": true, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_SHOPPER": {"id": "STAT_SHOPPER", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 30, "temper": 75, "lawfulness": 50, "sexiness": 40, "attack_strength": 1.5, "attack_mult": 1.5, "defend_weakness": 1.5, "flags": 170, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": true, "no_dive": false, "one_hit_knockdown": true, "shopping_bags": false, "gun_panic": true},
+	"STAT_OLDSHOPPER": {"id": "STAT_OLDSHOPPER", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 45, "temper": 65, "lawfulness": 70, "sexiness": 20, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 2.5, "flags": 242, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": true, "one_hit_knockdown": true, "shopping_bags": true, "gun_panic": true},
+	"STAT_BEACH_GUY": {"id": "STAT_BEACH_GUY", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 52, "temper": 60, "lawfulness": 60, "sexiness": 30, "attack_strength": 0.8, "attack_mult": 0.8, "defend_weakness": 1.2, "flags": 130, "punch_only": false, "can_knee_head": true, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+	"STAT_BEACH_GIRL": {"id": "STAT_BEACH_GIRL", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 59, "temper": 30, "lawfulness": 30, "sexiness": 60, "attack_strength": 0.9, "attack_mult": 0.9, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_SKATER": {"id": "STAT_SKATER", "flee_distance": 20.0, "heading_change_rate": 6.0, "fear": 40, "temper": 40, "lawfulness": 60, "sexiness": 80, "attack_strength": 0.7, "attack_mult": 0.7, "defend_weakness": 1.0, "flags": 177, "punch_only": true, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": true, "one_hit_knockdown": true, "shopping_bags": false, "gun_panic": true},
+	"STAT_STD_MISSION": {"id": "STAT_STD_MISSION", "flee_distance": 20.0, "heading_change_rate": 15.0, "fear": 50, "temper": 50, "lawfulness": 50, "sexiness": 50, "attack_strength": 1.0, "attack_mult": 1.0, "defend_weakness": 1.0, "flags": 6, "punch_only": false, "can_knee_head": true, "can_kick": true, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": false},
+	"STAT_COWARD": {"id": "STAT_COWARD", "flee_distance": 17.0, "heading_change_rate": 7.5, "fear": 65, "temper": 30, "lawfulness": 70, "sexiness": 20, "attack_strength": 0.7, "attack_mult": 0.7, "defend_weakness": 1.1, "flags": 128, "punch_only": false, "can_knee_head": false, "can_kick": false, "can_roundhouse": false, "no_dive": false, "one_hit_knockdown": false, "shopping_bags": false, "gun_panic": true},
+}
+
+const PED_TYPES: Dictionary = {
+	"PLAYER1": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 0.0, "heading_change_rate": 15.0, "threat": [], "avoid": []},
+	"PLAYER2": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 0.0, "heading_change_rate": 15.0, "threat": [], "avoid": []},
+	"PLAYER3": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 0.0, "heading_change_rate": 15.0, "threat": [], "avoid": []},
+	"PLAYER4": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 0.0, "heading_change_rate": 15.0, "threat": [], "avoid": []},
+	"SPECIAL": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": [], "avoid": []},
+	"CIVMALE": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "EXPLOSION", "DEADPEDS"], "avoid": ["PLAYER1", "PLAYER2", "PLAYER3", "PLAYER4", "CIVMALE", "CIVFEMALE", "COP", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "CRIMINAL", "SPECIAL"]},
+	"CIVFEMALE": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "EXPLOSION", "DEADPEDS"], "avoid": ["PLAYER1", "PLAYER2", "PLAYER3", "PLAYER4", "CIVMALE", "CIVFEMALE", "COP", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "CRIMINAL", "SPECIAL"]},
+	"COP": {"radius": 2.0, "see_range": 2.0, "hear_range": 2.0, "flee_distance": 20.0, "heading_change_rate": 7.5, "threat": ["GUN", "EXPLOSION", "DEADPEDS"], "avoid": ["CIVMALE", "CIVFEMALE", "COP"]},
+	"GANG1": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "EXPLOSION"], "avoid": ["GANG1"]},
+	"GANG2": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "EXPLOSION"], "avoid": ["GANG2"]},
+	"GANG3": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG2", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "EXPLOSION"], "avoid": ["GANG3"]},
+	"GANG4": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG2", "GANG3", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "EXPLOSION"], "avoid": ["GANG4"]},
+	"GANG5": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG2", "GANG3", "GANG4", "GANG6", "GANG7", "GANG8", "GANG9", "EXPLOSION"], "avoid": ["GANG5"]},
+	"GANG6": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG7", "GANG8", "GANG9", "EXPLOSION"], "avoid": ["GANG6"]},
+	"GANG7": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG8", "GANG9", "EXPLOSION"], "avoid": ["GANG7"]},
+	"GANG8": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG9", "EXPLOSION"], "avoid": ["GANG8"]},
+	"GANG9": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "EXPLOSION"], "avoid": ["GANG9"]},
+	"EMERGENCY": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 20.0, "heading_change_rate": 7.5, "threat": ["EXPLOSION"], "avoid": ["CIVMALE", "CIVFEMALE", "COP"]},
+	"CRIMINAL": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "COP", "COP_CAR", "EXPLOSION"], "avoid": ["COP", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9"]},
+	"PROSTITUTE": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "EXPLOSION", "DEADPEDS"], "avoid": ["COP", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9"]},
+	"FIREMAN": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 20.0, "heading_change_rate": 7.5, "threat": ["EXPLOSION"], "avoid": ["CIVMALE", "CIVFEMALE", "COP"]},
+	"MEDIC": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 20.0, "heading_change_rate": 7.5, "threat": ["EXPLOSION"], "avoid": ["CIVMALE", "CIVFEMALE", "COP"]},
+	"UNUSED1": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "EXPLOSION", "DEADPEDS"], "avoid": ["PLAYER1", "PLAYER2", "PLAYER3", "PLAYER4", "CIVMALE", "CIVFEMALE", "COP", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "CRIMINAL", "SPECIAL"]},
+	"UNUSED2": {"radius": 2.0, "see_range": 6.0, "hear_range": 6.0, "flee_distance": 17.0, "heading_change_rate": 7.5, "threat": ["GUN", "EXPLOSION", "DEADPEDS"], "avoid": ["PLAYER1", "PLAYER2", "PLAYER3", "PLAYER4", "CIVMALE", "CIVFEMALE", "COP", "GANG1", "GANG2", "GANG3", "GANG4", "GANG5", "GANG6", "GANG7", "GANG8", "GANG9", "CRIMINAL", "SPECIAL"]},
+}
+
+const FACTION_TO_PEDTYPE: Dictionary = {
+	"civ": "CIVMALE",
+	"beach_tourist": "CIVMALE",
+	"skater": "CIVMALE",
+	"security": "CIVMALE",
+	"golfer": "CIVMALE",
+	"dockworker": "CIVMALE",
+	"cubans": "GANG1",
+	"haitians": "GANG2",
+	"sharks": "GANG3",
+	"diaz_cartel": "GANG4",
+	"vercetti_gang": "GANG6",
+	"bikers": "GANG5",
+	"forelli": "GANG7",
+	"police": "COP",
+	"vice_squad": "COP",
+	"swat": "COP",
+	"fbi": "COP",
+	"army": "COP",
+	"medic": "EMERGENCY",
+	"fireman": "FIREMAN",
+}
+
 static var _zone_ped_loaded: bool = false
 static var _zone_ped_boxes: Array = []
 static var _zone_ped_groups: Dictionary = {}
 static var _zone_ped_defs: Dictionary = {}
+static var _pedgrp_rows: Array = []
 
 
 static func _ensure_zone_peds_loaded() -> void:
@@ -363,14 +457,65 @@ static func _ensure_zone_peds_loaded() -> void:
 		return
 	_zone_ped_loaded = true
 	var zpath: String = "res://scripts/data/vc_zone_peds.json"
-	if not FileAccess.file_exists(zpath):
+	var raw: String = ""
+	if FileAccess.file_exists(zpath):
+		raw = FileAccess.get_file_as_string(zpath)
+	else:
+		var abs_p: String = ProjectSettings.globalize_path(zpath)
+		if FileAccess.file_exists(abs_p):
+			raw = FileAccess.get_file_as_string(abs_p)
+	if raw == "":
 		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(zpath))
+	var parsed: Variant = JSON.parse_string(raw)
 	if parsed is Dictionary:
 		var d: Dictionary = parsed as Dictionary
 		_zone_ped_boxes = d.get("boxes", []) as Array
 		_zone_ped_groups = d.get("zones", {}) as Dictionary
 		_zone_ped_defs = d.get("peds", {}) as Dictionary
+		_pedgrp_rows = d.get("pedgrp_rows", []) as Array
+
+
+static func get_ped_definition(code: String) -> Dictionary:
+	_ensure_zone_peds_loaded()
+	return _zone_ped_defs.get(code.to_upper(), {}) as Dictionary
+
+
+static func get_pedgrp_rows() -> Array:
+	_ensure_zone_peds_loaded()
+	return _pedgrp_rows
+
+
+static func resolve_ped_type(explicit_pedtype: String, role: String, faction_id: String, is_female: bool, is_criminal: bool = false) -> String:
+	var pt: String = explicit_pedtype.to_upper()
+	if pt != "" and PED_TYPES.has(pt):
+		return pt
+	if is_criminal:
+		return "CRIMINAL"
+	if role in ["police", "swat", "fbi", "army"]:
+		return "COP"
+	if faction_id in FACTION_TO_PEDTYPE:
+		var mapped_pt: String = String(FACTION_TO_PEDTYPE[faction_id])
+		if mapped_pt == "CIVMALE" and is_female:
+			return "CIVFEMALE"
+		return mapped_pt
+	return "CIVFEMALE" if is_female else "CIVMALE"
+
+
+static func get_ped_type_spec(ped_type: String) -> Dictionary:
+	var pt: String = ped_type.to_upper()
+	return PED_TYPES.get(pt, PED_TYPES["CIVMALE"]) as Dictionary
+
+
+static func pedtype_has_threat(ped_type: String, threat_token: String) -> bool:
+	var spec: Dictionary = get_ped_type_spec(ped_type)
+	var arr: Array = spec.get("threat", []) as Array
+	return threat_token.to_upper() in arr
+
+
+static func pedtype_avoids(ped_type: String, target_token: String) -> bool:
+	var spec: Dictionary = get_ped_type_spec(ped_type)
+	var arr: Array = spec.get("avoid", []) as Array
+	return target_token.to_upper() in arr
 
 
 static func sample_zone_ped_spec(pos: Vector3, hour: float, seed_val: int, vercetti_owned: bool = false) -> Dictionary:
@@ -378,11 +523,14 @@ static func sample_zone_ped_spec(pos: Vector3, hour: float, seed_val: int, verce
 	if _zone_ped_groups.is_empty() or _zone_ped_defs.is_empty():
 		return {}
 	var zkey: String = "default"
+	var best_area: float = 1e20
 	for b_var: Variant in _zone_ped_boxes:
 		var b: Dictionary = b_var as Dictionary
 		if pos.x >= float(b["min_x"]) and pos.x <= float(b["max_x"]) and pos.z >= float(b["min_z"]) and pos.z <= float(b["max_z"]):
-			zkey = String(b["zone"])
-			break
+			var area: float = (float(b["max_x"]) - float(b["min_x"])) * (float(b["max_z"]) - float(b["min_z"]))
+			if area < best_area:
+				best_area = area
+				zkey = String(b["zone"])
 	var zgrp: Dictionary = _zone_ped_groups.get(zkey, _zone_ped_groups.get("default", {})) as Dictionary
 	var is_day: bool = (hour >= 6.0 and hour < 20.0)
 	var codes: Array = zgrp.get("day" if is_day else "night", []) as Array
@@ -395,52 +543,80 @@ static func sample_zone_ped_spec(pos: Vector3, hour: float, seed_val: int, verce
 	if pdef.is_empty():
 		return {}
 	var fac: String = String(pdef.get("faction", "civ"))
-	var mod_file: String = String(pdef.get("model", "civ_m1.glb"))
+	var mod_file: String = String(pdef.get("model", "male01.glb"))
+	var pedtype_str: String = String(pdef.get("pedtype", "CIVFEMALE" if bool(pdef.get("female", false)) else "CIVMALE"))
+	var stat_str: String = String(pdef.get("stat", "STAT_STREET_GUY"))
 	var estate_owned: bool = vercetti_owned or GameState.vercetti_estate_owned or GameState.completed_missions.has("rub_out")
 	if fac == "diaz_cartel" and estate_owned:
 		fac = "vercetti_gang"
+		pedtype_str = "GANG6"
+		stat_str = "STAT_GANG6"
 		mod_file = "vercetti.glb" if (absi(seed_val) % 2 == 0) else "vercetti_gang2.glb"
 	return {
 		"zone": zkey,
 		"code": code,
 		"model": "glb:" + mod_file,
 		"faction": fac,
-		"stat": String(pdef.get("stat", "")),
+		"pedtype": pedtype_str,
+		"stat": stat_str,
 		"anim_group": String(pdef.get("anim_group", "")),
+		"voice_group": String(pdef.get("voice_group", "woman" if bool(pdef.get("female", false)) else "man")),
+		"cars_mask": int(pdef.get("cars_mask", 0)),
+		"radio": pdef.get("radio", [9, 9]),
 		"female": bool(pdef.get("female", false)),
 	}
 
 
 static func resolve_ped_stat_from_ide(ide_stat: String, role: String, faction_id: String, is_female: bool, seed_val: int = 0) -> Dictionary:
 	var st_u: String = ide_stat.to_upper()
-	var mapped: String = ""
-	if st_u.begins_with("STAT_GANG"):
-		mapped = "gang"
-	elif st_u == "STAT_COP":
-		mapped = "swat" if role == "swat" else "cop"
-	elif st_u == "STAT_MEDIC":
-		mapped = "medic"
-	elif st_u == "STAT_FIREMAN":
-		mapped = "fireman"
-	elif st_u in ["STAT_CRIMINAL", "STAT_PSYCHO"]:
-		mapped = "criminal"
-	elif st_u == "STAT_TAXIDRIVER":
-		mapped = "taxi_driver"
-	elif st_u in ["STAT_TOUGH_GUY", "STAT_TOUGH_GIRL", "STAT_BEACH_GUY"]:
-		mapped = "tough_guy"
-	elif st_u in ["STAT_TOURIST", "STAT_SKATER", "STAT_SHOPPER", "STAT_OLDSHOPPER"]:
-		mapped = "tourist"
-	elif st_u in ["STAT_STREET_GUY", "STAT_BUSKER", "STAT_TRAMP_MALE"]:
-		mapped = "street_guy"
-	elif st_u in ["STAT_PROSTITUTE", "STAT_STREET_GIRL", "STAT_BEACH_GIRL", "STAT_OLD_GIRL", "STAT_GEEK_GIRL", "STAT_SENSIBLE_GIRL", "STAT_SUIT_GIRL", "STAT_TRAMP_FEMALE"]:
-		mapped = "timid_female"
-	elif st_u in ["STAT_SUIT_GUY", "STAT_SENSIBLE_GUY", "STAT_GEEK_GUY", "STAT_OLD_GUY"]:
-		mapped = "sensible_civ"
-	if mapped != "" and PED_STATS.has(mapped):
-		var out_ide: Dictionary = (PED_STATS[mapped] as Dictionary).duplicate()
-		out_ide["id"] = mapped
-		return out_ide
-	return resolve_ped_stat(role, faction_id, is_female, "", seed_val)
+	if st_u != "" and IDE_PED_STATS.has(st_u):
+		var exact: Dictionary = (IDE_PED_STATS[st_u] as Dictionary).duplicate()
+		exact["flee_mult"] = clampf(float(exact.get("flee_distance", 17.0)) / 17.0, 0.85, 1.25)
+		return exact
+	var fallback_key: String = "STAT_SENSIBLE_GIRL" if is_female else "STAT_SENSIBLE_GUY"
+	if role in ["police", "swat", "fbi", "army"]:
+		fallback_key = "STAT_COP"
+	elif faction_id == "medic":
+		fallback_key = "STAT_MEDIC"
+	elif faction_id == "fireman":
+		fallback_key = "STAT_FIREMAN"
+	elif faction_id == "cubans":
+		fallback_key = "STAT_GANG1"
+	elif faction_id == "haitians":
+		fallback_key = "STAT_GANG2"
+	elif faction_id == "sharks":
+		fallback_key = "STAT_GANG3"
+	elif faction_id == "diaz_cartel":
+		fallback_key = "STAT_GANG4"
+	elif faction_id == "bikers":
+		fallback_key = "STAT_GANG5"
+	elif faction_id == "vercetti_gang":
+		fallback_key = "STAT_GANG6"
+	elif faction_id == "forelli":
+		fallback_key = "STAT_GANG7"
+	elif faction_id == "skater":
+		fallback_key = "STAT_SKATER"
+	elif faction_id == "beach_tourist":
+		fallback_key = "STAT_TOURIST" if (absi(seed_val) % 3 == 0) else ("STAT_BEACH_GIRL" if is_female else "STAT_BEACH_GUY")
+	elif faction_id == "dockworker":
+		fallback_key = "STAT_TOUGH_GUY"
+	else:
+		var roll: int = absi(seed_val) % 10
+		if roll == 0:
+			fallback_key = "STAT_SHOPPER"
+		elif roll == 1:
+			fallback_key = "STAT_OLDSHOPPER" if is_female else "STAT_OLD_GUY"
+		elif roll <= 4:
+			fallback_key = "STAT_STREET_GIRL" if is_female else "STAT_STREET_GUY"
+		elif roll <= 7:
+			fallback_key = "STAT_SUIT_GIRL" if is_female else "STAT_SUIT_GUY"
+		elif roll == 8:
+			fallback_key = "STAT_TOUGH_GIRL" if is_female else "STAT_TOUGH_GUY"
+		else:
+			fallback_key = "STAT_CRIMINAL"
+	var out_fb: Dictionary = (IDE_PED_STATS.get(fallback_key, IDE_PED_STATS["STAT_STREET_GUY"]) as Dictionary).duplicate()
+	out_fb["flee_mult"] = clampf(float(out_fb.get("flee_distance", 17.0)) / 17.0, 0.85, 1.25)
+	return out_fb
 
 
 static func pick_district_faction(district_name: String, vercetti_owned: bool = false) -> String:

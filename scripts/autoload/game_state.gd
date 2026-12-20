@@ -109,6 +109,8 @@ func _exit_tree() -> void:
 	CharacterVisuals.clear_cache()
 	VehicleActor.clear_cache()
 	WorldSpawner.clear_cache()
+	WorldFxDecalManager.clear_cache()
+	SeagullActor.clear_cache()
 
 
 const WATER_GRID_MIN_X: float = -2448.0
@@ -236,6 +238,31 @@ var taxi_cash_earned: int = 0
 var people_saved_ambulance: int = 0
 var fires_extinguished_total: int = 0
 var seagulls_sniped: int = 0
+var people_wasted_by_others: int = 0
+var gang_kills_by_faction: Dictionary = {}
+var fashion_budget_spent: int = 0
+var property_destroyed_value: int = 0
+var wanted_stars_attained: int = 0
+var wanted_stars_evaded: int = 0
+var photographs_taken: int = 0
+var bloodring_kills: int = 0
+var longest_bloodring_sec: int = 0
+var insane_jump_max_dist_m: float = 0.0
+var insane_jump_max_height_m: float = 0.0
+var insane_jump_max_flips: int = 0
+var insane_jump_max_rotation_deg: int = 0
+var best_insane_stunt_level: int = 0
+var explosives_used_kg: int = 0
+var mission_attempts: int = 0
+var vigilante_criminals_killed: int = 0
+var street_race_best_sec: Dictionary = {}
+var rc_race_best_sec: Dictionary = {}
+var chopper_checkpoint_best_sec: Dictionary = {}
+var hotring_best_pos: int = 0
+var hotring_best_time_sec: int = 0
+var hotring_best_lap_sec: float = 0.0
+var dirtring_best_sec: int = 0
+var rifle_range_best_score: int = 0
 var _last_stat_player_pos: Vector3 = Vector3.ZERO
 var _has_last_stat_pos: bool = false
 var _cur_wheelie_sec: float = 0.0
@@ -382,8 +409,23 @@ var time_of_day: float = 21.0:
 var day_cycle_speed: float = 1.0 / 60.0
 var night_factor: float = 0.0
 var weather_mode: String = "SUNNY" # SUNNY, EXTRASUNNY, CLOUDY, RAINY, FOGGY, HURRICANE
+var old_weather_mode: String = "SUNNY"
+var new_weather_mode: String = "SUNNY"
+var weather_interp: float = 0.0
+var forced_weather_mode: String = ""
 var rain_intensity: float = 0.0
 var road_wetness: float = 0.0
+var timecyc_amb_obj: Color = Color(0.45, 0.45, 0.48)
+var timecyc_amb_bl: Color = Color(0.32, 0.34, 0.42)
+var timecyc_amb_obj_bl: Color = Color(0.42, 0.42, 0.46)
+var timecyc_sun_corona: Color = Color(1.0, 0.78, 0.42)
+var timecyc_sprite_size: float = 1.5
+var timecyc_sprite_brightness: float = 1.0
+var timecyc_shadow_strength: float = 0.55
+var timecyc_light_shadow: float = 0.50
+var timecyc_pole_shadow: float = 0.50
+var timecyc_light_on_ground: float = 1.0
+var timecyc_blur: Color = Color(0.2, 0.2, 0.2)
 var adrenaline_timer: float = 0.0
 var flying_cars_cheat: bool = false
 var grip_cheat: bool = false
@@ -720,6 +762,8 @@ func buy_property(prop_id: String, free_unlock: bool = false) -> bool:
 		var price: int = int(p["price"])
 		if not free_unlock and not spend_cash(price):
 			return false
+		if not free_unlock and price > 0:
+			property_budget_spent += price
 		p["owned"] = true
 		if prop_id == "vercetti_estate":
 			vercetti_estate_owned = true
@@ -2351,6 +2395,8 @@ func _tick_cli_automation() -> void:
 			stream_host = stream_host.get_node_or_null("RealViceCityWorld")
 		if stream_host != null and is_instance_valid(stream_host) and ("_async_task_id" in stream_host):
 			stream_idle = (int(stream_host.get("_async_task_id")) == -1 and (stream_host.get("_stream_queue") as Array).is_empty() and (stream_host.get("_hlod_pending") as Array).is_empty())
+		if spawner != null and is_instance_valid(spawner) and spawner.has_method("is_streaming_boot_complete"):
+			stream_idle = stream_idle and bool(spawner.call("is_streaming_boot_complete"))
 		if _cli_frame_counter >= 120 and stream_idle:
 			_cli_settle_frames += 1
 		else:
@@ -3424,9 +3470,11 @@ func _tick_cli_automation() -> void:
 			)
 
 			var surface_clean_ok: bool = (
-				is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.SAND).get("grip_mult", 0.0)), 0.533)
-				and is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.GRASS).get("grip_mult", 0.0)), 0.444)
-				and is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.LOOSE).get("grip_mult", 0.0)), 0.71)
+				is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.HARD).get("grip_mult", 0.0)), 0.800)
+				and is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.LOOSE).get("grip_mult", 0.0)), 0.711)
+				and is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.WET).get("grip_mult", 0.0)), 0.533)
+				and is_equal_approx(float(SurfacePhysics.get_profile(SurfacePhysics.SurfaceType.SAND).get("grip_mult", 0.0)), 0.444)
+				and SurfacePhysics.COL_MATERIALS.size() == 35
 				and not ("all_avenue_x" in self)
 			)
 
@@ -3569,7 +3617,8 @@ func _tick_cli_automation() -> void:
 				and SurfacePhysics.sample_surface(Vector3(-991.0, 2.0, -1593.0), 0.0) == SurfacePhysics.SurfaceType.GRASS
 				and SurfacePhysics.sample_surface(Vector3(116.0, 3.5, 801.0), 0.0) == SurfacePhysics.SurfaceType.ROAD
 				and VehicleCatalog.has_offroad_ability("sandking")
-				and VehicleCatalog.has_offroad_ability("sanchez")
+				and VehicleCatalog.has_offroad_ability("bf_injection")
+				and not VehicleCatalog.has_offroad_ability("sanchez")
 				and not VehicleCatalog.has_offroad_ability("infernus")
 				and is_equal_approx(float(VehicleCatalog.get_spec("skimmer").get("damage_mult", 0.0)), 0.5)
 				and int(VehicleCatalog.get_spec("airtrain").get("value", 0)) == 10000
@@ -3653,10 +3702,74 @@ func _tick_cli_automation() -> void:
 				str(post9_ok), int(elev6_ok), int(audio74_ok), int(cut71_ok), int(surf_grid_ok), int(cargen_148_ok), int(rmp_modes_ok), int(halo_gate_ok), int(midnight_roll_ok), int(law4_spike_ok)
 			]
 
+			# ── Post10Parity: Round-1 36-item 7-dimension closure assertions ──
+			var d1_ok: bool = (
+				SurfacePhysics.COL_MATERIALS.size() == 35
+				and PedFactionData.IDE_PED_STATS.size() == 40
+				and PedFactionData.PED_TYPES.size() >= 22
+				and PedFactionData.get_pedgrp_rows().size() == 67
+				and (FileAccess.file_exists("res://assets/vc/characters/male01.glb") or FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/characters/male01.glb")))
+				and int(VehicleCatalog.get_full_handling("infernus").get("gears", 0)) == 5
+				and not VehicleCatalog.get_ide_car_info("greenwood").is_empty()
+				and TimeCycleData.sample_raw_52("SUNNY", 12.0).size() == 52
+				and TimeCycleData.WEATHER_LIST_NORMAL.size() == 64
+				and ParticleCatalog.get_all().size() >= 82
+				and WeaponCatalog.FISTFITE_MOVES.size() >= 15
+			)
+			var d2_ok: bool = (
+				FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/props/beachball.glb"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_breakable_props.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_mall_windows.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_scm_dynamic_objects.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_tobj_schedules.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_2dfx.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_occluders.json"))
+				and not FileAccess.file_exists(ProjectSettings.globalize_path("res://shaders/interior_room.gdshader"))
+			)
+			var fist_cut_p: String = ProjectSettings.globalize_path("res://assets/vc/cutscenes/fist.cutbin")
+			var d3_ok: bool = (
+				FileAccess.file_exists(fist_cut_p)
+				and FileAccess.get_file_as_bytes(fist_cut_p).size() > 1000000
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_street_races.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/props/lh_race01.png"))
+			)
+			var d45_ok: bool = (
+				FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_sea_paths.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_bus_stops.json"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://scripts/data/vc_navig_zones.json"))
+				and String(resolve_navig_zone(Vector3(-1700.0, 15.0, 200.0)).get("code", "")) == "ARMYB"
+			)
+			AudioManager._ensure_vcbank_manifest()
+			var d6_ok: bool = (
+				AudioManager._sfx_variants.has("glass_break")
+				and AudioManager._sfx_variants.has("door_open")
+				and AudioManager._sfx_variants.has("pickup_armor")
+				and AudioManager._sfx_variants.has("camera_shutter")
+				and AudioManager._sfx_variants.has("sniper_zoom")
+				and AudioManager._sfx_variants.has("lift_bell")
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/mission_voice/bust_01.ogg"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/ambience/taxi.ogg"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/ambience/dirtring.ogg"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/ambience/hbeach.ogg"))
+				and (AudioManager._vcbank_manifest.get("banks", {}) as Dictionary).size() >= 93
+			)
+			var d7_ok: bool = (
+				FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/fx/particleskid.png"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/fx/bloodpool_64.png"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/fx/coronastar.png"))
+				and FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/fx/shad_ped.png"))
+				and WorldFxDecalManager.ensure(city_root) != null
+				and get_tree().get_nodes_in_group("seagulls").size() >= 6
+			)
+			var post10_ok: bool = (d1_ok and d2_ok and d3_ok and d45_ok and d6_ok and d7_ok)
+			var post10_sub: String = "%s(%d,%d,%d,%d,%d,%d)" % [
+				str(post10_ok), int(d1_ok), int(d2_ok), int(d3_ok), int(d45_ok), int(d6_ok), int(d7_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub
 			]
 
 			var report: Dictionary = {
@@ -3819,8 +3932,11 @@ func _process(delta: float) -> void:
 	var unscaled_dt: float = delta / maxf(Engine.time_scale, 0.1)
 	traffic_clock += delta
 	_advance_game_clock(delta)
+	_sync_weather_from_schedule(false)
 	night_factor = compute_night_factor(time_of_day)
-	var target_rain: float = 1.0 if weather_mode in ["HURRICANE", "RAIN"] else (0.76 if weather_mode == "RAINY" else 0.0)
+	var r_old: float = 1.0 if old_weather_mode in ["HURRICANE", "RAIN"] else (0.76 if old_weather_mode == "RAINY" else 0.0)
+	var r_new: float = 1.0 if new_weather_mode in ["HURRICANE", "RAIN"] else (0.76 if new_weather_mode == "RAINY" else 0.0)
+	var target_rain: float = lerpf(r_old, r_new, weather_interp)
 	rain_intensity = move_toward(rain_intensity, target_rain, delta * 1.8)
 	road_wetness = compute_road_wetness(night_factor, rain_intensity)
 	if adrenaline_timer > 0.0:
@@ -4180,6 +4296,8 @@ func pick_nearest_respawn_site(from_pos: Vector3, was_busted: bool) -> Dictionar
 func enter_pay_n_spray_probation() -> void:
 	spray_visits_count += 1
 	var prev_stars: int = wanted_level
+	if prev_stars > 0:
+		wanted_stars_evaded += prev_stars
 	clear_wanted(false)
 	if prev_stars > 0:
 		wanted_probation_stars = prev_stars
@@ -4380,6 +4498,8 @@ func add_crime_heat(amount: float, reason: String = "") -> void:
 	var new_stars: int = mini(_stars_for_heat(wanted_heat), max_s)
 	if new_stars != wanted_level:
 		var increased: bool = new_stars > wanted_level
+		if increased:
+			wanted_stars_attained += (new_stars - wanted_level)
 		wanted_level = new_stars
 		wanted_changed.emit(wanted_level, wanted_heat)
 		if increased and reason != "":
@@ -4536,6 +4656,8 @@ func _update_wanted_decay(delta: float) -> void:
 	wanted_heat = maxf(0.0, wanted_heat - delta * 34.0)
 	var target_stars: int = _stars_for_heat(wanted_heat)
 	if target_stars != wanted_level:
+		if target_stars < wanted_level:
+			wanted_stars_evaded += (wanted_level - target_stars)
 		wanted_level = target_stars
 		if wanted_level == 0:
 			clear_wanted(true)
@@ -4604,20 +4726,63 @@ func cycle_radio_station(step: int = 1, notify: bool = true) -> void:
 	set_radio_station(next_idx, notify, true)
 
 
+func record_gang_kill(faction_id: String) -> void:
+	gang_members_killed += 1
+	var fk: String = faction_id.to_lower()
+	if fk != "":
+		gang_kills_by_faction[fk] = int(gang_kills_by_faction.get(fk, 0)) + 1
+
+
 func set_weather_mode(mode_name: String, announce: bool = true, instant: bool = false) -> void:
 	var norm: String = mode_name.to_upper()
+	if norm == "AUTO" or norm == "SCHEDULE":
+		forced_weather_mode = ""
+		_sync_weather_from_schedule(instant)
+		return
 	if norm == "CLEAR":
 		norm = "SUNNY"
 	elif norm == "RAIN":
 		norm = "RAINY"
 	if not (norm in TimeCycleData.WEATHER_TYPES):
 		norm = "SUNNY"
+	forced_weather_mode = norm
+	old_weather_mode = norm
+	new_weather_mode = norm
+	weather_interp = 0.0
 	weather_mode = norm
 	if instant:
 		rain_intensity = 1.0 if weather_mode == "HURRICANE" else (0.78 if weather_mode == "RAINY" else 0.0)
 	night_factor = compute_night_factor(time_of_day)
 	road_wetness = compute_road_wetness(night_factor, rain_intensity)
 	var _unused_announce: bool = announce
+
+
+func release_forced_weather() -> void:
+	if forced_weather_mode != "":
+		forced_weather_mode = ""
+		_sync_weather_from_schedule(false)
+
+
+func _sync_weather_from_schedule(instant: bool = false) -> void:
+	if forced_weather_mode != "":
+		old_weather_mode = forced_weather_mode
+		new_weather_mode = forced_weather_mode
+		weather_interp = 0.0
+		weather_mode = forced_weather_mode
+		if instant:
+			rain_intensity = 1.0 if weather_mode == "HURRICANE" else (0.78 if weather_mode == "RAINY" else 0.0)
+		return
+	var total_h: int = maxi(0, clock_days_passed) * 24 + clampi(clock_hours, 0, 23)
+	var hurr_region: bool = not completed_missions.has("phnom_penh_86")
+	var pair: Array[String] = TimeCycleData.get_scheduled_weather_pair(total_h, hurr_region)
+	old_weather_mode = pair[0]
+	new_weather_mode = pair[1]
+	weather_interp = clampf(fposmod(time_of_day, 1.0), 0.0, 1.0)
+	weather_mode = new_weather_mode if weather_interp >= 0.5 else old_weather_mode
+	if instant:
+		var r0: float = 1.0 if old_weather_mode == "HURRICANE" else (0.76 if old_weather_mode == "RAINY" else 0.0)
+		var r1: float = 1.0 if new_weather_mode == "HURRICANE" else (0.76 if new_weather_mode == "RAINY" else 0.0)
+		rain_intensity = lerpf(r0, r1, weather_interp)
 
 
 func set_rain_weather(enable_rain: bool, announce: bool = true, instant: bool = false) -> void:
@@ -4719,6 +4884,69 @@ func get_favorite_radio_station_name() -> String:
 		if String(st2.get("id", "")) == best_id:
 			return String(st2.get("name", "FLASH FM")).split(" ·")[0]
 	return "FLASH FM"
+
+
+func get_least_favorite_radio_station_name() -> String:
+	var worst_id: String = ""
+	var worst_sec: float = 1e18
+	var any_listened: bool = false
+	for st: Dictionary in RADIO_STATIONS:
+		var sid: String = String(st.get("id", "off"))
+		if sid == "off":
+			continue
+		var s_val: float = float(radio_listen_seconds.get(sid, 0.0))
+		if s_val > 0.5:
+			any_listened = true
+		if s_val < worst_sec:
+			worst_sec = s_val
+			worst_id = sid
+	if not any_listened:
+		return "VCPR"
+	for st2: Dictionary in RADIO_STATIONS:
+		if String(st2.get("id", "")) == worst_id:
+			return String(st2.get("name", "VCPR")).split(" ·")[0]
+	return "VCPR"
+
+
+func get_least_favorite_gang_name(is_en: bool = false) -> String:
+	const GANG_NAMES_ZH: Dictionary = {
+		"cubans": "古巴帮",
+		"haitians": "海地帮",
+		"sharks": "街头鲨鱼帮",
+		"diaz": "迪亚兹贩毒集团",
+		"security": "巡逻保安团",
+		"bikers": "飞车党",
+		"vercetti": "维赛迪家族",
+		"golfer": "高尔夫球会",
+	}
+	const GANG_NAMES_EN: Dictionary = {
+		"cubans": "Cubans",
+		"haitians": "Haitians",
+		"sharks": "Streetwannabes",
+		"diaz": "Diaz's Gang",
+		"security": "Security Guards",
+		"bikers": "Bikers",
+		"vercetti": "Vercetti Gang",
+		"golfer": "Golfers",
+	}
+	var top_k: String = ""
+	var top_cnt: int = 0
+	for gk_v: Variant in gang_kills_by_faction.keys():
+		var gk: String = String(gk_v)
+		var c: int = int(gang_kills_by_faction.get(gk, 0))
+		if c > top_cnt and (GANG_NAMES_EN.has(gk) or GANG_NAMES_ZH.has(gk)):
+			top_cnt = c
+			top_k = gk
+	if top_k == "":
+		return "None" if is_en else "尚无"
+	return String(GANG_NAMES_EN.get(top_k, top_k.capitalize())) if is_en else String(GANG_NAMES_ZH.get(top_k, top_k))
+
+
+func get_best_insane_stunt_title(is_en: bool = false) -> String:
+	const ZH_TITLES: Array[String] = ["尚无疯狂特技", "疯狂特技奖", "双重疯狂特技奖", "三重疯狂特技奖", "四重完美疯狂特技奖"]
+	const EN_TITLES: Array[String] = ["No Insane Stunts", "Insane Stunt Bonus", "Double Insane Stunt", "Triple Insane Stunt", "Quadruple Insane Stunt"]
+	var idx: int = clampi(best_insane_stunt_level, 0, 4)
+	return EN_TITLES[idx] if is_en else ZH_TITLES[idx]
 
 
 func get_completion_stats() -> Dictionary:
@@ -4835,52 +5063,52 @@ func get_completion_stats() -> Dictionary:
 	}
 
 
+static var _navig_zones_cache: Array = []
+
+const _NAVIG_DISTRICT_SUBTITLES: Dictionary = {
+	"JUNKY": ["JUNK YARD", "废车回收场 · 液压粉碎机与废铁堆场"],
+	"ARMYB": ["FORT BAXTER AIR BASE", "巴克斯特空军基地 · 军事禁区与武装停机坪"],
+	"A_PORT": ["ESCOBAR INTERNATIONAL", "埃斯科巴国际机场 · 航站楼、跑道与停机坪"],
+	"STARI": ["STARFISH ISLAND", "海星岛 · 维尔切蒂庄园与海湾别墅群"],
+	"PORNI": ["PRAWN ISLAND", "虾岛 · 星际环球电影制片厂"],
+	"GOLFC": ["LEAF LINKS", "绿叶高尔夫俱乐部 · 热带海湾球场"],
+	"HAVANA": ["LITTLE HAVANA", "小哈瓦那 · 阳光车行与古巴帮街区"],
+	"HAITI": ["LITTLE HAITI", "小海地 · 印钞厂与考夫曼出租车行"],
+	"DOCKS": ["VICEPORT", "罪恶港 · 造船厂与远洋深水码头"],
+	"DTOWN": ["DOWNTOWN", "市中心 · 海曼纪念体育场与摩天楼群"],
+	"BEACH1": ["OCEAN BEACH", "海洋海滩 · 海景酒店、灯塔与游艇码头"],
+	"BEACH2": ["WASHINGTON BEACH", "华盛顿海滩 · 罗森伯格律所与海滩警局"],
+	"BEACH3": ["VICE POINT", "罪恶角 · 马里布夜总会与北角购物中心"],
+}
+
+
+static func resolve_navig_zone(pos: Vector3) -> Dictionary:
+	if _navig_zones_cache.is_empty():
+		var raw_nz: String = FileAccess.get_file_as_string("res://scripts/data/vc_navig_zones.json")
+		if raw_nz != "":
+			var parsed_nz: Variant = JSON.parse_string(raw_nz)
+			if parsed_nz is Array:
+				_navig_zones_cache = parsed_nz as Array
+	for zd_v: Variant in _navig_zones_cache:
+		var zd: Dictionary = zd_v as Dictionary
+		if pos.x >= float(zd["min_x"]) and pos.x <= float(zd["max_x"]) and pos.z >= float(zd["min_z"]) and pos.z <= float(zd["max_z"]) and pos.y >= float(zd.get("min_y", -25.0)) and pos.y <= float(zd.get("max_y", 350.0)):
+			return zd
+	return {}
+
+
 func _check_district(pos: Vector3) -> void:
-	var d_name: String = "DOWNTOWN"
-	var sub: String = "市中心 · 海曼纪念体育场与摩天楼群"
-	# 全岛街区坐标边界（Godot X = VC_X, Godot Z = -VC_Y；子街区优先匹配）
-	if pos.x >= -1396.76 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 42.9113:
-		d_name = "JUNK YARD"
-		sub = "废车回收场 · 液压粉碎机与废铁堆场"
-	elif pos.x >= -1798.05 and pos.x <= -1555.85 and pos.z >= 41.9074 and pos.z <= 315.199:
-		d_name = "FORT BAXTER AIR BASE"
-		sub = "巴克斯特空军基地 · 军事禁区与阿帕奇停机坪"
-	elif pos.x >= -1888.21 and pos.x <= -1208.21 and pos.z >= -230.39 and pos.z <= 1779.61:
-		d_name = "ESCOBAR INTERNATIONAL"
-		sub = "埃斯科巴国际机场 · 航站楼、跑道与停机坪"
-	elif pos.x >= -748.206 and pos.x <= -104.505 and pos.z >= 241.467 and pos.z <= 818.266:
-		d_name = "STARFISH ISLAND"
-		sub = "海星岛 · 维尔切蒂庄园与海湾别墅群"
-	elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -1243.47 and pos.z <= -797.605:
-		d_name = "PRAWN ISLAND"
-		sub = "虾岛 · 星际环球电影制片厂"
-	elif pos.x >= -213.73 and pos.x <= 163.656 and pos.z >= -797.605 and pos.z <= 241.429:
-		d_name = "LEAF LINKS"
-		sub = "绿叶高尔夫俱乐部 · 热带海湾球场"
-	elif pos.x >= -1208.21 and pos.x <= -748.206 and pos.z >= 241.467 and pos.z <= 898.738:
-		d_name = "LITTLE HAVANA"
-		sub = "小哈瓦那 · 阳光车行与古巴帮街区"
-	elif pos.x >= -1208.21 and pos.x <= -578.289 and pos.z >= -412.66 and pos.z <= 241.467:
-		d_name = "LITTLE HAITI"
-		sub = "小海地 · 印钞厂与考夫曼出租车行"
-	elif pos.x >= -1208.21 and pos.x <= -253.206 and pos.z >= 898.738 and pos.z <= 1779.61:
-		d_name = "VICEPORT"
-		sub = "罪恶港 · 造船厂与远洋深水码头"
-	elif pos.x >= -1613.03 and pos.x <= -213.73 and pos.z >= -1677.32 and pos.z <= -413.128:
-		d_name = "DOWNTOWN"
-		sub = "市中心 · 海曼纪念体育场与摩天楼群"
-	elif pos.x >= -253.206 and pos.x <= 1254.9 and pos.z >= 930.526 and pos.z <= 1805.37:
-		d_name = "OCEAN BEACH"
-		sub = "海洋海滩 · 海景酒店、灯塔与游艇码头"
-	elif pos.x >= -103.97 and pos.x <= 1246.03 and pos.z >= 351.153 and pos.z <= 930.526:
-		d_name = "WASHINGTON BEACH"
-		sub = "华盛顿海滩 · 罗森伯格律所与海滩警局"
-	elif pos.x >= 163.656 and pos.x <= 1246.03 and pos.z >= -1398.85 and pos.z <= 351.153:
-		d_name = "VICE POINT"
-		sub = "罪恶角 · 马里布夜总会与北角购物中心"
-	else:
-		d_name = "VICE CITY"
-		sub = "罪恶海湾"
+	var zd: Dictionary = resolve_navig_zone(pos)
+	var d_name: String = "VICE CITY"
+	var sub: String = "罪恶海湾"
+	if not zd.is_empty():
+		var zc: String = String(zd.get("code", ""))
+		if _NAVIG_DISTRICT_SUBTITLES.has(zc):
+			var pair_a: Array = _NAVIG_DISTRICT_SUBTITLES[zc] as Array
+			d_name = String(pair_a[0])
+			sub = String(pair_a[1])
+		else:
+			d_name = String(zd.get("en", "VICE CITY")).to_upper()
+			sub = String(zd.get("zh", "罪恶海湾"))
 	if d_name != current_district:
 		current_district = d_name
 		district_changed.emit(d_name, sub)
@@ -5465,6 +5693,31 @@ func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
 		"people_saved_ambulance": people_saved_ambulance,
 		"fires_extinguished_total": fires_extinguished_total,
 		"seagulls_sniped": seagulls_sniped,
+		"people_wasted_by_others": people_wasted_by_others,
+		"gang_kills_by_faction": gang_kills_by_faction.duplicate(true),
+		"fashion_budget_spent": fashion_budget_spent,
+		"property_destroyed_value": property_destroyed_value,
+		"wanted_stars_attained": wanted_stars_attained,
+		"wanted_stars_evaded": wanted_stars_evaded,
+		"photographs_taken": photographs_taken,
+		"bloodring_kills": bloodring_kills,
+		"longest_bloodring_sec": longest_bloodring_sec,
+		"insane_jump_max_dist_m": insane_jump_max_dist_m,
+		"insane_jump_max_height_m": insane_jump_max_height_m,
+		"insane_jump_max_flips": insane_jump_max_flips,
+		"insane_jump_max_rotation_deg": insane_jump_max_rotation_deg,
+		"best_insane_stunt_level": best_insane_stunt_level,
+		"explosives_used_kg": explosives_used_kg,
+		"mission_attempts": mission_attempts,
+		"vigilante_criminals_killed": vigilante_criminals_killed,
+		"street_race_best_sec": street_race_best_sec.duplicate(true),
+		"rc_race_best_sec": rc_race_best_sec.duplicate(true),
+		"chopper_checkpoint_best_sec": chopper_checkpoint_best_sec.duplicate(true),
+		"hotring_best_pos": hotring_best_pos,
+		"hotring_best_time_sec": hotring_best_time_sec,
+		"hotring_best_lap_sec": hotring_best_lap_sec,
+		"dirtring_best_sec": dirtring_best_sec,
+		"rifle_range_best_score": rifle_range_best_score,
 		"ice_cream_deals_total": ice_cream_deals_total,
 		"boatyard_cc_level": boatyard_cc_level,
 		"bloodring_goal_sec": bloodring_goal_sec,
@@ -5608,6 +5861,31 @@ func prepare_new_game_state() -> void:
 	people_saved_ambulance = 0
 	fires_extinguished_total = 0
 	seagulls_sniped = 0
+	people_wasted_by_others = 0
+	gang_kills_by_faction.clear()
+	fashion_budget_spent = 0
+	property_destroyed_value = 0
+	wanted_stars_attained = 0
+	wanted_stars_evaded = 0
+	photographs_taken = 0
+	bloodring_kills = 0
+	longest_bloodring_sec = 0
+	insane_jump_max_dist_m = 0.0
+	insane_jump_max_height_m = 0.0
+	insane_jump_max_flips = 0
+	insane_jump_max_rotation_deg = 0
+	best_insane_stunt_level = 0
+	explosives_used_kg = 0
+	mission_attempts = 0
+	vigilante_criminals_killed = 0
+	street_race_best_sec.clear()
+	rc_race_best_sec.clear()
+	chopper_checkpoint_best_sec.clear()
+	hotring_best_pos = 0
+	hotring_best_time_sec = 0
+	hotring_best_lap_sec = 0.0
+	dirtring_best_sec = 0
+	rifle_range_best_score = 0
 	_has_last_stat_pos = false
 	mission_blips.clear()
 	active_interior_id = ""
@@ -5759,6 +6037,31 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	people_saved_ambulance = int(d.get("people_saved_ambulance", 0))
 	fires_extinguished_total = int(d.get("fires_extinguished_total", 0))
 	seagulls_sniped = int(d.get("seagulls_sniped", 0))
+	people_wasted_by_others = int(d.get("people_wasted_by_others", 0))
+	gang_kills_by_faction = (d.get("gang_kills_by_faction", {}) as Dictionary).duplicate(true)
+	fashion_budget_spent = int(d.get("fashion_budget_spent", 0))
+	property_destroyed_value = int(d.get("property_destroyed_value", 0))
+	wanted_stars_attained = int(d.get("wanted_stars_attained", 0))
+	wanted_stars_evaded = int(d.get("wanted_stars_evaded", 0))
+	photographs_taken = int(d.get("photographs_taken", 0))
+	bloodring_kills = int(d.get("bloodring_kills", 0))
+	longest_bloodring_sec = int(d.get("longest_bloodring_sec", 0))
+	insane_jump_max_dist_m = float(d.get("insane_jump_max_dist_m", 0.0))
+	insane_jump_max_height_m = float(d.get("insane_jump_max_height_m", 0.0))
+	insane_jump_max_flips = int(d.get("insane_jump_max_flips", 0))
+	insane_jump_max_rotation_deg = int(d.get("insane_jump_max_rotation_deg", 0))
+	best_insane_stunt_level = int(d.get("best_insane_stunt_level", 0))
+	explosives_used_kg = int(d.get("explosives_used_kg", 0))
+	mission_attempts = int(d.get("mission_attempts", 0))
+	vigilante_criminals_killed = int(d.get("vigilante_criminals_killed", 0))
+	street_race_best_sec = (d.get("street_race_best_sec", {}) as Dictionary).duplicate(true)
+	rc_race_best_sec = (d.get("rc_race_best_sec", {}) as Dictionary).duplicate(true)
+	chopper_checkpoint_best_sec = (d.get("chopper_checkpoint_best_sec", {}) as Dictionary).duplicate(true)
+	hotring_best_pos = int(d.get("hotring_best_pos", 0))
+	hotring_best_time_sec = int(d.get("hotring_best_time_sec", 0))
+	hotring_best_lap_sec = float(d.get("hotring_best_lap_sec", 0.0))
+	dirtring_best_sec = int(d.get("dirtring_best_sec", 0))
+	rifle_range_best_score = int(d.get("rifle_range_best_score", 0))
 	ice_cream_deals_total = int(d.get("ice_cream_deals_total", 0))
 	boatyard_cc_level = maxi(1, int(d.get("boatyard_cc_level", 1)))
 	bloodring_goal_sec = maxi(60, int(d.get("bloodring_goal_sec", 60)))

@@ -11,6 +11,21 @@ var vehicle_type: String = "infernus"
 var domain: String = "land" # land, water, air
 var visual_class: String = "supercar"
 var drive_type: String = "R" # R / F / 4
+var engine_type: String = "P" # P / D / E
+var num_gears: int = 5
+var gear_ratios: Array[float] = [0.22, 0.42, 0.62, 0.82, 1.04]
+var steer_lock_deg: float = 30.0
+var percent_submerged: int = 75
+var traction_bias: float = 0.50
+var brake_bias: float = 0.55
+var has_abs: bool = false
+var seat_offset_dist: float = 0.25
+var handling_flags: int = 0
+var bike_handling: Dictionary = {}
+var boat_handling: Dictionary = {}
+var flying_handling: Dictionary = {}
+var _exhaust_puff_cd: float = 0.0
+var _last_wheel_surf: Dictionary = {}
 var vehicle_mass: float = 1600.0
 var has_siren: bool = false
 var player_siren_active: bool = false
@@ -170,6 +185,9 @@ var _part_hinge_vel: Dictionary = {}
 var _last_throttle_cmd: float = 0.0
 var headlight_spots: Array[SpotLight3D] = []
 var headlight_cones: Array[MeshInstance3D] = []
+var taillight_coronas: Array[MeshInstance3D] = []
+var siren_coronas: Array[MeshInstance3D] = []
+var underbody_shadow_mi: MeshInstance3D = null
 var tail_omni: OmniLight3D = null
 var siren_omni: OmniLight3D = null
 var glass_mesh_inst: Node3D = null
@@ -244,6 +262,13 @@ var _hydraulics_vel: float = 0.0
 var _hydraulics_cd: float = 0.0
 var _bus_stop_cd: float = 0.0
 var _bus_passenger_count: int = 0
+var _last_alighted_stop_idx: int = -1
+var _coach_boarding_ped: NpcActor = null
+var _marine_path_idx: int = -99
+var _marine_wp_idx: int = 0
+var _marine_dir: int = 1
+static var _sea_paths_cache: Dictionary = {}
+static var _bus_stops_cache: Array = []
 var _ai_passenger_seeds: Array[int] = []
 var _ai_passenger_visuals: Array[CharacterVisuals] = []
 var _passenger_npcs: Array[Node] = []
@@ -254,6 +279,7 @@ var _rollover_ang_vel: float = 0.0
 var _upside_down_timer: float = 0.0
 var bomb_armed: bool = false
 var bomb_primed: bool = false
+var bomb_waiting_driver_entry: bool = false
 var bomb_countdown: float = 0.0
 var _bomb_beep_cd: float = 0.0
 var dispatch_target_pos: Vector3 = Vector3.ZERO
@@ -345,8 +371,30 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	var cfg: Dictionary = VehicleCatalog.get_spec(vehicle_type)
 	domain = String(cfg["domain"])
 	visual_class = String(cfg.get("visual_class", "sedan"))
-	drive_type = String(cfg.get("drive_type", "R"))
-	vehicle_mass = float(cfg.get("mass", 1500.0))
+	var hfull: Dictionary = VehicleCatalog.get_full_handling(vehicle_type)
+	drive_type = String(hfull.get("drive_type", cfg.get("drive_type", "R"))).to_upper()
+	engine_type = String(hfull.get("engine_type", cfg.get("engine_type", "P"))).to_upper()
+	num_gears = clampi(int(hfull.get("gears", cfg.get("gears", 5))), 1, 5)
+	gear_ratios.clear()
+	if num_gears <= 1:
+		gear_ratios.append(1.04)
+	else:
+		for gi: int in range(num_gears):
+			var frac: float = float(gi + 1) / float(num_gears)
+			gear_ratios.append(lerpf(0.20, 1.04, pow(frac, 0.92)) if gi < num_gears - 1 else 1.04)
+	steer_lock_deg = clampf(float(hfull.get("steering_lock", cfg.get("steer_lock", 30.0))), 10.0, 48.0)
+	percent_submerged = clampi(int(hfull.get("percent_submerged", 75)), 10, 125)
+	traction_bias = clampf(float(hfull.get("traction_bias", cfg.get("traction_bias", 0.50))), 0.15, 0.85)
+	brake_bias = clampf(float(hfull.get("brake_bias", 0.55)), 0.15, 0.85)
+	has_abs = bool(hfull.get("abs", false))
+	seat_offset_dist = float(hfull.get("seat_offset_dist", 0.25))
+	handling_flags = int(hfull.get("flags", 0))
+	_susp_up = clampf(float(hfull.get("susp_upper_limit", 0.25)), 0.08, 0.55)
+	_susp_low = clampf(float(hfull.get("susp_lower_limit", -0.15)), -0.45, -0.04)
+	bike_handling = VehicleCatalog.get_bike_handling(vehicle_type)
+	boat_handling = VehicleCatalog.get_boat_handling(vehicle_type)
+	flying_handling = VehicleCatalog.get_flying_handling(vehicle_type)
+	vehicle_mass = float(hfull.get("mass", cfg.get("mass", 1500.0)))
 	has_siren = bool(cfg.get("has_siren", false))
 	display_name = String(cfg["name"])
 	max_speed = float(cfg["max_speed"])
@@ -394,11 +442,17 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	_hydraulics_cd = 0.0
 	_bus_stop_cd = 0.0
 	_bus_passenger_count = 0
+	_last_alighted_stop_idx = -1
+	_coach_boarding_ped = null
+	_marine_path_idx = -99
+	_marine_wp_idx = 0
+	_marine_dir = 1
 	_rollover_angle = 0.0
 	_rollover_ang_vel = 0.0
 	_upside_down_timer = 0.0
 	bomb_armed = false
 	bomb_primed = false
+	bomb_waiting_driver_entry = false
 	bomb_countdown = 0.0
 	_ai_passenger_seeds.clear()
 	_passenger_npcs.clear()
@@ -480,6 +534,9 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	prop_pivots.clear()
 	headlight_spots.clear()
 	headlight_cones.clear()
+	taillight_coronas.clear()
+	siren_coronas.clear()
+	underbody_shadow_mi = null
 	wheel_spray_emitters.clear()
 	rim_spark_emitters.clear()
 
@@ -764,6 +821,11 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 		headlight_spots.append(hs)
 	for hc: MeshInstance3D in built.get("headlight_cones", []):
 		headlight_cones.append(hc)
+	for tc: MeshInstance3D in built.get("taillight_coronas", []):
+		taillight_coronas.append(tc)
+	for sc: MeshInstance3D in built.get("siren_coronas", []):
+		siren_coronas.append(sc)
+	underbody_shadow_mi = built.get("underbody_shadow_mi", null) as MeshInstance3D
 	if domain == "land":
 		_setup_wheel_water_spray(sz)
 		_setup_rim_spark_emitters(sz)
@@ -951,9 +1013,11 @@ func _process_water_physics(delta: float) -> void:
 	if is_airboat and not ghit.is_empty() and float(ghit["position"].y) > 1.30:
 		beached_ahead = true
 
-	var water_drag: float = 2.4 + accel_rate * 0.85 * raw_spd_ratio * raw_spd_ratio
+	var boat_move_res: Array = boat_handling.get("move_res", [0.9, 0.9, 0.9]) as Array
+	var boat_drag_scale: float = clampf(1.35 - float(boat_move_res[1] if boat_move_res.size() > 1 else 0.9) * 0.38, 0.72, 1.45)
+	var water_drag: float = (2.4 + accel_rate * 0.85 * raw_spd_ratio * raw_spd_ratio) * boat_drag_scale
 	if throttle > 0.05 and not beached_ahead:
-		var hydro_drag: float = accel_rate * raw_spd_ratio * raw_spd_ratio
+		var hydro_drag: float = accel_rate * pow(maxf(0.0, raw_spd_ratio), 1.0 + boat_drag_scale)
 		v_fwd += (accel_rate * throttle - hydro_drag) * delta
 	elif throttle < -0.05:
 		if v_fwd > 1.2:
@@ -977,7 +1041,8 @@ func _process_water_physics(delta: float) -> void:
 		# 支持原地/低速推进器微调转向（贴码头绝不卡死），高速时保持平滑压浪转向曲线
 		var base_turn: float = lerpf(0.62, 1.48, clampf(absf(v_fwd) / 8.0, 0.0, 1.0))
 		var hi_damp: float = lerpf(1.0, 0.68, clampf(spd_ratio, 0.0, 1.0))
-		var hull_mult: float = 0.68 if vehicle_type in ["marquis", "tropic", "reefer"] else 1.0
+		var boat_turn_res: Array = boat_handling.get("turn_res", [0.9, 0.9, 0.75]) as Array
+		var hull_mult: float = clampf(float(boat_turn_res[2] if boat_turn_res.size() > 2 else 0.82), 0.52, 1.15) if not boat_handling.is_empty() else (0.68 if vehicle_type in ["marquis", "tropic", "reefer"] else 1.0)
 		var turn_rate: float = steer_input * base_turn * hi_damp * hull_mult
 		var dir_sign: float = 1.0 if v_fwd >= -0.35 else -1.0
 		rotation.y += turn_rate * dir_sign * delta
@@ -1027,7 +1092,8 @@ func _process_water_physics(delta: float) -> void:
 
 	# V 型船体高速破浪昂首姿态 + 压舷向内切弯侧倾 + 气垫船双垂尾方向舵联动 + 螺旋桨与尾流浪花
 	if visual_root != null:
-		var bow_rise: float = clampf(v_fwd / max_speed, -0.12, 1.0) * (0.14 if vehicle_type in ["squalo", "jetmax", "speeder"] else 0.065)
+		var aq_lim_deg: float = clampf(float(boat_handling.get("aq_plane_limit", 7.0 if vehicle_type in ["squalo", "jetmax", "speeder"] else 3.8)), 1.5, 14.0)
+		var bow_rise: float = clampf(v_fwd / max_speed, -0.12, 1.0) * deg_to_rad(aq_lim_deg)
 		var wave_pitch: float = cos(_wave_phase) * 0.022 * wave_sc
 		var carve_bank: float = steer_input * clampf(absf(v_fwd) / max_speed, 0.0, 1.0) * roll_factor
 		visual_root.rotation.x = lerpf(visual_root.rotation.x, bow_rise + wave_pitch + _impact_pitch, clampf(delta * 6.5, 0.0, 1.0))
@@ -1253,8 +1319,9 @@ func _process_air_physics(delta: float) -> void:
 			return
 
 	steer_input = move_toward(steer_input, yaw_in, 4.5 * delta)
+	var fly_yaw_scale: float = clampf(absf(float(flying_handling.get("yaw", -0.0025))) * 620.0, 0.72, 1.45) if not flying_handling.is_empty() else 1.0
 	if rotor_rpm > 0.35:
-		rotation.y += steer_input * 1.65 * delta
+		rotation.y += steer_input * 1.65 * fly_yaw_scale * delta
 
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 	var right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
@@ -1278,7 +1345,8 @@ func _process_air_physics(delta: float) -> void:
 		v_fwd = move_toward(v_fwd, 0.0, 18.0 * delta)
 		v_lat = move_toward(v_lat, 0.0, 18.0 * delta)
 
-	var climb_max: float = 17.5 if vehicle_type == "hunter" else 15.0
+	var fly_thrust_scale: float = clampf(float(flying_handling.get("thrust", 0.35)) / 0.35, 0.78, 1.38) if not flying_handling.is_empty() else 1.0
+	var climb_max: float = (17.5 if vehicle_type == "hunter" else 15.0) * fly_thrust_scale
 	if (driver_player != null or ai_flying) and rotor_rpm > 0.35:
 		if absf(lift_in) > 0.04:
 			velocity.y = move_toward(velocity.y, lift_in * climb_max, 24.0 * delta)
@@ -1431,7 +1499,7 @@ func _process_land_physics(delta: float) -> void:
 				prime_timed_car_bomb()
 		if vehicle_type == "mr_whoopee":
 			_tick_mr_whoopee_deals(delta)
-		elif vehicle_type in ["bus", "coach"] and driver_player != null and is_instance_valid(driver_player):
+		elif vehicle_type == "coach" and driver_player != null and is_instance_valid(driver_player):
 			_tick_bus_stops(delta)
 	elif ai_mode in ["TRAFFIC", "TRAFFIC_PANIC"] and has_ai_driver:
 		if ai_mode == "TRAFFIC_PANIC":
@@ -1528,12 +1596,13 @@ func _process_land_physics(delta: float) -> void:
 
 	var ai_holding_brake: bool = ((ai_mode == "TRAFFIC" or ai_mode == "POLICE_ROADBLOCK") and is_braking)
 	is_braking = ai_holding_brake
-	var surf_type: int = SurfacePhysics.sample_surface(global_position, GameState.road_wetness)
-	var surf_prof: Dictionary = SurfacePhysics.get_profile(surf_type)
+	var surf_prof: Dictionary = SurfacePhysics.sample_wheel_surface(global_position, GameState.road_wetness)
+	_last_wheel_surf = surf_prof
+	var surf_type: int = int(surf_prof.get("surface_type", SurfacePhysics.SurfaceType.ROAD))
 	var has_offroad: bool = VehicleCatalog.has_offroad_ability(vehicle_type)
-	var is_loose_surface: bool = surf_type in [SurfacePhysics.SurfaceType.SAND, SurfacePhysics.SurfaceType.LOOSE, SurfacePhysics.SurfaceType.GRASS]
+	var is_loose_surface: bool = int(surf_prof.get("group", SurfacePhysics.AdhesiveGroup.ROAD)) in [SurfacePhysics.AdhesiveGroup.SAND, SurfacePhysics.AdhesiveGroup.LOOSE]
 	var surf_drag_mult: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof.get("rolling_drag", 1.0))
-	var surf_accel_mult: float = 1.0 if (has_offroad and is_loose_surface) else lerpf(1.0, float(surf_prof.get("grip_mult", 1.0)), 0.30)
+	var surf_accel_mult: float = 1.0 if (has_offroad and is_loose_surface) else lerpf(1.0, float(surf_prof.get("grip_mult", 1.0)), 0.32)
 	var aero_drag: float = accel_rate * 0.60 * spd_ratio * spd_ratio
 	var rolling_drag: float = (1.55 * surf_drag_mult) + float(blown_cnt) * 2.45
 
@@ -1544,6 +1613,10 @@ func _process_land_physics(delta: float) -> void:
 		else:
 			_reverse_delay = 0.24
 			var torque_mult: float = lerpf(1.18, 0.60, clampf(spd_ratio * spd_ratio, 0.0, 1.0))
+			if (handling_flags & VehicleCatalog.FLAG_1G_BOOST) != 0 and current_gear <= 1:
+				torque_mult *= 1.24
+			elif (handling_flags & VehicleCatalog.FLAG_2G_BOOST) != 0 and current_gear in [2, 3]:
+				torque_mult *= 1.18
 			var shift_mult: float = 0.35 if _shift_cut_timer > 0.0 else 1.0
 			# 引擎严重受损 (<34% HP) 时偶发缺缸顿挫抖动与回火
 			var sputter_mult: float = 1.0
@@ -1601,23 +1674,25 @@ func _process_land_physics(delta: float) -> void:
 		v_fwd = move_toward(v_fwd, 0.0, (eff_brake_rate - brake_rate) * delta)
 		current_speed = v_fwd
 		abs_fwd = absf(v_fwd)
-	var wet_slip: float = 1.0 if player_grip_boost else lerpf(1.0, 0.78, clampf(GameState.rain_intensity * 0.80 + GameState.road_wetness * 0.20, 0.0, 1.0))
-	var front_turn_authority: float = (1.38 if player_grip_boost else 1.0) * clampf(1.0 - float(front_blown) * 0.22, 0.52, 1.0)
-	var rear_spin_tendency: float = 1.0 + float(rear_blown) * 0.32
+	var abs_lock_factor: float = 1.0 if (has_abs or not is_braking or abs_fwd < 9.0) else lerpf(0.84, 0.96, brake_bias)
+	var front_turn_authority: float = (1.38 if player_grip_boost else 1.0) * abs_lock_factor * lerpf(0.90, 1.10, traction_bias) * clampf(1.0 - float(front_blown) * 0.22, 0.52, 1.0)
+	var rear_spin_tendency: float = (1.0 + float(rear_blown) * 0.32) * lerpf(1.10, 0.92, 1.0 - traction_bias)
 	var yaw_rate: float = 0.0
 	if is_tank() and grounded_or_water:
-		# Rhino 重型履带坦克支持原地差速旋转（Neutral Pivot Steering）与重甲稳态转向
+		# Rhino 重型履带坦克支持原地差速旋转与重甲稳态转向
 		var tank_turn_rate: float = lerpf(1.22, 0.78, clampf(spd_ratio, 0.0, 1.0))
 		var tank_dir: float = 1.0 if v_fwd >= -0.35 else -1.0
 		yaw_rate = steer_input * tank_turn_rate
 		rotation.y += yaw_rate * tank_dir * delta
 	elif abs_fwd > 0.22 and grounded_or_water:
-		var max_wheel_angle: float = deg_to_rad(lerpf(33.5, 11.5, clampf(spd_ratio, 0.0, 1.0))) * front_turn_authority
+		var hi_spd_steer_ratio: float = clampf(float(bike_handling.get("speed_steer", 0.34)), 0.20, 0.75) if (is_motorcycle() and not bike_handling.is_empty()) else 0.34
+		var max_wheel_angle: float = deg_to_rad(lerpf(steer_lock_deg, maxf(8.5, steer_lock_deg * hi_spd_steer_ratio), clampf(spd_ratio, 0.0, 1.0))) * front_turn_authority
 		var delta_wheel: float = steer_input * max_wheel_angle
 		var kinematic_omega: float = (abs_fwd / wheelbase) * tan(delta_wheel) * rear_spin_tendency
-		var grip_mult_turn: float = 2.85 if player_grip_boost else 1.0
-		var grip_omega_limit: float = (max_lat_g * grip_mult_turn * front_turn_authority * lerpf(1.0, 0.88, 0.0 if player_grip_boost else GameState.rain_intensity)) / maxf(abs_fwd, 4.2)
-		if (handbrake or rear_blown > 0) and abs_fwd > 6.5:
+		var surf_turn_grip: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof.get("grip_mult", 1.0))
+		var grip_mult_turn: float = 2.85 if player_grip_boost else surf_turn_grip
+		var grip_omega_limit: float = (max_lat_g * grip_mult_turn * front_turn_authority) / maxf(abs_fwd, 4.2)
+		if (handbrake or rear_blown > 0 or (is_braking and not has_abs and brake_bias < 0.48)) and abs_fwd > 6.5:
 			var oversteer_cap: float = 1.55 + float(rear_blown) * 0.30
 			yaw_rate = clampf(kinematic_omega * (1.48 if handbrake else 1.24), -grip_omega_limit * oversteer_cap, grip_omega_limit * oversteer_cap)
 		else:
@@ -1635,9 +1710,10 @@ func _process_land_physics(delta: float) -> void:
 	var surf_grip: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof["grip_mult"])
 	if drive_type == "4":
 		surf_grip = lerpf(surf_grip, 1.0, 0.45)
-	var rwd_oversteer: float = 0.74 if (drive_type == "R" and visual_class in ["muscle", "flame_muscle", "supercar", "lowrider"] and throttle > 0.72 and absf(steer_input) > 0.52) else 1.0
+	var rwd_oversteer: float = 0.74 if (drive_type == "R" and (handling_flags & VehicleCatalog.FLAG_NEUTRALHANDLING) == 0 and visual_class in ["muscle", "flame_muscle", "supercar", "lowrider"] and throttle > 0.72 and absf(steer_input) > 0.52) else 1.0
 	var tire_grip_mult: float = clampf(1.0 - float(rear_blown) * 0.38 - float(front_blown) * 0.16, 0.20, 1.0)
-	var active_grip: float = (drift_grip * float(surf_prof["drift_mult"]) * wet_slip * tire_grip_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * surf_grip * rwd_oversteer * wet_slip * tire_grip_mult)
+	var surf_drift: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof["drift_mult"])
+	var active_grip: float = (drift_grip * surf_drift * tire_grip_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * surf_grip * rwd_oversteer * tire_grip_mult)
 	if player_grip_boost:
 		active_grip *= 2.85
 	if _water_cannon_cd > 0.0:
@@ -1651,7 +1727,9 @@ func _process_land_physics(delta: float) -> void:
 		if Input.is_action_pressed("fire"):
 			fire_water_cannon(get_parent())
 	if is_motorcycle() and driver_player != null and is_instance_valid(driver_player):
-		var want_wheelie: float = -0.32 if (Input.is_action_pressed("crouch_toggle") and v_fwd > 7.5 and is_on_floor()) else (0.22 if (is_braking and v_fwd > 10.5 and is_on_floor()) else 0.0)
+		var max_wh_rad: float = -deg_to_rad(clampf(float(bike_handling.get("wheelie_ang", 32.0)) * 0.62, 14.0, 32.0))
+		var max_st_rad: float = deg_to_rad(clampf(absf(float(bike_handling.get("stoppie_ang", 22.0))) * 0.58, 10.0, 24.0))
+		var want_wheelie: float = max_wh_rad if (Input.is_action_pressed("crouch_toggle") and v_fwd > 7.5 and is_on_floor()) else (max_st_rad if (is_braking and v_fwd > 10.5 and is_on_floor()) else 0.0)
 		_wheelie_pitch = lerpf(_wheelie_pitch, want_wheelie, clampf(delta * 6.5, 0.0, 1.0))
 		if visual_root != null:
 			visual_root.rotation.x = _wheelie_pitch
@@ -1696,23 +1774,33 @@ func _process_land_physics(delta: float) -> void:
 		if _recent_ramp_timer <= 0.0:
 			_recent_ramp_vy = 0.0
 
-	var space_land: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var half_wb: float = wheelbase * 0.48
-	var f_probe: Vector3 = global_position + new_fwd * half_wb
-	var r_probe: Vector3 = global_position - new_fwd * half_wb
-	var fq := PhysicsRayQueryParameters3D.create(f_probe + Vector3(0.0, 1.45, 0.0), f_probe + Vector3(0.0, -2.5, 0.0), 1)
-	var rq := PhysicsRayQueryParameters3D.create(r_probe + Vector3(0.0, 1.45, 0.0), r_probe + Vector3(0.0, -2.5, 0.0), 1)
-	var cq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 1.2, 0.0), global_position + Vector3(0.0, -85.0, 0.0), 1)
-	if _packer_ramp_body != null and is_instance_valid(_packer_ramp_body):
-		var ex_rids: Array[RID] = [_packer_ramp_body.get_rid()]
-		fq.exclude = ex_rids
-		rq.exclude = ex_rids
-		cq.exclude = ex_rids
-	var f_hit: Dictionary = space_land.intersect_ray(fq)
-	var r_hit: Dictionary = space_land.intersect_ray(rq)
-	var c_hit: Dictionary = space_land.intersect_ray(cq)
-	var ground_below_y: float = float(c_hit["position"].y) if not c_hit.is_empty() else 0.0
-	var height_above_ground: float = global_position.y - ground_below_y
+	var f_hit: Dictionary = {}
+	var r_hit: Dictionary = {}
+	var height_above_ground: float = 0.0
+	var need_player_rays: bool = (driver_player != null and is_instance_valid(driver_player))
+	if need_player_rays or not is_on_floor():
+		var space_land: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+		var ex_rids: Array[RID] = []
+		if _packer_ramp_body != null and is_instance_valid(_packer_ramp_body):
+			ex_rids = [_packer_ramp_body.get_rid()]
+		if need_player_rays:
+			var half_wb: float = wheelbase * 0.48
+			var f_probe: Vector3 = global_position + new_fwd * half_wb
+			var r_probe: Vector3 = global_position - new_fwd * half_wb
+			var fq := PhysicsRayQueryParameters3D.create(f_probe + Vector3(0.0, 1.45, 0.0), f_probe + Vector3(0.0, -2.5, 0.0), 1)
+			var rq := PhysicsRayQueryParameters3D.create(r_probe + Vector3(0.0, 1.45, 0.0), r_probe + Vector3(0.0, -2.5, 0.0), 1)
+			if not ex_rids.is_empty():
+				fq.exclude = ex_rids
+				rq.exclude = ex_rids
+			f_hit = space_land.intersect_ray(fq)
+			r_hit = space_land.intersect_ray(rq)
+		if not is_on_floor():
+			var cq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 1.2, 0.0), global_position + Vector3(0.0, -85.0, 0.0), 1)
+			if not ex_rids.is_empty():
+				cq.exclude = ex_rids
+			var c_hit: Dictionary = space_land.intersect_ray(cq)
+			var ground_below_y: float = float(c_hit["position"].y) if not c_hit.is_empty() else 0.0
+			height_above_ground = global_position.y - ground_below_y
 
 	if is_on_floor():
 		if (_stunt_reward_pending or is_stunt_jumping or _air_time > 0.65) and driver_player != null and is_instance_valid(driver_player):
@@ -1742,11 +1830,18 @@ func _process_land_physics(delta: float) -> void:
 				)
 				and jump_dist >= 11.0
 			)
+			var flips_all: int = int(floorf((_air_flip_accum + 0.45) / TAU))
+			var rot_all: int = int(roundf(rad_to_deg(_air_yaw_accum)))
+			if jump_dist >= 8.0:
+				GameState.insane_jump_max_dist_m = maxf(GameState.insane_jump_max_dist_m, jump_dist)
+				GameState.insane_jump_max_height_m = maxf(GameState.insane_jump_max_height_m, apex_gain)
+				GameState.insane_jump_max_flips = maxi(GameState.insane_jump_max_flips, flips_all)
+				GameState.insane_jump_max_rotation_deg = maxi(GameState.insane_jump_max_rotation_deg, rot_all)
 			if hit_usj:
 				GameState.register_unique_stunt(_active_usj_id)
 			elif jump_dist >= 14.0:
-				var flips_cnt: int = int(floorf((_air_flip_accum + 0.45) / TAU))
-				var rot_deg: int = int(roundf(rad_to_deg(_air_yaw_accum)))
+				var flips_cnt: int = flips_all
+				var rot_deg: int = rot_all
 				var dist_thresh: float = 25.0 if is_motorcycle() else 40.0
 				var h_thresh: float = 4.0 if is_motorcycle() else 6.0
 				var insane_tier: int = 0
@@ -1759,6 +1854,7 @@ func _process_land_physics(delta: float) -> void:
 				if rot_deg >= 300:
 					insane_tier += 1
 				insane_tier = maxi(1, insane_tier)
+				GameState.best_insane_stunt_level = maxi(GameState.best_insane_stunt_level, insane_tier)
 				var tier_titles: Array[String] = ["疯狂特技奖", "双重疯狂特技奖", "三重疯狂特技奖", "四重完美疯狂特技奖"]
 				var t_title: String = tier_titles[clampi(insane_tier - 1, 0, 3)]
 				var bonus: int = clampi((60 + int(jump_dist * 3.0) + flips_cnt * 120 + int(float(rot_deg) * 0.35)) * insane_tier, 100, 2500)
@@ -1782,7 +1878,7 @@ func _process_land_physics(delta: float) -> void:
 			ramp_tan = clampf(dy_ax / maxf(wheelbase * 0.96, 1.5), -0.58, 0.58)
 		var fl_n: Vector3 = get_floor_normal()
 		var norm_tan: float = -(new_fwd.x * fl_n.x + new_fwd.z * fl_n.z) / maxf(fl_n.y, 0.45)
-		var eff_tan: float = maxf(ramp_tan, norm_tan) if v_fwd >= 0.0 else ramp_tan
+		var eff_tan: float = norm_tan if not need_player_rays else (maxf(ramp_tan, norm_tan) if v_fwd >= 0.0 else ramp_tan)
 		_ground_slope_pitch = atan(clampf(eff_tan, -0.55, 0.55))
 
 		if _grip_hop_cd > 0.32:
@@ -1900,9 +1996,12 @@ func _process_land_physics(delta: float) -> void:
 			if GameState.amphibious_cheat:
 				global_position.y = -0.15
 				velocity.y = maxf(velocity.y, 0.0)
-			elif global_position.y < -0.92:
-				_submerge_land_vehicle()
-				return
+			else:
+				var veh_h_m: float = maxf(1.15, float(ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"].y))
+				var submerge_y: float = -clampf(veh_h_m * (float(percent_submerged) / 100.0) * 0.78, 0.48, 1.85)
+				if global_position.y < submerge_y:
+					_submerge_land_vehicle()
+					return
 	if not is_submerged and ((not over_water_v and global_position.y < -3.2) or global_position.y < -8.0):
 		if GameState.use_real_vc_world and GameState.city_root is ViceCityWorld:
 			global_position = (GameState.city_root as ViceCityWorld).find_safe_surface_pos(global_position, true) + Vector3(0.0, 0.28, 0.0)
@@ -2039,19 +2138,30 @@ func _handle_collisions(speed_mag: float, pre_vel: Vector3, pre_fwd: float) -> v
 				n_h.y = 0.0
 			n_h = n_h.normalized() if n_h.length_squared() > 0.001 else Vector3.FORWARD
 
-			# Rhino 重型装甲坦克碾压碰撞：直接撞爆挡路载具并推开让道
-			if is_tank() and not other_veh.is_tank():
-				if not other_veh.is_destroyed and speed_mag > 2.2:
-					other_veh.apply_damage(9999.0, hit_pos, driver_player)
-					AudioManager.play_sfx_3d("crash", hit_pos, -2.0, 0.72, 75.0, 12.0)
-				var shove_dir: Vector3 = (-n_h + (-global_transform.basis.z) * 0.45).normalized()
-				other_veh.velocity = shove_dir * maxf(14.5, speed_mag * 0.85) + Vector3(0.0, 4.4, 0.0)
-				other_veh.current_speed = 0.0
-				velocity.x = pre_vel.x * 0.94
-				velocity.z = pre_vel.z * 0.94
-				current_speed = pre_fwd * 0.94
-				if driver_player != null and driver_player.has_method("add_camera_shake"):
-					driver_player.call("add_camera_shake", 0.14)
+			if (is_tank() and not other_veh.is_tank()) or (not is_tank() and other_veh.is_tank()):
+				var tank_v: VehicleActor = self if is_tank() else other_veh
+				var victim_v: VehicleActor = other_veh if is_tank() else self
+				if not victim_v.is_destroyed:
+					victim_v.dmg_front = 1.0
+					victim_v.dmg_rear = 1.0
+					victim_v.dmg_left = 1.0
+					victim_v.dmg_right = 1.0
+					victim_v.front_crumple = 1.0
+					victim_v._sync_damage_visuals()
+					victim_v.apply_damage(9999.0, hit_pos, tank_v.driver_player)
+					AudioManager.play_sfx_3d("crash", hit_pos, -1.8, 0.70, 75.0, 12.0)
+				var t_n: Vector3 = (victim_v.global_position - tank_v.global_position)
+				t_n.y = 0.0
+				t_n = t_n.normalized() if t_n.length_squared() > 0.001 else Vector3.FORWARD
+				var shove_dir: Vector3 = (t_n + (-tank_v.global_transform.basis.z) * 0.45).normalized()
+				victim_v.velocity = shove_dir * maxf(13.5, tank_v.velocity.length() * 0.85) + Vector3(0.0, 4.2, 0.0)
+				victim_v.current_speed = 0.0
+				if tank_v == self:
+					velocity.x = pre_vel.x * 0.96
+					velocity.z = pre_vel.z * 0.96
+					current_speed = pre_fwd * 0.96
+				if tank_v.driver_player != null and tank_v.driver_player.has_method("add_camera_shake"):
+					tank_v.driver_player.call("add_camera_shake", 0.14)
 				continue
 
 			var rel_v: Vector3 = pre_vel - other_veh.velocity
@@ -2219,19 +2329,20 @@ func _update_transmission(spd_ratio: float, throttle_amt: float) -> void:
 		engine_rpm = lerpf(engine_rpm, 0.22, 0.15)
 		return
 
-	var new_gear: int = 6
-	for g_idx: int in range(GEAR_RATIOS.size()):
-		if spd_ratio < GEAR_RATIOS[g_idx]:
+	var active_ratios: Array[float] = gear_ratios if not gear_ratios.is_empty() else GEAR_RATIOS
+	var new_gear: int = active_ratios.size()
+	for g_idx: int in range(active_ratios.size()):
+		if spd_ratio < active_ratios[g_idx]:
 			new_gear = g_idx + 1
 			break
 	if new_gear > current_gear and current_gear >= 1 and throttle_amt > 0.2:
 		_shift_cut_timer = 0.095
 		if driver_player != null:
 			AudioManager.play_sfx("gear_shift", -13.5, randf_range(0.95, 1.08))
-	current_gear = new_gear
+	current_gear = clampi(new_gear, 1, active_ratios.size())
 
-	var low_r: float = 0.0 if current_gear <= 1 else GEAR_RATIOS[current_gear - 2] * 0.78
-	var high_r: float = GEAR_RATIOS[current_gear - 1]
+	var low_r: float = 0.0 if current_gear <= 1 else active_ratios[current_gear - 2] * 0.78
+	var high_r: float = active_ratios[current_gear - 1]
 	var gear_span: float = maxf(0.08, high_r - low_r)
 	var raw_rpm: float = clampf((spd_ratio - low_r) / gear_span, 0.0, 1.02)
 	var target_rpm: float = 0.26 + raw_rpm * 0.74
@@ -2421,7 +2532,8 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 	var target_pitch: float = _ground_slope_pitch + blown_tilt_pitch + dmg_tilt_pitch + clampf(longitudinal_g * 0.038, -0.09, 0.09) + _impact_pitch
 	if is_motorcycle():
 		var spd_f: float = clampf(absf(current_speed) / 18.0, 0.0, 1.0)
-		target_roll = clampf(steer_input * 0.44 * spd_f + _impact_roll * 0.55, -0.46, 0.46)
+		var max_lean_r: float = deg_to_rad(clampf(float(bike_handling.get("max_lean", 27.0)), 16.0, 38.0))
+		target_roll = clampf(steer_input * (max_lean_r * 0.96) * spd_f + _impact_roll * 0.55, -max_lean_r, max_lean_r)
 		target_pitch = _ground_slope_pitch + blown_tilt_pitch + clampf(longitudinal_g * 0.048, -0.18, 0.22) + _impact_pitch * 0.65
 	if not is_on_floor():
 		target_pitch = clampf(atan2(velocity.y, maxf(absf(current_speed), 11.0)) * 0.88, -0.48, 0.52)
@@ -2447,11 +2559,11 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 		_tank_skel.set_bone_pose_rotation(_tank_turret_bone, _tank_turret_rest * Quaternion(Vector3.UP, turret_pivot.rotation.y))
 
 	var spd_r: float = clampf(absf(current_speed) / maxf(1.0, max_speed), 0.0, 1.0)
-	var max_steer_deg: float = lerpf(24.0, 8.5, spd_r) if is_motorcycle() else lerpf(32.0, 14.0, spd_r)
+	var max_steer_deg: float = lerpf(steer_lock_deg, maxf(8.5, steer_lock_deg * 0.36), spd_r) if is_motorcycle() else lerpf(steer_lock_deg, maxf(11.0, steer_lock_deg * 0.44), spd_r)
 	var drift_cs: float = 0.0
 	if not is_motorcycle() and absf(v_lat) > 2.2 and is_on_floor():
 		drift_cs = clampf(-v_lat * 0.032, -0.22, 0.22)
-	var wheel_yaw: float = clampf(steer_input * deg_to_rad(max_steer_deg) + drift_cs, deg_to_rad(-34.0), deg_to_rad(34.0))
+	var wheel_yaw: float = clampf(steer_input * deg_to_rad(max_steer_deg) + drift_cs, deg_to_rad(-steer_lock_deg - 4.0), deg_to_rad(steer_lock_deg + 4.0))
 
 	if fl_pivot != null and fr_pivot != null:
 		if fr_pivot == fl_pivot or is_motorcycle():
@@ -2504,19 +2616,40 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 		tail_light_mat.emission_energy_multiplier = 4.8 if is_braking else 1.5
 
 	_smoke_timer -= delta
-	var drifting: bool = ((handbrake and absf(current_speed) > 7.5) or absf(v_lat) > 3.6 or (is_braking and absf(current_speed) > 22.0 and longitudinal_g < -1.3)) and is_on_floor()
+	var drifting: bool = ((handbrake and absf(current_speed) > 7.5) or absf(v_lat) > 3.6 or (is_braking and not has_abs and absf(current_speed) > 19.0 and longitudinal_g < -1.2)) and is_on_floor()
 	if drifting:
 		AudioManager.play_tire_screech_3d(global_position, 44.0)
 		if _smoke_timer <= 0.0:
 			_smoke_timer = 0.06
+			var p_kind: String = String(_last_wheel_surf.get("particle", "rubber"))
+			var p_key: String = "WHEEL_DIRT" if p_kind == "sand" else ("WHEEL_MUD" if p_kind in ["mud", "grass", "gravel"] else ("WHEEL_WATER" if p_kind == "water" else "RUBBER_SMOKE"))
+			var puff_col: Color = ParticleCatalog.get_color(p_key, Color(0.90, 0.90, 0.94, 0.30))
+			var puff_sz: float = clampf(ParticleCatalog.get_default_size(p_key, 0.50) * 1.15, 0.38, 1.05)
 			var rear_base: Vector3 = global_position + global_transform.basis.z * 1.55 + Vector3(0.0, 0.16, 0.0)
-			_spawn_puff(rear_base - global_transform.basis.x * 0.85, Color(0.90, 0.90, 0.94, 0.26), 0.55)
-			_spawn_puff(rear_base + global_transform.basis.x * 0.85, Color(0.90, 0.90, 0.94, 0.26), 0.55)
+			_spawn_puff(rear_base - global_transform.basis.x * 0.85, puff_col, puff_sz)
+			if not is_motorcycle():
+				_spawn_puff(rear_base + global_transform.basis.x * 0.85, puff_col, puff_sz)
 	else:
 		_emit_progressive_engine_smoke(delta)
+	_emit_tailpipe_exhaust(delta)
 
-	_update_wheel_water_spray(drifting, absf(_throttle))
+	_update_wheel_water_spray(drifting, absf(_last_throttle_cmd))
 	_update_rim_sparks(delta)
+	if domain == "land" and is_on_floor() and absf(current_speed) > 1.8:
+		var near_cam: bool = (driver_player != null) or (GameState.player != null and is_instance_valid(GameState.player) and global_position.distance_squared_to(GameState.player.global_position) < 7225.0)
+		if near_cam:
+			var vid_k: String = str(get_instance_id())
+			var rear_c: Vector3 = global_position + global_transform.basis.z * (wheelbase * 0.48)
+			if is_motorcycle():
+				WorldFxDecalManager.record_skid_point(self, vid_k + "_r", rear_c, _last_wheel_surf, drifting)
+			else:
+				var lat_x: Vector3 = global_transform.basis.x * 0.82
+				WorldFxDecalManager.record_skid_point(self, vid_k + "_rl", rear_c - lat_x, _last_wheel_surf, drifting)
+				WorldFxDecalManager.record_skid_point(self, vid_k + "_rr", rear_c + lat_x, _last_wheel_surf, drifting)
+				if (is_braking and drifting) or String(_last_wheel_surf.get("particle", "")) in ["sand", "mud", "grass", "gravel"]:
+					var front_c: Vector3 = global_position - global_transform.basis.z * (wheelbase * 0.48)
+					WorldFxDecalManager.record_skid_point(self, vid_k + "_fl", front_c - lat_x, _last_wheel_surf, drifting)
+					WorldFxDecalManager.record_skid_point(self, vid_k + "_fr", front_c + lat_x, _last_wheel_surf, drifting)
 
 	_update_siren_strobe(delta)
 
@@ -2536,6 +2669,12 @@ func _disable_all_dynamic_lights() -> void:
 	for hc: MeshInstance3D in headlight_cones:
 		if hc != null and is_instance_valid(hc):
 			hc.visible = false
+	for tc: MeshInstance3D in taillight_coronas:
+		if tc != null and is_instance_valid(tc):
+			tc.visible = false
+	for sc: MeshInstance3D in siren_coronas:
+		if sc != null and is_instance_valid(sc):
+			sc.visible = false
 	if tail_omni != null and is_instance_valid(tail_omni):
 		tail_omni.visible = false
 	if siren_omni != null and is_instance_valid(siren_omni):
@@ -2588,10 +2727,40 @@ func _update_vehicle_lights() -> void:
 				sp.light_energy = (4.6 if is_player_veh else 2.8) * clampf(storm_dim * 1.25, 0.35, 1.0) * dmg_dim
 				sp.spot_range = 56.0 if is_player_veh else 26.0
 
-	var show_cones: bool = lights_on and storm_dim > 0.28 and (is_player_veh or dist_p < 68.0)
-	for hc: MeshInstance3D in headlight_cones:
+	var show_cones: bool = lights_on and storm_dim > 0.22 and (is_player_veh or dist_p < 76.0)
+	var cam_flare: float = 1.0
+	var vp_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
+	if vp_cam != null:
+		var to_cam: Vector3 = (vp_cam.global_position - global_position).normalized()
+		var fwd_dot: float = clampf((-global_transform.basis.z).dot(to_cam), 0.0, 1.0)
+		cam_flare = lerpf(0.68, 1.42, fwd_dot * fwd_dot)
+	for hc_i: int in range(headlight_cones.size()):
+		var hc: MeshInstance3D = headlight_cones[hc_i]
 		if hc != null and is_instance_valid(hc):
-			hc.visible = show_cones
+			var is_ground_proj: bool = (hc.mesh is PlaneMesh)
+			if is_ground_proj:
+				hc.visible = show_cones and is_on_floor() and not both_hl_broken
+			else:
+				var b_idx: int = clampi(hc_i, 0, 1)
+				hc.visible = show_cones and not headlight_broken[b_idx]
+				if hc.visible:
+					hc.scale = Vector3.ONE * cam_flare
+
+	var show_tail_coronas: bool = active_veh and (lights_on or is_braking) and (is_player_veh or dist_p < 72.0)
+	var tail_sc: float = 1.28 if is_braking else 0.86
+	for tc: MeshInstance3D in taillight_coronas:
+		if tc != null and is_instance_valid(tc):
+			tc.visible = show_tail_coronas
+			if show_tail_coronas:
+				tc.scale = Vector3.ONE * tail_sc
+
+	if domain == "air" and underbody_shadow_mi != null and is_instance_valid(underbody_shadow_mi):
+		var alt_est: float = clampf(global_position.y, 0.0, 26.0)
+		underbody_shadow_mi.visible = alt_est < 22.0
+		if underbody_shadow_mi.visible:
+			underbody_shadow_mi.position.y = -alt_est + 0.05
+			var a_sc: float = lerpf(1.0, 1.65, clampf(alt_est / 22.0, 0.0, 1.0))
+			underbody_shadow_mi.scale = Vector3(a_sc, 1.0, a_sc)
 
 	if tail_omni != null and is_instance_valid(tail_omni):
 		var show_tail: bool = active_veh and (is_player_veh or (is_braking and dist_p < 26.0))
@@ -2687,6 +2856,36 @@ func _exit_driver_for_incident() -> void:
 		driver_npc.call("start_crash_driver_reaction", _incident_impact_spd, vehicle_type, _incident_from_attack)
 	elif driver_npc.has_method("start_crash_driver_reaction"):
 		driver_npc.call("start_crash_driver_reaction", "argue", _incident_impact_spd, vehicle_type in ["sabre_muscle", "vice_suv"])
+
+
+func _emit_tailpipe_exhaust(delta: float) -> void:
+	if is_destroyed or is_submerged or domain != "land":
+		return
+	if engine_type == "E" or (handling_flags & VehicleCatalog.FLAG_NO_EXHAUST) != 0:
+		return
+	if driver_player == null and not has_ai_driver:
+		return
+	var pl_p: Node3D = GameState.player as Node3D
+	if pl_p != null and is_instance_valid(pl_p) and global_position.distance_squared_to(pl_p.global_position) > 42.0 * 42.0:
+		return
+	_exhaust_puff_cd -= delta
+	if _exhaust_puff_cd > 0.0:
+		return
+	var thr: float = absf(_last_throttle_cmd)
+	_exhaust_puff_cd = lerpf(0.24, 0.08, clampf(thr, 0.0, 1.0)) if engine_type == "D" else lerpf(0.34, 0.13, clampf(thr, 0.0, 1.0))
+	var ex_col: Color = ParticleCatalog.get_color("EXHAUST_FUMES", Color(0.62, 0.62, 0.66, 0.24))
+	if engine_type == "D":
+		ex_col = Color(ex_col.r * 0.52, ex_col.g * 0.50, ex_col.b * 0.48, clampf(ex_col.a * 1.45, 0.18, 0.52))
+	var half_sz: Vector3 = (ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"] as Vector3) * 0.5
+	var back_pos: Vector3 = global_position + global_transform.basis.z * (half_sz.z * 0.94) + Vector3(0.0, 0.28, 0.0)
+	var lat_off: float = half_sz.x * (0.18 if is_motorcycle() else 0.54)
+	_spawn_puff(back_pos - global_transform.basis.x * lat_off, ex_col, 0.42 if engine_type == "D" else 0.30)
+	if (handling_flags & VehicleCatalog.FLAG_DBL_EXHAUST) != 0 and not is_motorcycle():
+		_spawn_puff(back_pos + global_transform.basis.x * lat_off, ex_col, 0.42 if engine_type == "D" else 0.30)
+
+
+func is_sit_in_boat() -> bool:
+	return domain == "water" and (handling_flags & VehicleCatalog.FLAG_SIT_IN_BOAT) != 0
 
 
 func _spawn_puff(pos: Vector3, col: Color, end_scale: float) -> void:
@@ -3283,6 +3482,8 @@ func blow_tire(idx: int, attacker: Node = null, _from_spike_strip: bool = false)
 	if domain != "land" or is_destroyed or idx < 0 or idx >= wc or tire_blown[idx]:
 		return false
 	tire_blown[idx] = true
+	if attacker == GameState.player or _from_spike_strip or driver_player != null:
+		GameState.tires_popped += 1
 	if is_motorcycle() and _bike_skel != null and is_instance_valid(_bike_skel):
 		var b_id: int = _bike_wf_bone if idx == 0 else _bike_wr_bone
 		if b_id >= 0:
@@ -3382,21 +3583,86 @@ func set_paint_color(new_col: Color, new_col_2: Color = Color(-1.0, -1.0, -1.0, 
 			entry["base_col"] = new_col
 
 
+static func _get_sea_paths() -> Dictionary:
+	if _sea_paths_cache.is_empty():
+		var raw_sp: String = FileAccess.get_file_as_string("res://scripts/data/vc_sea_paths.json")
+		if raw_sp != "":
+			var parsed_sp: Variant = JSON.parse_string(raw_sp)
+			if parsed_sp is Dictionary:
+				_sea_paths_cache = parsed_sp as Dictionary
+	return _sea_paths_cache
+
+
 func _compute_marine_ai(delta: float) -> Vector2:
 	if _turn_cooldown > 0.0:
 		_turn_cooldown -= delta
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
-	var probe_pt: Vector3 = global_position + fwd * 22.0
+	var right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
+	var sp_data: Dictionary = _get_sea_paths()
+	var loop_pts: Array = sp_data.get("spath0_loop", []) as Array
+	var segs: Array = sp_data.get("boat_segments", []) as Array
+	if _marine_path_idx == -99 and (not loop_pts.is_empty() or not segs.is_empty()):
+		var best_d2: float = INF
+		var best_pidx: int = -1
+		var best_widx: int = 0
+		for li: int in range(loop_pts.size()):
+			var lp: Array = loop_pts[li] as Array
+			if lp.size() >= 3:
+				var d2_l: float = Vector2(global_position.x - float(lp[0]), global_position.z - float(lp[2])).length_squared()
+				if d2_l < best_d2:
+					best_d2 = d2_l
+					best_pidx = -1
+					best_widx = li
+		for si: int in range(segs.size()):
+			var seg_a: Array = segs[si] as Array
+			if seg_a.size() < 3:
+				continue
+			for wi: int in range(seg_a.size()):
+				var wp_a: Array = seg_a[wi] as Array
+				if wp_a.size() >= 3:
+					var d2_s: float = Vector2(global_position.x - float(wp_a[0]), global_position.z - float(wp_a[2])).length_squared()
+					if d2_s < best_d2:
+						best_d2 = d2_s
+						best_pidx = si
+						best_widx = wi
+		_marine_path_idx = best_pidx
+		_marine_wp_idx = best_widx
+		_marine_dir = 1 if randf() < 0.5 else -1
+
+	var steer_cmd: float = 0.0
+	var active_poly: Array = loop_pts if _marine_path_idx == -1 else (segs[_marine_path_idx] as Array if (_marine_path_idx >= 0 and _marine_path_idx < segs.size()) else [])
+	if active_poly.size() >= 2:
+		_marine_wp_idx = clampi(_marine_wp_idx, 0, active_poly.size() - 1)
+		var cur_a: Array = active_poly[_marine_wp_idx] as Array
+		var wp_v := Vector3(float(cur_a[0]), 0.0, float(cur_a[2]))
+		var to_wp := Vector3(wp_v.x - global_position.x, 0.0, wp_v.z - global_position.z)
+		if to_wp.length() < 18.0:
+			var nxt_i: int = _marine_wp_idx + _marine_dir
+			if _marine_path_idx == -1:
+				_marine_wp_idx = posmod(nxt_i, active_poly.size())
+			else:
+				if nxt_i >= active_poly.size() or nxt_i < 0:
+					_marine_dir = -_marine_dir
+					nxt_i = clampi(_marine_wp_idx + _marine_dir, 0, active_poly.size() - 1)
+				_marine_wp_idx = nxt_i
+			cur_a = active_poly[_marine_wp_idx] as Array
+			wp_v = Vector3(float(cur_a[0]), 0.0, float(cur_a[2]))
+			to_wp = Vector3(wp_v.x - global_position.x, 0.0, wp_v.z - global_position.z)
+		if to_wp.length_squared() > 0.25:
+			steer_cmd = clampf(-right.dot(to_wp.normalized()) * 2.1, -1.0, 1.0)
+
+	var probe_pt: Vector3 = global_position + fwd * 18.0
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var gq := PhysicsRayQueryParameters3D.create(Vector3(probe_pt.x, 1.3, probe_pt.z), Vector3(probe_pt.x, -2.0, probe_pt.z), 1)
 	var rhit: Dictionary = space.intersect_ray(gq)
 	var hit_land: bool = (not rhit.is_empty() and float(rhit["position"].y) > -0.35) or not GameState.is_water_xz(probe_pt.x, probe_pt.z)
 	if hit_land or absf(global_position.z) > 1880.0 or absf(global_position.x) > 1950.0:
 		if _turn_cooldown <= 0.0:
-			rotation.y += PI * (0.65 + randf() * 0.55)
+			_marine_dir = -_marine_dir
+			rotation.y += PI * (0.65 + randf() * 0.45)
 			_turn_cooldown = 3.2
 	var target_spd: float = 14.5 if vehicle_type in ["squalo", "jetmax", "speeder"] else 10.5
-	return Vector2(clampf((target_spd - current_speed) * 0.16, -0.3, 0.52), 0.0)
+	return Vector2(clampf((target_spd - current_speed) * 0.16, -0.3, 0.52), steer_cmd)
 
 
 func _compute_police_marine_ai(delta: float = 0.016) -> Vector2:
@@ -4122,51 +4388,124 @@ func _step_hydraulics_and_alarms(delta: float) -> void:
 			_alarm_beep_cd = 0.42
 			AudioManager.play_sfx_3d("horn", global_position, -4.8, 1.28, 62.0, 10.0)
 			GameState.broadcast_car_horn(global_position, -global_transform.basis.z, self)
-	if bomb_primed and not is_destroyed and not is_submerged:
+	if bomb_primed and bomb_countdown > 0.0 and not is_destroyed and not is_submerged:
 		bomb_countdown -= delta
 		_bomb_beep_cd -= delta
 		if _bomb_beep_cd <= 0.0:
-			_bomb_beep_cd = maxf(0.14, clampf(bomb_countdown * 0.12, 0.14, 0.90))
+			_bomb_beep_cd = maxf(0.08, clampf(bomb_countdown * 0.25, 0.08, 0.50))
 			AudioManager.play_sfx_3d("pickup", global_position, -7.0, 1.55, 28.0, 5.0)
 		if bomb_countdown <= 0.0:
 			bomb_primed = false
 			bomb_armed = false
+			bomb_waiting_driver_entry = false
+			set_meta("car_bomb_armed", false)
 			_explode(driver_player if driver_player != null else GameState.player)
+
+
+func arm_ignition_bomb() -> void:
+	bomb_armed = true
+	bomb_primed = false
+	bomb_waiting_driver_entry = false
+	bomb_countdown = 0.0
 
 
 func prime_timed_car_bomb() -> void:
 	if not bomb_armed or bomb_primed or is_destroyed:
 		return
 	bomb_primed = true
-	bomb_countdown = 8.0
-	_bomb_beep_cd = 0.05
+	bomb_waiting_driver_entry = false
+	bomb_countdown = 0.0
 	AudioManager.play_sfx("pickup", -4.5, 1.35)
-	GameState.show_help_message("车载延时炸弹已激活（8 秒后引爆），快下车撤离！", 4.0)
+	GameState.show_help_message("车载点火炸弹已上膛！请下车撤离，下次有人拉开车门启动引擎即刻引爆。", 4.0)
+
+
+static func _get_bus_stops() -> Array:
+	if _bus_stops_cache.is_empty():
+		var raw_bs: String = FileAccess.get_file_as_string("res://scripts/data/vc_bus_stops.json")
+		if raw_bs != "":
+			var parsed_bs: Variant = JSON.parse_string(raw_bs)
+			if parsed_bs is Dictionary:
+				_bus_stops_cache = (parsed_bs as Dictionary).get("stops", []) as Array
+	return _bus_stops_cache
 
 
 func _tick_bus_stops(delta: float) -> void:
 	if _bus_stop_cd > 0.0:
 		_bus_stop_cd = maxf(0.0, _bus_stop_cd - delta)
-		return
 	if absf(current_speed) > 0.85 or is_destroyed or is_submerged or get_tree() == null:
+		_coach_boarding_ped = null
+		return
+	var stops_arr: Array = _get_bus_stops()
+	var near_stop_idx: int = -1
+	var near_stop_pos := Vector3.ZERO
+	var best_sd: float = 12.0
+	for si_b: int in range(stops_arr.size()):
+		var sd: Dictionary = stops_arr[si_b] as Dictionary
+		var pa: Array = sd.get("pos", []) as Array
+		if pa.size() >= 3:
+			var sp_v := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+			var d_s: float = Vector2(global_position.x - sp_v.x, global_position.z - sp_v.z).length()
+			if d_s < best_sd:
+				best_sd = d_s
+				near_stop_idx = si_b
+				near_stop_pos = sp_v
+	if near_stop_idx < 0:
+		_coach_boarding_ped = null
 		return
 	var door_w: Vector3 = global_position + global_transform.basis.x * 1.65 - global_transform.basis.z * 1.85
-	for n: Node in get_tree().get_nodes_in_group("npcs"):
-		var ped: NpcActor = n as NpcActor
-		if ped == null or not is_instance_valid(ped) or ped.is_dead or ped.in_vehicle:
-			continue
-		if ped.role != "civ" or ped.mission_tag != "" or ped.ai_state in ["flee", "combat", "brawl"]:
-			continue
-		var d_bus: float = ped.global_position.distance_to(door_w)
-		if d_bus <= 10.5:
-			_bus_stop_cd = 2.4
+	if _bus_passenger_count > 0 and _last_alighted_stop_idx != near_stop_idx and _bus_stop_cd <= 0.0:
+		_last_alighted_stop_idx = near_stop_idx
+		_bus_passenger_count = maxi(0, _bus_passenger_count - 1)
+		_bus_stop_cd = 1.6
+		pulse_door_open(1, 0.95)
+		AudioManager.play_vehicle_door_3d(vehicle_type, door_w, false, 22.0)
+		var root_sc: Node = get_tree().current_scene
+		var spw: WorldSpawner = root_sc.find_child("WorldSpawner", true, false) as WorldSpawner if root_sc != null else null
+		if spw != null:
+			var alight_ped: NpcActor = spw.spawn_npc("civ", Vector3(door_w.x, global_position.y + 0.08, door_w.z))
+			if alight_ped != null:
+				var walk_away: Vector3 = (near_stop_pos - door_w)
+				walk_away.y = 0.0
+				if walk_away.length_squared() > 0.05:
+					alight_ped.rotation.y = atan2(-walk_away.x, -walk_away.z)
+		return
+	if _coach_boarding_ped == null or not is_instance_valid(_coach_boarding_ped) or _coach_boarding_ped.is_dead or _coach_boarding_ped.in_vehicle:
+		_coach_boarding_ped = null
+		if _bus_stop_cd > 0.0:
+			return
+		var best_pd: float = 16.5
+		for n: Node in get_tree().get_nodes_in_group("npcs"):
+			var ped: NpcActor = n as NpcActor
+			if ped == null or not is_instance_valid(ped) or ped.is_dead or ped.in_vehicle:
+				continue
+			if ped.role != "civ" or ped.mission_tag != "" or ped.ai_state in ["flee", "combat", "brawl"]:
+				continue
+			var d_bus: float = ped.global_position.distance_to(door_w)
+			if d_bus < best_pd:
+				best_pd = d_bus
+				_coach_boarding_ped = ped
+	if _coach_boarding_ped != null and is_instance_valid(_coach_boarding_ped):
+		var to_door: Vector3 = door_w - _coach_boarding_ped.global_position
+		var dist_xz: float = Vector2(to_door.x, to_door.z).length()
+		if dist_xz > 18.5:
+			_coach_boarding_ped = null
+			return
+		if dist_xz > 1.55:
+			var step_dir: Vector3 = Vector3(to_door.x, 0.0, to_door.z).normalized()
+			_coach_boarding_ped.rotation.y = atan2(-step_dir.x, -step_dir.z)
+			_coach_boarding_ped.global_position += step_dir * (1.75 * delta)
+			if _coach_boarding_ped.visuals != null:
+				_coach_boarding_ped.visuals.animate(delta, 1.75, false)
+		elif _bus_stop_cd <= 0.0:
+			_bus_stop_cd = 2.0
 			_bus_passenger_count += 1
+			_last_alighted_stop_idx = near_stop_idx
 			pulse_door_open(1, 0.95)
 			AudioManager.play_vehicle_door_3d(vehicle_type, door_w, false, 22.0)
-			ped.queue_free()
+			_coach_boarding_ped.queue_free()
+			_coach_boarding_ped = null
 			GameState.add_cash(5)
-			GameState.show_help_message("公交站乘客上车：车费 +$5（已载客 %d 人）" % _bus_passenger_count, 2.8)
-			break
+			GameState.show_help_message("长途巴士站乘客登车：车费 +$5（当前载客 %d 人）" % _bus_passenger_count, 2.8)
 
 
 func _compute_emergency_dispatch_ai(_delta: float) -> Vector2:
@@ -4241,11 +4580,19 @@ func _update_siren_strobe(delta: float) -> void:
 			siren_omni.visible = true
 			siren_omni.light_color = siren_left_mat.emission if left_bright else siren_right_mat.emission
 			siren_omni.light_energy = 3.6 if GameState.night_factor > 0.3 else 1.8
+		if siren_coronas.size() >= 2:
+			if siren_coronas[0] != null and is_instance_valid(siren_coronas[0]):
+				siren_coronas[0].visible = left_bright
+			if siren_coronas[1] != null and is_instance_valid(siren_coronas[1]):
+				siren_coronas[1].visible = not left_bright
 	else:
 		siren_left_mat.emission_energy_multiplier = 0.25
 		siren_right_mat.emission_energy_multiplier = 0.25
 		if siren_omni != null:
 			siren_omni.visible = false
+		for sc: MeshInstance3D in siren_coronas:
+			if sc != null and is_instance_valid(sc):
+				sc.visible = false
 
 
 func is_pizza_scooter() -> bool:
@@ -4628,6 +4975,9 @@ func hijack_by_player(p: CharacterBody3D) -> void:
 	var was_police_veh: bool = is_police
 	has_ai_driver = false
 	driver_player = p
+	if bomb_primed and bomb_waiting_driver_entry and bomb_countdown <= 0.0:
+		bomb_countdown = 0.65
+		_bomb_beep_cd = 0.05
 	_eject_ai_passengers()
 	_sync_ai_driver_visual()
 	ai_mode = "PLAYER"
@@ -4688,6 +5038,8 @@ func release_player(high_speed_bailout: bool = false) -> Vector3:
 				GameState.completed_missions.append("distribution")
 			if GameState.is_property_owned("cherry_popper") and not GameState.completed_assets.has("cherry_popper"):
 				GameState.complete_property_asset("cherry_popper")
+	if bomb_primed:
+		bomb_waiting_driver_entry = true
 	driver_player = null
 	ai_mode = "PARKED"
 	if high_speed_bailout:
@@ -5291,10 +5643,13 @@ func _explode(attacker: Node) -> void:
 		GameState.mission_manager.call("notify_rampage_vehicle_destroyed", self, attacker)
 	if domain == "air":
 		GameState.aircraft_destroyed += 1
+		GameState.property_destroyed_value += 18500
 	elif domain == "water":
 		GameState.boats_destroyed += 1
+		GameState.property_destroyed_value += 8200
 	else:
 		GameState.road_vehicles_destroyed += 1
+		GameState.property_destroyed_value += 3400
 	has_ai_driver = false
 	_sync_ai_driver_visual()
 	hp = 0.0
@@ -5952,6 +6307,8 @@ func _animate_skeletal_damage_panels(delta: float) -> void:
 		var rest_q: Quaternion = rest_xf.basis.get_rotation_quaternion()
 
 		if slot_id.begins_with("door_"):
+			if (handling_flags & VehicleCatalog.FLAG_NO_DOORS) != 0:
+				continue
 			var is_left_d: bool = slot_id.ends_with("_lf") or slot_id.ends_with("_lr")
 			var is_front_d: bool = slot_id.ends_with("_lf") or slot_id.ends_with("_rf")
 			var open_sign: float = -1.0 if is_left_d else 1.0
@@ -5984,12 +6341,14 @@ func _animate_skeletal_damage_panels(delta: float) -> void:
 
 		elif slot_id == "bonnet" or slot_id == "boot":
 			var lift_sign: float = float(info.get("lift_sign", 1.0))
+			if slot_id == "bonnet" and (handling_flags & VehicleCatalog.FLAG_REV_BONNET) != 0:
+				lift_sign = -lift_sign
 			var cur_h: float = float(_part_hinge_angle.get(slot_id, 0.0))
 			var vel_h: float = float(_part_hinge_vel.get(slot_id, 0.0))
 			if slot_id == "boot" and trunk_open:
 				cur_h = lerpf(cur_h, deg_to_rad(48.0), clampf(delta * 10.0, 0.0, 1.0))
 				vel_h = 0.0
-			elif st == 0:
+			elif st == 0 or (slot_id == "boot" and (handling_flags & VehicleCatalog.FLAG_NOSWING_BOOT) != 0):
 				cur_h = lerpf(cur_h, 0.0, clampf(delta * 12.0, 0.0, 1.0))
 				vel_h = 0.0
 			else:

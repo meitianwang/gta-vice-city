@@ -377,20 +377,93 @@ static func can_decapitate_head(wid: String) -> bool:
 	return wid in DECAP_WEAPONS
 
 
-## 徒手格斗多段连招动作参数表（直拳、重勾拳/贴身顶膝、回旋重踢、冲刺摆拳与倒地补脚）
+## 徒手格斗 15 招正面/四向反击/倒地追击参数表与近战武器距离系数
+const MELEE_WEAPON_RANGE_FACTOR: float = 0.80
+
+const FISTFITE_MOVES: Dictionary = {
+	"Null": {"name": "Null", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "null", "anim_clip": "", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"StdPunch": {"name": "StdPunch", "start_frame": 5, "end_frame": 8, "combo_frame": 0, "start_sec": 0.1667, "end_sec": 0.2667, "radius": 0.4, "reach_mult": 1.0, "hit_level": "M", "anim_raw": "punchR", "anim_clip": "punch_r", "damage": 1, "dmg_mult": 1.0, "flags": 1, "knockdown": false},
+	"Idle": {"name": "Idle", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "FIGHTIDLE", "anim_clip": "fight_idle", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"Shuffle_f": {"name": "Shuffle_f", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "FIGHTsh_F", "anim_clip": "fight_sh_f", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"Knee": {"name": "Knee", "start_frame": 9, "end_frame": 12, "combo_frame": 0, "start_sec": 0.3, "end_sec": 0.4, "radius": 0.34, "reach_mult": 1.2, "hit_level": "L", "anim_raw": "FIGHTknee", "anim_clip": "fight_knee", "damage": 2, "dmg_mult": 2.0, "flags": 0, "knockdown": false},
+	"PunchHook": {"name": "PunchHook", "start_frame": 7, "end_frame": 10, "combo_frame": 0, "start_sec": 0.2333, "end_sec": 0.3333, "radius": 0.32, "reach_mult": 1.15, "hit_level": "H", "anim_raw": "FIGHTLhook", "anim_clip": "fight_lhook", "damage": 2, "dmg_mult": 2.0, "flags": 1, "knockdown": false},
+	"Jab": {"name": "Jab", "start_frame": 6, "end_frame": 10, "combo_frame": 0, "start_sec": 0.2, "end_sec": 0.3333, "radius": 0.32, "reach_mult": 1.2, "hit_level": "H", "anim_raw": "FIGHTjab", "anim_clip": "fight_jab", "damage": 2, "dmg_mult": 2.0, "flags": 1, "knockdown": false},
+	"Punch": {"name": "Punch", "start_frame": 8, "end_frame": 11, "combo_frame": 0, "start_sec": 0.2667, "end_sec": 0.3667, "radius": 0.34, "reach_mult": 1.4, "hit_level": "H", "anim_raw": "FIGHTpunch", "anim_clip": "fight_punch", "damage": 1, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"LongKick": {"name": "LongKick", "start_frame": 9, "end_frame": 13, "combo_frame": 0, "start_sec": 0.3, "end_sec": 0.4333, "radius": 0.33, "reach_mult": 1.5, "hit_level": "M", "anim_raw": "FIGHTlngkck", "anim_clip": "fight_lngkck", "damage": 3, "dmg_mult": 3.0, "flags": 0, "knockdown": true},
+	"RoundHouse": {"name": "RoundHouse", "start_frame": 9, "end_frame": 13, "combo_frame": 0, "start_sec": 0.3, "end_sec": 0.4333, "radius": 0.35, "reach_mult": 1.2, "hit_level": "M", "anim_raw": "FIGHTrndhse", "anim_clip": "fight_rndhse", "damage": 3, "dmg_mult": 3.0, "flags": 1, "knockdown": true},
+	"FwdLeft": {"name": "FwdLeft", "start_frame": 13, "end_frame": 18, "combo_frame": 0, "start_sec": 0.4333, "end_sec": 0.6, "radius": 0.32, "reach_mult": 1.2, "hit_level": "H", "anim_raw": "FIGHTkick", "anim_clip": "fight_kick", "damage": 2, "dmg_mult": 2.0, "flags": 0, "knockdown": false},
+	"FwdRight": {"name": "FwdRight", "start_frame": 6, "end_frame": 13, "combo_frame": 0, "start_sec": 0.2, "end_sec": 0.4333, "radius": 0.36, "reach_mult": 1.35, "hit_level": "M", "anim_raw": "FIGHThead", "anim_clip": "fight_head", "damage": 3, "dmg_mult": 3.0, "flags": 0, "knockdown": true},
+	"BackKick": {"name": "BackKick", "start_frame": 19, "end_frame": 24, "combo_frame": 0, "start_sec": 0.6333, "end_sec": 0.8, "radius": 0.36, "reach_mult": 1.13, "hit_level": "L", "anim_raw": "FIGHTbkickL", "anim_clip": "fight_bkick_l", "damage": 2, "dmg_mult": 2.0, "flags": 0, "knockdown": true},
+	"BackFlip": {"name": "BackFlip", "start_frame": 19, "end_frame": 24, "combo_frame": 0, "start_sec": 0.6333, "end_sec": 0.8, "radius": 0.34, "reach_mult": 1.13, "hit_level": "L", "anim_raw": "FIGHTbkickL", "anim_clip": "fight_bkick_l", "damage": 2, "dmg_mult": 2.0, "flags": 0, "knockdown": true},
+	"BackLeft": {"name": "BackLeft", "start_frame": 13, "end_frame": 18, "combo_frame": 0, "start_sec": 0.4333, "end_sec": 0.6, "radius": 0.36, "reach_mult": 1.9, "hit_level": "H", "anim_raw": "FIGHTelbowL", "anim_clip": "fight_elbow_l", "damage": 2, "dmg_mult": 2.0, "flags": 0, "knockdown": false},
+	"BackRight": {"name": "BackRight", "start_frame": 12, "end_frame": 16, "combo_frame": 0, "start_sec": 0.4, "end_sec": 0.5333, "radius": 0.35, "reach_mult": 1.6, "hit_level": "M", "anim_raw": "FIGHTbkickR", "anim_clip": "fight_bkick_r", "damage": 2, "dmg_mult": 2.0, "flags": 0, "knockdown": false},
+	"RightSweep": {"name": "RightSweep", "start_frame": 8, "end_frame": 12, "combo_frame": 0, "start_sec": 0.2667, "end_sec": 0.4, "radius": 0.3, "reach_mult": 1.3, "hit_level": "H", "anim_raw": "FIGHTelbowR", "anim_clip": "fight_elbow_r", "damage": 2, "dmg_mult": 2.0, "flags": 0, "knockdown": false},
+	"GroundKick": {"name": "GroundKick", "start_frame": 11, "end_frame": 15, "combo_frame": 0, "start_sec": 0.3667, "end_sec": 0.5, "radius": 0.5, "reach_mult": 0.4, "hit_level": "G", "anim_raw": "KICK_floor", "anim_clip": "kick_floor", "damage": 3, "dmg_mult": 3.0, "flags": 0, "knockdown": true},
+	"HitFront": {"name": "HitFront", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_front", "anim_clip": "hit_front", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitBack": {"name": "HitBack", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_back", "anim_clip": "hit_back", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitRight": {"name": "HitRight", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_R", "anim_clip": "hit_r", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitLeft": {"name": "HitLeft", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_L", "anim_clip": "hit_l", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitBody": {"name": "HitBody", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_bodyblow", "anim_clip": "hit_bodyblow", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitChest": {"name": "HitChest", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_chest", "anim_clip": "hit_chest", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitHead": {"name": "HitHead", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_head", "anim_clip": "hit_head", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitBigStep": {"name": "HitBigStep", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_walk", "anim_clip": "hit_walk", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitOnFloor": {"name": "HitOnFloor", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "FLOOR_hit", "anim_clip": "floor_hit", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"HitBehind": {"name": "HitBehind", "start_frame": 4, "end_frame": 0, "combo_frame": 0, "start_sec": 0.1333, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "HIT_behind", "anim_clip": "hit_behind", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"Attack1": {"name": "Attack1", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 0.8, "hit_level": "H", "anim_raw": "default", "anim_clip": "", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"Attack2": {"name": "Attack2", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 0.8, "hit_level": "H", "anim_raw": "default", "anim_clip": "", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"Attack3": {"name": "Attack3", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 0.8, "hit_level": "M", "anim_raw": "default", "anim_clip": "", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+	"Idle2Norm": {"name": "Idle2Norm", "start_frame": 0, "end_frame": 0, "combo_frame": 0, "start_sec": 0.0, "end_sec": 0.0, "radius": 0.0, "reach_mult": 1.0, "hit_level": "N", "anim_raw": "FIGHT2IDLE", "anim_clip": "fight_2_idle", "damage": 0, "dmg_mult": 1.0, "flags": 0, "knockdown": false},
+}
+
+const FRONTAL_FIST_CHAIN: Array[String] = ["Jab", "Punch", "PunchHook", "LongKick", "RoundHouse"]
+const DIRECTIONAL_FIST_MOVES: Array[String] = ["FwdLeft", "FwdRight", "BackKick", "BackFlip", "BackLeft", "BackRight", "RightSweep"]
+
 const MELEE_COMBO_CHAIN: Array[Dictionary] = [
-	{"name": "Jab", "label": "左直拳", "style": "jab", "dmg_mult": 1.0, "reach_mult": 1.00, "knockback": 2.8, "stagger": 0.35, "knockdown": false},
-	{"name": "PunchHook", "label": "右重拳", "style": "hook", "dmg_mult": 1.25, "reach_mult": 1.04, "knockback": 3.8, "stagger": 0.45, "knockdown": false},
-	{"name": "RoundHouse", "label": "回旋踢", "style": "kick", "dmg_mult": 1.65, "reach_mult": 1.12, "knockback": 6.4, "stagger": 0.72, "knockdown": true},
+	{"name": "Jab", "start_frame": 6, "end_frame": 10, "combo_frame": 0, "start_sec": 0.2, "end_sec": 0.3333, "radius": 0.32, "reach_mult": 1.2, "hit_level": "H", "anim_raw": "FIGHTjab", "anim_clip": "fight_jab", "damage": 2, "dmg_mult": 2.0, "flags": 1, "knockdown": false},
+	{"name": "PunchHook", "start_frame": 7, "end_frame": 10, "combo_frame": 0, "start_sec": 0.2333, "end_sec": 0.3333, "radius": 0.32, "reach_mult": 1.15, "hit_level": "H", "anim_raw": "FIGHTLhook", "anim_clip": "fight_lhook", "damage": 2, "dmg_mult": 2.0, "flags": 1, "knockdown": false},
+	{"name": "RoundHouse", "start_frame": 9, "end_frame": 13, "combo_frame": 0, "start_sec": 0.3, "end_sec": 0.4333, "radius": 0.35, "reach_mult": 1.2, "hit_level": "M", "anim_raw": "FIGHTrndhse", "anim_clip": "fight_rndhse", "damage": 3, "dmg_mult": 3.0, "flags": 1, "knockdown": true},
 ]
 
-const MELEE_GROUND_KICK: Dictionary = {
-	"name": "GroundKick", "label": "倒地重踢", "style": "ground_kick", "dmg_mult": 1.50, "reach_mult": 0.94, "knockback": 3.2, "stagger": 0.55, "knockdown": true
-}
+const MELEE_GROUND_KICK: Dictionary = {"name": "GroundKick", "start_frame": 11, "end_frame": 15, "combo_frame": 0, "start_sec": 0.3667, "end_sec": 0.5, "radius": 0.5, "reach_mult": 0.4, "hit_level": "G", "anim_raw": "KICK_floor", "anim_clip": "kick_floor", "damage": 3, "dmg_mult": 3.0, "flags": 0, "knockdown": true}
+const MELEE_RUNNING_PUNCH: Dictionary = {"name": "StdPunch", "start_frame": 5, "end_frame": 8, "combo_frame": 0, "start_sec": 0.1667, "end_sec": 0.2667, "radius": 0.4, "reach_mult": 1.0, "hit_level": "M", "anim_raw": "punchR", "anim_clip": "punch_r", "damage": 1, "dmg_mult": 1.0, "flags": 1, "knockdown": false}
 
-const MELEE_RUNNING_PUNCH: Dictionary = {
-	"name": "RunningPunch", "label": "冲刺重拳", "style": "run_punch", "dmg_mult": 1.35, "reach_mult": 1.08, "knockback": 4.5, "stagger": 0.50, "knockdown": false
-}
+
+static func get_fistfite_move(move_name: String) -> Dictionary:
+	return FISTFITE_MOVES.get(move_name, FISTFITE_MOVES["Jab"]) as Dictionary
+
+
+static func select_fistfite_move(combo_step: int, local_input: Vector2, has_target: bool, local_target_dir: Vector2, target_dist: float, target_downed: bool, is_running: bool) -> Dictionary:
+	if target_downed:
+		return FISTFITE_MOVES["GroundKick"] as Dictionary
+	if is_running:
+		return FISTFITE_MOVES["StdPunch"] as Dictionary
+	# local_input: x = 右(+) / 左(-), y = 前(+) / 后(-)
+	if has_target and local_target_dir.length_squared() > 0.04:
+		if local_target_dir.y < -0.42:
+			if local_target_dir.x < -0.32:
+				return FISTFITE_MOVES["BackLeft"] as Dictionary
+			if local_target_dir.x > 0.32:
+				return FISTFITE_MOVES["BackRight"] as Dictionary
+			return FISTFITE_MOVES["BackKick" if (combo_step % 2 == 0) else "BackFlip"] as Dictionary
+		if absf(local_target_dir.x) > 0.58 and local_target_dir.y < 0.55:
+			if local_target_dir.x > 0.0:
+				return FISTFITE_MOVES["RightSweep" if (combo_step % 2 == 1) else "FwdRight"] as Dictionary
+			return FISTFITE_MOVES["FwdLeft"] as Dictionary
+	if local_input.length_squared() > 0.22:
+		if local_input.y < -0.45:
+			if local_input.x < -0.32:
+				return FISTFITE_MOVES["BackLeft"] as Dictionary
+			if local_input.x > 0.32:
+				return FISTFITE_MOVES["BackRight"] as Dictionary
+			return FISTFITE_MOVES["BackKick" if (combo_step % 2 == 0) else "BackFlip"] as Dictionary
+		if local_input.y > 0.25 and absf(local_input.x) > 0.42:
+			return FISTFITE_MOVES["FwdRight" if local_input.x > 0.0 else "FwdLeft"] as Dictionary
+		if absf(local_input.x) > 0.68:
+			return FISTFITE_MOVES["RightSweep" if local_input.x > 0.0 else "FwdLeft"] as Dictionary
+	if has_target and target_dist < 0.96 and (combo_step % 3 == 1):
+		return FISTFITE_MOVES["Knee"] as Dictionary
+	var chain_key: String = FRONTAL_FIST_CHAIN[posmod(combo_step, FRONTAL_FIST_CHAIN.size())]
+	return FISTFITE_MOVES[chain_key] as Dictionary
 
 const CHEAT_PACKS: Dictionary = {
 	"THUGSTOOLS": ["brass_knuckle", "baseball_bat", "molotov", "pistol", "chromegun", "tec9", "ruger", "flamethrower", "sniper"],

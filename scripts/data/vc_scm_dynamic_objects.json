@@ -1,0 +1,1014 @@
+{
+  "shop_wall_items": [
+    {
+      "model": "colt45",
+      "glb": "res://assets/vc/weapons/pistol.glb",
+      "pos": [
+        -60.793,
+        6.24,
+        1488.141
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -8.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "ingramsl",
+      "glb": "res://assets/vc/weapons/ingram.glb",
+      "pos": [
+        -62.293,
+        6.223,
+        1488.241
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -2.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "chromegun",
+      "glb": "res://assets/vc/weapons/chrome_shotgun.glb",
+      "pos": [
+        -63.993,
+        6.24,
+        1488.241
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -7.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "ruger",
+      "glb": "res://assets/vc/weapons/kruger.glb",
+      "pos": [
+        -65.393,
+        6.18,
+        1488.2209
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "bodyarmour",
+      "glb": "res://assets/vc/pickups/bodyarmour.glb",
+      "pos": [
+        -66.629,
+        6.113,
+        1487.8
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "colt45",
+      "glb": "res://assets/vc/weapons/pistol.glb",
+      "pos": [
+        367.0,
+        15.09,
+        -1049.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -8.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "uzi",
+      "glb": "res://assets/vc/weapons/uzi.glb",
+      "pos": [
+        366.0,
+        15.05,
+        -1049.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -4.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "buddyshot",
+      "glb": "res://assets/vc/weapons/stubby_shotgun.glb",
+      "pos": [
+        364.9,
+        15.067,
+        -1049.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -9.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "sniper",
+      "glb": "res://assets/vc/weapons/sniper.glb",
+      "pos": [
+        363.9,
+        15.05,
+        -1049.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -5.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "grenade",
+      "glb": "res://assets/vc/weapons/grenade.glb",
+      "pos": [
+        363.1,
+        14.76,
+        -1049.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "grenade",
+      "glb": "res://assets/vc/weapons/grenade.glb",
+      "pos": [
+        363.0,
+        14.72,
+        -1049.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "bodyarmour",
+      "glb": "res://assets/vc/pickups/bodyarmour.glb",
+      "pos": [
+        362.1,
+        14.9,
+        -1049.5
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "python",
+      "glb": "res://assets/vc/weapons/python.glb",
+      "pos": [
+        -683.6,
+        6.93,
+        -1200.549
+      ],
+      "rot_deg": [
+        0.0,
+        90.0,
+        -4.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "mp5lng",
+      "glb": "res://assets/vc/weapons/mp5.glb",
+      "pos": [
+        -683.6,
+        6.86,
+        -1202.049
+      ],
+      "rot_deg": [
+        0.0,
+        95.0,
+        -8.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "shotgspa",
+      "glb": "res://assets/vc/weapons/spas12.glb",
+      "pos": [
+        -683.6,
+        6.91,
+        -1203.449
+      ],
+      "rot_deg": [
+        0.0,
+        95.0,
+        -9.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "m4",
+      "glb": "res://assets/vc/weapons/carbine.glb",
+      "pos": [
+        -683.6,
+        6.88,
+        -1205.049
+      ],
+      "rot_deg": [
+        0.0,
+        95.0,
+        -3.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "laser",
+      "glb": "res://assets/vc/weapons/laserscope.glb",
+      "pos": [
+        -683.6,
+        6.81,
+        -1206.549
+      ],
+      "rot_deg": [
+        0.0,
+        95.0,
+        -2.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "bodyarmour",
+      "glb": "res://assets/vc/pickups/bodyarmour.glb",
+      "pos": [
+        -683.5,
+        6.809,
+        -1208.189
+      ],
+      "rot_deg": [
+        0.0,
+        90.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "screwdriver",
+      "glb": "res://assets/vc/weapons/screwdriver.glb",
+      "pos": [
+        201.508,
+        7.79,
+        469.297
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "hammer",
+      "glb": "res://assets/vc/weapons/hammer.glb",
+      "pos": [
+        202.508,
+        7.73,
+        469.297
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -4.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "cleaver",
+      "glb": "res://assets/vc/weapons/meat_cleaver.glb",
+      "pos": [
+        203.508,
+        7.77,
+        469.297
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "bat",
+      "glb": "res://assets/vc/weapons/baseball_bat.glb",
+      "pos": [
+        204.606,
+        7.91,
+        469.297
+      ],
+      "rot_deg": [
+        85.0,
+        90.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "machete",
+      "glb": "res://assets/vc/weapons/machete.glb",
+      "pos": [
+        205.858,
+        8.0,
+        469.297
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -90.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "screwdriver",
+      "glb": "res://assets/vc/weapons/screwdriver.glb",
+      "pos": [
+        365.96,
+        14.68,
+        -1072.8
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "hammer",
+      "glb": "res://assets/vc/weapons/hammer.glb",
+      "pos": [
+        364.96,
+        14.669,
+        -1072.8
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -4.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "cleaver",
+      "glb": "res://assets/vc/weapons/meat_cleaver.glb",
+      "pos": [
+        363.96,
+        14.729,
+        -1072.8
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "knifecur",
+      "glb": "res://assets/vc/weapons/knife.glb",
+      "pos": [
+        362.92,
+        14.639,
+        -1072.8
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "katana",
+      "glb": "res://assets/vc/weapons/katana.glb",
+      "pos": [
+        362.0,
+        14.75,
+        -1072.8
+      ],
+      "rot_deg": [
+        0.0,
+        0.0,
+        20.0
+      ],
+      "interior_id": "int_mall"
+    },
+    {
+      "model": "screwdriver",
+      "glb": "res://assets/vc/weapons/screwdriver.glb",
+      "pos": [
+        -961.0,
+        8.08,
+        689.87
+      ],
+      "rot_deg": [
+        0.0,
+        270.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "hammer",
+      "glb": "res://assets/vc/weapons/hammer.glb",
+      "pos": [
+        -960.95,
+        8.032,
+        690.88
+      ],
+      "rot_deg": [
+        0.0,
+        270.0,
+        -4.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "cleaver",
+      "glb": "res://assets/vc/weapons/meat_cleaver.glb",
+      "pos": [
+        -960.95,
+        8.08,
+        691.9
+      ],
+      "rot_deg": [
+        0.0,
+        270.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "machete",
+      "glb": "res://assets/vc/weapons/machete.glb",
+      "pos": [
+        -960.8,
+        8.08,
+        693.0
+      ],
+      "rot_deg": [
+        0.0,
+        270.0,
+        -0.0
+      ],
+      "interior_id": ""
+    },
+    {
+      "model": "chnsaw",
+      "glb": "res://assets/vc/weapons/chainsaw.glb",
+      "pos": [
+        -960.8,
+        8.162,
+        694.0
+      ],
+      "rot_deg": [
+        0.0,
+        270.0,
+        -0.0
+      ],
+      "interior_id": ""
+    }
+  ],
+  "scm_doors": [
+    {
+      "id": "polhq_front",
+      "closed_glb": "res://assets/vc/props/cop_dr_closed.glb",
+      "open_glb": "res://assets/vc/props/cop_dr_open.glb",
+      "pos": [
+        396.545,
+        6.6,
+        472.883
+      ],
+      "open_pos": [
+        396.458,
+        6.6,
+        473.047
+      ],
+      "yaw_deg": 0.0,
+      "rule": "polhq_open",
+      "interior_id": ""
+    },
+    {
+      "id": "polhq_cell",
+      "closed_glb": "res://assets/vc/props/od_celldoor02.glb",
+      "open_glb": "",
+      "pos": [
+        384.098,
+        3.68,
+        505.893
+      ],
+      "yaw_deg": 0.0,
+      "rule": "no_escape_done",
+      "interior_id": "int_polhq"
+    },
+    {
+      "id": "malibu_front",
+      "closed_glb": "res://assets/vc/props/od_clbdr_close.glb",
+      "open_glb": "res://assets/vc/props/od_clbdr_open.glb",
+      "pos": [
+        490.34,
+        5.598,
+        77.017
+      ],
+      "yaw_deg": 0.0,
+      "rule": "malibu_open",
+      "interior_id": ""
+    },
+    {
+      "id": "strip_back",
+      "closed_glb": "res://assets/vc/props/strpbckdrclsd.glb",
+      "open_glb": "",
+      "pos": [
+        68.988,
+        4.727,
+        1444.2419
+      ],
+      "yaw_deg": 0.0,
+      "rule": "pole_vip_locked",
+      "interior_id": "int_stripclb"
+    },
+    {
+      "id": "mansion_main",
+      "closed_glb": "res://assets/vc/props/mansion_new_doors.glb",
+      "open_glb": "",
+      "pos": [
+        -391.19,
+        18.071,
+        575.906
+      ],
+      "yaw_deg": 0.0,
+      "rule": "before_rub_out",
+      "interior_id": ""
+    },
+    {
+      "id": "mansion_office",
+      "closed_glb": "res://assets/vc/props/man_doorclosed.glb",
+      "open_glb": "res://assets/vc/props/man_dooropen.glb",
+      "pos": [
+        -378.542,
+        14.067,
+        554.006
+      ],
+      "yaw_deg": 0.0,
+      "rule": "rub_out_done",
+      "interior_id": "int_mansion"
+    },
+    {
+      "id": "wsh_apt_door",
+      "closed_glb": "res://assets/vc/props/wshperdrclsd.glb",
+      "open_glb": "",
+      "pos": [
+        -266.496,
+        3.02,
+        1214.563
+      ],
+      "yaw_deg": 0.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "kaufman_door",
+      "closed_glb": "res://assets/vc/props/haitaxidr.glb",
+      "open_glb": "",
+      "pos": [
+        -1010.466,
+        5.95,
+        -199.125
+      ],
+      "yaw_deg": 0.0,
+      "rule": "before_kaufman",
+      "interior_id": ""
+    },
+    {
+      "id": "boathouse_door",
+      "closed_glb": "res://assets/vc/props/b_hse_doors.glb",
+      "open_glb": "",
+      "pos": [
+        -640.012,
+        9.457,
+        1485.941
+      ],
+      "yaw_deg": 0.0,
+      "rule": "before_boatyard",
+      "interior_id": ""
+    },
+    {
+      "id": "elec_gate_1",
+      "closed_glb": "res://assets/vc/props/electricgate.glb",
+      "open_glb": "",
+      "pos": [
+        -1114.1,
+        4.1,
+        -67.0
+      ],
+      "yaw_deg": 90.0,
+      "open_yaw_deg": 0.0,
+      "rule": "haitian_gate",
+      "interior_id": ""
+    },
+    {
+      "id": "elec_gate_2",
+      "closed_glb": "res://assets/vc/props/electricgate.glb",
+      "open_glb": "",
+      "pos": [
+        298.0,
+        5.0,
+        313.6
+      ],
+      "yaw_deg": 0.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "elec_gate_3",
+      "closed_glb": "res://assets/vc/props/electricgate.glb",
+      "open_glb": "",
+      "pos": [
+        -989.9,
+        4.4,
+        1252.2
+      ],
+      "yaw_deg": 249.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "elec_gate_4",
+      "closed_glb": "res://assets/vc/props/electricgate.glb",
+      "open_glb": "",
+      "pos": [
+        -973.664,
+        4.092,
+        519.65
+      ],
+      "yaw_deg": 98.5,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "hav_garage_ext",
+      "closed_glb": "res://assets/vc/props/hav_garagedoor1.glb",
+      "open_glb": "",
+      "pos": [
+        -837.134,
+        6.03,
+        901.672
+      ],
+      "yaw_deg": 0.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_lift_bot_l",
+      "closed_glb": "res://assets/vc/props/dts_gs_liftdoorl.glb",
+      "open_glb": "",
+      "pos": [
+        -559.386,
+        17.279,
+        -783.107
+      ],
+      "yaw_deg": 0.0,
+      "rule": "gspot_lift",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_lift_bot_r",
+      "closed_glb": "res://assets/vc/props/dts_gs_liftdoorr.glb",
+      "open_glb": "",
+      "pos": [
+        -559.386,
+        17.279,
+        -781.34
+      ],
+      "yaw_deg": 0.0,
+      "rule": "gspot_lift",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_lift_top_l",
+      "closed_glb": "res://assets/vc/props/dts_gs_liftdoorl.glb",
+      "open_glb": "",
+      "pos": [
+        -553.563,
+        91.917,
+        -788.895
+      ],
+      "yaw_deg": 0.0,
+      "rule": "gspot_lift",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_lift_top_r",
+      "closed_glb": "res://assets/vc/props/dts_gs_liftdoorr.glb",
+      "open_glb": "",
+      "pos": [
+        -553.563,
+        91.917,
+        -787.127
+      ],
+      "yaw_deg": 0.0,
+      "rule": "gspot_lift",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_spotlight",
+      "closed_glb": "res://assets/vc/props/dts_spot_a.glb",
+      "open_glb": "",
+      "pos": [
+        -354.531,
+        39.8,
+        -989.975
+      ],
+      "yaw_deg": 0.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_projection",
+      "closed_glb": "res://assets/vc/props/dts_soapytitwank_a.glb",
+      "open_glb": "",
+      "pos": [
+        -324.797,
+        65.708,
+        -991.184
+      ],
+      "yaw_deg": 0.0,
+      "rule": "g_spotlight_beam",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_stairs_1",
+      "closed_glb": "res://assets/vc/props/dt_gspot_stairs.glb",
+      "open_glb": "",
+      "pos": [
+        -573.897,
+        9.657,
+        -1374.25
+      ],
+      "yaw_deg": 0.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "gs_stairs_2",
+      "closed_glb": "res://assets/vc/props/dt_gspot_stairs.glb",
+      "open_glb": "",
+      "pos": [
+        -367.067,
+        10.058,
+        -913.038
+      ],
+      "yaw_deg": 0.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "hait_plant_l",
+      "closed_glb": "res://assets/vc/props/nhaitplatdr.glb",
+      "open_glb": "",
+      "pos": [
+        -981.114,
+        2.939,
+        -265.419
+      ],
+      "yaw_deg": 0.0,
+      "rule": "before_trojan_voodoo",
+      "interior_id": ""
+    },
+    {
+      "id": "hait_plant_r",
+      "closed_glb": "res://assets/vc/props/nhaitplatdrr.glb",
+      "open_glb": "",
+      "pos": [
+        -981.114,
+        2.937,
+        -267.607
+      ],
+      "yaw_deg": 0.0,
+      "rule": "before_trojan_voodoo",
+      "interior_id": ""
+    },
+    {
+      "id": "spad_dr_1",
+      "closed_glb": "res://assets/vc/props/spad_dr_closed1.glb",
+      "open_glb": "res://assets/vc/props/spad_dr_open1.glb",
+      "pos": [
+        465.375,
+        27.181,
+        -30.336
+      ],
+      "yaw_deg": 0.0,
+      "rule": "phnom_penh_done",
+      "interior_id": ""
+    },
+    {
+      "id": "spad_dr_2",
+      "closed_glb": "res://assets/vc/props/spad_dr_closed2.glb",
+      "open_glb": "res://assets/vc/props/spad_dr_open2.glb",
+      "pos": [
+        465.375,
+        27.181,
+        -30.336
+      ],
+      "yaw_deg": 0.0,
+      "rule": "phnom_penh_done",
+      "interior_id": ""
+    },
+    {
+      "id": "spad_dr_3",
+      "closed_glb": "res://assets/vc/props/spad_dr_closed3.glb",
+      "open_glb": "res://assets/vc/props/spad_dr_open3.glb",
+      "pos": [
+        464.663,
+        17.881,
+        -30.336
+      ],
+      "yaw_deg": 0.0,
+      "rule": "phnom_penh_done",
+      "interior_id": ""
+    },
+    {
+      "id": "ph_build_dr",
+      "closed_glb": "res://assets/vc/props/ph_build_dr_closed.glb",
+      "open_glb": "",
+      "pos": [
+        569.925,
+        8.616,
+        -52.0
+      ],
+      "yaw_deg": 0.0,
+      "rule": "always_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "ice_factory_dr",
+      "closed_glb": "res://assets/vc/props/icedoor.glb",
+      "open_glb": "",
+      "pos": [
+        -866.689,
+        6.173,
+        572.095
+      ],
+      "yaw_deg": 0.0,
+      "rule": "before_cherry_popper",
+      "interior_id": ""
+    },
+    {
+      "id": "biker_bar_dr",
+      "closed_glb": "res://assets/vc/props/dts_bbdoor.glb",
+      "open_glb": "",
+      "pos": [
+        -598.017,
+        6.025,
+        -651.207
+      ],
+      "yaw_deg": 0.0,
+      "rule": "biker_bar_closed",
+      "interior_id": ""
+    },
+    {
+      "id": "golf_gates",
+      "closed_glb": "res://assets/vc/props/golf_gatesclosed.glb",
+      "open_glb": "res://assets/vc/props/golf_gatesopen.glb",
+      "pos": [
+        107.671,
+        14.634,
+        -227.729
+      ],
+      "yaw_deg": 0.0,
+      "rule": "four_iron_unlocked",
+      "interior_id": ""
+    },
+    {
+      "id": "print_door",
+      "closed_glb": "res://assets/vc/props/printdooor.glb",
+      "open_glb": "",
+      "pos": [
+        -1063.7729,
+        7.024,
+        278.932
+      ],
+      "yaw_deg": 0.0,
+      "rule": "before_print_works",
+      "interior_id": ""
+    },
+    {
+      "id": "phil_blast_win",
+      "closed_glb": "res://assets/vc/props/unrocketed_win1.glb",
+      "open_glb": "res://assets/vc/props/rocketed_win1.glb",
+      "pos": [
+        -899.851,
+        8.318,
+        341.061
+      ],
+      "yaw_deg": 0.0,
+      "rule": "boomshine_done",
+      "interior_id": ""
+    },
+    {
+      "id": "bank_grill_1",
+      "closed_glb": "res://assets/vc/props/bnk_grill01.glb",
+      "open_glb": "",
+      "pos": [
+        -899.214,
+        15.233,
+        333.656
+      ],
+      "yaw_deg": 0.0,
+      "rule": "bank_security_grille",
+      "interior_id": "int_bank"
+    },
+    {
+      "id": "bank_grill_2",
+      "closed_glb": "res://assets/vc/props/bnk_grill01.glb",
+      "open_glb": "",
+      "pos": [
+        -899.214,
+        15.233,
+        348.466
+      ],
+      "yaw_deg": 0.0,
+      "rule": "bank_security_grille",
+      "interior_id": "int_bank"
+    },
+    {
+      "id": "bank_grill_3",
+      "closed_glb": "res://assets/vc/props/bnk_grill01.glb",
+      "open_glb": "",
+      "pos": [
+        -907.307,
+        17.987,
+        336.618
+      ],
+      "yaw_deg": 0.0,
+      "rule": "bank_security_grille",
+      "interior_id": "int_bank"
+    },
+    {
+      "id": "bank_grill_4",
+      "closed_glb": "res://assets/vc/props/bnk_grill01.glb",
+      "open_glb": "",
+      "pos": [
+        -907.307,
+        17.987,
+        345.504
+      ],
+      "yaw_deg": 0.0,
+      "rule": "bank_security_grille",
+      "interior_id": "int_bank"
+    },
+    {
+      "id": "bank_grill_5",
+      "closed_glb": "res://assets/vc/props/bnk_grill01.glb",
+      "open_glb": "",
+      "pos": [
+        -915.401,
+        17.987,
+        336.6184
+      ],
+      "yaw_deg": 0.0,
+      "rule": "bank_security_grille",
+      "interior_id": "int_bank"
+    },
+    {
+      "id": "bank_grill_6",
+      "closed_glb": "res://assets/vc/props/bnk_grill01.glb",
+      "open_glb": "",
+      "pos": [
+        -915.401,
+        17.987,
+        345.5
+      ],
+      "yaw_deg": 0.0,
+      "rule": "bank_security_grille",
+      "interior_id": "int_bank"
+    }
+  ]
+}

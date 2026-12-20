@@ -218,30 +218,14 @@ func _screen_to_uv(pt: Vector2) -> Vector2:
 
 func _resolve_district_name(wpos: Vector3) -> String:
 	var is_en: bool = (GameState.get_ui_lang() == "en")
-	if wpos.x >= -1890.0 and wpos.x <= -1208.0 and wpos.z >= -230.0 and wpos.z <= 1780.0:
-		if wpos.z <= 280.0:
-			return "Fort Baxter Air Base" if is_en else "巴克斯特空军基地"
-		return "Escobar International Airport" if is_en else "埃斯科巴国际机场"
-	if wpos.x >= -253.0 and wpos.z >= 930.0:
-		return "Ocean Beach" if is_en else "海滩区 (Ocean Beach)"
-	if wpos.x >= -104.0 and wpos.z >= 351.0 and wpos.z < 930.0:
-		return "Washington Beach" if is_en else "华盛顿海滩 (Washington Beach)"
-	if wpos.x >= 163.0 and wpos.z < 351.0:
-		return "Vice Point" if is_en else "罪恶角 (Vice Point)"
-	if wpos.x >= -748.0 and wpos.x < -104.0 and wpos.z >= 241.0 and wpos.z <= 818.0:
-		return "Starfish Island" if is_en else "海星岛 (Starfish Island)"
-	if wpos.x >= -214.0 and wpos.x < 163.0 and wpos.z >= -798.0 and wpos.z < 241.0:
-		return "Leaf Links" if is_en else "绿叶高尔夫俱乐部 (Leaf Links)"
-	if wpos.x >= -214.0 and wpos.x < 163.0 and wpos.z < -798.0:
-		return "Prawn Island" if is_en else "虾岛 (Prawn Island)"
-	if wpos.x < -214.0 and wpos.z <= -413.0:
-		return "Downtown" if is_en else "市中心 (Downtown)"
-	if wpos.x < -578.0 and wpos.z > -413.0 and wpos.z <= 241.0:
-		return "Little Haiti" if is_en else "小海地 (Little Haiti)"
-	if wpos.x < -748.0 and wpos.z > 241.0 and wpos.z <= 899.0:
-		return "Little Havana" if is_en else "小哈瓦那 (Little Havana)"
-	if wpos.x < -253.0 and wpos.z > 899.0:
-		return "Viceport" if is_en else "罪恶港 (Viceport)"
+	var zd: Dictionary = GameState.resolve_navig_zone(Vector3(wpos.x, 4.0, wpos.z))
+	if not zd.is_empty():
+		var en_s: String = String(zd.get("en", "Vice City Bay"))
+		if is_en:
+			return en_s
+		var zh_full: String = String(zd.get("zh", en_s))
+		var zh_short: String = zh_full.split(" · ")[0].strip_edges()
+		return "%s (%s)" % [zh_short, en_s]
 	return "Vice City Bay" if is_en else "罪恶海湾 (Vice Bay)"
 
 

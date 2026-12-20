@@ -11,6 +11,9 @@ static var _font_cache: Dictionary = {}
 static var _s_shaders_ready: bool = false
 static var _s_night_factor: float = 0.0
 static var _s_night_mats: Array[ShaderMaterial] = []
+static var _s_hlod_mats: Array[StandardMaterial3D] = []
+static var _s_tobj_schedules: Dictionary = {}
+static var _s_tobj_loaded: bool = false
 static var _s_window_shader: Shader = null
 static var _s_window_glass_shader: Shader = null
 static var _s_decal_shader: Shader = null
@@ -249,6 +252,51 @@ static func set_world_night_factor(night_factor: float) -> void:
 			write_idx += 1
 	if write_idx < _s_night_mats.size():
 		_s_night_mats.resize(write_idx)
+	var hw_idx: int = 0
+	for j: int in range(_s_hlod_mats.size()):
+		var hm: StandardMaterial3D = _s_hlod_mats[j]
+		if hm != null and is_instance_valid(hm):
+			hm.emission_enabled = nf > 0.04
+			hm.emission_energy_multiplier = nf * 0.28
+			_s_hlod_mats[hw_idx] = hm
+			hw_idx += 1
+	if hw_idx < _s_hlod_mats.size():
+		_s_hlod_mats.resize(hw_idx)
+
+
+static func _ensure_tobj_schedules() -> Dictionary:
+	if _s_tobj_loaded:
+		return _s_tobj_schedules
+	_s_tobj_loaded = true
+	var abs_p: String = ProjectSettings.globalize_path("res://scripts/data/vc_tobj_schedules.json")
+	if FileAccess.file_exists(abs_p):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(abs_p))
+		if parsed is Dictionary:
+			for k: Variant in (parsed as Dictionary).keys():
+				var v: Variant = (parsed as Dictionary)[k]
+				if v is Array and (v as Array).size() >= 2:
+					var va: Array = v as Array
+					_s_tobj_schedules[String(k).to_lower()] = Vector2i(int(va[0]), int(va[1]))
+	return _s_tobj_schedules
+
+
+static func resolve_tobj_schedule_for_name(raw_name: String) -> Variant:
+	var tbl: Dictionary = _ensure_tobj_schedules()
+	if tbl.is_empty():
+		return null
+	var cand: String = raw_name.to_lower()
+	if cand.begins_with("sm_"):
+		cand = cand.substr(3)
+	if tbl.has(cand):
+		return tbl[cand]
+	var us: int = cand.rfind("_")
+	if us > 0:
+		var tail: String = cand.substr(us + 1)
+		if tail.is_valid_int():
+			var base: String = cand.substr(0, us)
+			if tbl.has(base):
+				return tbl[base]
+	return null
 
 
 static func load_texture(res_path: String, is_normal: bool = false) -> Texture2D:
@@ -407,10 +455,17 @@ static func _extract_node_schedules_map(state: GLTFState) -> Dictionary:
 		var nd: Dictionary = nd_raw as Dictionary
 		var nm: String = String(nd.get("name", ""))
 		var ext: Variant = nd.get("extras", null)
-		if nm != "" and ext is Dictionary:
-			var ed: Dictionary = ext as Dictionary
-			if ed.has("time_on") and ed.has("time_off"):
-				out[nm] = Vector2i(int(ed["time_on"]), int(ed["time_off"]))
+		if nm != "":
+			var scheduled: bool = false
+			if ext is Dictionary:
+				var ed: Dictionary = ext as Dictionary
+				if ed.has("time_on") and ed.has("time_off"):
+					out[nm] = Vector2i(int(ed["time_on"]), int(ed["time_off"]))
+					scheduled = true
+			if not scheduled:
+				var fb: Variant = resolve_tobj_schedule_for_name(nm)
+				if fb is Vector2i:
+					out[nm] = fb as Vector2i
 	return out
 
 
@@ -531,7 +586,14 @@ static func _apply_world_pbr_detail(
 		var atlas_tex: Texture2D = load_texture("res://assets/vc/world/hlod/hlod_atlas.jpg", false)
 		if atlas_tex != null:
 			sm.albedo_texture = atlas_tex
+			sm.emission_texture = atlas_tex
+			sm.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+		sm.emission = Color(1.0, 0.78, 0.56)
+		sm.emission_enabled = _s_night_factor > 0.04
+		sm.emission_energy_multiplier = _s_night_factor * 0.28
 		sm.roughness = 0.88
+		if not _s_hlod_mats.has(sm):
+			_s_hlod_mats.append(sm)
 		return sm
 
 	_ensure_world_shaders()
@@ -705,13 +767,20 @@ static func _fix_materials_recursive(
 	node_scheds: Dictionary = {},
 	timed_nodes_out: Array = []
 ) -> void:
-	if node is Node3D and not node_scheds.is_empty():
+	if node is Node3D:
 		var nd_nm: String = String(node.name)
 		if node_scheds.has(nd_nm):
 			var sch: Vector2i = node_scheds[nd_nm] as Vector2i
 			node.set_meta("time_on", sch.x)
 			node.set_meta("time_off", sch.y)
 			timed_nodes_out.append(node)
+		else:
+			var fb_sch: Variant = resolve_tobj_schedule_for_name(nd_nm)
+			if fb_sch is Vector2i:
+				var fbs: Vector2i = fb_sch as Vector2i
+				node.set_meta("time_on", fbs.x)
+				node.set_meta("time_off", fbs.y)
+				timed_nodes_out.append(node)
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		var nm_low: String = mi.name.to_lower()
@@ -901,7 +970,8 @@ static func parse_hlod_async(res_path: String) -> Dictionary:
 		return {"missing_gltf": res_path}
 	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
 	var mat_extras: Dictionary = _extract_mat_extras_map(state)
-	return {"doc": doc, "state": state, "mat_uris": mat_uris, "mat_extras": mat_extras}
+	var node_scheds: Dictionary = _extract_node_schedules_map(state)
+	return {"doc": doc, "state": state, "mat_uris": mat_uris, "mat_extras": mat_extras, "node_scheds": node_scheds}
 
 
 static func finalize_hlod_node(parsed: Dictionary) -> Node3D:
@@ -922,7 +992,11 @@ static func finalize_hlod_node(parsed: Dictionary) -> Node3D:
 	var root3d := root as Node3D
 	var mat_uris: Dictionary = parsed.get("mat_uris", {}) as Dictionary
 	var mat_extras: Dictionary = parsed.get("mat_extras", {}) as Dictionary
-	_fix_materials_recursive(root3d, false, false, true, mat_uris, {}, {}, mat_extras)
+	var node_scheds: Dictionary = parsed.get("node_scheds", {}) as Dictionary
+	var timed_nodes: Array = []
+	_fix_materials_recursive(root3d, false, false, true, mat_uris, {}, {}, mat_extras, node_scheds, timed_nodes)
+	if not timed_nodes.is_empty():
+		root3d.set_meta("timed_nodes", timed_nodes)
 	return root3d
 
 

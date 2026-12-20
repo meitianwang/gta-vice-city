@@ -98,7 +98,7 @@ func _spawn_blockade_cruisers_and_officers() -> void:
 		blockade_veh_id = "barracks_ol"
 		unit_r = "army"
 	elif stars == 5:
-		blockade_veh_id = "fbi_rancher"
+		blockade_veh_id = "fbi_washington" if randf() < 0.55 else "fbi_rancher"
 		unit_r = "fbi"
 	elif stars == 4:
 		blockade_veh_id = "enforcer"

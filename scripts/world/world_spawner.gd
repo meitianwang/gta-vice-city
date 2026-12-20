@@ -2,10 +2,10 @@ extends Node3D
 class_name WorldSpawner
 ## 开放世界近景流式生态生成器：围绕玩家所在岛屿/大桥动态维持高密度车流、行人、展示超跑与 VCPD 警力追缉
 
-const MAX_TRAFFIC_CARS: int = 16
-const MAX_PEDESTRIANS: int = 22
+const MAX_TRAFFIC_CARS: int = 12
+const MAX_PEDESTRIANS: int = 18
 
-var _spawn_tick: float = 0.0
+var _spawn_tick: float = 0.22
 var _police_tick: float = 0.0
 var _roadblock_cooldown: float = 0.0
 var _good_citizen_cd: float = 18.0
@@ -69,20 +69,11 @@ func _prepare_streaming_boot_queues() -> void:
 	_boot_pop_complete = false
 	_boot_pickup_spots = _get_world_pickup_spots()
 	_boot_vessel_specs.clear()
-	if GameState.use_real_vc_world:
-		_boot_vessel_specs = [
-			{"type": "squalo", "pos": Vector3(-25.0, -0.22, 1345.0), "yaw": 0.0, "col": Color(0.96, 0.96, 0.98), "mode": "PARKED", "tag": "marina"},
-			{"type": "jetmax", "pos": Vector3(-42.0, -0.22, 1360.0), "yaw": PI * 0.5, "col": Color(1.0, 0.24, 0.68), "mode": "PARKED", "tag": "marina"},
-			{"type": "speeder", "pos": Vector3(685.0, -0.22, 1260.0), "yaw": 0.0, "col": Color(0.08, 0.92, 0.88), "mode": "PARKED", "tag": "marina"},
-			{"type": "marquis", "pos": Vector3(715.0, -0.22, 1220.0), "yaw": PI, "col": Color(0.96, 0.95, 0.92), "mode": "PARKED", "tag": "marina"},
-			{"type": "maverick", "pos": Vector3(-378.0, 22.0, 575.0), "yaw": 0.0, "col": Color(0.96, 0.96, 0.98), "mode": "PARKED", "tag": "helipad"},
-			{"type": "police_maverick", "pos": Vector3(500.6, 18.0, -513.4), "yaw": PI * 0.5, "col": Color(0.14, 0.22, 0.38), "mode": "PARKED", "tag": "helipad"},
-		]
 	_boot_wildlife_done = false
 	_boot_cargen_cursor = 0
-	_boot_traffic_rem = 13
+	_boot_traffic_rem = 10
 	_boot_police_car_rem = 1
-	_boot_ped_rem = 16
+	_boot_ped_rem = 14
 	_boot_police_ped_rem = 2
 
 
@@ -121,26 +112,9 @@ func step_streaming_boot() -> bool:
 			if _active_cargens.has(idx_g):
 				continue
 			var g: Dictionary = gens[idx_g] as Dictionary
-			var pa: Array = g["p"] as Array
-			var gpos := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
-			if gpos.distance_to(center) > 195.0:
-				continue
-			if not _is_vehicle_space_free(gpos, 6.5):
-				continue
-			var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
-			if gy < -50.0:
-				continue
-			var v_id: String = String(g.get("v", "random"))
-			if v_id == "random" or v_id == "":
-				v_id = _pick_district_vehicle_type(gpos)
-			var col_ovr := Color(0, 0, 0, 0)
-			var c1: int = int(g.get("c1", -1))
-			if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
-				col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
-			gpos.y = gy + 0.03
-			var pv: VehicleActor = spawn_vehicle(v_id, gpos, float(g.get("yaw", 0.0)), "PARKED", col_ovr, "vc_cargen")
-			_active_cargens[idx_g] = pv
-			spawned_parked += 1
+			var pv: VehicleActor = _try_spawn_cargen_entry(idx_g, g, center, true)
+			if pv != null:
+				spawned_parked += 1
 		if _boot_cargen_cursor < gens.size():
 			return false
 
@@ -193,7 +167,7 @@ func _process(delta: float) -> void:
 	_update_police_siren_audio()
 	_update_overhead_police_chopper_audio()
 
-	if _spawn_tick >= 0.9:
+	if _spawn_tick >= 0.55:
 		_spawn_tick = 0.0
 		_maintain_world_population()
 		_sync_package_reward_vehicles()
@@ -369,17 +343,6 @@ func _spawn_signature_parked_cars() -> void:
 
 func _spawn_marina_vessels_and_helicopters() -> void:
 	if GameState.use_real_vc_world:
-		var vc_boats: Array[Dictionary] = [
-			{"type": "speeder",  "pos": Vector3(685.0, -0.22, 1260.0),  "yaw": 0.0,      "col": Color(0.08, 0.92, 0.88)},
-			{"type": "marquis",  "pos": Vector3(715.0, -0.22, 1220.0),  "yaw": PI,       "col": Color(0.96, 0.95, 0.92)},
-		]
-		for vb: Dictionary in vc_boats:
-			spawn_vehicle(String(vb["type"]), vb["pos"], float(vb["yaw"]), "PARKED", vb["col"], "marina")
-		var vc_helis: Array[Dictionary] = [
-			{"type": "police_maverick", "pos": Vector3(-678.0, 26.2, -756.0), "yaw": PI * 0.5, "col": Color(0.14, 0.22, 0.38)},
-		]
-		for vh: Dictionary in vc_helis:
-			spawn_vehicle(String(vh["type"]), vh["pos"], float(vh["yaw"]), "PARKED", vh["col"], "helipad")
 		return
 	# 1. 五大游艇码头泊位：科尔特斯上校豪华游艇 (Ocean Bay Marina)、海星岛庄园码头快艇、罪恶港造船厂竞速艇
 	var moored_boats: Array[Dictionary] = [
@@ -553,47 +516,52 @@ func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -
 		if _active_cargens.has(i):
 			continue
 		var g: Dictionary = gens[i] as Dictionary
-		var pa: Array = g["p"] as Array
-		var gpos := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
-		var d: float = gpos.distance_to(center)
-		if d > 195.0 or (not allow_visible and d < 42.0):
-			continue
-		if not allow_visible and not _is_hidden_from_player_camera(gpos, 45.0, 145.0):
-			continue
-		if not _is_vehicle_space_free(gpos, 6.5):
-			continue
-		var v_id: String = String(g.get("v", "random"))
-		var yaw_g: float = float(g.get("yaw", 0.0))
-		if v_id == "random" or v_id == "":
-			v_id = _pick_district_vehicle_type(gpos)
-		var col_ovr := Color(0, 0, 0, 0)
-		var c1: int = int(g.get("c1", -1))
-		var c2: int = int(g.get("c2", -1))
-		var alarm_prob: int = int(g.get("alarm", 0))
-		var lock_prob: int = int(g.get("lock", 0))
-		if v_id == "kaufman_cab" and GameState.completed_missions.has("cabmaggedon") and Vector2(gpos.x + 1003.1, gpos.z + 207.4).length_squared() < 25.0:
-			v_id = "zebra"
-		elif v_id == "infernus" and GameState.completed_missions.has("rub_out") and Vector2(gpos.x + 363.0, gpos.z - 532.2).length_squared() < 25.0:
-			c1 = 1
-			yaw_g = 0.0
-		if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
-			col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
-		var v_dom: String = String(VehicleCatalog.get_spec(v_id).get("domain", "land"))
-		if v_dom == "water":
-			gpos.y = -0.26
-		else:
-			var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
-			if gy < -50.0:
-				continue
-			gpos.y = gy + 0.12
-		var pv: VehicleActor = spawn_vehicle(v_id, gpos, yaw_g, "PARKED", col_ovr, "vc_cargen")
-		if pv != null:
-			if c2 >= 0 and c2 < VehicleCatalog.COLOR_PALETTE.size():
-				pv.set_paint_color(pv.paint_color, VehicleCatalog.COLOR_PALETTE[c2])
-			pv.has_car_alarm = (alarm_prob > 0 and randi_range(0, 99) < alarm_prob)
-			if lock_prob > 0 and pv.domain == "land" and not pv.is_motorcycle():
-				pv.doors_locked = (randi_range(0, 99) < lock_prob)
-		_active_cargens[i] = pv
+		_try_spawn_cargen_entry(i, g, center, allow_visible)
+
+
+func _try_spawn_cargen_entry(idx: int, g: Dictionary, center: Vector3, allow_visible: bool) -> VehicleActor:
+	var pa: Array = g["p"] as Array
+	var gpos := Vector3(float(pa[0]), float(pa[1]), float(pa[2]))
+	var d: float = gpos.distance_to(center)
+	if d > 195.0 or (not allow_visible and d < 42.0):
+		return null
+	if not allow_visible and not _is_hidden_from_player_camera(gpos, 45.0, 145.0):
+		return null
+	if not _is_vehicle_space_free(gpos, 6.5):
+		return null
+	var v_id: String = String(g.get("v", "random"))
+	var yaw_g: float = float(g.get("yaw", 0.0))
+	if v_id == "random" or v_id == "":
+		v_id = _pick_district_vehicle_type(gpos)
+	var col_ovr := Color(0, 0, 0, 0)
+	var c1: int = int(g.get("c1", -1))
+	var c2: int = int(g.get("c2", -1))
+	var alarm_prob: int = int(g.get("alarm", 0))
+	var lock_prob: int = int(g.get("lock", 0))
+	if v_id == "kaufman_cab" and GameState.completed_missions.has("cabmaggedon") and Vector2(gpos.x + 1003.1, gpos.z + 207.4).length_squared() < 25.0:
+		v_id = "zebra"
+	elif v_id == "infernus" and GameState.completed_missions.has("rub_out") and Vector2(gpos.x + 363.0, gpos.z - 532.2).length_squared() < 25.0:
+		c1 = 1
+		yaw_g = 0.0
+	if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
+		col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
+	var v_dom: String = String(VehicleCatalog.get_spec(v_id).get("domain", "land"))
+	if v_dom == "water":
+		gpos.y = -0.26
+	else:
+		var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
+		if gy < -50.0:
+			return null
+		gpos.y = gy + 0.12
+	var pv: VehicleActor = spawn_vehicle(v_id, gpos, yaw_g, "PARKED", col_ovr, "vc_cargen")
+	if pv != null:
+		if c2 >= 0 and c2 < VehicleCatalog.COLOR_PALETTE.size():
+			pv.set_paint_color(pv.paint_color, VehicleCatalog.COLOR_PALETTE[c2])
+		pv.has_car_alarm = (alarm_prob > 0 and randi_range(0, 99) < alarm_prob)
+		if lock_prob > 0 and pv.domain == "land" and not pv.is_motorcycle():
+			pv.doors_locked = (randi_range(0, 99) < lock_prob)
+	_active_cargens[idx] = pv
+	return pv
 
 
 func _maintain_world_population() -> void:
@@ -642,7 +610,7 @@ func _maintain_world_population() -> void:
 		_try_spawn_ambient_marine_boat(p_pos)
 
 	if traffic_count < max_cars:
-		var spawn_burst: int = mini(2, max_cars - traffic_count)
+		var spawn_burst: int = mini(1, max_cars - traffic_count)
 		for _b: int in range(spawn_burst):
 			if GameState.wanted_level == 0 and patrol_cruiser_count < 1:
 				_spawn_random_traffic_car(false, "vcpd_cruiser")
@@ -668,7 +636,7 @@ func _maintain_world_population() -> void:
 			patrol_cop_count += 1
 
 	if ped_count < max_peds:
-		for _pb: int in range(mini(2, max_peds - ped_count)):
+		for _pb: int in range(mini(1, max_peds - ped_count)):
 			if (GameState.time_of_day >= 20.0 or GameState.time_of_day < 5.0) and randf() < 0.16:
 				_spawn_random_pedestrian(false, "prostitute")
 			else:
@@ -814,7 +782,7 @@ func _maintain_police_response() -> void:
 				cop_arch_vc = "rhino_tank" if randf() < 0.48 else "barracks_ol"
 				cop_paint_vc = Color(0.28, 0.34, 0.22)
 			elif stars == 5:
-				cop_arch_vc = "fbi_rancher"
+				cop_arch_vc = "fbi_washington" if randf() < 0.55 else "fbi_rancher"
 				cop_paint_vc = Color(0.08, 0.10, 0.14)
 			elif stars == 4:
 				cop_arch_vc = "enforcer" if randf() < 0.65 else "police"
@@ -931,21 +899,9 @@ func _is_hidden_from_player_camera(cand_pos: Vector3, min_dist: float, min_unocc
 
 
 func _pick_district_vehicle_type(pos: Vector3) -> String:
-	var district_hint: String = GameState.current_district
 	if GameState.use_real_vc_world:
-		if pos.x <= -1180.0 and pos.z >= 150.0 and pos.z <= 850.0:
-			district_hint = "Fort Baxter Air Base"
-		elif pos.x <= -1050.0 and pos.z > 850.0:
-			district_hint = "Escobar International"
-		elif pos.x >= 40.0 or (pos.x >= -150.0 and pos.z >= 820.0):
-			district_hint = "Vice Point" if pos.z <= 220.0 else ("Washington Beach" if pos.z < 920.0 else "Ocean Beach")
-		elif pos.x > -720.0 and pos.z >= 260.0 and pos.z <= 820.0:
-			district_hint = "Starfish Island"
-		elif pos.x > -240.0 and pos.z < 260.0:
-			district_hint = "Prawn Island" if pos.z <= -760.0 else "Leaf Links"
-		else:
-			district_hint = "Downtown" if pos.z <= -380.0 else ("Little Haiti" if pos.z <= 320.0 else ("Little Havana" if pos.z <= 960.0 else "Viceport"))
-		return VehicleCatalog.pick_district_vehicle(district_hint)
+		return VehicleCatalog.pick_traffic_vehicle_at(pos, GameState.time_of_day, false, GameState.is_raining())
+	var district_hint: String = GameState.current_district
 	if pos.z > 518.0 and pos.x <= -110.0:
 		district_hint = "Fort Baxter Air Base" if (pos.x <= -410.0 and pos.z <= 690.0) else "Escobar International"
 	elif pos.x >= 148.0:
@@ -1157,8 +1113,27 @@ func spawn_zone_npc(zone_spec: Dictionary, pos: Vector3, seed_override: int = -1
 
 
 func _spawn_vice_bay_wildlife() -> void:
-	if GameState.use_real_vc_world:
+	var host_n: Node = GameState.city_root if (GameState.city_root != null and is_instance_valid(GameState.city_root)) else self
+	var existing_gulls: Array[Node] = get_tree().get_nodes_in_group("seagulls")
+	if not existing_gulls.is_empty():
 		return
+	const COASTAL_ORBITS: Array[Vector3] = [
+		Vector3(345.0, 21.0, 1210.0),
+		Vector3(425.0, 24.0, 740.0),
+		Vector3(495.0, 22.0, -180.0),
+		Vector3(165.0, 20.0, 1340.0),
+		Vector3(-190.0, 23.0, 480.0),
+		Vector3(-680.0, 22.0, 1280.0),
+		Vector3(65.0, 25.0, 520.0),
+		Vector3(-420.0, 21.0, -960.0),
+	]
+	for gi: int in range(COASTAL_ORBITS.size()):
+		var c_pt: Vector3 = COASTAL_ORBITS[gi]
+		var gull := SeagullActor.new()
+		gull.name = "Seagull_%d" % gi
+		host_n.add_child(gull)
+		var spd_s: float = (0.21 + float(gi % 3) * 0.04) * (-1.0 if (gi % 2 == 1) else 1.0)
+		gull.setup_orbit(c_pt, 36.0 + float(gi % 4) * 9.0, c_pt.y, float(gi) * 0.78, spd_s)
 
 
 func _try_spawn_ambient_marine_boat(p_pos: Vector3) -> void:
@@ -1179,7 +1154,7 @@ func _try_spawn_ambient_marine_boat(p_pos: Vector3) -> void:
 			continue
 		if not _is_vehicle_space_free(b_cand, 18.0):
 			continue
-		var boat_id: String = MARINE_POOL[randi() % MARINE_POOL.size()]
+		var boat_id: String = VehicleCatalog.pick_traffic_vehicle_at(b_cand, GameState.time_of_day, true, GameState.is_raining()) if GameState.use_real_vc_world else MARINE_POOL[randi() % MARINE_POOL.size()]
 		var cruise_yaw: float = 0.0 if randf() < 0.5 else PI
 		var m_boat: VehicleActor = spawn_vehicle(boat_id, b_cand, cruise_yaw, "MARINE_CRUISE")
 		if m_boat != null:
@@ -1345,30 +1320,29 @@ func _maintain_beach_ecosystem(p_pos: Vector3) -> void:
 		(GameState.use_real_vc_world and p_pos.x >= 420.0 and p_pos.z >= -450.0 and p_pos.z <= 1350.0)
 		or (not GameState.use_real_vc_world and p_pos.x >= 295.0)
 	)
-	if not on_east_beach:
-		if _active_beach_ball != null and is_instance_valid(_active_beach_ball) and _active_beach_ball.global_position.distance_to(p_pos) > 130.0:
-			_active_beach_ball.queue_free()
-			_active_beach_ball = null
+	var live_sb: Array[NpcActor] = []
+	for sb_old: NpcActor in _sunbathers:
+		if sb_old != null and is_instance_valid(sb_old) and not sb_old.is_dead and sb_old.global_position.distance_to(p_pos) <= 135.0:
+			live_sb.append(sb_old)
+		elif sb_old != null and is_instance_valid(sb_old) and sb_old.global_position.distance_to(p_pos) > 135.0:
+			sb_old.queue_free()
+	_sunbathers = live_sb
+	if not on_east_beach or _sunbathers.size() >= 2 or GameState.rain_intensity >= 0.25:
 		return
-	if _active_beach_ball == null or not is_instance_valid(_active_beach_ball):
-		var bx: float = (p_pos.x + 18.0) if not GameState.use_real_vc_world else clampf(p_pos.x + 22.0, 480.0, 620.0)
-		var bz: float = p_pos.z + randf_range(-16.0, 16.0)
-		var by: float = _sample_node_ground(Vector3(bx, p_pos.y + 3.0, bz), 4.0, 6.0, false) if GameState.use_real_vc_world else _sample_dry_ground(bx, bz)
-		if by > -20.0 and not GameState.is_water_xz(bx, bz):
-			var ball := BeachBallProp.new()
-			add_child(ball)
-			ball.global_position = Vector3(bx, by + 0.45, bz)
-			_active_beach_ball = ball
-			var towel_cols: Array[Color] = [Color(0.98, 0.34, 0.56), Color(0.14, 0.84, 0.92), Color(1.0, 0.78, 0.18)]
-			for si: int in range(2):
-				var sx: float = bx + (-3.2 if si == 0 else 3.4)
-				var sz: float = bz + randf_range(-3.0, 3.0)
-				var sy: float = _sample_node_ground(Vector3(sx, by + 2.0, sz), 3.0, 4.0, false) if GameState.use_real_vc_world else _sample_dry_ground(sx, sz)
-				if sy > -20.0 and GameState.rain_intensity < 0.25:
-					var sb: NpcActor = spawn_npc("civ", Vector3(sx, sy + 0.06, sz))
-					if sb != null:
-						sb.start_sunbathing(towel_cols[si % towel_cols.size()])
-						_sunbathers.append(sb)
+	var bx: float = clampf(p_pos.x + 22.0, 480.0, 620.0) if GameState.use_real_vc_world else (p_pos.x + 18.0)
+	var bz: float = p_pos.z + randf_range(-16.0, 16.0)
+	var by: float = _sample_node_ground(Vector3(bx, p_pos.y + 3.0, bz), 4.0, 6.0, false) if GameState.use_real_vc_world else _sample_dry_ground(bx, bz)
+	if by > -20.0 and not GameState.is_water_xz(bx, bz):
+		var towel_cols: Array[Color] = [Color(0.98, 0.34, 0.56), Color(0.14, 0.84, 0.92), Color(1.0, 0.78, 0.18)]
+		for si: int in range(2):
+			var sx: float = bx + (-3.2 if si == 0 else 3.4)
+			var sz: float = bz + randf_range(-3.0, 3.0)
+			var sy: float = _sample_node_ground(Vector3(sx, by + 2.0, sz), 3.0, 4.0, false) if GameState.use_real_vc_world else _sample_dry_ground(sx, sz)
+			if sy > -20.0:
+				var sb: NpcActor = spawn_npc("civ", Vector3(sx, sy + 0.06, sz))
+				if sb != null:
+					sb.start_sunbathing(towel_cols[si % towel_cols.size()])
+					_sunbathers.append(sb)
 
 
 class BeachBallProp extends Node3D:
@@ -1376,23 +1350,29 @@ class BeachBallProp extends Node3D:
 	var radius: float = 0.42
 	var keepie_streak: int = 0
 	var _hit_cd: float = 0.0
-	var _mesh_node: MeshInstance3D = null
+	var _mesh_node: Node3D = null
 
 	func _ready() -> void:
 		add_to_group("beach_balls")
-		_mesh_node = MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = radius
-		sm.height = radius * 2.0
-		_mesh_node.mesh = sm
-		var mat := StandardMaterial3D.new()
-		if ResourceLoader.exists("res://assets/vc/world/tex/T_beachball_BC.jpg"):
-			mat.albedo_texture = load("res://assets/vc/world/tex/T_beachball_BC.jpg") as Texture2D
+		var glb_ball: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/beachball.glb", true)
+		if glb_ball != null:
+			_mesh_node = glb_ball
+			add_child(_mesh_node)
 		else:
-			mat.albedo_color = Color(0.98, 0.28, 0.32)
-		mat.roughness = 0.35
-		_mesh_node.material_override = mat
-		add_child(_mesh_node)
+			var mi := MeshInstance3D.new()
+			var sm := SphereMesh.new()
+			sm.radius = radius
+			sm.height = radius * 2.0
+			mi.mesh = sm
+			var mat := StandardMaterial3D.new()
+			if ResourceLoader.exists("res://assets/vc/world/tex/T_beachball_BC.jpg"):
+				mat.albedo_texture = load("res://assets/vc/world/tex/T_beachball_BC.jpg") as Texture2D
+			else:
+				mat.albedo_color = Color(0.98, 0.28, 0.32)
+			mat.roughness = 0.35
+			mi.material_override = mat
+			_mesh_node = mi
+			add_child(_mesh_node)
 
 	func _physics_process(delta: float) -> void:
 		if _hit_cd > 0.0:
@@ -1797,6 +1777,8 @@ func _update_world_pickups(delta: float) -> void:
 
 
 func _apply_bribe_pickup_effect() -> void:
+	if GameState.wanted_level > 0:
+		GameState.wanted_stars_evaded += 1
 	var new_w: int = maxi(0, GameState.wanted_level - 1)
 	if new_w == 0:
 		GameState.clear_wanted(false)

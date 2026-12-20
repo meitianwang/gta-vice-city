@@ -21,6 +21,9 @@ var _indoor_patrol_b: Vector3 = Vector3.ZERO
 var _indoor_patrol_to_b: bool = true
 var _dance_base_yaw: float = 0.0
 var ped_stat: Dictionary = {}
+var ped_type: String = "CIVMALE"
+var voice_group: String = "man"
+var _shopping_bag_node: Node3D = null
 var _seed_val: int = 0
 var _driver_vehicle_type: String = ""
 var _combat_enemy: Node3D = null
@@ -153,7 +156,7 @@ func _play_voice(event_key: String, force: bool = false) -> void:
 	if not force and _voice_cd > 0.0:
 		return
 	var is_fem: bool = visuals != null and is_instance_valid(visuals) and visuals._is_female_rig
-	AudioManager.play_npc_voice(role, faction, is_fem, event_key, global_position, force)
+	AudioManager.play_npc_voice(role, faction, is_fem, event_key, global_position, force, ped_code)
 	_voice_cd = 0.55 if force else randf_range(1.35, 2.45)
 
 
@@ -276,8 +279,16 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 
 	if not _zone_ped_spec.is_empty():
 		ped_stat = PedFactionData.resolve_ped_stat_from_ide(String(_zone_ped_spec.get("stat", "")), role, faction, visuals._is_female_rig, seed_val)
+		ped_type = PedFactionData.resolve_ped_type(String(_zone_ped_spec.get("pedtype", "")), role, faction, visuals._is_female_rig, is_street_criminal)
+		voice_group = String(_zone_ped_spec.get("voice_group", "woman" if visuals._is_female_rig else "man"))
 	else:
-		ped_stat = PedFactionData.resolve_ped_stat(role, faction, visuals._is_female_rig, "", seed_val)
+		ped_stat = PedFactionData.resolve_ped_stat_from_ide("", role, faction, visuals._is_female_rig, seed_val)
+		ped_type = PedFactionData.resolve_ped_type("", role, faction, visuals._is_female_rig, is_street_criminal)
+		voice_group = "woman" if visuals._is_female_rig else "man"
+	if is_prostitute:
+		ped_type = "PROSTITUTE"
+	if bool(ped_stat.get("shopping_bags", false)) and role == "civ":
+		_attach_shopping_bags(seed_val)
 	_init_carried_cash(seed_val)
 	_equip_initial_loadout(seed_val, tag)
 
@@ -289,6 +300,33 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 	_walk_speed_mult = randf_range(0.86, 1.16) * float(f_spec.get("speed_mult", 1.0))
 	_idle_pause_cd = randf_range(8.0, 24.0)
 	_combat_bark_cd = randf_range(0.8, 2.8)
+
+
+func _attach_shopping_bags(seed_val: int) -> void:
+	if visuals == null or not is_instance_valid(visuals):
+		return
+	if _shopping_bag_node != null and is_instance_valid(_shopping_bag_node):
+		_shopping_bag_node.queue_free()
+	var bag_root := Node3D.new()
+	bag_root.name = "ShoppingBagProp"
+	var bag_mat := StandardMaterial3D.new()
+	var palette: Array[Color] = [
+		Color(0.96, 0.42, 0.64),
+		Color(0.22, 0.78, 0.86),
+		Color(0.94, 0.82, 0.42),
+		Color(0.86, 0.80, 0.70),
+	]
+	bag_mat.albedo_color = palette[absi(seed_val) % palette.size()]
+	bag_mat.roughness = 0.72
+	var bag_mi := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.11, 0.28, 0.24)
+	bag_mi.mesh = bm
+	bag_mi.material_override = bag_mat
+	bag_mi.position = Vector3(-0.27, 0.66, 0.04)
+	bag_root.add_child(bag_mi)
+	visuals.add_child(bag_root)
+	_shopping_bag_node = bag_root
 
 
 func _is_public_service_unit() -> bool:
@@ -653,6 +691,22 @@ func _physics_process(delta: float) -> void:
 		_evade_cd = maxf(0.0, _evade_cd - delta)
 	if _ped_cower_timer > 0.0:
 		_ped_cower_timer = maxf(0.0, _ped_cower_timer - delta)
+	if not in_vehicle and is_on_floor():
+		var h_spd_fp: float = Vector2(velocity.x, velocity.z).length()
+		if h_spd_fp > 0.45:
+			if WorldFxDecalManager.is_pos_in_blood_pool(global_position):
+				set_meta("bloody_steps", 8)
+			var rem_b: int = int(get_meta("bloody_steps", 0))
+			if rem_b > 0:
+				var acc_d: float = float(get_meta("bloody_dist", 0.0)) + h_spd_fp * delta
+				if acc_d >= 0.68:
+					acc_d = fmod(acc_d, 0.68)
+					var left_f: bool = not bool(get_meta("bloody_left", false))
+					set_meta("bloody_left", left_f)
+					set_meta("bloody_steps", rem_b - 1)
+					var b_yaw: float = visuals.rotation.y if (visuals != null and is_instance_valid(visuals)) else rotation.y
+					WorldFxDecalManager.drop_bloody_footprint(self, global_position, b_yaw, left_f, float(rem_b) / 8.0)
+				set_meta("bloody_dist", acc_d)
 	if _combat_bark_cd > 0.0:
 		_combat_bark_cd = maxf(0.0, _combat_bark_cd - delta)
 	if _combat_los_cd > 0.0:
@@ -1230,7 +1284,19 @@ func _physics_process(delta: float) -> void:
 							_idle_pause_cd -= delta
 							if _idle_pause_cd <= 0.0:
 								_idle_pause_cd = randf_range(16.0, 34.0)
-								if randf() < 0.25:
+								var snapped_at: bool = false
+								if GameState.city_root != null and is_instance_valid(GameState.city_root) and GameState.city_root.has_method("find_nearby_ped_attractor"):
+									var at_d: Dictionary = GameState.city_root.call("find_nearby_ped_attractor", global_position, 7.5) as Dictionary
+									if not at_d.is_empty():
+										var at_p: Vector3 = at_d["pos"] as Vector3
+										var d_at: float = global_position.distance_to(at_p)
+										if d_at <= 3.6:
+											_wander_yaw = float(at_d.get("yaw", _wander_yaw))
+											if visuals != null:
+												visuals.rotation.y = _wander_yaw
+											_idle_stop_timer = randf_range(3.5, 7.5)
+											snapped_at = true
+								if not snapped_at and randf() < 0.25:
 									_idle_stop_timer = randf_range(1.8, 4.0)
 						desired_vel = _compute_city_pedestrian_velocity()
 			else:
@@ -1733,6 +1799,8 @@ func _try_trigger_vehicle_evasion(dist_to_player: float) -> void:
 			if not GameState.is_water_xz(global_position.x + cand_b.x * 2.2, global_position.z + cand_b.z * 2.2) and clear_b > clear_a + 0.65:
 				escape_dir = cand_b
 				clear_a = clear_b
+		if bool(ped_stat.get("no_dive", false)):
+			use_step = true
 		if not use_step and clear_a < 1.45:
 			use_step = true
 			escape_dir = (escape_dir * 0.55 + v_dir * 0.45).normalized()
@@ -1988,7 +2056,7 @@ func panic_nearby(origin: Vector3) -> void:
 	if faction == "security" and global_position.distance_to(origin) < 28.0 and GameState.player != null and is_instance_valid(GameState.player):
 		_alert_security_pack(GameState.player, 34.0)
 		return
-	if role == "civ" and bool(ped_stat.get("gun_panic", true)) and global_position.distance_to(origin) < 30.0:
+	if role == "civ" and (bool(ped_stat.get("gun_panic", true)) or PedFactionData.pedtype_has_threat(ped_type, "GUN") or PedFactionData.pedtype_has_threat(ped_type, "EXPLOSION")) and global_position.distance_to(origin) < maxf(17.0, float(ped_stat.get("flee_distance", 17.0)) * 1.6):
 		if ai_state != "brawl":
 			_flee_origin = origin
 			ai_state = "flee"
@@ -2072,7 +2140,8 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 	elif attacker is NpcActor and is_instance_valid(attacker):
 		attacker_wid = (attacker as NpcActor)._get_active_weapon_id()
 	var gun_can_decap: bool = is_headshot and WeaponCatalog.can_decapitate_head(attacker_wid)
-	var final_dmg: float = maxf(amount * 2.65, hp + 25.0) if gun_can_decap else (amount * (1.85 if is_headshot else 1.0))
+	var weakness_mult: float = clampf(lerpf(1.0, float(ped_stat.get("defend_weakness", 1.0)), 0.30), 0.75, 1.22) if (_in_melee_hit and role == "civ" and mission_tag == "" and amount < 500.0) else 1.0
+	var final_dmg: float = maxf(amount * 2.65, hp + 25.0) if gun_can_decap else (amount * weakness_mult * (1.85 if is_headshot else 1.0))
 	if rel_y < 0.78 and not is_headshot and not _in_melee_hit:
 		_leg_cripple_timer = 3.5
 
@@ -2098,7 +2167,8 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 				hit_zone = "left" if local_hit.x < 0.0 else "right"
 		var flinch_origin: Vector3 = (attacker as Node3D).global_position if (attacker is Node3D) else hit_pos
 		visuals.trigger_hit_flinch(flinch_origin, 1.45 if is_headshot else clampf(0.85 + amount * 0.012, 0.85, 1.35), hit_zone)
-		if hp > 0.0 and not _last_hit_from_vehicle and _knockdown_timer <= 0.0 and (_force_melee_knockdown or amount >= 68.0):
+		var one_hit_kd: bool = bool(ped_stat.get("one_hit_knockdown", false)) and (_in_melee_hit or amount >= 8.0)
+		if hp > 0.0 and not _last_hit_from_vehicle and _knockdown_timer <= 0.0 and (_force_melee_knockdown or one_hit_kd or amount >= 68.0):
 			_knockdown_timer = 1.85
 			collision_layer = 0
 			var kd_push := Vector3.ZERO
@@ -2164,11 +2234,15 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 
 	var killed: bool = hp <= 0.0
 	if killed:
+		if _shopping_bag_node != null and is_instance_valid(_shopping_bag_node):
+			_shopping_bag_node.visible = false
 		was_killed_by_headshot = is_headshot
 		was_killed_by_vehicle = _last_hit_from_vehicle
 		var killer_is_pl: bool = (attacker == GameState.player) or (attacker is VehicleActor and (attacker as VehicleActor).driver_player == GameState.player)
 		was_killed_by_player = killer_is_pl
 		was_killed_by_driveby = killer_is_pl and (not _last_hit_from_vehicle) and (GameState.player != null and is_instance_valid(GameState.player) and GameState.player.get("current_vehicle") != null)
+		if not killer_is_pl:
+			GameState.people_wasted_by_others += 1
 	var blade_decap: bool = false
 	var from_player_team: bool = (attacker == GameState.player or (attacker != null and attacker.is_in_group("player_allies") and role != "civ"))
 	if attacker == GameState.player or (from_player_team and role != "civ"):
@@ -2179,8 +2253,8 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 					GameState.law_killed += 1
 				elif is_street_criminal:
 					GameState.criminals_killed += 1
-				elif role != "civilian":
-					GameState.gang_members_killed += 1
+				elif role == "gang" or PedFactionData.is_gang_faction(faction):
+					GameState.record_gang_kill(faction)
 			if GameState.player != null and is_instance_valid(GameState.player):
 				var p_wcfg: Dictionary = WeaponCatalog.get_by_index(int(GameState.player.get("weapon_index")))
 				var p_wid: String = String(p_wcfg.get("id", ""))
@@ -2606,6 +2680,8 @@ func _die(decapitated: bool = false) -> void:
 		visuals.start_ragdoll(velocity, get_instance_id())
 	_play_voice("death", true)
 
+	if not in_vehicle:
+		WorldFxDecalManager.spawn_blood_pool_near(self, global_position)
 	if not in_vehicle and GameState.spawner != null:
 		if not _carried_weapons.is_empty() and GameState.spawner.has_method("spawn_dead_ped_weapons"):
 			GameState.spawner.call("spawn_dead_ped_weapons", global_position, _carried_weapons.duplicate())

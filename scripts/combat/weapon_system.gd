@@ -534,6 +534,8 @@ static func spawn_rocket(world_root: Node3D, start_pos: Vector3, dir: Vector3, s
 static func spawn_explosion(world_root: Node3D, center: Vector3, radius: float = 9.5, max_damage: float = 280.0, attacker: Node = null) -> void:
 	if world_root == null:
 		return
+	if attacker != null and attacker == GameState.player:
+		GameState.explosives_used_kg += 1
 	AudioManager.play_sfx_3d("explosion", center, -2.0, randf_range(0.88, 1.08), 145.0, 18.0)
 	GameState.broadcast_street_panic(center, maxf(48.0, radius * 4.5))
 

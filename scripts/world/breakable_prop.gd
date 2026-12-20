@@ -1,6 +1,6 @@
 extends StaticBody3D
 class_name BreakableProp
-## 街头可撞毁互动道具（路灯、消防栓水柱喷泉、停车计时器爆钞票、爆炸油桶、长椅、护栏与垃圾桶）
+## 街头与室内动态可破坏物件（消防栓高压水柱、加油机连环爆炸、商场橱窗击碎、停车计时器爆金币、木箱纸箱路牌撞飞）
 
 const KIND_ALIASES: Dictionary = {
 	"hydrant": "fire_hydrant",
@@ -8,16 +8,23 @@ const KIND_ALIASES: Dictionary = {
 	"bench": "park_bench",
 	"trash_bin": "trash_can",
 	"newsstand": "newspaper_box",
-	"phone_booth": "mailbox",
-	"bollard": "parking_meter",
-	"barrier": "park_bench",
-	"barrel": "trash_can",
+	"news_vendor": "newspaper_box",
+	"bollard": "bollard_light",
+	"barrier": "wood_crate",
 }
+
+signal shattered(prop: BreakableProp)
 
 var prop_kind: String = "generic"
 var raw_kind: String = "generic"
 var model_hint: String = ""
+var node_hint: String = ""
+var prop_cell_key: String = ""
+var origin_pos: Vector3 = Vector3.ZERO
+var box_size: Vector3 = Vector3(0.65, 1.25, 0.65)
+var causes_explosion_override: bool = false
 var is_broken: bool = false
+
 var _vel: Vector3 = Vector3.ZERO
 var _rot_axis: Vector3 = Vector3.RIGHT
 var _rot_speed: float = 0.0
@@ -37,35 +44,74 @@ func _ready() -> void:
 func configure_prop(kind: String) -> void:
 	raw_kind = kind
 	prop_kind = String(KIND_ALIASES.get(kind, kind))
-	if model_hint.find("parkmeter") != -1:
+	if model_hint.find("parkmeter") != -1 or model_hint.find("parkingmeter") != -1:
 		prop_kind = "parking_meter"
+	elif model_hint.find("gaspump") != -1 or model_hint.find("petrolpump") != -1:
+		prop_kind = "gas_pump"
+	elif model_hint.find("hydrant") != -1:
+		prop_kind = "fire_hydrant"
 	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
 	_hp = float(prof.get("hp", 25.0))
+	if causes_explosion_override and _hp > 35.0:
+		_hp = 35.0
 
 
 func setup_prop(kind: String, yaw_rad: float = 0.0, hint: String = "") -> void:
 	model_hint = hint.to_lower()
+	origin_pos = position
 	configure_prop(kind)
 	rotation.y = yaw_rad
 	collision_layer = 1
 	collision_mask = 0
 	_floor_y = position.y
+	_rebuild_collision_shape()
+
+
+func setup_from_record(rec: Dictionary, pkey: String = "") -> void:
+	prop_cell_key = pkey
+	model_hint = String(rec.get("m", "")).to_lower()
+	node_hint = String(rec.get("nd", ""))
+	causes_explosion_override = int(rec.get("exp", 0)) == 1
+	var op_v: Variant = rec.get("op", rec.get("p", []))
+	if op_v is Array and (op_v as Array).size() >= 3:
+		var oa: Array = op_v as Array
+		origin_pos = Vector3(float(oa[0]), float(oa[1]), float(oa[2]))
+	else:
+		origin_pos = position
+	var sz_v: Variant = rec.get("sz", [])
+	if sz_v is Array and (sz_v as Array).size() >= 3:
+		var sa: Array = sz_v as Array
+		box_size = Vector3(maxf(0.28, float(sa[0])), maxf(0.40, float(sa[1])), maxf(0.28, float(sa[2])))
+	configure_prop(String(rec.get("t", "generic_prop")))
+	rotation.y = float(rec.get("r", 0.0))
+	collision_layer = 1
+	collision_mask = 0
+	_floor_y = position.y
+	_rebuild_collision_shape()
+
+
+func _rebuild_collision_shape() -> void:
 	for ch: Node in get_children():
 		if ch is CollisionShape3D:
 			ch.queue_free()
 	var cs := CollisionShape3D.new()
-	if prop_kind in ["lamppost", "traffic_light"]:
+	if prop_kind == "smash_glass":
+		var gbx := BoxShape3D.new()
+		gbx.size = Vector3(maxf(0.45, box_size.x), maxf(0.90, box_size.y), maxf(0.45, box_size.z))
+		cs.shape = gbx
+		cs.position = Vector3.ZERO if node_hint != "" else Vector3(0.0, gbx.size.y * 0.5, 0.0)
+	elif prop_kind in ["lamppost", "traffic_light"]:
 		var cyl := CylinderShape3D.new()
 		cyl.radius = 0.24
 		cyl.height = 4.6
 		cs.shape = cyl
 		cs.position = Vector3(0.0, 2.3, 0.0)
-	elif prop_kind in ["park_bench"]:
+	elif prop_kind in ["park_bench", "gas_pump", "wood_crate", "cardboard_box", "phone_booth"]:
 		var bx := BoxShape3D.new()
-		bx.size = Vector3(1.75, 0.95, 0.68)
+		bx.size = box_size
 		cs.shape = bx
-		cs.position = Vector3(0.0, 0.48, 0.0)
-	elif prop_kind in ["explosive_barrel"]:
+		cs.position = Vector3(0.0, box_size.y * 0.5, 0.0)
+	elif prop_kind in ["explosive_barrel", "barrel"]:
 		var cyl_b := CylinderShape3D.new()
 		cyl_b.radius = 0.36
 		cyl_b.height = 1.05
@@ -73,30 +119,44 @@ func setup_prop(kind: String, yaw_rad: float = 0.0, hint: String = "") -> void:
 		cs.position = Vector3(0.0, 0.52, 0.0)
 	else:
 		var cyl_s := CylinderShape3D.new()
-		cyl_s.radius = 0.26
-		cyl_s.height = 1.15
+		cyl_s.radius = clampf(maxf(box_size.x, box_size.z) * 0.45, 0.22, 0.55)
+		cyl_s.height = clampf(box_size.y, 0.85, 2.4)
 		cs.shape = cyl_s
-		cs.position = Vector3(0.0, 0.58, 0.0)
+		cs.position = Vector3(0.0, cyl_s.height * 0.5, 0.0)
 	add_child(cs)
 
 
 func _hide_matching_static_world_mesh() -> void:
 	if GameState.city_root == null or not is_instance_valid(GameState.city_root):
 		return
+	if node_hint != "":
+		for r_ch: Node in GameState.city_root.get_children():
+			if r_ch is Node3D and (String(r_ch.name).begins_with("Interior_") or String(r_ch.name).begins_with("District_")):
+				var exact: Node3D = (r_ch as Node3D).get_node_or_null(node_hint) as Node3D
+				if exact != null:
+					exact.visible = false
+					return
+
+	var ref_p: Vector3 = origin_pos if origin_pos != Vector3.ZERO else global_position
 	var best_n: Node3D = null
-	var best_d2: float = 3.2
+	var best_d2: float = 9.0
 	for ch: Node in GameState.city_root.get_children():
-		if not (ch is Node3D) or not String(ch.name).begins_with("District_"):
+		if not (ch is Node3D):
+			continue
+		var cnm: String = String(ch.name)
+		if not (cnm.begins_with("District_") or cnm.begins_with("Interior_")):
 			continue
 		for sub: Node in ch.get_children():
 			if not (sub is Node3D) or not (sub as Node3D).visible:
 				continue
 			var snm: String = String(sub.name).to_lower()
+			if snm.begins_with("sm_"):
+				snm = snm.substr(3)
 			if model_hint != "" and not snm.begins_with(model_hint):
 				continue
 			var nd := sub as Node3D
-			var dx: float = nd.global_position.x - global_position.x
-			var dz: float = nd.global_position.z - global_position.z
+			var dx: float = nd.global_position.x - ref_p.x
+			var dz: float = nd.global_position.z - ref_p.z
 			var d2: float = dx * dx + dz * dz
 			if d2 < best_d2:
 				best_d2 = d2
@@ -106,6 +166,8 @@ func _hide_matching_static_world_mesh() -> void:
 
 
 func _ensure_flying_debris_visual() -> void:
+	if prop_kind == "smash_glass":
+		return
 	for ch: Node in get_children():
 		if ch is MeshInstance3D:
 			return
@@ -129,12 +191,20 @@ func _ensure_flying_debris_visual() -> void:
 		mi.position = Vector3(0.0, 2.2, 0.0)
 		mat.albedo_color = Color(0.46, 0.48, 0.50)
 		mat.metallic = 0.65
-	elif prop_kind == "park_bench":
+	elif prop_kind in ["park_bench", "wood_crate", "cardboard_box"]:
 		var bm := BoxMesh.new()
-		bm.size = Vector3(1.65, 0.55, 0.55)
+		bm.size = box_size.clamp(Vector3(0.45, 0.38, 0.45), Vector3(1.8, 1.1, 1.8))
 		mi.mesh = bm
-		mi.position = Vector3(0.0, 0.32, 0.0)
-		mat.albedo_color = Color(0.54, 0.36, 0.20) if raw_kind != "barrier" else Color(0.94, 0.54, 0.12)
+		mi.position = Vector3(0.0, bm.size.y * 0.5, 0.0)
+		mat.albedo_color = Color(0.68, 0.53, 0.34) if prop_kind == "cardboard_box" else Color(0.54, 0.36, 0.20)
+	elif prop_kind in ["bollard_light", "parking_meter", "street_sign"]:
+		var sm_c := CylinderMesh.new()
+		sm_c.top_radius = 0.08
+		sm_c.bottom_radius = 0.10
+		sm_c.height = clampf(box_size.y, 0.95, 2.2)
+		mi.mesh = sm_c
+		mi.position = Vector3(0.0, sm_c.height * 0.5, 0.0)
+		mat.albedo_color = Color(0.42, 0.46, 0.50)
 	else:
 		var tm := CylinderMesh.new()
 		tm.top_radius = 0.24
@@ -147,12 +217,41 @@ func _ensure_flying_debris_visual() -> void:
 	add_child(mi)
 
 
-func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
+func _spawn_glass_shards(world_p: Node, pos: Vector3, push_dir: Vector3) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	world_p.add_child(holder)
+	var gmat := StandardMaterial3D.new()
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	gmat.albedo_color = Color(0.80, 0.95, 1.0, 0.62)
+	var gmesh := BoxMesh.new()
+	gmesh.size = Vector3(0.22, 0.26, 0.03)
+	for i: int in range(14):
+		var sh := MeshInstance3D.new()
+		sh.mesh = gmesh
+		sh.material_override = gmat
+		sh.position = Vector3(randf_range(-0.75, 0.75), randf_range(-0.75, 0.75), randf_range(-0.35, 0.35))
+		sh.rotation = Vector3(randf() * TAU, randf() * TAU, randf() * TAU)
+		holder.add_child(sh)
+		var target_p: Vector3 = sh.position + push_dir * randf_range(1.2, 3.4) + Vector3(randf_range(-1.2, 1.2), -1.35, randf_range(-1.2, 1.2))
+		var tw_s: Tween = holder.create_tween()
+		tw_s.tween_property(sh, "position", target_p, 0.48)
+	var tw: Tween = holder.create_tween()
+	tw.tween_interval(1.6)
+	tw.tween_property(gmat, "albedo_color:a", 0.0, 0.5)
+	tw.tween_callback(holder.queue_free)
+
+
+func knock_down(hit_pos: Vector3, impact_vel: Vector3, attacker: Node = null) -> void:
 	if is_broken:
 		return
 	is_broken = true
 	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
 	var effect_type: String = String(prof.get("effect", "none"))
+	if causes_explosion_override:
+		effect_type = "explosion"
 	var base_pos: Vector3 = global_position
 	_floor_y = base_pos.y + 0.14
 
@@ -162,13 +261,28 @@ func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 	for c_node: Node in get_children():
 		if c_node is Light3D:
 			(c_node as Light3D).visible = false
+		elif c_node is CollisionShape3D:
+			(c_node as CollisionShape3D).set_deferred("disabled", true)
+
+	shattered.emit(self)
+	GameState.property_destroyed_value += (450 if effect_type in ["explode", "explosion"] else 95)
 
 	var world_p: Node = GameState.city_root if (GameState.city_root != null and is_instance_valid(GameState.city_root)) else get_parent()
+	var who: Node = attacker if attacker != null else GameState.player
 
 	if effect_type in ["explode", "explosion"]:
+		var exp_r: float = maxf(8.5, float(prof.get("explosion_radius", 9.0)))
 		if world_p != null:
-			WeaponSystem.spawn_explosion(world_p, base_pos + Vector3(0.0, 0.65, 0.0), 8.5, 115.0, GameState.player)
-			WeaponSystem.spawn_fire_patch(world_p, base_pos, 9.0, 2.8, GameState.player)
+			WeaponSystem.spawn_explosion(world_p, base_pos + Vector3(0.0, 0.65, 0.0), exp_r, 125.0, who)
+			WeaponSystem.spawn_fire_patch(world_p, base_pos, 9.0, 2.8, who)
+		queue_free()
+		return
+
+	if effect_type == "glass_shatter":
+		AudioManager.play_sfx_3d("glass_break", base_pos, -2.5, randf_range(0.94, 1.10), 48.0, 8.0)
+		var gdir: Vector3 = impact_vel.normalized() if impact_vel.length_squared() > 0.05 else (base_pos - hit_pos).normalized()
+		if world_p != null:
+			_spawn_glass_shards(world_p, base_pos, gdir)
 		queue_free()
 		return
 
@@ -178,9 +292,10 @@ func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 		_spawn_hydrant_geyser(world_p, base_pos)
 
 	if effect_type in ["drop_coins", "coin_burst"] and GameState.spawner != null and GameState.spawner.has_method("spawn_loot_drop"):
-		for c_i: int in range(3):
-			var off := Vector3(randf_range(-1.2, 1.2), 0.35, randf_range(-1.2, 1.2))
-			GameState.spawner.call("spawn_loot_drop", base_pos + off, randi_range(15, 35), false)
+		var coins: int = maxi(1, int(prof.get("coin_count", 3)))
+		for c_i: int in range(coins):
+			var off := Vector3(randf_range(-1.1, 1.1), 0.35, randf_range(-1.1, 1.1))
+			GameState.spawner.call("spawn_loot_drop", base_pos + off, randi_range(10, 28), false)
 		AudioManager.play_sfx_3d("cash", base_pos, -6.0, randf_range(1.1, 1.3), 38.0, 7.0)
 
 	var horiz := Vector3(impact_vel.x, 0.0, impact_vel.z)
@@ -197,7 +312,7 @@ func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 
 	var mass_scale: float = clampf(140.0 / maxf(float(prof.get("mass", 140.0)), 18.0), 0.55, 1.65)
 	global_position.y += 0.28
-	_vel = push_dir * maxf(impact_spd * 1.25 * mass_scale, 11.0) + lateral_axis * (side_sign * 4.8 * mass_scale) + Vector3(0.0, 4.8 * mass_scale, 0.0)
+	_vel = push_dir * maxf(impact_spd * 1.25 * mass_scale, 10.5) + lateral_axis * (side_sign * 4.5 * mass_scale) + Vector3(0.0, 4.8 * mass_scale, 0.0)
 	_rot_axis = (Vector3(push_dir.z, 0.0, -push_dir.x) + lateral_axis * 0.35 * side_sign).normalized()
 	if _rot_axis.length() < 0.1:
 		_rot_axis = Vector3.RIGHT
@@ -207,7 +322,7 @@ func knock_down(hit_pos: Vector3, impact_vel: Vector3) -> void:
 	AudioManager.play_sfx_3d("crash_light", base_pos, -5.0, randf_range(0.85, 1.08), 44.0, 8.0)
 	if world_p != null:
 		var spark_col: Color = Color(0.55, 0.88, 1.0) if effect_type in ["sparks", "hydrant_geyser", "water_geyser"] else Color(1.0, 0.82, 0.32)
-		WeaponSystem.spawn_impact_sparks(world_p, hit_pos + Vector3(0.0, 0.6, 0.0), spark_col)
+		WeaponSystem.spawn_impact_sparks(world_p, hit_pos + Vector3(0.0, 0.5, 0.0), spark_col)
 
 	set_physics_process(true)
 
@@ -257,19 +372,27 @@ func _spawn_hydrant_geyser(world_p: Node, pos: Vector3) -> void:
 	geyser.add_child(col_mi)
 
 	var tw: Tween = geyser.create_tween()
-	tw.tween_interval(11.5)
+	tw.tween_interval(12.5)
 	tw.tween_property(col_mat, "albedo_color:a", 0.0, 0.8)
 	tw.tween_callback(geyser.queue_free)
 
 
-func apply_damage(amount: float, hit_pos: Vector3, _attacker: Node = null) -> void:
+func apply_bullet_hit(amount: float, hit_pos: Vector3, _hit_normal: Vector3 = Vector3.UP, attacker: Node = null) -> void:
+	apply_damage(amount, hit_pos, attacker)
+
+
+func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> void:
 	if is_broken:
 		return
+	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
+	var bullet_ok: bool = bool(prof.get("bullet_breakable", false)) or causes_explosion_override
+	if not bullet_ok and amount < 65.0:
+		return
 	_hp -= amount
-	if _hp <= 0.0 or amount >= 22.0:
+	if _hp <= 0.0 or prop_kind == "smash_glass":
 		var away: Vector3 = (global_position - hit_pos)
 		away.y = 0.0
-		knock_down(hit_pos, away.normalized() * 10.0)
+		knock_down(hit_pos, away.normalized() * 10.0, attacker)
 
 
 func _physics_process(delta: float) -> void:

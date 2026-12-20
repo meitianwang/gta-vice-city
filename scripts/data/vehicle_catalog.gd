@@ -1134,15 +1134,15 @@ const VEHICLES: Dictionary = {
 
 const DISTRICT_TRAFFIC_POOLS: Dictionary = {
 	"Ocean Beach": ["oceanic", "stinger", "cheetah", "banshee", "admiral", "taxi", "cabbie", "faggio", "pcj_600", "stallion", "bf_injection", "comet", "perennial", "regina"],
-	"Washington Beach": ["admiral", "sentinel", "washington", "stinger", "taxi", "cabbie", "blista_compact", "pcj_600", "faggio", "moonbeam", "regina"],
+	"Washington Beach": ["admiral", "sentinel", "washington", "greenwood", "stinger", "taxi", "cabbie", "blista_compact", "pcj_600", "faggio", "moonbeam", "regina"],
 	"Vice Point": ["cheetah", "banshee", "comet", "sentinel", "admiral", "blista_compact", "taxi", "pcj_600", "stallion", "moonbeam", "perennial"],
 	"Starfish Island": ["infernus", "cheetah", "comet", "sentinel_xs", "admiral", "stinger", "banshee", "phoenix"],
 	"Leaf Links": ["caddy", "caddy", "sentinel", "admiral", "comet", "stinger"],
 	"Prawn Island": ["gang_burrito", "sabre", "phoenix", "sentinel", "pony", "burrito", "pcj_600", "rumpo", "moonbeam"],
-	"Downtown": ["sentinel", "washington", "banshee", "freeway", "angel", "taxi", "bus", "virgo", "sabre", "benson", "boxville"],
-	"Little Haiti": ["voodoo", "voodoo", "pony", "bobcat", "manana", "idaho", "burrito", "kaufman_cab", "sanchez", "perennial", "walton", "rumpo"],
-	"Little Havana": ["cuban_hermes", "cuban_hermes", "hermes", "sabre", "kaufman_cab", "kaufman_cab", "esperanto", "perennial", "regina", "rumpo"],
-	"Viceport": ["linerunner", "trashmaster", "pony", "bobcat", "rancher", "securicar", "burrito", "glendale", "flatbed", "packer", "yankee", "mule", "benson", "boxville"],
+	"Downtown": ["sentinel", "washington", "greenwood", "banshee", "freeway", "angel", "taxi", "bus", "virgo", "sabre", "benson", "boxville"],
+	"Little Haiti": ["voodoo", "voodoo", "greenwood", "pony", "bobcat", "manana", "idaho", "burrito", "kaufman_cab", "sanchez", "perennial", "walton", "rumpo"],
+	"Little Havana": ["cuban_hermes", "cuban_hermes", "hermes", "greenwood", "sabre", "kaufman_cab", "kaufman_cab", "esperanto", "perennial", "regina", "rumpo"],
+	"Viceport": ["linerunner", "trashmaster", "greenwood", "pony", "bobcat", "rancher", "securicar", "burrito", "glendale", "flatbed", "packer", "yankee", "mule", "benson", "boxville"],
 	"Escobar International": ["taxi", "cabbie", "bus", "landstalker", "admiral", "rancher", "baggage", "perennial", "rumpo"],
 	"Fort Baxter Air Base": ["patriot", "barracks_ol", "mesa_grande", "flatbed"],
 }
@@ -1158,8 +1158,294 @@ static func resolve_id(vtype: String) -> String:
 static func get_spec(vtype: String) -> Dictionary:
 	return VEHICLES[resolve_id(vtype)]
 
+const HANDLING_DATA_PATH: String = "res://scripts/data/vc_handling_full.json"
+const TRAFFIC_ZONES_PATH: String = "res://scripts/data/vc_traffic_zones.json"
+
+const FLAG_1G_BOOST: int = 0x0000001
+const FLAG_2G_BOOST: int = 0x0000002
+const FLAG_REV_BONNET: int = 0x0000004
+const FLAG_HANGING_BOOT: int = 0x0000008
+const FLAG_NO_DOORS: int = 0x0000010
+const FLAG_IS_VAN: int = 0x0000020
+const FLAG_IS_BUS: int = 0x0000040
+const FLAG_IS_LOW: int = 0x0000080
+const FLAG_DBL_EXHAUST: int = 0x0000100
+const FLAG_TAILGATE_BOOT: int = 0x0000200
+const FLAG_NOSWING_BOOT: int = 0x0000400
+const FLAG_NONPLAYER_STABILISER: int = 0x0000800
+const FLAG_NEUTRALHANDLING: int = 0x0001000
+const FLAG_HAS_NO_ROOF: int = 0x0002000
+const FLAG_IS_BIG: int = 0x0004000
+const FLAG_HALOGEN_LIGHTS: int = 0x0008000
+const FLAG_IS_BIKE: int = 0x0010000
+const FLAG_IS_HELI: int = 0x0020000
+const FLAG_IS_PLANE: int = 0x0040000
+const FLAG_IS_BOAT: int = 0x0080000
+const FLAG_NO_EXHAUST: int = 0x0100000
+const FLAG_REARWHEEL_1ST: int = 0x0200000
+const FLAG_HANDBRAKE_TYRE: int = 0x0400000
+const FLAG_SIT_IN_BOAT: int = 0x0800000
+const FLAG_FAT_REARW: int = 0x1000000
+const FLAG_NARROW_FRONTW: int = 0x2000000
+const FLAG_GOOD_INSAND: int = 0x4000000
+
+const TRAFFIC_CLASS_ORDER: Array[String] = [
+	"normal", "poorfamily", "richfamily", "executive", "worker",
+	"big", "taxi", "moped", "motorbike", "leisureboat", "workerboat",
+]
+
+const GANG_VEHICLE_BY_SLOT: Array[String] = [
+	"cuban_hermes",
+	"voodoo",
+	"gang_burrito",
+	"admiral",
+	"securicar",
+	"angel",
+	"caddy",
+]
+
+static var _handling_loaded: bool = false
+static var _handling_std: Dictionary = {}
+static var _handling_bike: Dictionary = {}
+static var _handling_boat: Dictionary = {}
+static var _handling_flying: Dictionary = {}
+static var _handling_cat_map: Dictionary = {}
+
+static var _traffic_loaded: bool = false
+static var _traffic_ide_cars: Dictionary = {}
+static var _traffic_class_pools: Dictionary = {}
+static var _traffic_zone_classes: Dictionary = {}
+static var _traffic_zone_gangs: Dictionary = {}
+static var _traffic_boxes: Array = []
+
+
+static func _ensure_handling_loaded() -> void:
+	if _handling_loaded:
+		return
+	_handling_loaded = true
+	var raw: String = ""
+	if FileAccess.file_exists(HANDLING_DATA_PATH):
+		raw = FileAccess.get_file_as_string(HANDLING_DATA_PATH)
+	else:
+		var abs_p: String = ProjectSettings.globalize_path(HANDLING_DATA_PATH)
+		if FileAccess.file_exists(abs_p):
+			raw = FileAccess.get_file_as_string(abs_p)
+	if raw == "":
+		return
+	var parsed: Variant = JSON.parse_string(raw)
+	if parsed is Dictionary:
+		var d: Dictionary = parsed as Dictionary
+		_handling_std = d.get("standard", {}) as Dictionary
+		_handling_bike = d.get("bike", {}) as Dictionary
+		_handling_boat = d.get("boat", {}) as Dictionary
+		_handling_flying = d.get("flying", {}) as Dictionary
+		_handling_cat_map = d.get("catalog_map", {}) as Dictionary
+
+
+static func _ensure_traffic_loaded() -> void:
+	if _traffic_loaded:
+		return
+	_traffic_loaded = true
+	var raw: String = ""
+	if FileAccess.file_exists(TRAFFIC_ZONES_PATH):
+		raw = FileAccess.get_file_as_string(TRAFFIC_ZONES_PATH)
+	else:
+		var abs_p: String = ProjectSettings.globalize_path(TRAFFIC_ZONES_PATH)
+		if FileAccess.file_exists(abs_p):
+			raw = FileAccess.get_file_as_string(abs_p)
+	if raw == "":
+		return
+	var parsed: Variant = JSON.parse_string(raw)
+	if parsed is Dictionary:
+		var d: Dictionary = parsed as Dictionary
+		_traffic_ide_cars = d.get("ide_cars", {}) as Dictionary
+		_traffic_class_pools = d.get("class_pools", {}) as Dictionary
+		_traffic_zone_classes = d.get("zone_classes", {}) as Dictionary
+		_traffic_zone_gangs = d.get("zone_gangs", {}) as Dictionary
+		_traffic_boxes = d.get("boxes", []) as Array
+
+
+static func get_handling_key(vtype: String) -> String:
+	_ensure_handling_loaded()
+	var vid: String = resolve_id(vtype)
+	return String(_handling_cat_map.get(vid, vid.to_upper()))
+
+
+static func get_full_handling(vtype: String) -> Dictionary:
+	_ensure_handling_loaded()
+	var hkey: String = get_handling_key(vtype)
+	return _handling_std.get(hkey, {}) as Dictionary
+
+
+static func get_handling_flags(vtype: String) -> int:
+	var h: Dictionary = get_full_handling(vtype)
+	return int(h.get("flags", 0))
+
+
+static func has_handling_flag(vtype: String, flag_mask: int) -> bool:
+	return (get_handling_flags(vtype) & flag_mask) != 0
+
+
+static func is_open_top(vtype: String) -> bool:
+	var spec: Dictionary = get_spec(vtype)
+	if bool(spec.get("is_bike", false)):
+		return true
+	var fl: int = get_handling_flags(vtype)
+	return (fl & (FLAG_HAS_NO_ROOF | FLAG_NO_DOORS)) != 0
+
+
+static func get_bike_handling(vtype: String) -> Dictionary:
+	_ensure_handling_loaded()
+	var hkey: String = get_handling_key(vtype)
+	return _handling_bike.get(hkey, {}) as Dictionary
+
+
+static func get_boat_handling(vtype: String) -> Dictionary:
+	_ensure_handling_loaded()
+	var hkey: String = get_handling_key(vtype)
+	return _handling_boat.get(hkey, {}) as Dictionary
+
+
+static func get_flying_handling(vtype: String) -> Dictionary:
+	_ensure_handling_loaded()
+	var hkey: String = get_handling_key(vtype)
+	return _handling_flying.get(hkey, {}) as Dictionary
+
+
 static func has_offroad_ability(vtype: String) -> bool:
-	return resolve_id(vtype) in ["bf_injection", "sandking", "sanchez"]
+	return has_handling_flag(vtype, FLAG_GOOD_INSAND)
+
+
+static func get_ide_car_info(vtype: String) -> Dictionary:
+	_ensure_traffic_loaded()
+	var vid: String = resolve_id(vtype)
+	return _traffic_ide_cars.get(vid, {}) as Dictionary
+
+
+static func resolve_info_zone_at(pos: Vector3) -> String:
+	_ensure_traffic_loaded()
+	var best_zone: String = ""
+	var best_area: float = 1e20
+	for b_var: Variant in _traffic_boxes:
+		var b: Dictionary = b_var as Dictionary
+		if pos.x >= float(b["min_x"]) and pos.x <= float(b["max_x"]) and pos.z >= float(b["min_z"]) and pos.z <= float(b["max_z"]):
+			var area: float = (float(b["max_x"]) - float(b["min_x"])) * (float(b["max_z"]) - float(b["min_z"]))
+			if area < best_area:
+				best_area = area
+				best_zone = String(b["zone"])
+	return best_zone
+
+
+static func _pick_from_class_by_frq(cls_name: String, is_raining: bool, rng_roll: int) -> String:
+	var pool: Array = _traffic_class_pools.get(cls_name, []) as Array
+	if pool.is_empty():
+		return ""
+	var total_w: int = 0
+	var filtered: Array = []
+	for item_v: Variant in pool:
+		var item: Array = item_v as Array
+		if item.size() < 2:
+			continue
+		var cid: String = resolve_id(String(item[0]))
+		if not VEHICLES.has(cid):
+			continue
+		var frq: int = maxi(0, int(item[1]))
+		if frq <= 0:
+			continue
+		var comp_hex: int = int(item[2]) if item.size() > 2 else 0
+		var rule_nibble: int = (comp_hex >> 12) & 0xF
+		if rule_nibble == 2 and not is_raining:
+			frq = maxi(1, frq / 2)
+		if is_raining and is_open_top(cid) and cls_name not in ["leisureboat", "workerboat"]:
+			frq = maxi(1, frq / 3)
+		total_w += frq
+		filtered.append([cid, total_w])
+	if total_w <= 0 or filtered.is_empty():
+		return ""
+	var target: int = absi(rng_roll) % total_w
+	for pair_v: Variant in filtered:
+		var pair: Array = pair_v as Array
+		if target < int(pair[1]):
+			return String(pair[0])
+	return String((filtered[filtered.size() - 1] as Array)[0])
+
+
+static func pick_traffic_vehicle_at(pos: Vector3, hour: float, is_marine: bool = false, is_raining: bool = false, seed_val: int = -1) -> String:
+	_ensure_traffic_loaded()
+	var r0: int = absi(seed_val) if seed_val >= 0 else randi()
+	var r1: int = absi(r0 * 1103515245 + 12345) if seed_val >= 0 else randi()
+	var is_day: bool = (hour >= 6.0 and hour < 20.0)
+	var tk: String = "day" if is_day else "night"
+	var zname: String = resolve_info_zone_at(pos)
+	if is_marine:
+		var w_leisure: int = 500
+		var w_worker: int = 500
+		if zname != "" and _traffic_zone_classes.has(zname):
+			var zc_mv: Variant = (_traffic_zone_classes[zname] as Dictionary).get(tk, {})
+			if zc_mv is Dictionary:
+				var zc_md: Dictionary = zc_mv as Dictionary
+				var wl: int = int(zc_md.get("leisureboat", 0))
+				var ww: int = int(zc_md.get("workerboat", 0))
+				if (wl + ww) > 0:
+					w_leisure = wl
+					w_worker = ww
+		var cls_m: String = "leisureboat" if (r0 % maxi(1, w_leisure + w_worker)) < w_leisure else "workerboat"
+		var picked_b: String = _pick_from_class_by_frq(cls_m, is_raining, r1)
+		if picked_b != "":
+			return picked_b
+		return "reefer" if cls_m == "workerboat" else "squalo"
+
+	if zname != "" and _traffic_zone_gangs.has(zname):
+		var zg: Dictionary = (_traffic_zone_gangs[zname] as Dictionary).get(tk, {}) as Dictionary
+		var gp_v: Variant = zg.get("gang_permille", {})
+		var cop_pm: int = maxi(0, int(zg.get("cop_permille", 0)))
+		var g_roll: int = r0 % 1000
+		var g_acc: int = 0
+		if gp_v is Dictionary:
+			var gp_d: Dictionary = gp_v as Dictionary
+			for gk_v: Variant in gp_d.keys():
+				var g_vid: String = resolve_id(String(gk_v))
+				var g_w: int = maxi(0, int(gp_d[gk_v]))
+				g_acc += g_w
+				if g_roll < g_acc and VEHICLES.has(g_vid):
+					if g_vid == "admiral" and (GameState.vercetti_estate_owned or GameState.completed_missions.has("rub_out")):
+						g_vid = "sentinel"
+					return g_vid
+		if cop_pm > 0 and g_roll < (g_acc + cop_pm):
+			return "vcpd_cruiser"
+
+	if zname != "" and _traffic_zone_classes.has(zname):
+		var zc_lv: Variant = (_traffic_zone_classes[zname] as Dictionary).get(tk, {})
+		if zc_lv is Dictionary:
+			var zc_ld: Dictionary = zc_lv as Dictionary
+			var land_sum: int = 0
+			for ci: int in range(9):
+				var cname: String = TRAFFIC_CLASS_ORDER[ci]
+				var cw: int = maxi(0, int(zc_ld.get(cname, 0)))
+				if is_raining and ci in [7, 8]:
+					cw = cw / 3
+				land_sum += cw
+			if land_sum > 0:
+				var c_roll: int = r0 % land_sum
+				var c_acc: int = 0
+				for ci2: int in range(9):
+					var cname2: String = TRAFFIC_CLASS_ORDER[ci2]
+					var cw2: int = maxi(0, int(zc_ld.get(cname2, 0)))
+					if is_raining and ci2 in [7, 8]:
+						cw2 = cw2 / 3
+					c_acc += cw2
+					if c_roll < c_acc:
+						var picked_c: String = _pick_from_class_by_frq(cname2, is_raining, r1)
+						if picked_c != "":
+							return picked_c
+						break
+
+	var fb_cls: Array[String] = ["normal", "poorfamily", "richfamily", "worker", "taxi"]
+	var fb_pick: String = _pick_from_class_by_frq(fb_cls[r0 % fb_cls.size()], is_raining, r1)
+	if fb_pick != "":
+		return fb_pick
+	return "greenwood"
+
 
 static func pick_authentic_color(vtype: String, seed_val: int = -1) -> Color:
 	var spec: Dictionary = get_spec(vtype)
@@ -1171,6 +1457,7 @@ static func pick_authentic_color(vtype: String, seed_val: int = -1) -> Color:
 	var cidx: int = clampi(int(pair[0]), 0, COLOR_PALETTE.size() - 1)
 	return COLOR_PALETTE[cidx]
 
+
 static func pick_secondary_color(vtype: String, seed_val: int = -1) -> Color:
 	var spec: Dictionary = get_spec(vtype)
 	var pairs: Array = spec.get("color_pairs", [[1, 1]])
@@ -1180,6 +1467,7 @@ static func pick_secondary_color(vtype: String, seed_val: int = -1) -> Color:
 	var pair: Array = pairs[idx]
 	var cidx: int = clampi(int(pair[1]), 0, COLOR_PALETTE.size() - 1)
 	return COLOR_PALETTE[cidx]
+
 
 static func pick_spawn_colors(vtype: String, seed_val: int = -1) -> Array:
 	var spec: Dictionary = get_spec(vtype)
@@ -1191,6 +1479,7 @@ static func pick_spawn_colors(vtype: String, seed_val: int = -1) -> Array:
 	var c1: int = clampi(int(pair[0]), 0, COLOR_PALETTE.size() - 1)
 	var c2: int = clampi(int(pair[1]) if pair.size() > 1 else c1, 0, COLOR_PALETTE.size() - 1)
 	return [COLOR_PALETTE[c1], COLOR_PALETTE[c2]]
+
 
 static func pick_district_vehicle(district_name: String) -> String:
 	var key: String = "Ocean Beach"

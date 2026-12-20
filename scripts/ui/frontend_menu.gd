@@ -2035,12 +2035,15 @@ func _build_stats_rows() -> void:
 	_add_stat_row("已掌控商业资产与安全屋", "Properties Owned", "%d / %d" % [owned_props, GameState.properties.size()])
 	_add_stat_row("每日资产分红总额", "Daily Property Revenue", "$%d" % daily_rev)
 	_add_stat_row("已完成资产核心主线", "Asset Enterprises Completed", "%d / 9" % GameState.completed_assets.size())
-	_add_stat_row("武器与弹药购置总支出", "Weapon Budget", "$%d" % GameState.weapon_budget_spent)
-	_add_stat_row("商业地产收购总支出", "Property Budget", "$%d" % GameState.property_budget_spent)
-	_add_stat_row("喷漆与改装总支出", "Auto Painting & Repair Budget", "$%d" % GameState.auto_repair_budget_spent)
+	_add_stat_row("武器与弹药购置总支出", "Weapon Budget", "$%d.00" % GameState.weapon_budget_spent)
+	_add_stat_row("服装行头购置总支出", "Fashion Budget", "$%d.00" % GameState.fashion_budget_spent)
+	_add_stat_row("商业地产收购总支出", "Property Budget", "$%d.00" % GameState.property_budget_spent)
+	_add_stat_row("喷漆与改装总支出", "Auto Painting & Repair Budget", "$%d.00" % GameState.auto_repair_budget_spent)
+	_add_stat_row("摧毁公私财产估值总额", "Property Destroyed", "$%d" % GameState.property_destroyed_value)
 	_add_stat_row("医疗与警局保释罚没总额", "Hospital & Bail Costs", "$%d" % GameState.hospital_bail_spent)
 	_add_stat_row("极点俱乐部贵宾包厢消费", "Pole Position Club Spend", "$%d" % GameState.pole_position_spent)
 
+	_add_stat_row("任务尝试总次数", "Mission Attempts", "%d" % maxi(GameState.mission_attempts, GameState.completed_missions.size()))
 	_add_stat_row("已完成主线与支线任务", "Missions Passed", "%d / %d" % [GameState.completed_missions.size(), MissionManager.MISSION_CATALOG.size()])
 	_add_stat_row("隐藏包裹收集进度", "Hidden Packages Found", "%d / %d" % [GameState.hidden_packages_collected.size(), GameState.HIDDEN_PACKAGES_TOTAL])
 	_add_stat_row("街头暴走通关进度", "Rampages Passed", "%d / %d" % [GameState.rampages_completed.size(), GameState.RAMPAGES_TOTAL])
@@ -2050,12 +2053,18 @@ func _build_stats_rows() -> void:
 	_add_stat_row("阳光车行求购名车交付数", "Sunshine Autos Cars Imported", "%d / 24" % GameState.sunshine_import_delivered.size())
 
 	_add_stat_row("当前通缉星级", "Current Wanted Stars", "%d ★" % GameState.wanted_level)
+	_add_stat_row("累计招致通缉星总数", "Total Number of Wanted Stars Attained", "%d" % GameState.wanted_stars_attained)
+	_add_stat_row("累计成功摆脱通缉星总数", "Total Number of Wanted Stars Evaded", "%d" % GameState.wanted_stars_evaded)
 	_add_stat_row("好市民协助抓捕奖金次数", "Good Citizen Bonuses", "%d" % GameState.good_citizen_bonuses)
-	_add_stat_row("累计击倒敌对目标", "People Wasted", "%d" % GameState.total_kills)
+	_add_stat_row("累计击倒敌对目标", "People You've Wasted", "%d" % GameState.total_kills)
+	_add_stat_row("他人互殴死伤人数", "People Wasted by Others", "%d" % GameState.people_wasted_by_others)
 	_add_stat_row("帮派武装分子击毙数", "Gang Members Wasted", "%d" % GameState.gang_members_killed)
+	_add_stat_row("最结仇敌对帮派", "Least Favorite Gang", _tr(GameState.get_least_favorite_gang_name(false), GameState.get_least_favorite_gang_name(true)))
 	_add_stat_row("街头不法罪犯歼灭数", "Criminals Wasted", "%d" % GameState.criminals_killed)
 	_add_stat_row("执法与特勤人员冲突击倒数", "Law Enforcement Wasted", "%d" % GameState.law_killed)
 	_add_stat_row("精准爆头击杀数", "Number of Headshots", "%d" % GameState.headshots_count)
+	_add_stat_row("炸药与爆破物消耗量", "Kgs of Explosives Used", "%d kg" % GameState.explosives_used_kg)
+	_add_stat_row("相机拍摄照片张数", "Photographs Taken", "%d" % GameState.photographs_taken)
 	_add_stat_row("子弹发射总数", "Bullets Fired", "%d" % GameState.bullets_fired)
 	_add_stat_row("子弹有效命中数", "Bullets That Hit", "%d" % GameState.bullets_hit)
 	_add_stat_row("枪械综合命中率", "Shooting Accuracy", "%.1f%%" % acc_pct)
@@ -2085,9 +2094,15 @@ func _build_stats_rows() -> void:
 	_add_stat_row("摩托翘尾特技最远距离", "Longest Stoppie Distance", "%.1f m" % GameState.stoppie_best_m)
 	_add_stat_row("四轮车单侧双轮行驶最长时间", "Longest 2 Wheels Time", "%.1f s" % GameState.two_wheels_best_sec)
 	_add_stat_row("四轮车单侧双轮行驶最远距离", "Longest 2 Wheels Distance", "%.1f m" % GameState.two_wheels_best_m)
+	_add_stat_row("飞车跳跃最远水平距离", "Maximum INSANE Jump Distance", "%.1f m" % GameState.insane_jump_max_dist_m)
+	_add_stat_row("飞车跳跃最大腾空高度", "Maximum INSANE Jump Height", "%.1f m" % GameState.insane_jump_max_height_m)
+	_add_stat_row("飞车跳跃最多空中翻转", "Maximum INSANE Jump Flips", "%d" % GameState.insane_jump_max_flips)
+	_add_stat_row("飞车跳跃最大空中旋转角", "Maximum INSANE Jump Rotation", "%d°" % GameState.insane_jump_max_rotation_deg)
+	_add_stat_row("历史最高疯狂特技评级", "Best INSANE Stunt Awarded", _tr(GameState.get_best_insane_stunt_title(false), GameState.get_best_insane_stunt_title(true)))
 	_add_stat_row("海滩排球连续顶球最高纪录", "Keepie-Uppy Beach Ball Record", "%d" % GameState.keepie_uppy_best)
 
 	_add_stat_row("警车义警执法最高等级", "Highest Vigilante Mission Level", "%d" % maxi(GameState.highest_vigilante_level, 12 if GameState.max_armor_bonus_unlocked else 0))
+	_add_stat_row("义警任务累计击毙逃犯数", "Criminals Killed on Vigilante Mission", "%d" % GameState.vigilante_criminals_killed)
 	_add_stat_row("救护车急救最高等级", "Highest Paramedic Mission Level", "%d" % maxi(GameState.highest_paramedic_level, 12 if GameState.infinite_sprint_unlocked else 0))
 	_add_stat_row("救护车累计救治伤员人数", "Patients Saved in Ambulance", "%d" % GameState.people_saved_ambulance)
 	_add_stat_row("消防车灭火最高等级", "Highest Firefighter Mission Level", "%d" % maxi(GameState.highest_firefighter_level, 12 if GameState.fireproof_player else 0))
@@ -2096,8 +2111,48 @@ func _build_stats_rows() -> void:
 	_add_stat_row("出租车累计送达乘客数", "Passengers Dropped Off", "%d" % GameState.taxi_fares_completed)
 	_add_stat_row("出租车营运累计车费收入", "Cash Made in Taxi", "$%d" % GameState.taxi_cash_earned)
 	_add_stat_row("樱桃波普雪糕车累计售出单数", "Cherry Popper Deals Made", "%d" % GameState.ice_cream_deals_total)
+	_add_stat_row("市中心靶场最佳射击得分", "Shooting Range Best Score", "%d" % GameState.rifle_range_best_score)
+	_add_stat_row("血环竞技累计撞毁战车数", "Bloodring Kills", "%d" % GameState.bloodring_kills)
+	_add_stat_row("血环竞技最长存活目标秒数", "Longest Time in Bloodring", "%d s" % GameState.longest_bloodring_sec)
+	_add_stat_row("热圈耐力赛最佳完赛名次", "Best Position in Hotring", ("#%d" % GameState.hotring_best_pos) if GameState.hotring_best_pos > 0 else "--")
+	_add_stat_row("热圈耐力赛最快完赛用时", "Fastest Time in Hotring", _fmt_duration_hms(float(GameState.hotring_best_time_sec)) if GameState.hotring_best_time_sec > 0 else "--")
+	_add_stat_row("热圈耐力赛最快单圈用时", "Fastest Lap Time in Hotring", ("%.2f s" % GameState.hotring_best_lap_sec) if GameState.hotring_best_lap_sec > 0.01 else "--")
+	_add_stat_row("泥地摩托障碍赛最快完赛用时", "Fastest Time in Dirtring", _fmt_duration_hms(float(GameState.dirtring_best_sec)) if GameState.dirtring_best_sec > 0 else "--")
+	_add_stat_row("立体车库疯狂绕桩最快纪录", "Cone Crazy Best Time", ("%d s" % GameState.cone_crazy_best_sec) if GameState.cone_crazy_best_sec < 999999 else "--")
+	_add_stat_row("海地泥地摩托计时赛最快纪录", "Trial By Dirt Best Time", _fmt_duration_hms(float(GameState.trial_by_dirt_best_sec)) if GameState.trial_by_dirt_best_sec < 999999 else "--")
+	_add_stat_row("海地越野吉普计时赛最快纪录", "Test Track Best Time", _fmt_duration_hms(float(GameState.test_track_best_sec)) if GameState.test_track_best_sec < 999999 else "--")
+	const RACE_ROWS: Array[Array] = [
+		["sunshine_race_1", "街头竞速最佳 · 码头冲刺", "Best Time · Terminal Velocity"],
+		["sunshine_race_2", "街头竞速最佳 · 海景巡航", "Best Time · Ocean Drive"],
+		["sunshine_race_3", "街头竞速最佳 · 边境狂飙", "Best Time · Border Run"],
+		["sunshine_race_4", "街头竞速最佳 · 都市突围", "Best Time · Capital Cruise"],
+		["sunshine_race_5", "街头竞速最佳 · 环岛拉力", "Best Time · Tour!"],
+		["sunshine_street_race", "街头竞速最佳 · 罪城耐力王", "Best Time · V.C. Endurance"],
+	]
+	for rr: Array in RACE_ROWS:
+		var r_sec: int = int(GameState.street_race_best_sec.get(String(rr[0]), 0))
+		_add_stat_row(String(rr[1]), String(rr[2]), _fmt_duration_hms(float(r_sec)) if r_sec > 0 else "--")
+	const RC_ROWS: Array[Array] = [
+		["top_fun_rc_bandit", "遥控赛事最佳 · 海滩沙地赛", "Best Time · RC Bandit Race"],
+		["top_fun_rc_baron", "遥控赛事最佳 · 商场天台空战", "Best Time · RC Baron Race"],
+		["top_fun_rc_raider", "遥控赛事最佳 · 机场货运穿环", "Best Time · RC Raider Pickup"],
+	]
+	for rcr: Array in RC_ROWS:
+		var rc_sec: int = int(GameState.rc_race_best_sec.get(String(rcr[0]), 0))
+		_add_stat_row(String(rcr[1]), String(rcr[2]), _fmt_duration_hms(float(rc_sec)) if rc_sec > 0 else "--")
+	const CHOPPER_ROWS: Array[Array] = [
+		["chopper_checkpoint_ocean", "直升机穿环最佳 · 海洋海滩", "Best Time · Ocean Beach Chopper"],
+		["chopper_checkpoint_vp", "直升机穿环最佳 · 罪恶角", "Best Time · Vice Point Chopper"],
+		["chopper_checkpoint_lh", "直升机穿环最佳 · 小海地", "Best Time · Little Haiti Chopper"],
+		["chopper_checkpoint_dt", "直升机穿环最佳 · 市中心", "Best Time · Downtown Chopper"],
+	]
+	for chr_row: Array in CHOPPER_ROWS:
+		var ck: String = String(chr_row[0])
+		var c_sec: int = int(GameState.chopper_checkpoint_best_sec.get(ck, 0))
+		_add_stat_row(String(chr_row[1]), String(chr_row[2]), _fmt_duration_hms(float(c_sec)) if c_sec > 0 else "--")
 
 	_add_stat_row("最喜爱的车载广播电台", "Most Favorite Radio Station", fav_radio)
+	_add_stat_row("最冷落的车载广播电台", "Least Favorite Radio Station", GameState.get_least_favorite_radio_station_name())
 	for st: Dictionary in GameState.RADIO_STATIONS:
 		var sid: String = String(st.get("id", "off"))
 		if sid == "off":

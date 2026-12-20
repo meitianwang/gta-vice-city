@@ -150,6 +150,7 @@ var _reticle_alpha: float = 0.0
 var _radio_popup_timer: float = 0.0
 var screen_fade_rect: ColorRect = null
 var blood_splatter_overlay: BloodSplatterOverlay = null
+var water_droplets_overlay: WaterDropletsOverlay = null
 var _fade_timer: float = 0.0
 var _fade_duration: float = 0.42
 var _fade_tint: Color = Color(0.03, 0.02, 0.06, 0.92)
@@ -279,6 +280,8 @@ func _process(delta: float) -> void:
 		screen_fade_rect.visible = _fade_timer > 0.0
 	if blood_splatter_overlay != null and blood_splatter_overlay.has_active_droplets():
 		blood_splatter_overlay.tick_droplets(real_dt)
+	if water_droplets_overlay != null:
+		water_droplets_overlay.tick_environment_spray(real_dt)
 
 	_wanted_flash += real_dt * 7.5
 	_wanted_blink_clock += real_dt
@@ -941,6 +944,12 @@ func _build_hud_tree() -> void:
 	blood_splatter_overlay.visible = false
 	add_child(blood_splatter_overlay)
 
+	water_droplets_overlay = WaterDropletsOverlay.new()
+	water_droplets_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	water_droplets_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	water_droplets_overlay.visible = false
+	add_child(water_droplets_overlay)
+
 	screen_fade_rect = ColorRect.new()
 	screen_fade_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	screen_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1029,25 +1038,35 @@ func _update_top_right(_delta: float) -> void:
 	if sunshine_race_panel != null:
 		sunshine_race_panel.visible = GameState.sunshine_race_selector_open
 		if GameState.sunshine_race_selector_open:
-			var sr_titles: Array[String] = [
-				"1/6 · 极速航站楼 (TERMINAL VELOCITY)",
-				"2/6 · 海洋大道狂飙 (OCEAN DRIVE)",
-				"3/6 · 西岛边界冲刺 (BORDER RUN)",
-				"4/6 · 金融城巡航 (CAPITAL CRUISE)",
-				"5/6 · 东岛环游赛 (TOUR!)",
-				"6/6 · 罪恶城耐力总决赛 (V.C. ENDURANCE)",
+			var sr_ids: Array[String] = [
+				"sunshine_race_1", "sunshine_race_2", "sunshine_race_3",
+				"sunshine_race_4", "sunshine_race_5", "sunshine_street_race",
 			]
-			var sr_info: Array[String] = [
-				"赛程长度：1.77 km（国际机场与罪恶港高速环线）\n报名费：$100　　冠军奖金：$400\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
-				"赛程长度：2.66 km（海洋海滩至罪恶角海滨大道）\n报名费：$500　　冠军奖金：$2,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
-				"赛程长度：3.09 km（小哈瓦那与小海地连续街巷弯道）\n报名费：$1,000　　冠军奖金：$4,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
-				"赛程长度：3.95 km（市中心摩天大楼金融长街环线）\n报名费：$2,000　　冠军奖金：$8,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
-				"赛程长度：4.66 km（东岛全境高速大环线）\n报名费：$5,000　　冠军奖金：$20,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
-				"赛程长度：9.87 km（横跨东西双岛与海星岛终极耐力赛）\n报名费：$10,000　　冠军奖金：$40,000\n对手：3 辆超跑同场竞技（夺得第 1 名获胜）",
+			var sr_titles: Array[String] = [
+				"1/6 · 极限终端 (TERMINAL VELOCITY)",
+				"2/6 · 海洋大道 (OCEAN DRIVE)",
+				"3/6 · 边界狂飙 (BORDER RUN)",
+				"4/6 · 首府巡游 (CAPITAL CRUISE)",
+				"5/6 · 全岛巡回 (TOUR!)",
+				"6/6 · 罪城耐力赛 (V.C. ENDURANCE)",
+			]
+			var sr_meta: Array[Dictionary] = [
+				{"km": "1.748", "mi": "1.100", "fee": 100, "reward": 400, "cps": 24},
+				{"km": "2.659", "mi": "1.652", "fee": 500, "reward": 2000, "cps": 26},
+				{"km": "3.001", "mi": "1.926", "fee": 1000, "reward": 4000, "cps": 30},
+				{"km": "3.924", "mi": "2.438", "fee": 2000, "reward": 8000, "cps": 48},
+				{"km": "4.603", "mi": "2.860", "fee": 5000, "reward": 20000, "cps": 50},
+				{"km": "9.721", "mi": "6.100", "fee": 10000, "reward": 40000, "cps": 113},
 			]
 			var s_idx: int = clampi(GameState.sunshine_race_selector_idx, 0, 5)
-			sunshine_race_title_label.text = "SUNSHINE AUTOS 街头赛事路线图\n" + sr_titles[s_idx]
-			sunshine_race_body_label.text = sr_info[s_idx] + "\n\n[A / D] 或 [← / →] 切换赛道地图\n[Enter / 空格] 缴纳报名费立即发车　　[F / Backspace] 离开展板"
+			var m_d: Dictionary = sr_meta[s_idx]
+			var best_s: int = int(GameState.street_race_best_sec.get(sr_ids[s_idx], 0))
+			var best_txt: String = ("%02d:%02d" % [best_s / 60, best_s % 60]) if best_s > 0 else "暂无纪录"
+			sunshine_race_title_label.text = "SUNSHINE AUTOS 地下赛事路线板\n" + sr_titles[s_idx]
+			sunshine_race_body_label.text = (
+				"赛道里程：%s km (%s mi) · 检查点：%d 处\n报名费：$%d　　冠军奖金：$%d　　个人最快：%s\n\n[A / D] 或 [← / →] 切换赛道地图\n[Enter / 空格] 缴纳报名费立即发车　　[F / Backspace] 离开展板"
+				% [String(m_d["km"]), String(m_d["mi"]), int(m_d["cps"]), int(m_d["fee"]), int(m_d["reward"]), best_txt]
+			)
 
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var pl: PlayerController = GameState.player as PlayerController
@@ -1720,6 +1739,90 @@ class WorldMapOverlay extends Control:
 		var f_scr: Font = hud_owner._font_script if (hud_owner != null and hud_owner._font_script != null) else f_lbl
 		draw_string(f_scr, Vector2(_map_rect.position.x, 44.0), "Map", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(0.96, 0.56, 0.86))
 		draw_string(f_sub, Vector2(_map_rect.position.x, _map_rect.end.y + 28.0), "滚轮缩放 · 中键拖拽平移 · 左键设导航/再点清除 · 右键/[M]/[ESC] 返回", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.88, 0.92, 0.98))
+
+
+class WaterDropletsOverlay extends Control:
+	var _drops: Array[Dictionary] = []
+	var _spawn_accum: float = 0.0
+
+	func _compute_spray_rate() -> float:
+		if GameState.active_interior_id != "" or GameState.cutscene_active or GameState.frontend_active:
+			return 0.0
+		var pl: PlayerController = GameState.player as PlayerController if (GameState.player != null and is_instance_valid(GameState.player)) else null
+		if pl == null:
+			return 0.0
+		var rate: float = 0.0
+		var rain_i: float = GameState.rain_intensity
+		var cv: VehicleActor = pl.current_vehicle
+		if rain_i > 0.12:
+			if cv == null:
+				if pl.cam_pitch > 0.06:
+					rate += rain_i * clampf((pl.cam_pitch - 0.04) * 28.0, 2.5, 16.0)
+			else:
+				var vt: String = cv.vehicle_type
+				var exposed: bool = cv.is_motorcycle() or cv.domain == "water" or VehicleCatalog.is_open_top(vt)
+				if exposed and absf(cv.current_speed) > 3.5:
+					rate += rain_i * clampf(absf(cv.current_speed) * 0.72, 3.0, 18.0)
+		if cv != null and cv.domain == "water" and absf(cv.current_speed) > 8.5:
+			rate += clampf((absf(cv.current_speed) - 8.5) * 0.85, 1.5, 14.0)
+		var cam_p: Vector3 = pl.global_position
+		for vn: Node in GameState.get_cached_vehicles():
+			var hv: VehicleActor = vn as VehicleActor
+			if hv == null or not is_instance_valid(hv) or hv.domain != "air" or hv.is_destroyed:
+				continue
+			if hv.global_position.y < 14.5 and GameState.is_water_xz(hv.global_position.x, hv.global_position.z):
+				var d_h: float = hv.global_position.distance_to(cam_p)
+				if d_h < 28.0:
+					rate += lerpf(16.0, 3.0, clampf(d_h / 28.0, 0.0, 1.0))
+		return minf(rate, 24.0)
+
+	func tick_environment_spray(dt: float) -> void:
+		var rate: float = _compute_spray_rate()
+		if rate > 0.05:
+			_spawn_accum += rate * dt
+			while _spawn_accum >= 1.0:
+				_spawn_accum -= 1.0
+				if _drops.size() < 36:
+					_drops.append({
+						"uv": Vector2(randf_range(0.04, 0.96), randf_range(0.04, 0.92)),
+						"rad": randf_range(5.5, 14.5),
+						"slide": randf_range(18.0, 52.0),
+						"age": 0.0,
+						"life": randf_range(1.15, 2.05),
+					})
+		else:
+			_spawn_accum = 0.0
+		if _drops.is_empty():
+			if visible:
+				visible = false
+			return
+		var next_d: Array[Dictionary] = []
+		for d: Dictionary in _drops:
+			var age: float = float(d["age"]) + dt
+			if age < float(d["life"]):
+				d["age"] = age
+				next_d.append(d)
+		_drops = next_d
+		visible = not _drops.is_empty()
+		queue_redraw()
+
+	func _draw() -> void:
+		if _drops.is_empty():
+			return
+		var vp: Vector2 = size
+		for d: Dictionary in _drops:
+			var t: float = clampf(float(d["age"]) / maxf(0.1, float(d["life"])), 0.0, 1.0)
+			var fade: float = sin(clampf(t * 1.15, 0.0, 1.0) * PI)
+			if t < 0.25:
+				fade = clampf(t / 0.16, 0.0, 1.0)
+			else:
+				fade = 1.0 - pow((t - 0.25) / 0.75, 1.5)
+			var uv: Vector2 = d["uv"] as Vector2
+			var p := Vector2(uv.x * vp.x, uv.y * vp.y + float(d["slide"]) * t * t)
+			var r: float = float(d["rad"]) * lerpf(0.92, 1.06, t)
+			draw_circle(p - Vector2(0.0, r * 0.14), r * 1.04, Color(0.10, 0.18, 0.24, 0.11 * fade))
+			draw_circle(p, r, Color(0.84, 0.93, 1.0, 0.16 * fade))
+			draw_circle(p + Vector2(r * 0.28, r * 0.30), r * 0.34, Color(1.0, 1.0, 1.0, 0.42 * fade))
 
 
 class BloodSplatterOverlay extends Control:

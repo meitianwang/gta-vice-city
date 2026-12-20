@@ -4,7 +4,61 @@ class_name CarMeshBuilder
 
 static var _vc_rigs_cache: Dictionary = {}
 static var _vc_rigs_loaded: bool = false
-static var _veh_underbody_shadow_mat: StandardMaterial3D = null
+static var _veh_underbody_shadow_mats: Dictionary = {}
+static var _veh_corona_mats: Dictionary = {}
+static var _veh_headlight_proj_mat: StandardMaterial3D = null
+
+
+static func _get_veh_corona_mat(kind: String) -> StandardMaterial3D:
+	if _veh_corona_mats.has(kind):
+		return _veh_corona_mats[kind] as StandardMaterial3D
+	var tex_p: String = "res://assets/vc/fx/coronaheadlightline.png" if kind == "headlight" else "res://assets/vc/fx/coronastar.png"
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.billboard_keep_scale = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.no_depth_test = false
+	var loaded_tx: Texture2D = VCAssetLoader.load_texture(tex_p, false)
+	if loaded_tx != null:
+		m.albedo_texture = loaded_tx
+	if kind == "headlight":
+		m.albedo_color = Color(1.0, 0.96, 0.84, 0.86)
+	elif kind == "taillight":
+		m.albedo_color = Color(1.0, 0.14, 0.18, 0.78)
+	elif kind == "siren_red":
+		m.albedo_color = Color(1.0, 0.16, 0.22, 0.90)
+	else:
+		m.albedo_color = Color(0.22, 0.56, 1.0, 0.90)
+	_veh_corona_mats[kind] = m
+	return m
+
+
+static func _get_veh_headlight_proj_mat() -> StandardMaterial3D:
+	if _veh_headlight_proj_mat != null:
+		return _veh_headlight_proj_mat
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var tx: Texture2D = VCAssetLoader.load_texture("res://assets/vc/fx/headlight.png", false)
+	if tx != null and tx.get_image() != null:
+		var img: Image = tx.get_image().duplicate()
+		img.convert(Image.FORMAT_RGBA8)
+		for py: int in range(img.get_height()):
+			for px: int in range(img.get_width()):
+				var c: Color = img.get_pixel(px, py)
+				var lum: float = clampf((c.r + c.g + c.b) / 3.0, 0.0, 1.0)
+				img.set_pixel(px, py, Color(1.0, 0.96, 0.84, lum * c.a * 0.44))
+		m.albedo_texture = ImageTexture.create_from_image(img)
+	else:
+		m.albedo_texture = tx
+		m.albedo_color = Color(1.0, 0.96, 0.84, 0.36)
+	_veh_headlight_proj_mat = m
+	return m
 static var _transparent_tread_mat: StandardMaterial3D = null
 
 
@@ -15,7 +69,9 @@ static func clear_cache() -> void:
 	_shattered_glass_tex = null
 	_vc_rigs_cache.clear()
 	_vc_rigs_loaded = false
-	_veh_underbody_shadow_mat = null
+	_veh_underbody_shadow_mats.clear()
+	_veh_corona_mats.clear()
+	_veh_headlight_proj_mat = null
 	_transparent_tread_mat = null
 
 
@@ -32,23 +88,36 @@ const VC_VEH_DIR: String = "res://assets/vc/vehicles/"
 const VC_VEH_RIGS_PATH: String = "res://assets/vc/vehicles/vc_vehicle_rigs.json"
 
 
-static func _get_veh_underbody_shadow_mat() -> StandardMaterial3D:
-	if _veh_underbody_shadow_mat != null:
-		return _veh_underbody_shadow_mat
-	var img := Image.create(64, 64, false, Image.FORMAT_RGBA8)
-	for py: int in range(64):
-		var dy: float = absf((float(py) - 31.5) / 31.5)
-		var fy: float = clampf(1.0 - pow(maxf(0.0, (dy - 0.56) / 0.44), 1.8), 0.0, 1.0)
-		for px: int in range(64):
-			var dx: float = absf((float(px) - 31.5) / 31.5)
-			var fx: float = clampf(1.0 - pow(maxf(0.0, (dx - 0.50) / 0.50), 1.8), 0.0, 1.0)
-			img.set_pixel(px, py, Color(0.0, 0.0, 0.0, fx * fy * 0.62))
+static func _get_veh_underbody_shadow_mat(shadow_kind: String = "car") -> StandardMaterial3D:
+	if _veh_underbody_shadow_mats.has(shadow_kind):
+		return _veh_underbody_shadow_mats[shadow_kind] as StandardMaterial3D
+	var tex_path: String = "res://assets/vc/fx/shad_car.png"
+	if shadow_kind == "bike":
+		tex_path = "res://assets/vc/fx/shad_bike.png"
+	elif shadow_kind == "heli":
+		tex_path = "res://assets/vc/fx/shad_heli.png"
+	elif shadow_kind == "rc":
+		tex_path = "res://assets/vc/fx/shad_rcbaron.png"
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = ImageTexture.create_from_image(img)
+	var loaded_tx: Texture2D = VCAssetLoader.load_texture(tex_path, false)
+	if loaded_tx != null:
+		var simg: Image = loaded_tx.get_image()
+		if simg != null:
+			var out_img := Image.create(simg.get_width(), simg.get_height(), false, Image.FORMAT_RGBA8)
+			for py: int in range(simg.get_height()):
+				for px: int in range(simg.get_width()):
+					var c: Color = simg.get_pixel(px, py)
+					var lum: float = clampf((c.r + c.g + c.b) / 3.0, 0.0, 1.0)
+					var mask_a: float = c.a * (lum if c.a > 0.96 else 1.0)
+					out_img.set_pixel(px, py, Color(0.0, 0.0, 0.0, mask_a * 0.64))
+			m.albedo_texture = ImageTexture.create_from_image(out_img)
+		else:
+			m.albedo_texture = loaded_tx
+			m.albedo_color = Color(0.0, 0.0, 0.0, 0.62)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_veh_underbody_shadow_mat = m
+	_veh_underbody_shadow_mats[shadow_kind] = m
 	return m
 
 
@@ -1318,8 +1387,15 @@ static func _build_vc_real_vehicle(
 		tl_y = maxf(0.45, float(stl[1]) + y_lift)
 		tl_z = float(stl[2])
 	var headlight_spots: Array[SpotLight3D] = []
+	var headlight_cones: Array[MeshInstance3D] = []
+	var taillight_coronas: Array[MeshInstance3D] = []
+	var siren_coronas: Array[MeshInstance3D] = []
 	if dom == "land":
-		for sx: float in ([-hl_x, hl_x] if (not is_bike_v and hl_x > 0.12) else [0.0]):
+		var hl_corona_qm := QuadMesh.new()
+		hl_corona_qm.size = Vector2(0.95, 0.62)
+		var hl_xs: Array = [-hl_x, hl_x] if (not is_bike_v and hl_x > 0.12) else [0.0]
+		for sx_v: Variant in hl_xs:
+			var sx: float = float(sx_v)
 			var sp := SpotLight3D.new()
 			sp.light_color = Color(1.0, 0.96, 0.84)
 			sp.light_energy = 4.6
@@ -1332,6 +1408,39 @@ static func _build_vc_real_vehicle(
 			visual_root.add_child(sp)
 			headlight_spots.append(sp)
 
+			var hcor := MeshInstance3D.new()
+			hcor.mesh = hl_corona_qm
+			hcor.material_override = _get_veh_corona_mat("headlight")
+			hcor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hcor.position = Vector3(sx, hl_y, hl_z - 0.06)
+			hcor.visible = false
+			visual_root.add_child(hcor)
+			headlight_cones.append(hcor)
+
+		var gproj_pm := PlaneMesh.new()
+		gproj_pm.size = Vector2(maxf(2.6, raw_w * 2.35), 11.5)
+		var gproj_mi := MeshInstance3D.new()
+		gproj_mi.mesh = gproj_pm
+		gproj_mi.material_override = _get_veh_headlight_proj_mat()
+		gproj_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		gproj_mi.position = Vector3(0.0, 0.048, hl_z - 5.65)
+		gproj_mi.visible = false
+		visual_root.add_child(gproj_mi)
+		headlight_cones.append(gproj_mi)
+
+		var tl_corona_qm := QuadMesh.new()
+		tl_corona_qm.size = Vector2(0.56, 0.56)
+		var tl_xs: Array = [-hl_x * 0.92, hl_x * 0.92] if (not is_bike_v and hl_x > 0.12) else [0.0]
+		for tsx_v: Variant in tl_xs:
+			var tcor := MeshInstance3D.new()
+			tcor.mesh = tl_corona_qm
+			tcor.material_override = _get_veh_corona_mat("taillight")
+			tcor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tcor.position = Vector3(float(tsx_v), tl_y, tl_z + 0.06)
+			tcor.visible = false
+			visual_root.add_child(tcor)
+			taillight_coronas.append(tcor)
+
 	var tail_omni := OmniLight3D.new()
 	tail_omni.light_color = Color(1.0, 0.14, 0.20)
 	tail_omni.light_energy = 0.9
@@ -1340,15 +1449,24 @@ static func _build_vc_real_vehicle(
 	tail_omni.visible = false
 	visual_root.add_child(tail_omni)
 
-	if dom == "land":
+	var underbody_shadow_mi: MeshInstance3D = null
+	if dom in ["land", "air"]:
+		var sh_kind: String = "car"
+		if vehicle_type in ["rc_bandit", "rc_baron", "rc_raider", "rc_goblin"]:
+			sh_kind = "rc"
+		elif is_bike_v:
+			sh_kind = "bike"
+		elif dom == "air":
+			sh_kind = "heli"
 		var ush_pm := PlaneMesh.new()
-		ush_pm.size = Vector2(raw_w * 1.06, raw_l * 1.02)
+		ush_pm.size = Vector2(raw_w * (1.35 if dom == "air" else 1.08), raw_l * (1.12 if dom == "air" else 1.04))
 		var ush_mi := MeshInstance3D.new()
 		ush_mi.mesh = ush_pm
-		ush_mi.material_override = _get_veh_underbody_shadow_mat()
+		ush_mi.material_override = _get_veh_underbody_shadow_mat(sh_kind)
 		ush_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ush_mi.position = Vector3(0.0, 0.038, 0.0)
 		visual_root.add_child(ush_mi)
+		underbody_shadow_mi = ush_mi
 
 	# 警用/消防/救护/巡逻艇/警用直升机爆闪灯珠与光源
 	var siren_omni: OmniLight3D = null
@@ -1380,10 +1498,41 @@ static func _build_vc_real_vehicle(
 			var sz_w: float = float(sr_a[2])
 			strobe_pos_l = Vector3(-sx_abs, sy_w, sz_w)
 			strobe_pos_r = Vector3(sx_abs, sy_w, sz_w)
-		var b_l: MeshInstance3D = _box(visual_root, strobe_pos_l, strobe_sz, siren_left_mat)
-		var b_r: MeshInstance3D = _box(visual_root, strobe_pos_r, strobe_sz, siren_right_mat)
+		var strobe_mesh := SphereMesh.new()
+		strobe_mesh.radius = maxf(0.08, strobe_sz.y * 0.72)
+		strobe_mesh.height = strobe_mesh.radius * 1.45
+		strobe_mesh.radial_segments = 10
+		strobe_mesh.rings = 5
+		var b_l := MeshInstance3D.new()
+		b_l.mesh = strobe_mesh
+		b_l.position = strobe_pos_l
+		b_l.material_override = siren_left_mat
+		visual_root.add_child(b_l)
+		var b_r := MeshInstance3D.new()
+		b_r.mesh = strobe_mesh
+		b_r.position = strobe_pos_r
+		b_r.material_override = siren_right_mat
+		visual_root.add_child(b_r)
 		b_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var sr_qm := QuadMesh.new()
+		sr_qm.size = Vector2(0.88, 0.88)
+		var sc_l := MeshInstance3D.new()
+		sc_l.mesh = sr_qm
+		sc_l.position = strobe_pos_l
+		sc_l.material_override = _get_veh_corona_mat("siren_red")
+		sc_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sc_l.visible = false
+		visual_root.add_child(sc_l)
+		siren_coronas.append(sc_l)
+		var sc_r := MeshInstance3D.new()
+		sc_r.mesh = sr_qm
+		sc_r.position = strobe_pos_r
+		sc_r.material_override = _get_veh_corona_mat("siren_blue")
+		sc_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		sc_r.visible = false
+		visual_root.add_child(sc_r)
+		siren_coronas.append(sc_r)
 		siren_omni = OmniLight3D.new()
 		siren_omni.light_color = Color(0.24, 0.56, 1.0)
 		siren_omni.light_energy = 2.6
@@ -1458,7 +1607,10 @@ static func _build_vc_real_vehicle(
 		"head_mat": head_mat,
 		"blinker_mat": blinker_mat,
 		"headlight_spots": headlight_spots,
-		"headlight_cones": [] as Array[MeshInstance3D],
+		"headlight_cones": headlight_cones,
+		"taillight_coronas": taillight_coronas,
+		"siren_coronas": siren_coronas,
+		"underbody_shadow_mi": underbody_shadow_mi,
 		"tail_omni": tail_omni,
 		"siren_omni": siren_omni,
 		"glass_inst": null,
@@ -1501,15 +1653,4 @@ static func _build_vc_real_vehicle(
 		"vc_root_node": vc_node,
 	}
 
-
-static func _box(parent: Node3D, pos: Vector3, sz: Vector3, mat: Material, rot_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
-	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = sz
-	mi.mesh = bm
-	mi.position = pos
-	mi.rotation_degrees = rot_deg
-	mi.material_override = mat
-	parent.add_child(mi)
-	return mi
 

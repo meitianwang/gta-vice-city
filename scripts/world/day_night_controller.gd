@@ -24,6 +24,9 @@ var _last_applied_hour: float = -999.0
 var _last_applied_rain: float = -1.0
 var _last_applied_flash: float = -1.0
 var _last_applied_weather: String = ""
+var _last_applied_old_weather: String = ""
+var _last_applied_new_weather: String = ""
+var _last_applied_weather_interp: float = -1.0
 var _last_applied_extra_idx: int = -2
 var _applied_preset: String = ""
 var _last_vp_width: int = -1
@@ -718,21 +721,28 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 
 	var rain_amt: float = GameState.rain_intensity
 	var w_mode: String = GameState.weather_mode
+	var old_w_mode: String = GameState.old_weather_mode if GameState.old_weather_mode != "" else w_mode
+	var new_w_mode: String = GameState.new_weather_mode if GameState.new_weather_mode != "" else w_mode
+	var w_interp: float = GameState.weather_interp
 	var cur_extra_idx: int = TimeCycleData.resolve_extra_colour_index(GameState.active_interior_id, GameState.active_mission_id)
 	if not force_apply:
 		var hour_diff: float = absf(hour - _last_applied_hour)
 		var rain_diff: float = absf(rain_amt - _last_applied_rain)
+		var interp_diff: float = absf(w_interp - _last_applied_weather_interp)
 		var flash_active: bool = _lightning_flash > 0.005 or _last_applied_flash > 0.005
-		if hour_diff < 0.025 and rain_diff < 0.015 and w_mode == _last_applied_weather and cur_extra_idx == _last_applied_extra_idx and not flash_active:
+		if hour_diff < 0.025 and rain_diff < 0.015 and interp_diff < 0.020 and w_mode == _last_applied_weather and old_w_mode == _last_applied_old_weather and new_w_mode == _last_applied_new_weather and cur_extra_idx == _last_applied_extra_idx and not flash_active:
 			return
 	_last_applied_hour = hour
 	_last_applied_rain = rain_amt
 	_last_applied_flash = _lightning_flash
 	_last_applied_weather = w_mode
+	_last_applied_old_weather = old_w_mode
+	_last_applied_new_weather = new_w_mode
+	_last_applied_weather_interp = w_interp
 	_last_applied_extra_idx = cur_extra_idx
 
 	var env: Environment = world_env.environment
-	var tc: Dictionary = TimeCycleData.sample(w_mode, hour)
+	var tc: Dictionary = TimeCycleData.sample_dual_weather(old_w_mode, new_w_mode, w_interp, hour)
 	var day_angle: float = ((hour - 6.0) / 24.0) * TAU
 	var elevation: float = sin(day_angle)
 
@@ -750,18 +760,45 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 
 	var tc_dir: Color = tc.get("dir", Color(1.0, 0.94, 0.86))
 	var tc_amb: Color = tc.get("amb", Color(0.32, 0.34, 0.42))
+	var tc_amb_obj: Color = tc.get("amb_obj", tc_amb)
+	var tc_amb_bl: Color = tc.get("amb_bl", tc_amb)
+	var tc_amb_obj_bl: Color = tc.get("amb_obj_bl", tc_amb_obj)
 	var tc_sky_top: Color = tc.get("sky_top", Color(0.04, 0.08, 0.24))
 	var tc_sky_bot: Color = tc.get("sky_bot", Color(0.88, 0.56, 0.62))
 	var tc_sun_core: Color = tc.get("sun_core", Color(1.0, 0.68, 0.26))
+	var tc_sun_corona: Color = tc.get("sun_corona", Color(1.0, 0.74, 0.38))
+	var tc_sun_size: float = float(tc.get("sun_size", 3.5))
+	var tc_spr_size: float = float(tc.get("sprite_size", 1.5))
+	var tc_spr_bght: float = float(tc.get("sprite_brightness", 1.0))
+	var tc_shdw: float = float(tc.get("shadow_strength", 0.55))
+	var tc_light_shd: float = float(tc.get("light_shadow_strength", 0.50))
+	var tc_pole_shd: float = float(tc.get("pole_shadow_strength", 0.50))
+	var tc_light_ground: float = float(tc.get("light_on_ground", 1.0))
+	var tc_low_clouds: Color = tc.get("low_clouds", tc_sky_bot)
+	var tc_top_cloud: Color = tc.get("top_cloud", tc_sky_top)
+	var tc_bot_cloud: Color = tc.get("bottom_cloud", tc_sky_bot)
+	var tc_blur: Color = tc.get("blur", Color(0.2, 0.2, 0.2))
 	var tc_water: Color = tc.get("water", Color(0.24, 0.58, 0.76, 0.76))
 	var tc_fog: Color = tc.get("fog", tc_sky_bot)
 	var tc_far_clip: float = float(tc.get("far_clip", 1800.0))
 	var tc_fog_start: float = float(tc.get("fog_start", 100.0))
 
+	GameState.timecyc_amb_obj = tc_amb_obj
+	GameState.timecyc_amb_bl = tc_amb_bl
+	GameState.timecyc_amb_obj_bl = tc_amb_obj_bl
+	GameState.timecyc_sun_corona = tc_sun_corona
+	GameState.timecyc_sprite_size = tc_spr_size
+	GameState.timecyc_sprite_brightness = tc_spr_bght
+	GameState.timecyc_shadow_strength = tc_shdw
+	GameState.timecyc_light_shadow = tc_light_shd
+	GameState.timecyc_pole_shadow = tc_pole_shd
+	GameState.timecyc_light_on_ground = tc_light_ground
+	GameState.timecyc_blur = tc_blur
+
 	var sun_day := Color(1.0, 0.96, 0.90).lerp(tc_dir, 0.65)
 	var sun_sunset := Color(1.0, 0.70, 0.48).lerp(tc_dir, 0.55)
 	var sun_dawn := Color(1.0, 0.78, 0.62).lerp(tc_dir, 0.55)
-	var sun_night := Color(0.56, 0.70, 0.98).lerp(tc_amb, 0.38)
+	var sun_night := Color(0.56, 0.70, 0.98).lerp(tc_amb.lerp(tc_amb_bl, 0.35), 0.38)
 
 	var light_col: Color = sun_day.lerp(sun_night, night_weight)
 	var fog_col: Color = tc_fog
@@ -770,8 +807,9 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 
 	var overcast_dim: float = 0.76 if w_mode == "CLOUDY" else (0.64 if w_mode == "FOGGY" else (1.06 if w_mode == "EXTRASUNNY" else 1.0))
 	if _sky_mat != null:
-		var top_c: Color = tc_sky_top
-		var bot_c: Color = tc_sky_bot
+		var cloud_blend: float = clampf(0.18 + rain_amt * 0.45 + (0.28 if w_mode == "CLOUDY" else 0.0), 0.14, 0.72)
+		var top_c: Color = tc_sky_top.lerp(tc_top_cloud, cloud_blend * 0.55)
+		var bot_c: Color = tc_sky_bot.lerp(tc_low_clouds.lerp(tc_bot_cloud, 0.45), cloud_blend * 0.60)
 		if rain_amt > 0.01:
 			var storm_top := Color(0.03, 0.05, 0.10) if night_weight > 0.35 else Color(0.22, 0.27, 0.34)
 			var storm_bot := Color(0.05, 0.08, 0.14) if night_weight > 0.35 else Color(0.36, 0.41, 0.48)
@@ -779,17 +817,20 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 			bot_c = bot_c.lerp(storm_bot, rain_amt * 0.78)
 		_sky_mat.sky_top_color = top_c
 		_sky_mat.sky_horizon_color = bot_c
-		_sky_mat.ground_horizon_color = bot_c.darkened(0.22)
+		_sky_mat.ground_horizon_color = bot_c.lerp(tc_bot_cloud, 0.25).darkened(0.22)
 		_sky_mat.ground_bottom_color = Color(tc_water.r, tc_water.g, tc_water.b).darkened(0.45)
 		_sky_mat.sky_curve = lerpf(0.15, 0.24, night_weight)
 		var disc_hide: float = clampf(rain_amt * 1.35 + (0.75 if w_mode in ["CLOUDY", "FOGGY"] else 0.0), 0.0, 1.0)
 		var moon_ang: float = MOON_ANGLES[clampi(_moon_size_idx, 0, MOON_ANGLES.size() - 1)]
-		_sky_mat.sun_angle_max = lerpf(lerpf(22.0, moon_ang, night_weight), 0.0, disc_hide)
+		var day_sun_ang: float = clampf(tc_sun_size * 5.2, 8.0, 32.0)
+		_sky_mat.sun_angle_max = lerpf(lerpf(day_sun_ang, moon_ang, night_weight), 0.0, disc_hide)
 		_sky_mat.sun_curve = lerpf(0.075, 0.025, night_weight)
 		var sky_e: float = lerpf(1.04, 0.86, night_weight) * overcast_dim
 		sky_e *= lerpf(1.0, 0.62, rain_amt)
 		sky_e += _lightning_flash * 1.25
 		_sky_mat.energy_multiplier = maxf(sky_e, 0.08)
+
+	sun_light.shadow_opacity = clampf(lerpf(0.38, 0.96, tc_shdw), 0.25, 0.98)
 
 	var ocean_smat: ShaderMaterial = _resolve_ocean_shader_mat()
 	if ocean_smat != null:
@@ -798,7 +839,7 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		ocean_smat.set_shader_parameter("shallow_color", w_rgb.lightened(0.14))
 		ocean_smat.set_shader_parameter("lagoon_color", w_rgb.darkened(0.18))
 		ocean_smat.set_shader_parameter("deep_color", w_rgb.darkened(0.48))
-		ocean_smat.set_shader_parameter("sunset_glint", tc_sun_core.lerp(light_col, 0.45))
+		ocean_smat.set_shader_parameter("sunset_glint", tc_sun_core.lerp(tc_sun_corona, 0.35).lerp(light_col, 0.40))
 		ocean_smat.set_shader_parameter("wave_height", 0.20 * wave_sc)
 		ocean_smat.set_shader_parameter("wave_speed", lerpf(1.05, 1.95, clampf((wave_sc - 0.45) / 2.4, 0.0, 1.0)))
 

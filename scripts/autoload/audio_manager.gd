@@ -46,7 +46,32 @@ var police_dispatch_count: int = 0
 var last_police_dispatch_tokens: Array[String] = []
 var _story_player: AudioStreamPlayer = null
 var _ambience_player: AudioStreamPlayer = null
+var _cabin_dispatch_player: AudioStreamPlayer = null
 var _icecream_jingle_player: AudioStreamPlayer = null
+var _busted_bark_cursor: int = 0
+var _vcbank_manifest: Dictionary = {}
+var _vcbank_loaded: bool = false
+var _vcbank_lru_keys: Array[String] = []
+var _vcbank_lru_map: Dictionary = {}
+
+const _SCM_03CF_ALIASES: Dictionary = {
+	"airhrnl": "airhornl",
+	"airhrnr": "airhornr",
+	"bikerev": "bikerev",
+	"bloroof": "blowroof",
+	"bnk_39": "bnk4_39",
+	"caml": "cameral",
+	"camr": "camerar",
+	"carrev": "carrev",
+	"inlift": "inlift",
+	"liftbel": "liftbel",
+	"liftcl": "liftcl",
+	"liftop": "liftop",
+	"liftrun": "liftrun",
+	"mobring": "mobr1",
+	"sniper": "snipscrl",
+	"snipsh": "snipshort",
+}
 var _icecream_jingle_stream: AudioStream = null
 var _mission_voice_queue: Array[Dictionary] = []
 var _mission_voice_gap_cd: float = 0.0
@@ -301,6 +326,10 @@ func _ready() -> void:
 	_ambience_player.volume_db = -36.0
 	add_child(_ambience_player)
 
+	_cabin_dispatch_player = AudioStreamPlayer.new()
+	_cabin_dispatch_player.volume_db = -17.5
+	add_child(_cabin_dispatch_player)
+
 	_icecream_jingle_player = AudioStreamPlayer.new()
 	_icecream_jingle_player.volume_db = -7.0
 	add_child(_icecream_jingle_player)
@@ -335,6 +364,8 @@ func _exit_tree() -> void:
 	_icecream_jingle_stream = null
 	_mission_voice_queue.clear()
 	_story_streams.clear()
+	_vcbank_lru_keys.clear()
+	_vcbank_lru_map.clear()
 
 
 func _process(delta: float) -> void:
@@ -459,25 +490,136 @@ func play_sfx_3d(key: String, source_pos: Vector3, base_vol_db: float = -4.5, pi
 	play_sfx(key, base_vol_db + atten_db, pitch)
 
 
+func has_sfx(key: String) -> bool:
+	return _sfx_variants.has(key) or _sfx_bank.has(key) or _ui_sfx_variants.has(key)
+
+
+func _ensure_vcbank_manifest() -> void:
+	if _vcbank_loaded:
+		return
+	_vcbank_loaded = true
+	var raw_vb: String = FileAccess.get_file_as_string("res://scripts/data/vc_voice_banks.json")
+	if raw_vb != "":
+		var parsed_vb: Variant = JSON.parse_string(raw_vb)
+		if parsed_vb is Dictionary:
+			_vcbank_manifest = parsed_vb as Dictionary
+
+
+func _sample_vcbank_clip(bank_id: String, event_cats: Array[String]) -> AudioStream:
+	_ensure_vcbank_manifest()
+	var banks_d: Dictionary = _vcbank_manifest.get("banks", {}) as Dictionary
+	if not banks_d.has(bank_id):
+		return null
+	var binfo: Dictionary = banks_d[bank_id] as Dictionary
+	var ev_d: Dictionary = binfo.get("events", {}) as Dictionary
+	var chosen_list: Array = []
+	for cat_k: String in event_cats:
+		if ev_d.has(cat_k):
+			var cand_a: Array = ev_d[cat_k] as Array
+			if not cand_a.is_empty():
+				chosen_list = cand_a
+				break
+	if chosen_list.is_empty():
+		for any_v: Variant in ev_d.values():
+			var any_a: Array = any_v as Array
+			if not any_a.is_empty():
+				chosen_list = any_a
+				break
+	if chosen_list.is_empty():
+		return null
+	var pick_idx: int = randi() % chosen_list.size()
+	var slice_pair: Array = chosen_list[pick_idx] as Array
+	if slice_pair.size() < 2:
+		return null
+	var off: int = int(slice_pair[0])
+	var slen: int = int(slice_pair[1])
+	var cache_k: String = "%s:%d" % [bank_id, off]
+	if _vcbank_lru_map.has(cache_k):
+		return _vcbank_lru_map[cache_k] as AudioStream
+	var rel_f: String = String(binfo.get("file", ""))
+	var res_p: String = VC_AUDIO_DIR + rel_f
+	var abs_p: String = ProjectSettings.globalize_path(res_p)
+	var fa: FileAccess = FileAccess.open(abs_p if FileAccess.file_exists(abs_p) else res_p, FileAccess.READ)
+	if fa == null:
+		return null
+	fa.seek(off)
+	var buf: PackedByteArray = fa.get_buffer(slen)
+	fa.close()
+	if buf.size() < 64:
+		return null
+	var st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_buffer(buf)
+	if st == null:
+		return null
+	st.loop = false
+	_vcbank_lru_map[cache_k] = st
+	_vcbank_lru_keys.append(cache_k)
+	if _vcbank_lru_keys.size() > 384:
+		var old_k: String = _vcbank_lru_keys.pop_front()
+		_vcbank_lru_map.erase(old_k)
+	return st
+
+
+func play_busted_release_bark() -> float:
+	if muted or dialogue_volume <= 0.005:
+		return 0.0
+	_busted_bark_cursor = (_busted_bark_cursor % 28) + 1
+	return play_mission_voice("bust_%02d" % _busted_bark_cursor)
+
+
 func play_tommy_voice(event_key: String, force: bool = false, chance: float = 1.0) -> void:
 	if muted or not _banks_ready or dialogue_volume <= 0.005 or _tommy_voice_player == null:
 		return
 	if not force and (_tommy_voice_cd > 0.0 or _tommy_voice_player.playing or randf() > chance):
 		return
-	var bank_key: String = "tommy_" + event_key
-	if not _voice_banks.has(bank_key):
-		return
-	var clips: Array = _voice_banks[bank_key] as Array
-	if clips.is_empty():
-		return
-	_tommy_voice_player.stream = clips[randi() % clips.size()] as AudioStream
+	var ev_cats: Array[String] = []
+	match event_key:
+		"pain", "pain_low", "cough", "drown":
+			ev_cats = ["pain_low", "pain_high"]
+		"pain_high":
+			ev_cats = ["pain_high", "pain_low"]
+		"burn":
+			ev_cats = ["burn", "pain_high"]
+		"death":
+			ev_cats = ["death"]
+		"hit_ground":
+			ev_cats = ["hit_ground", "pain_low"]
+		"jacking", "carjack":
+			ev_cats = ["carjack", "fight"]
+		"jacked":
+			ev_cats = ["jacked", "crash"]
+		"busted", "arrest":
+			ev_cats = ["busted", "chased"]
+		"chased":
+			ev_cats = ["chased", "fight"]
+		"crash":
+			ev_cats = ["crash", "pain_low"]
+		"shoot":
+			ev_cats = ["shoot", "pull_gun"]
+		"pull_gun", "pickup":
+			ev_cats = ["pull_gun", "shoot"]
+		"hooker":
+			ev_cats = ["hooker", "chat"]
+		"mugging", "spend":
+			ev_cats = ["mugging", "fight"]
+		_:
+			ev_cats = [event_key, "fight", "chat"]
+	var st_pick: AudioStream = _sample_vcbank_clip("player", ev_cats)
+	if st_pick == null:
+		var bank_key: String = "tommy_" + ("pain_low" if event_key == "pain" else event_key)
+		if not _voice_banks.has(bank_key):
+			return
+		var clips: Array = _voice_banks[bank_key] as Array
+		if clips.is_empty():
+			return
+		st_pick = clips[randi() % clips.size()] as AudioStream
+	_tommy_voice_player.stream = st_pick
 	_tommy_voice_player.pitch_scale = randf_range(0.98, 1.02)
-	_tommy_voice_player.volume_db = (-1.8 if event_key in ["death", "pain_high"] else -2.8) + _vol_offset_db(dialogue_volume)
+	_tommy_voice_player.volume_db = (-1.8 if event_key in ["death", "pain_high", "pain"] else -2.8) + _vol_offset_db(dialogue_volume)
 	_tommy_voice_player.play()
 	_tommy_voice_cd = 0.55 if force else 2.6
 
 
-func play_npc_voice(role: String, faction: String, is_female: bool, event_key: String, pos: Vector3, force: bool = false) -> void:
+func play_npc_voice(role: String, faction: String, is_female: bool, event_key: String, pos: Vector3, force: bool = false, ped_code: String = "") -> void:
 	if muted or not _banks_ready:
 		return
 	var fade_a: float = _get_gameplay_blackout_alpha()
@@ -488,6 +630,101 @@ func play_npc_voice(role: String, faction: String, is_female: bool, event_key: S
 	var listener_pos: Vector3 = _get_listener_pos(pos)
 	var dist: float = listener_pos.distance_to(pos)
 	if dist > 48.0:
+		return
+	_ensure_vcbank_manifest()
+	var model_map: Dictionary = _vcbank_manifest.get("model_to_bank", {}) as Dictionary
+	var target_bank: String = ""
+	if ped_code != "":
+		var p_up: String = ped_code.to_upper()
+		var p_low: String = ped_code.to_lower()
+		if model_map.has(p_up):
+			target_bank = String(model_map[p_up])
+		elif model_map.has(p_low):
+			target_bank = String(model_map[p_low])
+		elif (_vcbank_manifest.get("banks", {}) as Dictionary).has(p_low):
+			target_bank = p_low
+	if target_bank == "":
+		if role == "swat":
+			target_bank = "swat"
+		elif role in ["fbi", "army"]:
+			target_bank = "fbi"
+		elif role == "vice":
+			target_bank = "vice"
+		elif role == "police":
+			target_bank = "police" if event_key in ["boat", "heli"] else "cop"
+		elif role == "medic" or faction == "medic":
+			target_bank = "medic"
+		elif role == "security" or faction == "security":
+			target_bank = "security_gang"
+		elif role == "gang" or faction in ["cubans", "haitians", "street_wannabes", "sharks", "diaz_cartel", "bikers", "vercetti_gang", "forelli"]:
+			match faction:
+				"cubans":
+					target_bank = "cuban_gang"
+				"haitians":
+					target_bank = "haitian_gang"
+				"diaz_cartel":
+					target_bank = "diaz_gang"
+				"vercetti_gang":
+					target_bank = "player_gang"
+				"bikers", "forelli":
+					target_bank = "biker_gang"
+				"security":
+					target_bank = "security_gang"
+				_:
+					target_bank = "street_gang"
+		else:
+			target_bank = "generic_female" if is_female else "generic_male"
+	var ev_cats: Array[String] = []
+	match event_key:
+		"pain", "hit", "grunt":
+			ev_cats = ["pain", "burn", "bump"]
+		"burn":
+			ev_cats = ["burn", "pain", "death"]
+		"death":
+			ev_cats = ["death", "pain"]
+		"arrest":
+			ev_cats = ["arrest", "chase"]
+		"chase":
+			ev_cats = ["chase", "fight"]
+		"heli":
+			ev_cats = ["heli", "chase"]
+		"boat":
+			ev_cats = ["boat", "chase"]
+		"rope":
+			ev_cats = ["rope", "chase"]
+		"medic":
+			ev_cats = ["medic", "chat"]
+		"fight", "taunt", "argue", "brawl":
+			ev_cats = ["fight", "chase", "bump"]
+		"jacked":
+			ev_cats = ["jacked", "crash", "panic"]
+		"crash":
+			ev_cats = ["crash", "bump", "panic"]
+		"dodge":
+			ev_cats = ["dodge", "panic", "bump"]
+		"bump", "horn_react":
+			ev_cats = ["bump", "dodge", "chat"]
+		"panic", "flee", "gun":
+			ev_cats = ["panic", "dodge", "pain"]
+		_:
+			ev_cats = [event_key, "chat", "generic", "bump"]
+	var st_npc: AudioStream = _sample_vcbank_clip(target_bank, ev_cats)
+	if st_npc == null and target_bank != ("generic_female" if is_female else "generic_male"):
+		st_npc = _sample_vcbank_clip("generic_female" if is_female else "generic_male", ev_cats)
+	if st_npc != null:
+		if dialogue_volume <= 0.005:
+			return
+		var v_slot_b: int = _voice_pool_idx
+		var vp_b: AudioStreamPlayer = _voice_pool[v_slot_b]
+		_voice_pool_idx = (_voice_pool_idx + 1) % _voice_pool.size()
+		vp_b.stream = st_npc
+		vp_b.pitch_scale = randf_range(0.96, 1.04)
+		var v_base_db_b: float = -3.0 - 19.0 * clampf(dist / 48.0, 0.0, 1.0) + _vol_offset_db(dialogue_volume)
+		_voice_pool_base_db[v_slot_b] = v_base_db_b
+		vp_b.volume_db = v_base_db_b - 34.0 * fade_a
+		vp_b.play()
+		if not force:
+			_ped_voice_cd = 0.12
 		return
 	var group_key: String = ""
 	var ped_prefix: String = "ped_f_" if is_female else "ped_m_"
@@ -628,9 +865,10 @@ func update_rain_ambience(intensity: float) -> void:
 			if pl_n != null and is_instance_valid(pl_n):
 				var cv: Node = pl_n.get("current_vehicle") as Node
 				if cv != null and is_instance_valid(cv):
-					var dom: String = String(cv.get("vehicle_domain"))
-					var is_b: bool = bool(cv.get("is_bike"))
-					var open_t: bool = String(cv.get("vehicle_type")) in ["stinger", "banshee", "caddy", "bf_injection", "sandking", "rc_bandit", "rc_baron", "rc_raider", "rc_goblin"]
+					var dom: String = String(cv.get("domain"))
+					var is_b: bool = bool(cv.call("is_motorcycle")) if cv.has_method("is_motorcycle") else false
+					var vtype_cr: String = String(cv.get("vehicle_type"))
+					var open_t: bool = VehicleCatalog.is_open_top(vtype_cr) or vtype_cr in ["rc_bandit", "rc_baron", "rc_raider", "rc_goblin"]
 					if dom == "land" and not is_b and not open_t:
 						_car_rain_cd = randf_range(0.38, 0.72)
 						play_sfx("car_rain", lerpf(-22.5, -14.5, clampf(intensity, 0.0, 1.0)), randf_range(0.94, 1.06))
@@ -708,7 +946,7 @@ func play_bridge_storm_warning() -> void:
 func _build_ambience_streams() -> void:
 	_bclosed_stream = _load_vc_ogg("ambience/bclosed.ogg", false)
 	_bopen_stream = _load_vc_ogg("ambience/bopen.ogg", false)
-	for amb_k: String in ["malibu", "strip", "mallamb", "hotel", "beachamb", "water", "city"]:
+	for amb_k: String in ["malibu", "strip", "mallamb", "hotel", "beachamb", "water", "city", "dirtring", "hbeach", "hcity", "hwater", "taxi", "police"]:
 		var st_a: AudioStream = _load_vc_ogg("ambience/" + amb_k + ".ogg", true)
 		if st_a != null:
 			_ambience_streams[amb_k] = st_a
@@ -738,21 +976,25 @@ func _update_spatial_ambience(delta: float) -> void:
 	elif int_id == "int_hotel":
 		desired_key = "hotel"
 		base_db = -15.0
+	elif int_id == "int_stadint":
+		desired_key = "dirtring" if _ambience_streams.has("dirtring") else "city"
+		base_db = -13.0
 	elif int_id != "":
 		desired_key = ""
 	else:
-		if pl_p.distance_squared_to(Vector3(96.5, 3.8, 1466.5)) < 196.0:
+		var is_hurr: bool = (GameState.weather_mode == "HURRICANE") or (GameState.new_weather_mode == "HURRICANE" and GameState.weather_interp >= 0.45)
+		if pl_p.distance_squared_to(Vector3(96.5, 3.8, 1466.5)) < 196.0 and not is_hurr:
 			desired_key = "strip"
 			base_db = -13.0
 		elif GameState.is_water_xz(pl_p.x, pl_p.z) or GameState.is_water_xz(pl_p.x + 18.0, pl_p.z) or GameState.is_water_xz(pl_p.x - 18.0, pl_p.z):
-			desired_key = "water"
-			base_db = -17.5
+			desired_key = "hwater" if (is_hurr and _ambience_streams.has("hwater")) else "water"
+			base_db = -13.5 if is_hurr else -17.5
 		elif pl_p.x > 165.0 and pl_p.z > -1450.0 and pl_p.z < 1850.0:
-			desired_key = "beachamb"
-			base_db = -16.5
+			desired_key = "hbeach" if (is_hurr and _ambience_streams.has("hbeach")) else "beachamb"
+			base_db = -13.0 if is_hurr else -16.5
 		else:
-			desired_key = "city"
-			base_db = -22.0
+			desired_key = "hcity" if (is_hurr and _ambience_streams.has("hcity")) else "city"
+			base_db = -14.5 if is_hurr else -22.0
 	if _radio_player != null and _radio_player.playing and int_id == "":
 		base_db -= 7.5
 	if _story_player != null and _story_player.playing:
@@ -793,15 +1035,22 @@ func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: S
 	var is_cab_veh: bool = vehicle_type in ["taxi", "cabbie", "kaufman_cab", "zebra", "zebra_cab"]
 	if is_law_veh:
 		station_id = "off"
-	if in_vehicle and not muted and dialogue_volume > 0.005:
-		if is_law_veh or is_cab_veh:
+	if in_vehicle and not muted and dialogue_volume > 0.005 and (is_law_veh or is_cab_veh):
+		var cab_k: String = "police" if is_law_veh else "taxi"
+		var cab_st: AudioStream = _ambience_streams.get(cab_k) as AudioStream
+		if _cabin_dispatch_player != null and cab_st != null:
+			if _cabin_dispatch_player.stream != cab_st or not _cabin_dispatch_player.playing:
+				_cabin_dispatch_player.stream = cab_st
+				var dur_cd: float = cab_st.get_length()
+				_cabin_dispatch_player.play(randf_range(0.0, maxf(0.0, dur_cd - 2.0)) if dur_cd > 4.0 else 0.0)
+			_cabin_dispatch_player.volume_db = (-15.5 if is_law_veh else -14.5) + _vol_offset_db(dialogue_volume)
+		if is_law_veh:
 			_dispatch_chatter_cd -= get_process_delta_time()
 			if _dispatch_chatter_cd <= 0.0:
-				_dispatch_chatter_cd = randf_range(11.0, 18.5) if is_law_veh else randf_range(16.0, 26.0)
-				if is_law_veh:
-					trigger_police_dispatch_for_player(false)
-				elif is_cab_veh:
-					play_sfx("phone", -15.5, randf_range(1.22, 1.34))
+				_dispatch_chatter_cd = randf_range(14.0, 22.5)
+				trigger_police_dispatch_for_player(false)
+	elif _cabin_dispatch_player != null and _cabin_dispatch_player.playing:
+		_cabin_dispatch_player.stop()
 	if not in_vehicle or station_id == "" or station_id == "off" or music_volume <= 0.005 or (not _radio_streams.has(station_id) and not _radio_playlists.has(station_id)):
 		_active_radio_id = ""
 		_active_radio_seg_idx = -1
@@ -874,10 +1123,15 @@ func play_story_stream(stream_key: String, from_sec: float = 0.0) -> float:
 	if stream_key == "":
 		return 0.0
 	var norm_key: String = stream_key.strip_edges().to_lower()
+	var aliased_key: String = String(_SCM_03CF_ALIASES.get(norm_key, norm_key))
 	var stream_obj: AudioStreamOggVorbis = _story_streams.get(norm_key) as AudioStreamOggVorbis
 	if stream_obj == null:
-		for sub_folder: String in ["story/", "phone/", "mission_voice/"]:
-			for cand_name: String in [norm_key, stream_key]:
+		var cand_list: Array[String] = [norm_key, stream_key]
+		if aliased_key != norm_key:
+			cand_list.append(aliased_key)
+			cand_list.append(aliased_key.to_upper())
+		for sub_folder: String in ["story/", "phone/", "mission_voice/", "ambience/"]:
+			for cand_name: String in cand_list:
 				var res_p: String = VC_AUDIO_DIR + sub_folder + cand_name + ".ogg"
 				var abs_p: String = ProjectSettings.globalize_path(res_p)
 				if FileAccess.file_exists(abs_p):
@@ -1369,6 +1623,10 @@ func _build_voice_banks() -> void:
 	_register_voice_group("tommy_pain_high", [
 		"voice/tommy/pain_high_1.ogg", "voice/tommy/pain_high_2.ogg"
 	])
+	_register_voice_group("tommy_pain", [
+		"voice/tommy/pain_low_1.ogg", "voice/tommy/pain_low_2.ogg", "voice/tommy/pain_low_3.ogg",
+		"voice/tommy/pain_high_1.ogg", "voice/tommy/pain_high_2.ogg"
+	])
 	_register_voice_group("tommy_hit_ground", [
 		"voice/tommy/hit_ground_1.ogg", "voice/tommy/hit_ground_2.ogg"
 	])
@@ -1474,6 +1732,7 @@ func _build_sfx_bank() -> void:
 	_register_variants("crash", ["vehicles/crash_car_1.ogg", "vehicles/crash_car_2.ogg", "vehicles/crash_car_3.ogg", "vehicles/crash_car_4.ogg", "vehicles/crash_car_5.ogg"], _synth_burst(0.24, 185.0, 46.0, 0.82, 0.76))
 	_register_variants("crash_light", ["vehicles/crash_panel_1.ogg", "vehicles/crash_panel_2.ogg", "vehicles/crash_panel_3.ogg"])
 	_register_variants("glass_smash", ["vehicles/glass_smash.ogg", "vehicles/glass_crack.ogg"])
+	_register_variants("glass_break", ["vehicles/glass_smash.ogg", "vehicles/glass_crack.ogg"])
 	_register_variants("water_splash", ["vehicles/splash_1.ogg", "vehicles/boat_splash_1.ogg"], _synth_burst(0.26, 520.0, 165.0, 0.94, 0.52))
 	var sr_slow: AudioStream = _load_vc_ogg("vehicles/siren_slow.ogg", true)
 	var sr_fast: AudioStream = _load_vc_ogg("vehicles/siren_fast.ogg", true)
@@ -1492,6 +1751,7 @@ func _build_sfx_bank() -> void:
 	_register_variants("impact_flesh", ["weapons/bullet_ped.ogg", "weapons/fight_1.ogg"], _synth_burst(0.10, 260.0, 90.0, 0.68, 0.52))
 	_register_variants("cash", ["sfx/money_pickup.ogg"], _synth_arpeggio([880.0, 1174.66, 1567.98], 0.075, 0.42))
 	_register_variants("weapon_pickup", ["sfx/weapon_pickup.ogg"], _synth_arpeggio([659.25, 880.0, 1318.5], 0.06, 0.36))
+	_register_variants("pickup_armor", ["sfx/weapon_pickup.ogg", "sfx/info_pickup.ogg"], _synth_arpeggio([659.25, 987.77, 1318.5], 0.06, 0.38))
 	_register_variants("pickup", ["sfx/weapon_pickup.ogg", "sfx/info_pickup.ogg"], _synth_arpeggio([659.25, 880.0, 1318.5], 0.06, 0.36))
 	_register_variants("mission_start", ["sfx/part_mission_pass.ogg"], _synth_arpeggio([523.25, 659.25, 783.99], 0.11, 0.46))
 	_register_variants("mission_pass", ["sfx/mission_complete_theme.ogg", "sfx/part_mission_pass.ogg"], _synth_arpeggio([523.25, 659.25, 783.99, 1046.5], 0.13, 0.52))
@@ -1500,11 +1760,21 @@ func _build_sfx_bank() -> void:
 	_register_variants("radio_tune", ["sfx/radio_click.ogg", "sfx/radio_dial_1.ogg", "sfx/radio_dial_2.ogg", "sfx/radio_dial_3.ogg"], _synth_radio_tune(0.15))
 	_register_variants("ui_click", ["sfx/ui_select.ogg", "sfx/ui_highlight.ogg"], _synth_arpeggio([820.0, 1180.0], 0.032, 0.28))
 	_register_variants("ui_highlight", ["sfx/ui_highlight.ogg"], _synth_arpeggio([940.0], 0.024, 0.22))
+	_register_variants("ui_move", ["sfx/ui_highlight.ogg"], _synth_arpeggio([940.0], 0.024, 0.22))
 	_register_variants("ui_select", ["sfx/ui_select.ogg"], _synth_arpeggio([780.0, 1180.0], 0.036, 0.30))
 	_register_variants("ui_back", ["sfx/ui_back.ogg"], _synth_arpeggio([980.0, 660.0], 0.036, 0.28))
 	_register_variants("ui_error", ["sfx/ui_error.ogg"], _synth_arpeggio([196.0, 155.56], 0.11, 0.44))
 	_register_variants("buzzer_deny", ["sfx/ui_error.ogg"], _synth_arpeggio([196.0, 155.56], 0.11, 0.44))
-	_register_variants("elevator_ding", ["sfx/info_pickup.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.16, 0.40))
+	_register_variants("door_open", ["mission_voice/liftop.ogg", "vehicles/door_open_new.ogg"], _synth_burst(0.16, 210.0, 82.0, 0.36, 0.52))
+	_register_variants("lift_open", ["mission_voice/liftop.ogg"], _synth_burst(0.18, 220.0, 95.0, 0.35, 0.52))
+	_register_variants("lift_close", ["mission_voice/liftcl.ogg"], _synth_burst(0.18, 195.0, 82.0, 0.35, 0.52))
+	_register_variants("lift_run", ["mission_voice/liftrun.ogg", "mission_voice/inlift.ogg"])
+	_register_variants("lift_bell", ["mission_voice/liftbel.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.16, 0.42))
+	_register_variants("elevator_ding", ["mission_voice/liftbel.ogg", "sfx/info_pickup.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.16, 0.40))
+	_register_variants("camera_shutter", ["mission_voice/cameral.ogg", "mission_voice/camerar.ogg"])
+	_register_variants("sniper_zoom", ["mission_voice/snipscrl.ogg", "mission_voice/snipshort.ogg"])
+	_register_variants("airhorn", ["mission_voice/airhornl.ogg", "mission_voice/airhornr.ogg"])
+	_register_variants("blow_roof", ["mission_voice/blowroof.ogg"])
 	_register_variants("hud_help", ["sfx/info_pickup.ogg"], _synth_arpeggio([1046.5, 1318.5], 0.12, 0.36))
 	_register_variants("spray_paint", ["sfx/garage_door.ogg"], _synth_burst(0.85, 1450.0, 920.0, 0.96, 0.46))
 	_register_variants("hydrant", ["sfx/hydrant_hit.ogg"], _synth_burst(0.28, 760.0, 340.0, 0.95, 0.42))
@@ -2232,7 +2502,12 @@ func _resolve_scanner_district_token(pos: Vector3, district_name: String) -> Str
 		return "loc_escobar"
 	if "海港" in district_name or "港区" in district_name or "viceport" in dn:
 		return "loc_viceport"
-	# XZ 几何分区兜底
+	# XZ 几何分区：优先消费 navig.zon 真实街区包围盒
+	var nz_d: Dictionary = GameState.resolve_navig_zone(pos)
+	if not nz_d.is_empty():
+		var rz: String = String(nz_d.get("radio", ""))
+		if rz != "":
+			return rz
 	if pos.x > -180.0:
 		if pos.z > 650.0:
 			return "loc_ocean_beach"
@@ -2378,14 +2653,14 @@ func trigger_police_dispatch_for_player(force_now: bool = false) -> Array[String
 	var cv: Node = pl_n.get("current_vehicle") as Node if (pl_n != null and is_instance_valid(pl_n)) else null
 	if cv != null and is_instance_valid(cv):
 		tokens.append("in_a")
-		var bcol_v: Variant = cv.get("body_color")
+		var bcol_v: Variant = cv.get("paint_color")
 		var bcol: Color = bcol_v as Color if bcol_v is Color else Color(0.85, 0.85, 0.88)
 		for c_tok: String in _resolve_scanner_color_token(bcol):
 			tokens.append(c_tok)
 		tokens.append(_resolve_scanner_vehicle_token(
 			String(cv.get("vehicle_type")),
-			String(cv.get("vehicle_domain")),
-			bool(cv.get("is_bike"))
+			String(cv.get("domain")),
+			bool(cv.call("is_motorcycle")) if cv.has_method("is_motorcycle") else false
 		))
 	else:
 		tokens.append("on_foot")

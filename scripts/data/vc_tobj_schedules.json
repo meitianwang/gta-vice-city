@@ -1,0 +1,1370 @@
+{
+  "ap_termsign1_dy": [
+    6,
+    20
+  ],
+  "ap_termsign1_nt": [
+    20,
+    6
+  ],
+  "b_hse_interiorrays": [
+    6,
+    21
+  ],
+  "blimp_day": [
+    6,
+    21
+  ],
+  "blimp_night": [
+    21,
+    6
+  ],
+  "ci_astagelight1": [
+    21,
+    5
+  ],
+  "ci_astagelight2": [
+    21,
+    5
+  ],
+  "ci_dstagelight": [
+    21,
+    5
+  ],
+  "deco_buildkb29_dy": [
+    5,
+    21
+  ],
+  "deco_buildkb29_nt": [
+    21,
+    5
+  ],
+  "deco_buildkb_dy": [
+    5,
+    21
+  ],
+  "deco_buildkb_nt": [
+    21,
+    5
+  ],
+  "dt_nitelites1": [
+    18,
+    8
+  ],
+  "dt_nitelites2": [
+    19,
+    5
+  ],
+  "dt_nitelites3": [
+    18,
+    8
+  ],
+  "dt_nitelites4": [
+    18,
+    8
+  ],
+  "dt_nitelites5": [
+    18,
+    8
+  ],
+  "dt_nitelites6": [
+    18,
+    8
+  ],
+  "dt_nitelites7": [
+    18,
+    8
+  ],
+  "dt_nitelites8": [
+    18,
+    8
+  ],
+  "dts_nitelites1": [
+    18,
+    6
+  ],
+  "dts_soapytitwank_a": [
+    22,
+    8
+  ],
+  "dts_soapytitwank_b": [
+    22,
+    8
+  ],
+  "ggneonsign2": [
+    22,
+    5
+  ],
+  "haiwshpspryneon1": [
+    22,
+    5
+  ],
+  "haiwsignday_dy": [
+    5,
+    22
+  ],
+  "haiwsignight_nt": [
+    22,
+    5
+  ],
+  "ht_fans_dy": [
+    6,
+    18
+  ],
+  "ht_fans_nt": [
+    18,
+    6
+  ],
+  "ht_kb_couch1_dy": [
+    6,
+    18
+  ],
+  "ht_kb_couch1_nt": [
+    18,
+    6
+  ],
+  "ht_mainfloor2_dy": [
+    6,
+    18
+  ],
+  "ht_mainfloor2_nt": [
+    18,
+    6
+  ],
+  "ht_mainfloor_dy": [
+    6,
+    18
+  ],
+  "ht_mainfloor_nt": [
+    18,
+    6
+  ],
+  "ht_veg01_dy": [
+    6,
+    18
+  ],
+  "ht_veg01_nt": [
+    18,
+    6
+  ],
+  "ht_veg02_nt": [
+    18,
+    6
+  ],
+  "ht_veg04_dy": [
+    6,
+    18
+  ],
+  "ht_veg04_nt": [
+    18,
+    6
+  ],
+  "htl_dco_chair03_dy": [
+    6,
+    20
+  ],
+  "htl_dco_chair03_nt": [
+    20,
+    6
+  ],
+  "htl_exterior03_dy": [
+    6,
+    18
+  ],
+  "htl_exterior03_nt": [
+    18,
+    6
+  ],
+  "htl_fan_rotate_dy": [
+    6,
+    20
+  ],
+  "htl_fan_rotate_nt": [
+    20,
+    6
+  ],
+  "htl_fan_static_dy": [
+    6,
+    20
+  ],
+  "htl_fan_static_nt": [
+    20,
+    6
+  ],
+  "htl_gls_1_dy": [
+    6,
+    18
+  ],
+  "htl_gls_1_nt": [
+    18,
+    6
+  ],
+  "htl_gls_2_dy": [
+    6,
+    18
+  ],
+  "htl_gls_2_nt": [
+    18,
+    6
+  ],
+  "htl_gls_3_dy": [
+    6,
+    18
+  ],
+  "htl_gls_3_nt": [
+    18,
+    6
+  ],
+  "htl_lftdoor1_dy": [
+    6,
+    18
+  ],
+  "htl_lftdoor1_nt": [
+    18,
+    6
+  ],
+  "htl_maintiles_dy": [
+    6,
+    18
+  ],
+  "htl_maintiles_nt": [
+    18,
+    6
+  ],
+  "lod_beacon2_dy": [
+    5,
+    21
+  ],
+  "lod_beacon2_nt": [
+    21,
+    5
+  ],
+  "lod_beacon_dy": [
+    5,
+    21
+  ],
+  "lod_beacon_nt": [
+    21,
+    5
+  ],
+  "lod_colony_dy": [
+    5,
+    21
+  ],
+  "lod_colony_nt": [
+    21,
+    5
+  ],
+  "lod_hotelhot_dy": [
+    5,
+    21
+  ],
+  "lod_hotelhot_nt": [
+    21,
+    5
+  ],
+  "lod_leslie_dy": [
+    5,
+    21
+  ],
+  "lod_leslie_nt": [
+    21,
+    5
+  ],
+  "lod_macalpin_dy": [
+    5,
+    21
+  ],
+  "lod_macalpin_nt": [
+    21,
+    5
+  ],
+  "lod_majest_dy": [
+    5,
+    21
+  ],
+  "lod_majest_nt": [
+    21,
+    5
+  ],
+  "lod_majestic2x_dy": [
+    5,
+    21
+  ],
+  "lod_majestic2x_nt": [
+    21,
+    5
+  ],
+  "lod_majestic_dy": [
+    5,
+    21
+  ],
+  "lod_majestic_nt": [
+    21,
+    5
+  ],
+  "lod_majesticz_dy": [
+    5,
+    21
+  ],
+  "lod_majesticz_nt": [
+    21,
+    5
+  ],
+  "lod_starlite_dy": [
+    5,
+    21
+  ],
+  "lod_starlite_nt": [
+    21,
+    5
+  ],
+  "lod_tides2_dy": [
+    5,
+    21
+  ],
+  "lod_tides2_nt": [
+    21,
+    5
+  ],
+  "lod_tides_dy": [
+    5,
+    21
+  ],
+  "lod_tides_nt": [
+    21,
+    5
+  ],
+  "lodalleys1_01_dy": [
+    5,
+    21
+  ],
+  "lodalleys1_01_nt": [
+    21,
+    5
+  ],
+  "lodalleys1b_01_dy": [
+    21,
+    5
+  ],
+  "lodalleys1b_01_nt": [
+    5,
+    21
+  ],
+  "lodalleys2_01_dy": [
+    5,
+    21
+  ],
+  "lodalleys2_01_nt": [
+    21,
+    5
+  ],
+  "lodalleys3_01_dy": [
+    5,
+    21
+  ],
+  "lodalleys3_01_nt": [
+    21,
+    5
+  ],
+  "lodalleys3b_01_dy": [
+    5,
+    21
+  ],
+  "lodalleys3b_01_nt": [
+    21,
+    5
+  ],
+  "lodanrd1_dy": [
+    5,
+    21
+  ],
+  "lodanrd1_nt": [
+    21,
+    5
+  ],
+  "lodanrda03_dy": [
+    5,
+    20
+  ],
+  "lodanrda03_nt": [
+    20,
+    5
+  ],
+  "lodanrda04_dy": [
+    5,
+    20
+  ],
+  "lodanrda04_nt": [
+    20,
+    5
+  ],
+  "lodanrda05_dy": [
+    5,
+    20
+  ],
+  "lodanrda05_nt": [
+    20,
+    5
+  ],
+  "lodanrda06_dy": [
+    5,
+    20
+  ],
+  "lodanrda06_nt": [
+    20,
+    5
+  ],
+  "lodanrod2b_dy": [
+    5,
+    21
+  ],
+  "lodanrod2b_nt": [
+    21,
+    5
+  ],
+  "lodbighotel_dy": [
+    5,
+    21
+  ],
+  "lodbighotel_nt": [
+    21,
+    5
+  ],
+  "lodbuildkb23_dy": [
+    5,
+    21
+  ],
+  "lodbuildkb23_nt": [
+    21,
+    5
+  ],
+  "lodbuildkb27_dy": [
+    5,
+    21
+  ],
+  "lodbuildkb27_nt": [
+    21,
+    5
+  ],
+  "lodbuildkb2_dy": [
+    5,
+    21
+  ],
+  "lodbuildkb2_nt": [
+    21,
+    5
+  ],
+  "lodcasagrande_dy": [
+    5,
+    20
+  ],
+  "lodcasagrande_nt": [
+    20,
+    5
+  ],
+  "lodchariot_lghts01": [
+    24,
+    5
+  ],
+  "lodchariot_lghts02": [
+    23,
+    5
+  ],
+  "lodclevelander_dy": [
+    5,
+    20
+  ],
+  "lodclevelander_nt": [
+    20,
+    5
+  ],
+  "lodclubout_dy": [
+    5,
+    21
+  ],
+  "lodclubout_nt": [
+    21,
+    5
+  ],
+  "lodcolony2_dy": [
+    5,
+    20
+  ],
+  "lodcolony2_nt": [
+    20,
+    5
+  ],
+  "lodcolony_dy": [
+    5,
+    20
+  ],
+  "lodcolony_nt": [
+    20,
+    5
+  ],
+  "lodhotel_windows": [
+    21,
+    5
+  ],
+  "lodlleygb_dy": [
+    5,
+    21
+  ],
+  "lodlleygb_nt": [
+    21,
+    5
+  ],
+  "lodmajestic2c_dy": [
+    5,
+    20
+  ],
+  "lodmajestic2c_nt": [
+    20,
+    5
+  ],
+  "lodmiland_kb01_dy": [
+    5,
+    20
+  ],
+  "lodmiland_kb01_nt": [
+    20,
+    5
+  ],
+  "lodnewscafe_dy": [
+    5,
+    20
+  ],
+  "lodnewscafe_nt": [
+    20,
+    5
+  ],
+  "lodo_buildkb29_dy": [
+    5,
+    21
+  ],
+  "lodo_buildkb29_nt": [
+    21,
+    5
+  ],
+  "lodo_buildkb_dy": [
+    5,
+    21
+  ],
+  "lodo_buildkb_nt": [
+    21,
+    5
+  ],
+  "lodpelican2_dy": [
+    5,
+    20
+  ],
+  "lodpelican2_nt": [
+    20,
+    5
+  ],
+  "lodpelican_dy": [
+    5,
+    20
+  ],
+  "lodpelican_nt": [
+    20,
+    5
+  ],
+  "lodroad01_dy": [
+    5,
+    21
+  ],
+  "lodroad01_nt": [
+    21,
+    5
+  ],
+  "lodroad04od_dy": [
+    5,
+    21
+  ],
+  "lodroad04od_nt": [
+    21,
+    5
+  ],
+  "lodroad08_dy": [
+    5,
+    21
+  ],
+  "lodroad08_nt": [
+    21,
+    5
+  ],
+  "lodsbrgestart_r_dt": [
+    5,
+    23
+  ],
+  "lodsbrgestart_r_nt": [
+    23,
+    5
+  ],
+  "lodsbrgestartf_dt": [
+    5,
+    23
+  ],
+  "lodsbrgestartf_nt": [
+    23,
+    5
+  ],
+  "lodsbridge07_dt": [
+    5,
+    23
+  ],
+  "lodsbridge07_nt": [
+    23,
+    5
+  ],
+  "lodsbridge1_dt": [
+    5,
+    23
+  ],
+  "lodsbridge1_nt": [
+    23,
+    5
+  ],
+  "lodsbridge2_dt": [
+    5,
+    23
+  ],
+  "lodsbridge2_nt": [
+    23,
+    5
+  ],
+  "lodsbridge3_dt": [
+    5,
+    23
+  ],
+  "lodsbridge3_nt": [
+    23,
+    5
+  ],
+  "lodsbridge4_dt": [
+    5,
+    23
+  ],
+  "lodsbridge4_nt": [
+    23,
+    5
+  ],
+  "lodsbridge5_dt": [
+    5,
+    23
+  ],
+  "lodsbridge5_nt": [
+    23,
+    5
+  ],
+  "lodsbridge6_dt": [
+    5,
+    23
+  ],
+  "lodsbridge6_nt": [
+    23,
+    5
+  ],
+  "lodsbridge_dt": [
+    5,
+    23
+  ],
+  "lodsbridge_nt": [
+    23,
+    5
+  ],
+  "lodtides3_dy": [
+    5,
+    20
+  ],
+  "lodtides3_nt": [
+    20,
+    5
+  ],
+  "nbechneon2": [
+    22,
+    5
+  ],
+  "nbecnssignday_dy": [
+    22,
+    5
+  ],
+  "nbecnssignight_nt": [
+    22,
+    5
+  ],
+  "nbecpnsneon1": [
+    22,
+    5
+  ],
+  "nbwneon01": [
+    22,
+    5
+  ],
+  "nbwneon02": [
+    22,
+    5
+  ],
+  "newashneon245": [
+    22,
+    5
+  ],
+  "ocdneona_nt": [
+    21,
+    5
+  ],
+  "ocdneonb_nt": [
+    21,
+    5
+  ],
+  "oceanrd1_dy": [
+    5,
+    21
+  ],
+  "oceanrd1_nt": [
+    21,
+    5
+  ],
+  "oceanrda03_dy": [
+    5,
+    20
+  ],
+  "oceanrda03_nt": [
+    20,
+    5
+  ],
+  "oceanrda04_dy": [
+    5,
+    20
+  ],
+  "oceanrda04_nt": [
+    20,
+    5
+  ],
+  "oceanrda05_dy": [
+    5,
+    20
+  ],
+  "oceanrda05_nt": [
+    20,
+    5
+  ],
+  "oceanrda06_dy": [
+    5,
+    20
+  ],
+  "oceanrda06_nt": [
+    20,
+    5
+  ],
+  "od_alleys1_01_dy": [
+    5,
+    21
+  ],
+  "od_alleys1_01_nt": [
+    21,
+    5
+  ],
+  "od_alleys1b_01_dy": [
+    5,
+    21
+  ],
+  "od_alleys1b_01_nt": [
+    21,
+    5
+  ],
+  "od_alleys2_01_dy": [
+    5,
+    21
+  ],
+  "od_alleys2_01_nt": [
+    21,
+    5
+  ],
+  "od_alleys3_01_dy": [
+    5,
+    21
+  ],
+  "od_alleys3_01_nt": [
+    21,
+    5
+  ],
+  "od_alleys3b_01_dy": [
+    5,
+    21
+  ],
+  "od_alleys3b_01_nt": [
+    21,
+    5
+  ],
+  "od_bighotel_dy": [
+    5,
+    21
+  ],
+  "od_bighotel_nt": [
+    21,
+    5
+  ],
+  "od_buildkb23_dy": [
+    5,
+    21
+  ],
+  "od_buildkb23_nt": [
+    21,
+    5
+  ],
+  "od_buildkb27_dy": [
+    5,
+    21
+  ],
+  "od_buildkb27_nt": [
+    21,
+    5
+  ],
+  "od_buildkb2_dy": [
+    5,
+    21
+  ],
+  "od_buildkb2_nt": [
+    21,
+    5
+  ],
+  "od_casagrande_dy": [
+    5,
+    20
+  ],
+  "od_casagrande_nt": [
+    20,
+    5
+  ],
+  "od_char_signs_dy": [
+    5,
+    20
+  ],
+  "od_char_signs_nt": [
+    20,
+    5
+  ],
+  "od_chariot_lghts01": [
+    24,
+    5
+  ],
+  "od_chariot_lghts02": [
+    23,
+    5
+  ],
+  "od_clevelander_dy": [
+    5,
+    20
+  ],
+  "od_clevelander_nt": [
+    20,
+    5
+  ],
+  "od_clubfence_dy": [
+    5,
+    21
+  ],
+  "od_clubfence_nt": [
+    21,
+    5
+  ],
+  "od_clubneon": [
+    21,
+    6
+  ],
+  "od_clubout_dy": [
+    5,
+    21
+  ],
+  "od_clubout_nt": [
+    21,
+    5
+  ],
+  "od_colony2_dy": [
+    5,
+    20
+  ],
+  "od_colony2_nt": [
+    20,
+    5
+  ],
+  "od_colony_dy": [
+    5,
+    20
+  ],
+  "od_colony_nt": [
+    20,
+    5
+  ],
+  "od_dirtshad1": [
+    5,
+    20
+  ],
+  "od_dirtshad3": [
+    5,
+    20
+  ],
+  "od_dirtshad4": [
+    5,
+    20
+  ],
+  "od_dirty1": [
+    5,
+    20
+  ],
+  "od_dirty2": [
+    5,
+    20
+  ],
+  "od_dirty4": [
+    5,
+    20
+  ],
+  "od_fpbarsign": [
+    20,
+    5
+  ],
+  "od_hotel_windows": [
+    21,
+    5
+  ],
+  "od_lightbeam": [
+    20,
+    5
+  ],
+  "od_majestic2c_dy": [
+    5,
+    20
+  ],
+  "od_majestic2c_nt": [
+    20,
+    5
+  ],
+  "od_neona1": [
+    21,
+    5
+  ],
+  "od_neonn": [
+    21,
+    5
+  ],
+  "od_neons2b_nt": [
+    21,
+    5
+  ],
+  "od_neons3b_nt": [
+    21,
+    5
+  ],
+  "od_neonx1": [
+    21,
+    5
+  ],
+  "od_newscafe_dy": [
+    5,
+    20
+  ],
+  "od_newscafe_nt": [
+    20,
+    5
+  ],
+  "od_oceanrdn1_dy": [
+    5,
+    20
+  ],
+  "od_oceanrdn1_nt": [
+    20,
+    5
+  ],
+  "od_pelican2_dy": [
+    5,
+    20
+  ],
+  "od_pelican2_nt": [
+    20,
+    5
+  ],
+  "od_pelican_dy": [
+    5,
+    20
+  ],
+  "od_pelican_nt": [
+    20,
+    5
+  ],
+  "od_tides3_dy": [
+    5,
+    20
+  ],
+  "od_tides3_nt": [
+    20,
+    5
+  ],
+  "odalleygb_dy": [
+    5,
+    21
+  ],
+  "odalleygb_nt": [
+    21,
+    5
+  ],
+  "odalleyground2_dy": [
+    5,
+    21
+  ],
+  "odalleyground2_nt": [
+    21,
+    5
+  ],
+  "odalleyground4_dy": [
+    5,
+    21
+  ],
+  "odalleyground4_nt": [
+    21,
+    5
+  ],
+  "odalleyground5_dy": [
+    5,
+    21
+  ],
+  "odalleyground5_nt": [
+    21,
+    5
+  ],
+  "odalleyground_dy": [
+    5,
+    21
+  ],
+  "odalleyground_nt": [
+    21,
+    5
+  ],
+  "odn_beacon2_dy": [
+    5,
+    21
+  ],
+  "odn_beacon2_nt": [
+    21,
+    5
+  ],
+  "odn_colony_dy": [
+    5,
+    21
+  ],
+  "odn_colony_nt": [
+    21,
+    5
+  ],
+  "odn_hotelhot_dy": [
+    5,
+    21
+  ],
+  "odn_hotelhot_nt": [
+    21,
+    5
+  ],
+  "odn_hotshad1": [
+    5,
+    21
+  ],
+  "odn_hotshad2": [
+    5,
+    21
+  ],
+  "odn_hotshad3": [
+    5,
+    21
+  ],
+  "odn_majest_dy": [
+    5,
+    21
+  ],
+  "odn_majest_nt": [
+    21,
+    5
+  ],
+  "odn_majestic2x_dy": [
+    5,
+    21
+  ],
+  "odn_majestic2x_nt": [
+    21,
+    5
+  ],
+  "odn_majesticz_dy": [
+    5,
+    21
+  ],
+  "odn_majesticz_nt": [
+    21,
+    5
+  ],
+  "odn_neonht1a": [
+    22,
+    5
+  ],
+  "odn_tides2_dy": [
+    5,
+    21
+  ],
+  "odn_tides2_nt": [
+    21,
+    5
+  ],
+  "odnanrod2b_dy": [
+    5,
+    21
+  ],
+  "odnanrod2b_nt": [
+    21,
+    5
+  ],
+  "odneontest": [
+    21,
+    5
+  ],
+  "odneontest01": [
+    21,
+    5
+  ],
+  "odnneaon1": [
+    20,
+    5
+  ],
+  "odnneaon2": [
+    20,
+    5
+  ],
+  "odnneaon3": [
+    20,
+    5
+  ],
+  "odnneaon4": [
+    20,
+    5
+  ],
+  "odnroad01_dy": [
+    5,
+    21
+  ],
+  "odnroad01_nt": [
+    21,
+    5
+  ],
+  "odnroad04od_dy": [
+    5,
+    21
+  ],
+  "odnroad04od_nt": [
+    21,
+    5
+  ],
+  "odnroad06_dy": [
+    5,
+    21
+  ],
+  "odnroad06_nt": [
+    21,
+    5
+  ],
+  "odnroad08_dy": [
+    5,
+    21
+  ],
+  "odnroad08_nt": [
+    21,
+    5
+  ],
+  "rafelneonsgn": [
+    22,
+    5
+  ],
+  "roosbrgestart_r_dt": [
+    5,
+    23
+  ],
+  "roosbrgestart_r_nt": [
+    23,
+    5
+  ],
+  "roosbrgestartf_dt": [
+    5,
+    23
+  ],
+  "roosbrgestartf_nt": [
+    23,
+    5
+  ],
+  "roosbridge07_dt": [
+    5,
+    23
+  ],
+  "roosbridge07_nt": [
+    23,
+    5
+  ],
+  "roosbridge1_dt": [
+    5,
+    23
+  ],
+  "roosbridge1_nt": [
+    23,
+    5
+  ],
+  "roosbridge2_dt": [
+    5,
+    23
+  ],
+  "roosbridge2_nt": [
+    23,
+    5
+  ],
+  "roosbridge3_dt": [
+    5,
+    23
+  ],
+  "roosbridge3_nt": [
+    23,
+    5
+  ],
+  "roosbridge4_dt": [
+    5,
+    23
+  ],
+  "roosbridge4_nt": [
+    23,
+    5
+  ],
+  "roosbridge5_dt": [
+    5,
+    23
+  ],
+  "roosbridge5_nt": [
+    23,
+    5
+  ],
+  "roosbridge6_dt": [
+    5,
+    23
+  ],
+  "roosbridge6_nt": [
+    23,
+    5
+  ],
+  "roosbridge_dt": [
+    5,
+    23
+  ],
+  "roosbridge_nt": [
+    23,
+    5
+  ],
+  "undermallneon": [
+    22,
+    5
+  ],
+  "washbuild025neon": [
+    22,
+    5
+  ],
+  "washdeconeon1": [
+    22,
+    5
+  ],
+  "washgasneon": [
+    22,
+    5
+  ],
+  "washgasneon01": [
+    22,
+    5
+  ],
+  "washgasneon02": [
+    22,
+    5
+  ],
+  "washotelneon1": [
+    22,
+    5
+  ],
+  "woshmalneon2": [
+    22,
+    5
+  ],
+  "wshbuildneon9": [
+    22,
+    5
+  ],
+  "wshmallneon": [
+    22,
+    5
+  ],
+  "wshneon": [
+    22,
+    5
+  ],
+  "wshpnssignday_dy": [
+    5,
+    22
+  ],
+  "wshpnssignight_nt": [
+    22,
+    5
+  ],
+  "wshpspryneon1": [
+    22,
+    5
+  ],
+  "xod_beacon_dy": [
+    5,
+    21
+  ],
+  "xod_beacon_nt": [
+    21,
+    5
+  ],
+  "xod_leslie_dy": [
+    5,
+    21
+  ],
+  "xod_leslie_nt": [
+    21,
+    5
+  ],
+  "xod_macalpin_dy": [
+    5,
+    21
+  ],
+  "xod_macalpin_nt": [
+    21,
+    5
+  ],
+  "xod_majestic_dy": [
+    5,
+    21
+  ],
+  "xod_majestic_nt": [
+    21,
+    5
+  ],
+  "xod_starlite_dy": [
+    5,
+    21
+  ],
+  "xod_starlite_nt": [
+    21,
+    5
+  ],
+  "xod_tides_dy": [
+    5,
+    21
+  ],
+  "xod_tides_nt": [
+    21,
+    5
+  ]
+}

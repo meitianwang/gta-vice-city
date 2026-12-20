@@ -2965,13 +2965,16 @@ func _apply_melee_attack_pose(p: float, combo_idx: int, style: String, b: float)
 	_using_gun_ik = true
 
 
-func trigger_melee_swing(combo_idx: int = 0, move_style: String = "") -> void:
+func trigger_melee_swing(combo_idx: int = 0, move_style: String = "", explicit_clip: String = "") -> void:
 	_melee_combo_idx = maxi(0, combo_idx)
 	_melee_style = move_style
 	_melee_motion_clip = ""
 	var unarmed_or_knuckle: bool = _active_weapon_id in ["", "fists", "brass_knuckle", "brass_knuckles"]
 	var is_thrown_w: bool = _active_weapon_id in ["grenade", "molotov", "teargas", "remote_grenade"]
-	if move_style == "ground_kick" or move_style == "ground_smash":
+	if explicit_clip != "" and unarmed_or_knuckle and _motion_clips.has(explicit_clip):
+		_melee_motion_clip = explicit_clip
+		_melee_duration = 0.44
+	elif move_style == "ground_kick" or move_style == "ground_smash":
 		_melee_duration = 0.48
 		if unarmed_or_knuckle:
 			_melee_motion_clip = "kick_floor"
@@ -2979,6 +2982,30 @@ func trigger_melee_swing(combo_idx: int = 0, move_style: String = "") -> void:
 		_melee_duration = 0.44
 		if unarmed_or_knuckle:
 			_melee_motion_clip = "fight_knee"
+	elif move_style in ["fwd_left", "fight_kick"]:
+		_melee_duration = 0.48
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_kick"
+	elif move_style in ["fwd_right", "fight_head"]:
+		_melee_duration = 0.44
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_head"
+	elif move_style in ["back_kick", "back_flip", "fight_bkick_l"]:
+		_melee_duration = 0.52
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_bkick_l"
+	elif move_style in ["back_right", "fight_bkick_r"]:
+		_melee_duration = 0.50
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_bkick_r"
+	elif move_style in ["back_left", "fight_elbow_l"]:
+		_melee_duration = 0.46
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_elbow_l"
+	elif move_style in ["right_sweep", "fight_elbow_r"]:
+		_melee_duration = 0.44
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_elbow_r"
 	elif move_style == "kick" or (_melee_style == "" and _melee_combo_idx == 2):
 		_melee_duration = 0.50
 		if unarmed_or_knuckle:
@@ -3003,7 +3030,7 @@ func trigger_melee_swing(combo_idx: int = 0, move_style: String = "") -> void:
 			else:
 				_melee_motion_clip = "fight_jab" if (_melee_combo_idx % 2 == 0) else "fight_punch"
 	if _melee_motion_clip != "" and _can_use_motion_bank():
-		_melee_duration = clampf(get_motion_clip_duration(_melee_motion_clip, _melee_duration), 0.34, 0.58)
+		_melee_duration = clampf(get_motion_clip_duration(_melee_motion_clip, _melee_duration), 0.34, 0.62)
 	_melee_swing = 1.0
 	_melee_guard_timer = 1.45
 
