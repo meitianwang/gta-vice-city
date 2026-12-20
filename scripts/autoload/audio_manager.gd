@@ -65,6 +65,8 @@ var _menu_radio_seg_idx: int = -1
 var _bclosed_stream: AudioStream = null
 var _bclosed_aired_in_car: bool = false
 var _bclosed_active_on_radio: bool = false
+var _bopen_stream: AudioStream = null
+var _bopen_active_on_radio: bool = false
 var _ui_sfx_variants: Dictionary = {}
 var _default_loops: Dictionary = {}
 var _banks_ready: bool = false
@@ -329,6 +331,7 @@ func _exit_tree() -> void:
 	_police_scanner_queue.clear()
 	_ambience_streams.clear()
 	_bclosed_stream = null
+	_bopen_stream = null
 	_icecream_jingle_stream = null
 	_mission_voice_queue.clear()
 	_story_streams.clear()
@@ -704,6 +707,7 @@ func play_bridge_storm_warning() -> void:
 
 func _build_ambience_streams() -> void:
 	_bclosed_stream = _load_vc_ogg("ambience/bclosed.ogg", false)
+	_bopen_stream = _load_vc_ogg("ambience/bopen.ogg", false)
 	for amb_k: String in ["malibu", "strip", "mallamb", "hotel", "beachamb", "water", "city"]:
 		var st_a: AudioStream = _load_vc_ogg("ambience/" + amb_k + ".ogg", true)
 		if st_a != null:
@@ -725,6 +729,9 @@ func _update_spatial_ambience(delta: float) -> void:
 	if int_id == "int_club":
 		desired_key = "malibu"
 		base_db = -10.5
+	elif int_id == "int_stripclb":
+		desired_key = "strip"
+		base_db = -11.0
 	elif int_id == "int_mall":
 		desired_key = "mallamb"
 		base_db = -14.0
@@ -799,6 +806,7 @@ func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: S
 		_active_radio_id = ""
 		_active_radio_seg_idx = -1
 		_bclosed_active_on_radio = false
+		_bopen_active_on_radio = false
 		if _radio_player != null and _radio_player.playing:
 			_radio_player.stop()
 		return
@@ -818,6 +826,23 @@ func update_radio_playback(in_vehicle: bool, station_id: String, vehicle_type: S
 		if _radio_player != null and _radio_player.playing and _active_radio_id == station_id:
 			return
 		_bclosed_active_on_radio = false
+		_active_radio_seg_idx = -1
+
+	if not GameState.bridge_announcement_played and _bopen_stream != null and not is_law_veh and not is_cab_veh and GameState.are_bridges_open():
+		GameState.bridge_announcement_played = true
+		_bopen_active_on_radio = true
+		_active_radio_id = station_id
+		if _radio_player != null and not muted:
+			_radio_player.stream = _bopen_stream
+			_radio_player.volume_db = -6.8 + _vol_offset_db(maxf(music_volume, dialogue_volume))
+			_radio_player.pitch_scale = 1.0
+			_radio_player.play(0.0)
+		return
+
+	if _bopen_active_on_radio:
+		if _radio_player != null and _radio_player.playing and _active_radio_id == station_id:
+			return
+		_bopen_active_on_radio = false
 		_active_radio_seg_idx = -1
 
 	var entry: Dictionary = _resolve_station_clock_entry(station_id)
@@ -1073,6 +1098,7 @@ func stop_all_gameplay_audio() -> void:
 	_active_radio_seg_idx = -1
 	_active_ambience_key = ""
 	_bclosed_active_on_radio = false
+	_bopen_active_on_radio = false
 	stop_menu_radio_preview()
 
 

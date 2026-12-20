@@ -160,6 +160,8 @@ const MISSION_OUTRO_SCENES: Dictionary = {
 	"spilling_the_beans": "cnt_1b",
 	"all_hands_on_deck": "col_5b",
 	"rub_out": "ass_2",
+	"g_spotlight": "gspot",
+	"publicity_tour": "fist",
 	"keep_your_friends_close": "finale",
 }
 
@@ -270,8 +272,11 @@ var _package_nodes: Array[Dictionary] = []
 var _rampage_nodes: Array[Dictionary] = []
 var _active_rampage: Dictionary = {}
 var _rampage_enemies: Array = []
+var _rampage_vehicles: Array[VehicleActor] = []
+var _rampage_counted_vehicles: Dictionary = {}
 var _rampage_timer: float = 0.0
 var _rampage_saved_weapons: Dictionary = {}
+var _corona_gate_msg_cd: float = 0.0
 var _mission_entities: Array = []
 var _target_vehicle: VehicleActor = null
 var _secondary_vehicles: Array[VehicleActor] = []
@@ -389,6 +394,30 @@ static func is_mission_unlocked(mid: String) -> bool:
 	return false
 
 
+static func is_mission_corona_visible(mid: String) -> bool:
+	if mid == "" or GameState.intro_stage < 4:
+		return false
+	if mid == "trojan_voodoo":
+		if GameState.completed_missions.has(mid):
+			return false
+		return GameState.completed_missions.has("naval_engagement")
+	if mid == "publicity_tour":
+		if GameState.completed_missions.has(mid):
+			return false
+		return GameState.completed_missions.has("psycho_killer")
+	return is_mission_unlocked(mid)
+
+
+static func get_mission_corona_gate_message(mid: String) -> String:
+	if mid == "trojan_voodoo" and not GameState.completed_missions.has("dirty_lickin_s"):
+		return "完成海地帮派任务后回到这里。"
+	if mid == "publicity_tour" and not GameState.completed_missions.has("hog_tied"):
+		return "完成飞车帮派任务后回到这里。"
+	if mid == "keep_your_friends_close" and GameState.cash < 1000:
+		return "您没有足够的钱来启动此任务。"
+	return ""
+
+
 var _mission_checkpoints: Array[Vector3] = []
 var _icecream_deal_accum: float = 0.0
 var _publicity_bomb_meter: float = 0.0
@@ -416,10 +445,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not _active_phone_call.is_empty() and _cutscene_mode == "":
 		if event is InputEventKey:
 			var ek_p: InputEventKey = event as InputEventKey
-			if ek_p.pressed and not ek_p.echo and (ek_p.keycode == KEY_BACKSPACE or ek_p.keycode == KEY_TAB):
-				get_viewport().set_input_as_handled()
-				_end_active_phone_call(true)
-				return
+			if ek_p.pressed and not ek_p.echo:
+				var cur_ph: String = String(_active_phone_call.get("phase", ""))
+				if cur_ph == "ring" and (ek_p.keycode in [KEY_TAB, KEY_E, KEY_F, KEY_ENTER, KEY_KP_ENTER]):
+					get_viewport().set_input_as_handled()
+					_answer_ringing_phone_call()
+					return
+				elif cur_ph == "talk" and (ek_p.keycode == KEY_BACKSPACE or ek_p.keycode == KEY_TAB):
+					get_viewport().set_input_as_handled()
+					_end_active_phone_call(true)
+					return
 	if _cutscene_mode == "" or _cutscene_skip_guard > 0.0:
 		return
 	var skip_pressed: bool = false
@@ -1503,13 +1538,29 @@ func _get_phone_manifest() -> Dictionary:
 	return _phone_manifest_cache
 
 
+func _is_phone_call_queued_or_answered(call_id: String) -> bool:
+	if call_id == "":
+		return false
+	if GameState.answered_phone_calls.has(call_id):
+		return true
+	if String(_active_phone_call.get("id", "")) == call_id:
+		return true
+	for item_d: Dictionary in GameState.pending_story_calls:
+		if String(item_d.get("id", "")) == call_id:
+			return true
+	return false
+
+
 func _queue_mob_phone_call(mob_key: String, help_text: String = "", delay_sec: float = 3.2) -> void:
+	if _is_phone_call_queued_or_answered(mob_key):
+		return
 	var pman: Dictionary = _get_phone_manifest()
 	if pman.has(mob_key):
 		var entry: Dictionary = pman[mob_key] as Dictionary
 		var lines: Array = entry.get("lines", []) as Array
 		if not lines.is_empty():
-			_pending_story_calls.append({
+			GameState.pending_story_calls.append({
+				"id": mob_key,
 				"delay": delay_sec,
 				"lines": lines.duplicate(true),
 				"help": help_text,
@@ -1524,18 +1575,69 @@ func _queue_story_phone_call(stream_key: String, subtitle_text: String, help_tex
 	if pman.has(stream_key):
 		_queue_mob_phone_call(stream_key, help_text, delay_sec)
 		return
-	_pending_story_calls.append({"delay": delay_sec, "lines": [{"ogg": stream_key, "dur": 6.5, "text": subtitle_text}], "help": help_text})
+	if _is_phone_call_queued_or_answered(stream_key):
+		return
+	GameState.pending_story_calls.append({"id": stream_key, "delay": delay_sec, "lines": [{"ogg": stream_key, "dur": 6.5, "text": subtitle_text}], "help": help_text})
+
+
+func _requeue_unanswered_phone_call(call_dict: Dictionary, delay_sec: float = 9.0) -> void:
+	var cid: String = String(call_dict.get("id", ""))
+	if cid != "" and GameState.answered_phone_calls.has(cid):
+		return
+	var lines_copy: Array = (call_dict.get("lines", []) as Array).duplicate(true)
+	if lines_copy.is_empty():
+		return
+	GameState.pending_story_calls.push_front({
+		"id": cid,
+		"delay": delay_sec,
+		"lines": lines_copy,
+		"help": String(call_dict.get("help", "")),
+	})
+
+
+func _answer_ringing_phone_call() -> bool:
+	if _active_phone_call.is_empty() or String(_active_phone_call.get("phase", "")) != "ring":
+		return false
+	var pl: PlayerController = GameState.player as PlayerController
+	var cid: String = String(_active_phone_call.get("id", ""))
+	if cid != "" and not GameState.answered_phone_calls.has(cid):
+		GameState.answered_phone_calls.append(cid)
+	var prev_w: int = 0
+	if pl != null and is_instance_valid(pl):
+		prev_w = pl.weapon_index
+		if prev_w != 0 and pl.has_method("_equip_weapon"):
+			pl.call("_equip_weapon", 0)
+		if pl.visuals != null:
+			pl.visuals.set_phone_visible(true)
+	_active_phone_call["prev_weapon_idx"] = prev_w
+	_active_phone_call["phase"] = "talk"
+	_active_phone_call["line_idx"] = 0
+	_active_phone_call["timer"] = 0.0
+	return true
 
 
 func _end_active_phone_call(show_help: bool = true) -> void:
 	if _active_phone_call.is_empty():
 		return
+	var cur_ph: String = String(_active_phone_call.get("phase", ""))
+	if cur_ph == "ring":
+		var saved_ring: Dictionary = _active_phone_call.duplicate(true)
+		_active_phone_call.clear()
+		_requeue_unanswered_phone_call(saved_ring, 8.5)
+		return
 	var help_t: String = String(_active_phone_call.get("help", ""))
+	var prev_w: int = int(_active_phone_call.get("prev_weapon_idx", 0))
+	var cid_done: String = String(_active_phone_call.get("id", ""))
+	if cid_done != "" and not GameState.answered_phone_calls.has(cid_done):
+		GameState.answered_phone_calls.append(cid_done)
 	_active_phone_call.clear()
 	AudioManager.stop_story_stream()
 	var pl: PlayerController = GameState.player as PlayerController
-	if pl != null and is_instance_valid(pl) and pl.visuals != null:
-		pl.visuals.set_phone_visible(false)
+	if pl != null and is_instance_valid(pl):
+		if pl.visuals != null:
+			pl.visuals.set_phone_visible(false)
+		if not pl.is_wasted and pl.current_vehicle == null and pl.weapon_index == 0 and prev_w > 0 and prev_w < pl.WEAPONS.size() and pl.has_method("_equip_weapon"):
+			pl.call("_equip_weapon", prev_w)
 	if show_help and help_t != "":
 		GameState.show_help_message(help_t, 7.5)
 
@@ -1550,12 +1652,18 @@ func _tick_pending_story_calls(delta: float) -> void:
 		var timer_rem: float = float(_active_phone_call.get("timer", 0.0)) - delta
 		_active_phone_call["timer"] = timer_rem
 		if phase == "ring":
+			if GameState._cli_self_test_path != "" or Input.is_key_pressed(KEY_TAB):
+				_answer_ringing_phone_call()
+				return
+			var ring_cd: float = float(_active_phone_call.get("ring_cd", 2.4)) - delta
+			if ring_cd <= 0.0:
+				ring_cd = 2.6
+				AudioManager.play_sfx("phone", -2.8, 1.0)
+			_active_phone_call["ring_cd"] = ring_cd
 			if timer_rem <= 0.0:
-				_active_phone_call["phase"] = "talk"
-				_active_phone_call["line_idx"] = 0
-				_active_phone_call["timer"] = 0.0
-				if pl.visuals != null:
-					pl.visuals.set_phone_visible(true)
+				var expired_call: Dictionary = _active_phone_call.duplicate(true)
+				_active_phone_call.clear()
+				_requeue_unanswered_phone_call(expired_call, 12.0)
 			return
 		# 逐句播放 MOB_* 手机语音与简中字幕
 		if timer_rem > 0.0:
@@ -1582,20 +1690,37 @@ func _tick_pending_story_calls(delta: float) -> void:
 		_active_phone_call["timer"] = dur_l
 		return
 
-	if _pending_story_calls.is_empty() or active_id != "" or _side_job_type != "" or GameState.cutscene_active:
+	if not _pending_story_calls.is_empty():
+		for legacy_c: Dictionary in _pending_story_calls:
+			GameState.pending_story_calls.append(legacy_c.duplicate(true))
+		_pending_story_calls.clear()
+	if GameState.pending_story_calls.is_empty() or active_id != "" or _side_job_type != "" or GameState.cutscene_active:
 		return
 	if pl == null or not is_instance_valid(pl) or pl.is_wasted or pl.current_vehicle != null:
 		return
-	var top: Dictionary = _pending_story_calls[0]
+	var top: Dictionary = GameState.pending_story_calls[0]
 	var rem: float = float(top.get("delay", 0.0)) - delta
 	top["delay"] = rem
-	_pending_story_calls[0] = top
+	GameState.pending_story_calls[0] = top
 	if rem > 0.0:
 		return
-	_pending_story_calls.pop_front()
+	GameState.pending_story_calls.pop_front()
+	var top_id: String = String(top.get("id", ""))
+	if top_id != "" and GameState.answered_phone_calls.has(top_id):
+		return
 	GameState.cell_phone_unlocked = true
 	AudioManager.play_sfx("phone", -2.8, 1.0)
-	_active_phone_call = {"phase": "ring", "timer": 1.15, "line_idx": 0, "lines": top.get("lines", []) as Array, "help": String(top.get("help", ""))}
+	GameState.show_help_message("移动电话来电：按 [Tab] 或 [E] 接听", 5.5)
+	_active_phone_call = {
+		"id": top_id,
+		"phase": "ring",
+		"timer": 14.0,
+		"ring_cd": 2.6,
+		"line_idx": 0,
+		"prev_weapon_idx": 0,
+		"lines": top.get("lines", []) as Array,
+		"help": String(top.get("help", "")),
+	}
 
 
 func _build_mission_coronas() -> void:
@@ -1648,7 +1773,7 @@ func refresh_corona_visibility() -> void:
 		if holder == null:
 			continue
 		var req_int: String = String(m.get("interior", ""))
-		if not allow_free_coronas or not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid) or (req_int != "" and GameState.active_interior_id != req_int) or (req_int == "" and GameState.active_interior_id == "int_range"):
+		if not allow_free_coronas or not is_mission_corona_visible(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid) or (req_int != "" and GameState.active_interior_id != req_int) or (req_int == "" and GameState.active_interior_id == "int_range"):
 			holder.visible = false
 			continue
 		var spos: Vector3 = m["start_pos"]
@@ -1919,6 +2044,8 @@ func _start_rampage(spot: Dictionary) -> void:
 	_active_rampage = spot.duplicate(true)
 	_rampage_timer = PickupCatalog.RAMPAGE_DURATION_SEC
 	_rampage_enemies.clear()
+	_rampage_vehicles.clear()
+	_rampage_counted_vehicles.clear()
 	_rampage_saved_weapons = {
 		"owned": pl.owned_weapons.duplicate(),
 		"clip": pl.clip_ammo.duplicate(),
@@ -1928,8 +2055,11 @@ func _start_rampage(spot: Dictionary) -> void:
 	var wid: String = String(spot.get("weapon", "uzi"))
 	var is_runover: bool = bool(spot.get("vehicle_runover", false))
 	var is_driveby: bool = bool(spot.get("drive_by", false))
+	var is_veh_destroy: bool = bool(spot.get("vehicle_destroy", false))
+	var is_headshot_only: bool = bool(spot.get("headshot_only", false))
+	var w_idx: int = -1
 	if not is_runover and wid != "vehicle_runover":
-		var w_idx: int = WeaponCatalog.find_index(wid)
+		w_idx = WeaponCatalog.find_index(wid)
 		if w_idx > 0:
 			pl.owned_weapons[w_idx] = true
 			var cmax: int = int(WeaponCatalog.WEAPONS[w_idx].get("clip_size", 0))
@@ -1937,23 +2067,61 @@ func _start_rampage(spot: Dictionary) -> void:
 				pl.clip_ammo[w_idx] = cmax
 				pl.reserve_ammo[w_idx] = 9999
 			pl._equip_weapon(w_idx)
+	_active_rampage["weapon_idx"] = w_idx
 	var quota: int = int(spot["quota"])
 	var fac: String = String(spot["faction"])
 	var base_p: Vector3 = spot["pos"]
-	var spawn_cnt: int = clampi(quota, 8, 18)
 	_active_rampage["kills_done"] = 0
-	for i: int in range(spawn_cnt):
-		var ang: float = float(i) * (TAU / maxf(1.0, float(spawn_cnt)))
-		var off := Vector3(cos(ang) * randf_range(10.0, 22.0), 0.0, sin(ang) * randf_range(10.0, 22.0))
-		var en_pos: Vector3 = _ground_pos(base_p + off, 0.12)
-		var en: NpcActor = _spawn_gang_enemy(spawner, en_pos, fac, "rampage_target")
-		_rampage_enemies.append(en)
-	var mode_desc: String = "驾车撞击" if is_runover else ("车载侧窗扫射" if is_driveby else "指定武器")
+	if is_veh_destroy:
+		var v_pool: Array[String] = ["sentinel", "admiral", "esperanto", "stallion", "rancher", "washington"]
+		for vi: int in range(mini(6, quota)):
+			var ang_v: float = float(vi) * (TAU / 6.0)
+			var off_v := Vector3(cos(ang_v) * randf_range(18.0, 34.0), 0.0, sin(ang_v) * randf_range(18.0, 34.0))
+			var vp: Vector3 = _ground_pos(base_p + off_v, 0.18)
+			var rv: VehicleActor = spawner.spawn_vehicle(v_pool[vi % v_pool.size()], vp, ang_v + PI * 0.5, "TRAFFIC", Color.WHITE, "rampage_veh_target")
+			if rv != null:
+				_rampage_vehicles.append(rv)
+	else:
+		var spawn_cnt: int = clampi(quota, 8, 18)
+		for i: int in range(spawn_cnt):
+			var ang: float = float(i) * (TAU / maxf(1.0, float(spawn_cnt)))
+			var off := Vector3(cos(ang) * randf_range(10.0, 22.0), 0.0, sin(ang) * randf_range(10.0, 22.0))
+			var en_pos: Vector3 = _ground_pos(base_p + off, 0.12)
+			var en: NpcActor = _spawn_gang_enemy(spawner, en_pos, fac, "rampage_target")
+			_rampage_enemies.append(en)
+	var mode_desc: String = "摧毁载具" if is_veh_destroy else ("狙击爆头" if is_headshot_only else ("驾车撞击" if is_runover else ("车载侧窗扫射" if is_driveby else "指定武器")))
+	var target_noun: String = "辆载具" if is_veh_destroy else ("次爆头击杀" if is_headshot_only else "名帮派目标")
 	GameState.active_mission_title = "RAMPAGE · %s" % String(spot["title"])
-	GameState.active_mission_objective = "限时 120 秒以%s消灭帮派目标 (0/%d)" % [mode_desc, quota]
+	GameState.active_mission_objective = "限时 120 秒以%s达成目标 (0/%d)" % [mode_desc, quota]
 	GameState.active_mission_timer = _rampage_timer
-	GameState.show_banner("RAMPAGE! 街头暴走开始", "%s · 120 秒内消灭 %d 名帮派目标！" % [String(spot["title"]), quota], Color(1.0, 0.18, 0.64))
+	GameState.show_banner("RAMPAGE! 街头暴走开始", "%s · 120 秒内完成 %d %s！" % [String(spot["title"]), quota, target_noun], Color(1.0, 0.18, 0.64))
 	AudioManager.play_sfx("mission_start", -3.0, 1.15)
+
+
+func is_rampage_active() -> bool:
+	return not _active_rampage.is_empty()
+
+
+func is_rampage_weapon_locked() -> bool:
+	return not _active_rampage.is_empty()
+
+
+func notify_rampage_vehicle_destroyed(veh: VehicleActor, attacker: Node) -> void:
+	if _active_rampage.is_empty() or not bool(_active_rampage.get("vehicle_destroy", false)):
+		return
+	if veh == null or not is_instance_valid(veh):
+		return
+	var vid: int = veh.get_instance_id()
+	if _rampage_counted_vehicles.has(vid):
+		return
+	var valid_attacker: bool = (attacker == GameState.player)
+	if not valid_attacker and attacker is VehicleActor:
+		var av: VehicleActor = attacker as VehicleActor
+		valid_attacker = (av.driver_player == GameState.player) or _rampage_counted_vehicles.has(av.get_instance_id())
+	if not valid_attacker:
+		return
+	_rampage_counted_vehicles[vid] = true
+	_active_rampage["kills_done"] = int(_active_rampage.get("kills_done", 0)) + 1
 
 
 func _update_rampage(delta: float) -> void:
@@ -1962,30 +2130,74 @@ func _update_rampage(delta: float) -> void:
 	var pl: PlayerController = GameState.player as PlayerController
 	var spawner: WorldSpawner = GameState.spawner as WorldSpawner
 	var quota: int = int(_active_rampage.get("quota", 20))
+	var is_veh_destroy: bool = bool(_active_rampage.get("vehicle_destroy", false))
+	var is_headshot_only: bool = bool(_active_rampage.get("headshot_only", false))
+	var is_runover: bool = bool(_active_rampage.get("vehicle_runover", false))
+	var is_driveby: bool = bool(_active_rampage.get("drive_by", false))
+	var locked_widx: int = int(_active_rampage.get("weapon_idx", -1))
+	if pl != null and is_instance_valid(pl) and locked_widx > 0 and not is_runover:
+		pl.owned_weapons[locked_widx] = true
+		pl.reserve_ammo[locked_widx] = 9999
+		var cmax_lock: int = int(WeaponCatalog.WEAPONS[locked_widx].get("clip_size", 0))
+		if cmax_lock > 0 and pl.clip_ammo[locked_widx] <= 0:
+			pl.clip_ammo[locked_widx] = cmax_lock
+		if (pl.current_vehicle == null or is_driveby) and pl.weapon_index != locked_widx:
+			pl._equip_weapon(locked_widx)
 	var kills_done: int = int(_active_rampage.get("kills_done", 0))
-	var alive: int = 0
-	for idx_e: int in range(_rampage_enemies.size() - 1, -1, -1):
-		var raw_e: Variant = _rampage_enemies[idx_e]
-		if raw_e == null or not is_instance_valid(raw_e):
-			_rampage_enemies.remove_at(idx_e)
-			continue
-		var en: NpcActor = raw_e as NpcActor
-		if en == null or en.is_dead:
-			kills_done += 1
-			_rampage_enemies.remove_at(idx_e)
-		else:
-			alive += 1
-	_active_rampage["kills_done"] = kills_done
-	var remaining_needed: int = maxi(0, quota - kills_done)
-	if remaining_needed > alive and spawner != null and pl != null and alive < 12:
-		var fac_r: String = String(_active_rampage.get("faction", "sharks"))
-		var ang_r: float = randf() * TAU
-		var off_r := Vector3(cos(ang_r) * randf_range(14.0, 26.0), 0.0, sin(ang_r) * randf_range(14.0, 26.0))
-		var en_pos_r: Vector3 = _ground_pos(pl.global_position + off_r, 0.12)
-		var en_new: NpcActor = _spawn_gang_enemy(spawner, en_pos_r, fac_r, "rampage_target")
-		if en_new != null:
-			_rampage_enemies.append(en_new)
-	GameState.active_mission_objective = "暴走挑战进度：已消灭 %d / %d" % [mini(kills_done, quota), quota]
+	if is_veh_destroy:
+		var alive_v: int = 0
+		for iv: int in range(_rampage_vehicles.size() - 1, -1, -1):
+			var rv_chk: VehicleActor = _rampage_vehicles[iv]
+			if rv_chk == null or not is_instance_valid(rv_chk) or rv_chk.is_destroyed:
+				_rampage_vehicles.remove_at(iv)
+			elif pl != null and rv_chk.global_position.distance_to(pl.global_position) > 135.0:
+				rv_chk.queue_free()
+				_rampage_vehicles.remove_at(iv)
+			else:
+				alive_v += 1
+		var rem_v: int = maxi(0, quota - kills_done)
+		if rem_v > alive_v and spawner != null and pl != null and alive_v < 6:
+			var v_pool_r: Array[String] = ["sentinel", "admiral", "esperanto", "stallion", "rancher", "washington"]
+			var ang_vr: float = randf() * TAU
+			var off_vr := Vector3(cos(ang_vr) * randf_range(20.0, 38.0), 0.0, sin(ang_vr) * randf_range(20.0, 38.0))
+			var vp_r: Vector3 = _ground_pos(pl.global_position + off_vr, 0.18)
+			var rv_new: VehicleActor = spawner.spawn_vehicle(v_pool_r[randi() % v_pool_r.size()], vp_r, ang_vr + PI * 0.5, "TRAFFIC", Color.WHITE, "rampage_veh_target")
+			if rv_new != null:
+				_rampage_vehicles.append(rv_new)
+		GameState.active_mission_objective = "暴走挑战进度：已摧毁载具 %d / %d" % [mini(kills_done, quota), quota]
+	else:
+		var alive: int = 0
+		for idx_e: int in range(_rampage_enemies.size() - 1, -1, -1):
+			var raw_e: Variant = _rampage_enemies[idx_e]
+			if raw_e == null or not is_instance_valid(raw_e):
+				_rampage_enemies.remove_at(idx_e)
+				continue
+			var en: NpcActor = raw_e as NpcActor
+			if en == null or en.is_dead:
+				var valid_kill: bool = (en != null and en.was_killed_by_player)
+				if valid_kill and is_headshot_only:
+					valid_kill = en.was_killed_by_headshot
+				elif valid_kill and is_runover:
+					valid_kill = en.was_killed_by_vehicle
+				elif valid_kill and is_driveby:
+					valid_kill = en.was_killed_by_driveby
+				if valid_kill:
+					kills_done += 1
+				_rampage_enemies.remove_at(idx_e)
+			else:
+				alive += 1
+		_active_rampage["kills_done"] = kills_done
+		var remaining_needed: int = maxi(0, quota - kills_done)
+		if remaining_needed > alive and spawner != null and pl != null and alive < 12:
+			var fac_r: String = String(_active_rampage.get("faction", "sharks"))
+			var ang_r: float = randf() * TAU
+			var off_r := Vector3(cos(ang_r) * randf_range(14.0, 26.0), 0.0, sin(ang_r) * randf_range(14.0, 26.0))
+			var en_pos_r: Vector3 = _ground_pos(pl.global_position + off_r, 0.12)
+			var en_new: NpcActor = _spawn_gang_enemy(spawner, en_pos_r, fac_r, "rampage_target")
+			if en_new != null:
+				_rampage_enemies.append(en_new)
+		var prog_verb: String = "爆头击杀" if is_headshot_only else "已消灭"
+		GameState.active_mission_objective = "暴走挑战进度：%s %d / %d" % [prog_verb, mini(kills_done, quota), quota]
 	if kills_done >= quota:
 		var rid: int = int(_active_rampage["id"])
 		if not GameState.rampages_completed.has(rid):
@@ -2007,6 +2219,11 @@ func _clear_rampage() -> void:
 		if raw_e != null and is_instance_valid(raw_e):
 			(raw_e as Node).queue_free()
 	_rampage_enemies.clear()
+	for rv_c: VehicleActor in _rampage_vehicles:
+		if rv_c != null and is_instance_valid(rv_c) and not rv_c.is_destroyed and rv_c.driver_player == null:
+			rv_c.queue_free()
+	_rampage_vehicles.clear()
+	_rampage_counted_vehicles.clear()
 	var pl: PlayerController = GameState.player as PlayerController
 	if pl != null and is_instance_valid(pl) and not _rampage_saved_weapons.is_empty() and not pl.is_wasted and not pl.is_busted:
 		var sv_owned: Array = _rampage_saved_weapons.get("owned", []) as Array
@@ -2071,7 +2288,7 @@ func _animate_coronas(delta: float) -> void:
 		var mid: String = String(m.get("id", ""))
 		var holder: Node3D = entry["node"] as Node3D
 		var req_int_a: String = String(m.get("interior", ""))
-		if not allow_coronas or not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid) or (req_int_a != "" and GameState.active_interior_id != req_int_a) or (req_int_a == "" and GameState.active_interior_id == "int_range"):
+		if not allow_coronas or not is_mission_corona_visible(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid) or (req_int_a != "" and GameState.active_interior_id != req_int_a) or (req_int_a == "" and GameState.active_interior_id == "int_range"):
 			holder.visible = false
 			continue
 		var spos: Vector3 = m["start_pos"]
@@ -2145,7 +2362,7 @@ func get_nearby_corona_hint(p_pos: Vector3) -> String:
 	for entry: Dictionary in _corona_nodes:
 		var m: Dictionary = entry["data"]
 		var mid: String = String(m.get("id", ""))
-		if not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
+		if not is_mission_corona_visible(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
 			continue
 		var req_int_h: String = String(m.get("interior", ""))
 		if req_int_h != "" and GameState.active_interior_id != req_int_h:
@@ -2154,6 +2371,9 @@ func get_nearby_corona_hint(p_pos: Vector3) -> String:
 		var spos: Vector3 = holder.position if holder != null else (m["start_pos"] as Vector3)
 		var d: float = Vector2(p_pos.x - spos.x, p_pos.z - spos.z).length()
 		if d < 10.5 and absf(p_pos.y - spos.y) < 4.5:
+			var gate_hint: String = get_mission_corona_gate_message(mid)
+			if gate_hint != "":
+				return gate_hint
 			return "走进光圈开启任务【%s】· 联络人：%s · 报酬 $%d" % [String(m["title"]), String(m["contact"]), int(m["reward"])]
 	return ""
 
@@ -2185,10 +2405,11 @@ func _check_corona_triggers() -> void:
 	if not _sunshine_rearm_away:
 		if Vector2(p_pos.x - (-967.71), p_pos.z - 827.30).length() > 4.6:
 			_sunshine_rearm_away = true
+	_corona_gate_msg_cd = maxf(0.0, _corona_gate_msg_cd - get_process_delta_time())
 	for entry: Dictionary in _corona_nodes:
 		var m: Dictionary = entry["data"]
 		var mid: String = String(m.get("id", ""))
-		if not is_mission_unlocked(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
+		if not is_mission_corona_visible(mid) or VEHICLE_ENTRY_CHALLENGES.has(mid):
 			continue
 		var req_int_t: String = String(m.get("interior", ""))
 		if req_int_t != "" and GameState.active_interior_id != req_int_t:
@@ -2198,6 +2419,13 @@ func _check_corona_triggers() -> void:
 		var is_kaufman_mission: bool = (mid in ["v_i_p", "friendly_rivalry", "cabmaggedon"])
 		var trig_rad: float = 4.2 if is_kaufman_mission else 3.2
 		if Vector2(p_pos.x - spos.x, p_pos.z - spos.z).length() < trig_rad and absf(p_pos.y - spos.y) < 3.5:
+			var gate_msg: String = get_mission_corona_gate_message(mid)
+			if gate_msg != "":
+				if _corona_gate_msg_cd <= 0.0:
+					_corona_gate_msg_cd = 2.6
+					GameState.show_help_message(gate_msg, 3.0)
+					GameState.show_subtitle(gate_msg, 3.0)
+				return
 			if is_kaufman_mission:
 				if pl_c == null or pl_c.current_vehicle == null or not is_instance_valid(pl_c.current_vehicle) or pl_c.current_vehicle.vehicle_type != "kaufman_cab":
 					GameState.show_help_message("请驾驶考夫曼出租车驶入调度光圈接取车行任务。", 2.8)
@@ -2867,8 +3095,18 @@ func _complete_mission(reward: int) -> void:
 		start_standalone_cutscene(out_sc, "")
 
 
+func _check_asset_milestone_phone_calls() -> void:
+	if not GameState.completed_missions.has("shakedown"):
+		return
+	var num_assets: int = GameState.completed_assets.size()
+	if num_assets >= 3:
+		_queue_mob_phone_call("mob_42", "桑尼·弗雷利打来电话追讨分成。", 6.0)
+	if num_assets >= 5:
+		_queue_mob_phone_call("mob_43", "肯·罗森伯格惊慌来电谈及桑尼的催逼。", 9.5)
+
+
 func _try_queue_finale_collector_call() -> void:
-	if _cap_collector_call_queued or GameState.completed_missions.has("cap_the_collector"):
+	if GameState.completed_missions.has("cap_the_collector") or _is_phone_call_queued_or_answered("mob_02"):
 		return
 	if is_mission_unlocked("cap_the_collector"):
 		_cap_collector_call_queued = true
@@ -2897,11 +3135,19 @@ func _enqueue_post_mission_unlocks(finished_id: String) -> void:
 		_queue_mob_phone_call("mob_06", "小海地普莱特阿姨任务线 [P] 已在雷达上解锁。")
 	elif finished_id == "dirty_lickin_s":
 		_queue_mob_phone_call("mob_66", "古巴帮决战任务【木马巫毒车】现已准备就绪。")
+		_queue_mob_phone_call("mob_45", "兰斯打来电话抱怨家族待遇。", 8.0)
+	elif finished_id == "trojan_voodoo":
+		_queue_mob_phone_call("mob_46", "兰斯来电谈及眼下局势。", 4.5)
 	elif finished_id == "rub_out":
 		_queue_mob_phone_call("mob_08", "海星岛维尔切蒂庄园任务线 [V] 已开启。")
 		_queue_mob_phone_call("mob_68", "市中心摇滚乐队任务线 [LF] 已在雷达上解锁。", 7.0)
 	elif finished_id == "shakedown":
 		_queue_mob_phone_call("mob_11", "全城商业资产现已开放购置，收购马里布俱乐部或印钞厂即可开启核心产业主线。")
+		_queue_mob_phone_call("mob_52", "里奥的手机收到一通神秘来电。", 8.5)
+	elif finished_id == "autocide":
+		_queue_mob_phone_call("mob_18", "肯特·保罗打来电话闲聊近况。", 5.5)
+	elif finished_id == "check_out_at_the_check_in":
+		_queue_mob_phone_call("mob_20", "肯特·保罗来电提醒：外头有人放话悬赏你的脑袋，务必小心。", 5.5)
 	elif finished_id == "bar_brawl":
 		_queue_mob_phone_call("mob_72", "庄园后续任务【警察帝国】已在海星岛 [V] 解锁。")
 	elif finished_id == "cop_land":
@@ -2911,8 +3157,11 @@ func _enqueue_post_mission_unlocks(finished_id: String) -> void:
 		_queue_mob_phone_call("mob_04", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。")
 	elif finished_id == "hog_tied":
 		_queue_mob_phone_call("mob_05", "米奇·贝克飞车党安保委托已全部完成。")
+		if done.has("publicity_tour"):
+			_queue_mob_phone_call("mob_26", "米奇·贝克来电向你致意。", 7.5)
 	elif finished_id == "publicity_tour":
 		_queue_mob_phone_call("mob_14", "爱拳乐队巡演大获成功！")
+		_queue_mob_phone_call("mob_26", "米奇·贝克来电称赞演唱会安保表现。", 7.5)
 	elif finished_id == "the_job":
 		GameState.complete_property_asset("malibu_club")
 		_queue_mob_phone_call("mob_33", "小海地军火商菲尔·卡西迪任务线 [PH] 已在雷达上解锁。")
@@ -2945,6 +3194,7 @@ func _enqueue_post_mission_unlocks(finished_id: String) -> void:
 		_queue_mob_phone_call("mob_96", "国际机场航站楼的第四单公用电话暗杀委托 [TEL] 已解锁。")
 	if finished_id in ["check_out_at_the_check_in", "the_shootist"] and done.has("check_out_at_the_check_in") and done.has("the_shootist") and not done.has("loose_ends"):
 		_queue_mob_phone_call("mob_95", "小哈瓦那最终公用电话暗杀委托 [TEL] 已解锁。")
+	_check_asset_milestone_phone_calls()
 	_try_queue_finale_collector_call()
 
 
@@ -3338,20 +3588,41 @@ func _start_next_vigilante_wave() -> void:
 	_set_objective("义警第 %d 级：截停在逃匪车并全歼车内武装通缉犯 (0/%d)" % [_side_job_level, _side_job_criminals.size()], best_sp, Color(1.0, 0.24, 0.34), false)
 
 
+func _is_qualifying_vehicle_for_side_job(veh: VehicleActor, job_type: String) -> bool:
+	if veh == null or not is_instance_valid(veh) or veh.is_destroyed:
+		return false
+	if job_type == "vigilante":
+		return (veh.domain == "land" and (veh.is_police or veh.is_tank())) or veh.vehicle_type == "hunter"
+	if job_type == "taxi":
+		return veh.is_taxi_vehicle()
+	if job_type == "paramedic":
+		return veh.is_ambulance()
+	if job_type == "firefighter":
+		return veh.is_firetruck()
+	if job_type == "pizza":
+		return veh.is_pizza_scooter()
+	return false
+
+
 func _update_vehicle_side_job(delta: float) -> void:
 	_side_job_brake_hint = ""
 	var pl: PlayerController = GameState.player as PlayerController
 	if pl == null or not is_instance_valid(pl) or pl.is_wasted:
 		stop_vehicle_side_job(false)
 		return
+	var allow_any_reentry: bool = (_side_job_type == "vigilante") or (_side_job_type == "taxi" and _side_job_stage == 1)
+	if allow_any_reentry and pl.current_vehicle != null and pl.current_vehicle != _side_job_vehicle and _is_qualifying_vehicle_for_side_job(pl.current_vehicle, _side_job_type):
+		_side_job_vehicle = pl.current_vehicle
+		_side_job_return_timer = 0.0
 	if _side_job_vehicle == null or not is_instance_valid(_side_job_vehicle) or _side_job_vehicle.is_destroyed:
-		stop_vehicle_side_job(true)
-		return
-	if pl.current_vehicle != _side_job_vehicle:
+		if not allow_any_reentry:
+			stop_vehicle_side_job(true)
+			return
+	if pl.current_vehicle != _side_job_vehicle or _side_job_vehicle == null or not is_instance_valid(_side_job_vehicle) or _side_job_vehicle.is_destroyed:
 		if _side_job_return_timer <= 0.0:
 			var grace_sec: float = 60.0 if _side_job_type == "vigilante" else 30.0
 			_side_job_return_timer = grace_sec
-			GameState.show_subtitle("请在 %d 秒内返回执勤车辆驾驶座！" % int(grace_sec), 4.0)
+			GameState.show_subtitle("请在 %d 秒内进入执勤车辆驾驶座！" % int(grace_sec), 4.0)
 		else:
 			_side_job_return_timer -= delta
 			if _side_job_return_timer <= 0.0:
@@ -3563,15 +3834,14 @@ func _update_vehicle_side_job(delta: float) -> void:
 		if burning_cars_left == 0 and burning_peds_left == 0:
 			GameState.highest_firefighter_level = maxi(GameState.highest_firefighter_level, _side_job_level)
 			GameState.fires_extinguished_total += 1
-			var fire_pay: int = 50 * (_side_job_level + 1) * (_side_job_level + 1)
+			var fire_pay: int = 50 * _side_job_level * _side_job_level
 			GameState.add_cash(fire_pay, "消防灭火第 %d 级奖金" % _side_job_level)
 			AudioManager.play_sfx("mission_pass", -3.5, 1.12)
 			if _side_job_level >= 12 and not GameState.fireproof_player:
 				GameState.fireproof_player = true
 				if not GameState.side_jobs_completed.has("firefighter_12"):
 					GameState.side_jobs_completed.append("firefighter_12")
-				GameState.add_cash(45000, "消防第 12 级满级奖金")
-				GameState.show_banner("FIREFIGHTER COMPLETE!", "消防第 12 级达成 · 汤米永久获得【烈焰免疫防火体质】+$45,000！", Color(1.0, 0.62, 0.18))
+				GameState.show_banner("FIREFIGHTER COMPLETE!", "消防第 12 级达成 · 汤米永久获得【烈焰免疫防火体质】+$%d！" % fire_pay, Color(1.0, 0.62, 0.18))
 			else:
 				GameState.show_banner("FIRE EXTINGUISHED!", "第 %d 级全部车辆与乘员火情扑灭 · 消防津贴 +$%d" % [_side_job_level, fire_pay], Color(1.0, 0.56, 0.20))
 			if not GameState.side_jobs_completed.has("firefighter"):
@@ -3893,6 +4163,7 @@ func _start_next_pizza_delivery() -> void:
 func _on_global_property_changed() -> void:
 	_refresh_property_marker_labels()
 	refresh_corona_visibility()
+	_check_asset_milestone_phone_calls()
 	_try_queue_finale_collector_call()
 
 

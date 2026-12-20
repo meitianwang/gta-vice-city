@@ -883,7 +883,7 @@ const VEHICLES: Dictionary = {
 		"mass": 5000.0, "max_speed_kmh": 200.0, "max_speed": 51.00, "accel": 5.78, "brake": 6.50,
 		"gears": 1, "drive_type": "4", "engine_type": "P", "steer_lock": 24.0,
 		"wheelbase": 3.83, "max_lat_g": 10.13, "grip": 8.13, "drift_grip": 4.80, "roll_factor": 0.057,
-		"traction_bias": 0.50, "susp_force": 3.00, "susp_damp": 0.75, "damage_mult": 0.20,
+		"traction_bias": 0.50, "susp_force": 3.00, "susp_damp": 0.75, "damage_mult": 0.50,
 		"max_hp": 1000.0, "value": 10000, "size": Vector3(3.20, 2.15, 6.60),
 		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[1, 3], [1, 5], [1, 16], [1, 22], [1, 35], [1, 44], [1, 53], [1, 57]],
 	},
@@ -1099,8 +1099,8 @@ const VEHICLES: Dictionary = {
 		"mass": 25500.0, "max_speed_kmh": 200.0, "max_speed": 64.00, "accel": 14.00, "brake": 19.00,
 		"gears": 1, "drive_type": "4", "engine_type": "P", "steer_lock": 30.0,
 		"wheelbase": 3.94, "max_lat_g": 9.00, "grip": 6.37, "drift_grip": 1.94, "roll_factor": 0.034,
-		"traction_bias": 0.50, "susp_force": 5.00, "susp_damp": 0.10, "damage_mult": 0.65,
-		"max_hp": 1000.0, "value": 48000, "size": Vector3(2.30, 2.35, 6.80),
+		"traction_bias": 0.50, "susp_force": 5.00, "susp_damp": 0.10, "damage_mult": 1.00,
+		"max_hp": 1000.0, "value": 10000, "size": Vector3(2.30, 2.35, 6.80),
 		"has_siren": true, "is_bike": false, "underglow": false, "color_pairs": [[46, 1]],
 	},
 	"airtrain": {
@@ -1108,8 +1108,8 @@ const VEHICLES: Dictionary = {
 		"mass": 25500.0, "max_speed_kmh": 220.0, "max_speed": 72.00, "accel": 12.00, "brake": 19.00,
 		"gears": 1, "drive_type": "4", "engine_type": "D", "steer_lock": 24.0,
 		"wheelbase": 9.80, "max_lat_g": 7.08, "grip": 5.68, "drift_grip": 1.50, "roll_factor": 0.045,
-		"traction_bias": 0.46, "susp_force": 1.20, "susp_damp": 0.05, "damage_mult": 0.35,
-		"max_hp": 2500.0, "value": 95000, "size": Vector3(18.00, 6.20, 24.00),
+		"traction_bias": 0.46, "susp_force": 1.20, "susp_damp": 0.05, "damage_mult": 1.00,
+		"max_hp": 2500.0, "value": 10000, "size": Vector3(18.00, 6.20, 24.00),
 		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[1, 1]],
 	},
 	"deaddodo": {
@@ -1117,8 +1117,8 @@ const VEHICLES: Dictionary = {
 		"mass": 25500.0, "max_speed_kmh": 190.0, "max_speed": 58.00, "accel": 13.00, "brake": 19.00,
 		"gears": 1, "drive_type": "4", "engine_type": "P", "steer_lock": 24.0,
 		"wheelbase": 3.83, "max_lat_g": 10.13, "grip": 8.13, "drift_grip": 4.80, "roll_factor": 0.057,
-		"traction_bias": 0.50, "susp_force": 3.00, "susp_damp": 0.75, "damage_mult": 0.50,
-		"max_hp": 1000.0, "value": 15000, "size": Vector3(7.40, 2.30, 6.80),
+		"traction_bias": 0.50, "susp_force": 3.00, "susp_damp": 0.75, "damage_mult": 1.00,
+		"max_hp": 1000.0, "value": 10000, "size": Vector3(7.40, 2.30, 6.80),
 		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[1, 3]],
 	},
 	"reefer": {
@@ -1157,6 +1157,9 @@ static func resolve_id(vtype: String) -> String:
 
 static func get_spec(vtype: String) -> Dictionary:
 	return VEHICLES[resolve_id(vtype)]
+
+static func has_offroad_ability(vtype: String) -> bool:
+	return resolve_id(vtype) in ["bf_injection", "sandking", "sanchez"]
 
 static func pick_authentic_color(vtype: String, seed_val: int = -1) -> Color:
 	var spec: Dictionary = get_spec(vtype)

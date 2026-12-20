@@ -288,6 +288,9 @@ class _RadarOverlayCanvas extends Control:
 				var en: NpcActor = e_raw as NpcActor
 				if en == null or en.is_dead:
 					continue
+				var has_explicit_blip: bool = bool(en.get_meta("radar_blip", false))
+				if not has_explicit_blip and (en.mission_tag == "" or en.mission_tag in ["bouncer", "store_clerk", "ammu_clerk", "food_clerk", "club_crowd", "mall_shopper"]):
+					continue
 				if en.global_position.distance_to(p_pos) <= 320.0:
 					var ep: Vector2 = owner_radar.clamp_ray_to_circle(owner_radar.world_to_radar(en.global_position, p_pos, yaw, anchor), anchor, disc_center, rad - 2.0)
 					_draw_elevation_blip(ep, Color(0.96, 0.18, 0.22), en.global_position.y - p_pos.y, 3.6)
@@ -370,7 +373,7 @@ class _RadarOverlayCanvas extends Control:
 			var seen_contacts: Dictionary = {}
 			for m: Dictionary in MissionManager.MISSION_CATALOG:
 				var mid: String = String(m.get("id", ""))
-				if not MissionManager.is_mission_unlocked(mid):
+				if not MissionManager.is_mission_corona_visible(mid):
 					continue
 				var ltr: String = String(m.get("letter", "L"))
 				var spos: Vector3 = m.get("start_pos", Vector3.ZERO)

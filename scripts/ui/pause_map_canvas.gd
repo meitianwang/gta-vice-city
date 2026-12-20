@@ -263,7 +263,7 @@ func _place_waypoint_at_uv(uv: Vector2) -> void:
 	var best_d: float = 55.0
 	for m: Dictionary in MissionManager.MISSION_CATALOG:
 		var mid: String = String(m.get("id", ""))
-		if not MissionManager.is_mission_unlocked(mid):
+		if not MissionManager.is_mission_corona_visible(mid):
 			continue
 		var mp: Vector3 = m.get("start_pos", Vector3.ZERO)
 		var d_m: float = Vector2(mp.x - wpos.x, mp.z - wpos.z).length()
@@ -451,7 +451,7 @@ func _draw() -> void:
 	var seen_pm_contacts: Dictionary = {}
 	for m: Dictionary in MissionManager.MISSION_CATALOG:
 		var mid: String = String(m.get("id", ""))
-		if not MissionManager.is_mission_unlocked(mid):
+		if not MissionManager.is_mission_corona_visible(mid):
 			continue
 		var mp: Vector3 = m.get("start_pos", Vector3.ZERO)
 		var badge: String = String(m.get("letter", m.get("contact_badge", "L")))

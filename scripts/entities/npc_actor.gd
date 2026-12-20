@@ -9,6 +9,10 @@ var max_hp: float = 100.0
 var hp: float = 100.0
 var armor: float = 0.0
 var is_dead: bool = false
+var was_killed_by_headshot: bool = false
+var was_killed_by_vehicle: bool = false
+var was_killed_by_player: bool = false
+var was_killed_by_driveby: bool = false
 
 var visuals: CharacterVisuals = null
 var ai_state: String = "wander" # wander, flee, brawl, driver_argue, combat, clerk_idle, clerk_hands_up, club_dance, indoor_stroll
@@ -52,6 +56,7 @@ var _pending_melee_dmg: float = 6.0
 var _pending_melee_reach: float = 1.26
 var _pending_melee_hit_sfx: String = "fist_hit"
 
+static var _s_foot_spike_cd_msec: int = 0
 var _argue_elapsed: float = 0.0
 var _police_arrest_timer: float = 0.0
 var _last_hit_from_vehicle: bool = false
@@ -206,8 +211,23 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 			faction = "sharks"
 		if tag != "" and faction == "vercetti_gang":
 			faction = "forelli"
+	elif npc_role == "police_patrol":
+		role = "police"
+		faction = "police"
+	elif npc_role == "vice_squad":
+		role = "police"
+		faction = "vice_squad"
+	elif npc_role == "swat_unit":
+		role = "swat"
+		faction = "swat"
+	elif npc_role == "fbi":
+		role = "swat"
+		faction = "fbi"
+	elif npc_role == "army":
+		role = "swat"
+		faction = "army"
 	elif role == "police":
-		faction = "vice_squad" if GameState.wanted_level == 3 else "police"
+		faction = "vice_squad" if (GameState.wanted_level == 3 and tag == "undercover") else "police"
 	elif role == "swat":
 		faction = "army" if GameState.wanted_level >= 6 else ("fbi" if GameState.wanted_level == 5 else "swat")
 	elif role == "clerk":
@@ -1029,6 +1049,9 @@ func _physics_process(delta: float) -> void:
 							if _combat_bark_cd <= 0.0 and dist_t < 34.0:
 								_combat_bark_cd = randf_range(5.2, 9.0)
 								_play_voice("fight")
+
+							if role == "police" and not _roadblock_post and GameState.wanted_level >= 3 and p_car_c != null and is_instance_valid(p_car_c) and p_car_c.domain == "land" and not p_car_c.is_tank() and absf(p_car_c.current_speed) >= 10.5 and dist_t >= 10.0 and dist_t <= 28.0:
+								_try_deploy_oncoming_foot_spike_strip(p_car_c)
 
 							if _roadblock_post and dist_t > 13.0 and dist_t < 52.0:
 								var to_anchor: Vector3 = _roadblock_anchor - global_position
@@ -2140,6 +2163,12 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 				n.call("panic_nearby", hit_pos)
 
 	var killed: bool = hp <= 0.0
+	if killed:
+		was_killed_by_headshot = is_headshot
+		was_killed_by_vehicle = _last_hit_from_vehicle
+		var killer_is_pl: bool = (attacker == GameState.player) or (attacker is VehicleActor and (attacker as VehicleActor).driver_player == GameState.player)
+		was_killed_by_player = killer_is_pl
+		was_killed_by_driveby = killer_is_pl and (not _last_hit_from_vehicle) and (GameState.player != null and is_instance_valid(GameState.player) and GameState.player.get("current_vehicle") != null)
 	var blade_decap: bool = false
 	var from_player_team: bool = (attacker == GameState.player or (attacker != null and attacker.is_in_group("player_allies") and role != "civ"))
 	if attacker == GameState.player or (from_player_team and role != "civ"):
@@ -2352,6 +2381,84 @@ func _scan_hop_in_girl_vehicle(delta: float, player_ref: CharacterBody3D, dist_t
 	if _hop_in_wait_timer >= 0.45:
 		_hop_in_wait_timer = 0.0
 		board_vehicle_as_passenger(p_veh, p_veh.get_active_passenger_npc_count() + 1, true)
+
+
+func _try_deploy_oncoming_foot_spike_strip(p_car: VehicleActor) -> void:
+	var now_ms: int = Time.get_ticks_msec()
+	if now_ms < _s_foot_spike_cd_msec or get_tree() == null:
+		return
+	if get_tree().get_nodes_in_group("foot_spike_strips").size() >= 2:
+		return
+	var car_vel_h := Vector3(p_car.velocity.x, 0.0, p_car.velocity.z)
+	if car_vel_h.length_squared() < 25.0:
+		return
+	var car_dir: Vector3 = car_vel_h.normalized()
+	var to_cop: Vector3 = global_position - p_car.global_position
+	to_cop.y = 0.0
+	var d_cop: float = to_cop.length()
+	if d_cop < 9.5 or d_cop > 28.5:
+		return
+	if car_dir.dot(to_cop / d_cop) < 0.56:
+		return
+	var intercept_pos: Vector3 = p_car.global_position + car_dir * clampf(d_cop - 2.5, 8.0, 22.0)
+	intercept_pos.y = global_position.y
+	if get_world_3d() != null:
+		var rq := PhysicsRayQueryParameters3D.create(intercept_pos + Vector3(0.0, 2.5, 0.0), intercept_pos + Vector3(0.0, -3.5, 0.0), 1)
+		var rhit: Dictionary = get_world_3d().direct_space_state.intersect_ray(rq)
+		if not rhit.is_empty():
+			intercept_pos.y = float(rhit["position"].y)
+	_s_foot_spike_cd_msec = now_ms + 14000
+	var approach_yaw: float = atan2(-car_dir.x, -car_dir.z)
+	deploy_foot_spike_strip_across(intercept_pos, approach_yaw)
+
+
+func deploy_foot_spike_strip_across(lane_pos: Vector3, approach_yaw: float) -> Node3D:
+	var host: Node = get_parent() if get_parent() != null else self
+	var strip := FootSpikeStrip.new()
+	host.add_child(strip)
+	strip.setup_strip(lane_pos, approach_yaw)
+	_play_voice("chase", true)
+	return strip
+
+
+class FootSpikeStrip extends Node3D:
+	const HALF_WIDTH: float = 2.75
+	var ttl: float = 18.0
+	var triggered_count: int = 0
+
+	func _ready() -> void:
+		add_to_group("foot_spike_strips")
+
+	func setup_strip(world_pos: Vector3, approach_yaw: float) -> void:
+		global_position = world_pos + Vector3(0.0, 0.02, 0.0)
+		rotation.y = approach_yaw
+		for st_off: float in [-2.10, -0.70, 0.70, 2.10]:
+			var seg: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/plc_stinger.glb", true)
+			if seg != null:
+				seg.position = Vector3(st_off, 0.11, 0.0)
+				seg.rotation_degrees = Vector3(0.0, 90.0, 0.0)
+				add_child(seg)
+		AudioManager.play_sfx_3d("spike_deploy", world_pos, -5.5, randf_range(0.96, 1.08), 48.0, 8.0)
+
+	func _physics_process(delta: float) -> void:
+		ttl -= delta
+		if ttl <= 0.0 or GameState.wanted_level <= 0:
+			queue_free()
+			return
+		for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
+			var veh: VehicleActor = v_node as VehicleActor
+			if veh == null or not is_instance_valid(veh) or veh.domain != "land" or veh.is_destroyed or veh.is_police:
+				continue
+			if not veh.is_on_floor() or veh.global_position.distance_to(global_position) > 7.5:
+				continue
+			var z_half: float = maxf(0.55, absf(veh.current_speed) * delta * 0.72)
+			for w_i: int in range(veh.get_wheel_count()):
+				if veh.tire_blown[w_i]:
+					continue
+				var w_loc: Vector3 = to_local(veh.get_wheel_world_pos(w_i))
+				if absf(w_loc.x) <= HALF_WIDTH + 0.24 and absf(w_loc.z) <= z_half:
+					if veh.blow_tire(w_i, null, true):
+						triggered_count += 1
 
 
 func board_vehicle_as_passenger(veh: VehicleActor, seat_idx: int = 1, exit_on_player_leave: bool = true) -> void:

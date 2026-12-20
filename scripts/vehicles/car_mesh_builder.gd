@@ -134,7 +134,9 @@ static func build_vehicle_visuals(
 	body_paint_mat: StandardMaterial3D,
 	tail_light_mat: StandardMaterial3D,
 	paint_color: Color,
-	has_underglow: bool
+	has_underglow: bool,
+	paint2_color: Color = Color(-1.0, -1.0, -1.0, -1.0),
+	requested_extra_idx: int = -2
 ) -> Dictionary:
 	body_paint_mat.albedo_color = paint_color
 	body_paint_mat.metallic = 0.78
@@ -162,7 +164,8 @@ static func build_vehicle_visuals(
 	return _build_vc_real_vehicle(
 		visual_root, vehicle_type, vcls, dom, is_bike_v, sz,
 		body_paint_mat, tail_light_mat, paint_color, has_underglow,
-		dark_carbon, chrome_mat, glass_mat, head_mat, blinker_mat
+		dark_carbon, chrome_mat, glass_mat, head_mat, blinker_mat,
+		paint2_color, requested_extra_idx
 	)
 
 static func _mat(col: Color, rough: float, metal: float, emit_col: Color = Color.BLACK, emit_e: float = 0.0) -> StandardMaterial3D:
@@ -605,7 +608,7 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 	return out
 
 
-static func _vc_prepare_vehicle_damage_rig(vc_node: Node) -> Dictionary:
+static func _vc_prepare_vehicle_damage_rig(vc_node: Node, vehicle_type: String = "", requested_extra_idx: int = -2) -> Dictionary:
 	var sk: Skeleton3D = _vc_find_skeleton(vc_node)
 	if sk == null:
 		return {}
@@ -677,15 +680,45 @@ static func _vc_prepare_vehicle_damage_rig(vc_node: Node) -> Dictionary:
 			"lift_sign": lift_sign,
 		}
 
+	var extra_entries: Array[Dictionary] = []
 	for bi_extra: int in range(sk.get_bone_count()):
 		var bnl_extra: String = sk.get_bone_name(bi_extra).to_lower()
 		if _is_damaged_bone_name(bnl_extra):
 			sk.set_bone_pose_scale(bi_extra, HIDDEN_PART_BONE_SCALE)
+		elif bnl_extra.begins_with("extra"):
+			var p_bi: int = sk.get_bone_parent(bi_extra)
+			var p_is_extra: bool = (p_bi >= 0 and sk.get_bone_name(p_bi).to_lower().begins_with("extra"))
+			if not p_is_extra:
+				extra_entries.append({"name": bnl_extra, "idx": bi_extra})
+
+	extra_entries.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["name"]) < String(b["name"]))
+	var extra_bones := PackedInt32Array()
+	for ee: Dictionary in extra_entries:
+		extra_bones.append(int(ee["idx"]))
+
+	var chosen_extra_idx: int = -1
+	if not extra_bones.is_empty():
+		if requested_extra_idx >= -1 and requested_extra_idx < extra_bones.size():
+			chosen_extra_idx = requested_extra_idx
+		else:
+			var always_pick_one: bool = vehicle_type in [
+				"hotring_racer", "hotrina", "hotrinb",
+				"bloodring", "bloodring_b", "bloodring_banger", "bloodra", "bloodrb",
+				"fire_truck", "ambulance", "enforcer", "barracks_ol",
+			]
+			if always_pick_one or randf() < 0.72:
+				chosen_extra_idx = randi() % extra_bones.size()
+			else:
+				chosen_extra_idx = -1
+		for ei: int in range(extra_bones.size()):
+			sk.set_bone_pose_scale(extra_bones[ei], Vector3.ONE if ei == chosen_extra_idx else HIDDEN_PART_BONE_SCALE)
 
 	return {
 		"skel": sk,
 		"mesh_inst": sk_mi,
 		"parts": parts,
+		"extra_bones": extra_bones,
+		"chosen_extra_idx": chosen_extra_idx,
 		"has_dam_parts": has_any_dam_part,
 		"has_ok_aabb": bool(prep.get("has_ok_aabb", false)),
 		"ok_min": prep.get("ok_min", Vector3.ZERO),
@@ -871,6 +904,7 @@ static func _vc_style_materials(
 	paint_color: Color,
 	paint2_color: Color,
 	out_paint_mats: Array[StandardMaterial3D],
+	out_paint2_mats: Array[StandardMaterial3D],
 	out_all_mats: Array[Dictionary],
 	siren_left_mat: StandardMaterial3D = null,
 	siren_right_mat: StandardMaterial3D = null
@@ -920,6 +954,7 @@ static func _vc_style_materials(
 						dup.clearcoat_enabled = true
 						dup.clearcoat = 0.85
 						dup.clearcoat_roughness = 0.08
+						out_paint2_mats.append(dup)
 					elif mname.begins_with("VC_GLASS") or mname.begins_with("DUMMY_MATERIAL"):
 						dup.albedo_texture = null
 						dup.albedo_color = Color(0.05, 0.09, 0.13, 0.56)
@@ -977,7 +1012,7 @@ static func _vc_style_materials(
 						"is_paint": is_p1,
 					})
 	for c: Node in node.get_children():
-		_vc_style_materials(c, paint_color, paint2_color, out_paint_mats, out_all_mats, siren_left_mat, siren_right_mat)
+		_vc_style_materials(c, paint_color, paint2_color, out_paint_mats, out_paint2_mats, out_all_mats, siren_left_mat, siren_right_mat)
 
 
 static func _vc_find_skeleton(node: Node) -> Skeleton3D:
@@ -1039,7 +1074,9 @@ static func _build_vc_real_vehicle(
 	_chrome_mat: Material,
 	_glass_mat: Material,
 	head_mat: StandardMaterial3D,
-	blinker_mat: StandardMaterial3D
+	blinker_mat: StandardMaterial3D,
+	paint2_override: Color = Color(-1.0, -1.0, -1.0, -1.0),
+	requested_extra_idx: int = -2
 ) -> Dictionary:
 	var v_file: String = _vc_resolve_vehicle_file(vehicle_type)
 	var vc_node: Node3D = VCAssetLoader.load_gltf_node(VC_VEH_DIR + v_file, true)
@@ -1058,11 +1095,14 @@ static func _build_vc_real_vehicle(
 		siren_left_mat = _mat(Color(1.0, 0.12, 0.16), 0.10, 0.0, Color(1.0, 0.10, 0.16), 0.35)
 		siren_right_mat = _mat(right_col, 0.10, 0.0, right_col, 0.35)
 
-	var damage_rig: Dictionary = _vc_prepare_vehicle_damage_rig(vc_node)
+	var damage_rig: Dictionary = _vc_prepare_vehicle_damage_rig(vc_node, vehicle_type, requested_extra_idx)
 	var paint_mats: Array[StandardMaterial3D] = [body_paint_mat]
+	var paint2_mats: Array[StandardMaterial3D] = []
 	var all_mats: Array[Dictionary] = []
-	var paint2: Color = Color(0.94, 0.94, 0.96) if (vcls == "police" or vcls == "emergency") else paint_color.lerp(Color(0.92, 0.92, 0.94), 0.35)
-	_vc_style_materials(vc_node, paint_color, paint2, paint_mats, all_mats, siren_left_mat, siren_right_mat)
+	var paint2: Color = paint2_override if paint2_override.r >= 0.0 else (
+		Color(0.94, 0.94, 0.96) if (vcls == "police" or vcls == "emergency") else paint_color.lerp(Color(0.92, 0.92, 0.94), 0.35)
+	)
+	_vc_style_materials(vc_node, paint_color, paint2, paint_mats, paint2_mats, all_mats, siren_left_mat, siren_right_mat)
 
 	var mm: Array = [Vector3(1e6, 1e6, 1e6), Vector3(-1e6, -1e6, -1e6)]
 	if bool(damage_rig.get("has_dam_parts", false)) and bool(damage_rig.get("has_ok_aabb", false)):
@@ -1423,6 +1463,7 @@ static func _build_vc_real_vehicle(
 		"siren_omni": siren_omni,
 		"glass_inst": null,
 		"glb_paint_mats": paint_mats,
+		"glb_paint2_mats": paint2_mats,
 		"glb_all_mats": all_mats,
 		"cockpit_root": null,
 		"steering_wheel_pivot": null,

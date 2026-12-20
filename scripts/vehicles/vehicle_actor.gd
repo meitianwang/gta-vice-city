@@ -174,6 +174,7 @@ var tail_omni: OmniLight3D = null
 var siren_omni: OmniLight3D = null
 var glass_mesh_inst: Node3D = null
 var glb_paint_mats: Array[StandardMaterial3D] = []
+var glb_paint2_mats: Array[StandardMaterial3D] = []
 var glb_all_mats: Array[Dictionary] = []
 var cockpit_root: Node3D = null
 var steering_wheel_pivot: Node3D = null
@@ -235,6 +236,7 @@ var driver_personality: String = "auto" # auto, argue
 var radio_station_idx: int = 10
 var entry_bonus_claimed: bool = false
 var has_car_alarm: bool = false
+var doors_locked: bool = false
 var _alarm_timer: float = 0.0
 var _alarm_beep_cd: float = 0.0
 var _hydraulics_offset: float = 0.0
@@ -245,6 +247,7 @@ var _bus_passenger_count: int = 0
 var _ai_passenger_seeds: Array[int] = []
 var _ai_passenger_visuals: Array[CharacterVisuals] = []
 var _passenger_npcs: Array[Node] = []
+var _ai_driver_hp: float = 100.0
 var _packer_ramp_body: StaticBody3D = null
 var _rollover_angle: float = 0.0
 var _rollover_ang_vel: float = 0.0
@@ -362,12 +365,14 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	is_submerged = false
 	is_police = (visual_class in ["police", "vice_police", "swat_van", "fbi_suv", "fbi_car", "police_heli", "police_boat", "military_truck", "tank"]) or (mode in ["POLICE_PURSUIT", "POLICE_ROADBLOCK", "POLICE_HELI", "POLICE_MARINE"])
 	_ai_driver_seed = randi_range(1000, 999999)
+	_ai_driver_hp = 100.0
 	var driver_fac: String = WorldSpawner.resolve_driver_faction_for_vehicle(vehicle_type, is_police)
 	_ai_driver_role = driver_fac if driver_fac != "civ" else ("gang" if mode == "CONVOY" else "civ")
 	front_crumple = 0.0
 	trunk_open = false
 	_carjack_ejected = false
-	cop_crew = 2 if (mode == "POLICE_PURSUIT" or (is_police and mode == "TRAFFIC")) else (1 if mode == "POLICE_ROADBLOCK" else 0)
+	var is_four_seat_law: bool = VehicleCatalog.resolve_id(vehicle_type) in ["enforcer", "fbi_rancher", "fbi_washington", "barracks_ol"]
+	cop_crew = (4 if is_four_seat_law else 2) if (mode == "POLICE_PURSUIT" or (is_police and mode == "TRAFFIC")) else (1 if mode == "POLICE_ROADBLOCK" else 0)
 	tire_blown = [false, false, false, false]
 	if mode == "POLICE_HELI" or visual_class == "police_heli":
 		add_to_group("police_helicopters")
@@ -381,6 +386,7 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	_wave_phase = randf() * TAU
 	player_siren_active = false
 	entry_bonus_claimed = false
+	doors_locked = false
 	_alarm_timer = 0.0
 	_alarm_beep_cd = 0.0
 	_hydraulics_offset = 0.0
@@ -414,14 +420,18 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 			_ai_passenger_seeds.append(randi_range(1000, 999999))
 	radio_station_idx = _pick_authentic_radio_station()
 
+	var auth_pair: Array = VehicleCatalog.pick_spawn_colors(vehicle_type, _ai_driver_seed)
+	paint_color_2 = auth_pair[1] as Color if auth_pair.size() > 1 else (auth_pair[0] as Color)
 	if color_override.a > 0.01:
 		paint_color = color_override
 	elif not is_police and GameState.pink_cars_cheat:
 		paint_color = Color(0.98, 0.44, 0.78)
+		paint_color_2 = Color(0.98, 0.62, 0.86)
 	elif not is_police and GameState.black_cars_cheat:
 		paint_color = Color(0.03, 0.03, 0.04)
+		paint_color_2 = Color(0.05, 0.05, 0.06)
 	else:
-		paint_color = VehicleCatalog.pick_authentic_color(vehicle_type, _ai_driver_seed)
+		paint_color = auth_pair[0] as Color
 
 	collision_layer = 4
 	collision_mask = (1 | 2 | 4 | 8) if domain != "land" else (1 | 2 | 4 | 8 | 16)
@@ -609,6 +619,7 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	body_paint_mat = StandardMaterial3D.new()
 	tail_light_mat = _mat(Color(0.96, 0.10, 0.18), 0.16, 0.0, Color(1.0, 0.10, 0.18), 2.4)
 
+	var req_extra_idx: int = int(get_meta("extra_variant_idx", -2))
 	var built: Dictionary = CarMeshBuilder.build_vehicle_visuals(
 		visual_root,
 		vehicle_type,
@@ -616,7 +627,9 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 		body_paint_mat,
 		tail_light_mat,
 		paint_color,
-		false
+		false,
+		paint_color_2,
+		req_extra_idx
 	)
 	fl_pivot = built["fl_pivot"]
 	fr_pivot = built["fr_pivot"]
@@ -683,6 +696,7 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	_damage_rig = built.get("damage_rig", {}) as Dictionary if built.has("damage_rig") else {}
 	_damage_skel = _damage_rig.get("skel", null) as Skeleton3D
 	_damage_mesh_inst = _damage_rig.get("mesh_inst", null) as MeshInstance3D
+	set_meta("extra_variant_idx", int(_damage_rig.get("chosen_extra_idx", -1)))
 	_has_skel_damage_rig = (
 		_damage_skel != null
 		and _damage_mesh_inst != null
@@ -704,6 +718,10 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	glb_paint_mats.clear()
 	for pm: StandardMaterial3D in built.get("glb_paint_mats", []):
 		glb_paint_mats.append(pm)
+	glb_paint2_mats.clear()
+	for pm2: StandardMaterial3D in built.get("glb_paint2_mats", []):
+		glb_paint2_mats.append(pm2)
+	secondary_paint_mat = glb_paint2_mats[0] if not glb_paint2_mats.is_empty() else null
 	glb_all_mats.clear()
 	for am: Dictionary in built.get("glb_all_mats", []):
 		glb_all_mats.append(am)
@@ -1510,8 +1528,14 @@ func _process_land_physics(delta: float) -> void:
 
 	var ai_holding_brake: bool = ((ai_mode == "TRAFFIC" or ai_mode == "POLICE_ROADBLOCK") and is_braking)
 	is_braking = ai_holding_brake
+	var surf_type: int = SurfacePhysics.sample_surface(global_position, GameState.road_wetness)
+	var surf_prof: Dictionary = SurfacePhysics.get_profile(surf_type)
+	var has_offroad: bool = VehicleCatalog.has_offroad_ability(vehicle_type)
+	var is_loose_surface: bool = surf_type in [SurfacePhysics.SurfaceType.SAND, SurfacePhysics.SurfaceType.LOOSE, SurfacePhysics.SurfaceType.GRASS]
+	var surf_drag_mult: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof.get("rolling_drag", 1.0))
+	var surf_accel_mult: float = 1.0 if (has_offroad and is_loose_surface) else lerpf(1.0, float(surf_prof.get("grip_mult", 1.0)), 0.30)
 	var aero_drag: float = accel_rate * 0.60 * spd_ratio * spd_ratio
-	var rolling_drag: float = 1.55 + float(blown_cnt) * 2.45
+	var rolling_drag: float = (1.55 * surf_drag_mult) + float(blown_cnt) * 2.45
 
 	if throttle > 0.05:
 		if v_fwd < -0.65:
@@ -1529,7 +1553,7 @@ func _process_land_physics(delta: float) -> void:
 				elif randf() < delta * 0.72:
 					_engine_sputter_timer = randf_range(0.10, 0.20)
 					_spawn_puff(global_position + global_transform.basis.z * (float(ARCHETYPES[vehicle_type]["size"].z) * 0.5) + Vector3(0.0, 0.34, 0.0), Color(0.18, 0.18, 0.20, 0.62), 0.42)
-			var net_accel: float = (accel_rate * tire_accel_mult * torque_mult * throttle * shift_mult * sputter_mult) - aero_drag
+			var net_accel: float = (accel_rate * tire_accel_mult * surf_accel_mult * torque_mult * throttle * shift_mult * sputter_mult) - aero_drag
 			v_fwd += net_accel * delta
 			if v_fwd > eff_max_speed:
 				var over_bleed: float = 2.8 if is_tank() else (6.5 + float(blown_cnt) * 3.8)
@@ -1608,9 +1632,7 @@ func _process_land_physics(delta: float) -> void:
 
 	var new_fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 	var new_right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
-	var surf_type: int = SurfacePhysics.sample_surface(global_position, GameState.road_wetness)
-	var surf_prof: Dictionary = SurfacePhysics.get_profile(surf_type)
-	var surf_grip: float = float(surf_prof["grip_mult"])
+	var surf_grip: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof["grip_mult"])
 	if drive_type == "4":
 		surf_grip = lerpf(surf_grip, 1.0, 0.45)
 	var rwd_oversteer: float = 0.74 if (drive_type == "R" and visual_class in ["muscle", "flame_muscle", "supercar", "lowrider"] and throttle > 0.72 and absf(steer_input) > 0.52) else 1.0
@@ -2358,7 +2380,10 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 	if not is_motorcycle() and not is_tank():
 		if is_on_floor():
 			if absf(_rollover_angle) < 1.02:
-				_rollover_ang_vel += (-22.0 * _rollover_angle - 7.5 * _rollover_ang_vel) * minf(delta, 0.05)
+				var balancing_two_wheels: bool = (driver_player != null and absf(_rollover_angle) >= 0.28 and absf(current_speed) > 4.0 and (steer_input * signf(_rollover_angle) < -0.10 or absf(lateral_g) > 0.52))
+				var spring_k: float = -4.2 if balancing_two_wheels else -22.0
+				var damp_k: float = -4.5 if balancing_two_wheels else -7.5
+				_rollover_ang_vel += (spring_k * _rollover_angle + damp_k * _rollover_ang_vel) * minf(delta, 0.05)
 				_rollover_angle += _rollover_ang_vel * minf(delta, 0.05)
 				if absf(_rollover_angle) < 0.015 and absf(_rollover_ang_vel) < 0.05:
 					_rollover_angle = 0.0
@@ -3325,33 +3350,50 @@ func try_puncture_wheel_near(hit_pos: Vector3, seg_start: Vector3 = Vector3.INF,
 	return best_idx
 
 
+func apply_extra_variant(extra_idx: int) -> void:
+	set_meta("extra_variant_idx", extra_idx)
+	if _damage_skel == null or not _damage_rig.has("extra_bones"):
+		return
+	var ebones: PackedInt32Array = _damage_rig["extra_bones"] as PackedInt32Array
+	if ebones.is_empty():
+		return
+	var use_idx: int = clampi(extra_idx, -1, ebones.size() - 1)
+	_damage_rig["chosen_extra_idx"] = use_idx
+	for ei: int in range(ebones.size()):
+		_damage_skel.set_bone_pose_scale(ebones[ei], Vector3.ONE if ei == use_idx else CarMeshBuilder.HIDDEN_PART_BONE_SCALE)
+
+
 func set_paint_color(new_col: Color, new_col_2: Color = Color(-1.0, -1.0, -1.0, -1.0)) -> void:
 	paint_color = new_col
 	if new_col_2.r >= 0.0:
 		paint_color_2 = new_col_2
 		if secondary_paint_mat != null:
 			secondary_paint_mat.albedo_color = new_col_2
+		for pm2: StandardMaterial3D in glb_paint2_mats:
+			if pm2 != null:
+				pm2.albedo_color = new_col_2
 	if body_paint_mat != null:
 		body_paint_mat.albedo_color = new_col
 	for pm: StandardMaterial3D in glb_paint_mats:
 		if pm != null:
-			pm.albedo_color = Color.WHITE.lerp(new_col, 0.42)
+			pm.albedo_color = new_col
 	for entry: Dictionary in glb_all_mats:
 		if bool(entry.get("is_paint", false)):
-			entry["base_col"] = Color.WHITE.lerp(new_col, 0.42)
+			entry["base_col"] = new_col
 
 
 func _compute_marine_ai(delta: float) -> Vector2:
 	if _turn_cooldown > 0.0:
 		_turn_cooldown -= delta
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
-	var probe_pt: Vector3 = global_position + fwd * 18.0
+	var probe_pt: Vector3 = global_position + fwd * 22.0
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var gq := PhysicsRayQueryParameters3D.create(Vector3(probe_pt.x, 1.3, probe_pt.z), Vector3(probe_pt.x, -2.0, probe_pt.z), 1)
-	var hit_land: bool = not space.intersect_ray(gq).is_empty() and float(space.intersect_ray(gq)["position"].y) > -0.35
-	if hit_land or absf(global_position.z) > 435.0:
+	var rhit: Dictionary = space.intersect_ray(gq)
+	var hit_land: bool = (not rhit.is_empty() and float(rhit["position"].y) > -0.35) or not GameState.is_water_xz(probe_pt.x, probe_pt.z)
+	if hit_land or absf(global_position.z) > 1880.0 or absf(global_position.x) > 1950.0:
 		if _turn_cooldown <= 0.0:
-			rotation.y += PI
+			rotation.y += PI * (0.65 + randf() * 0.55)
 			_turn_cooldown = 3.2
 	var target_spd: float = 14.5 if vehicle_type in ["squalo", "jetmax", "speeder"] else 10.5
 	return Vector2(clampf((target_spd - current_speed) * 0.16, -0.3, 0.52), 0.0)
@@ -3863,9 +3905,27 @@ func _deploy_police_officers() -> void:
 	if GameState.spawner == null:
 		return
 	var right := Vector3(global_transform.basis.x.x, 0.0, global_transform.basis.x.z).normalized()
+	var fwd_d := Vector3(-global_transform.basis.z.x, 0.0, -global_transform.basis.z.z).normalized()
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
-	var offsets: Array[Vector3] = [-right * 2.15, right * 2.15]
-	var unit_role: String = "swat" if GameState.wanted_level >= 4 else "police"
+	var offsets: Array[Vector3] = [
+		-right * 2.15 + fwd_d * 0.65,
+		right * 2.15 + fwd_d * 0.65,
+		-right * 2.25 - fwd_d * 1.15,
+		right * 2.25 - fwd_d * 1.15,
+	]
+	var veh_fac: String = WorldSpawner.resolve_driver_faction_for_vehicle(vehicle_type, true)
+	var unit_role: String = "police_patrol"
+	match veh_fac:
+		"vice_squad":
+			unit_role = "vice_squad"
+		"swat":
+			unit_role = "swat_unit"
+		"fbi":
+			unit_role = "fbi"
+		"army":
+			unit_role = "army"
+		_:
+			unit_role = "police_patrol"
 	var first_shouted: bool = false
 	for idx: int in range(mini(count_to_spawn, offsets.size())):
 		var exit_pt: Vector3 = global_position + offsets[idx]
@@ -3898,6 +3958,13 @@ func _compute_convoy_ai(_delta: float) -> Vector2:
 func get_half_width() -> float:
 	var sz: Vector3 = ARCHETYPES[vehicle_type]["size"]
 	return sz.x * 0.5
+
+
+func get_two_wheel_tilt_rad() -> float:
+	if domain != "land" or is_motorcycle() or is_tank():
+		return 0.0
+	var vis_z: float = absf(visual_root.rotation.z) if visual_root != null else 0.0
+	return maxf(vis_z, absf(_rollover_angle))
 
 
 func get_trunk_world_pos() -> Vector3:
@@ -4568,9 +4635,10 @@ func hijack_by_player(p: CharacterBody3D) -> void:
 	_hazard_timer = 0.0
 	if not had_driver and has_car_alarm:
 		has_car_alarm = false
-		_alarm_timer = 10.0
+		_alarm_timer = 12.0
 		_alarm_beep_cd = 0.04
-		_hazard_timer = 10.0
+		_hazard_timer = 12.0
+		GameState.evaluate_crime("carjack", global_position)
 	steer_input = 0.0
 	if domain == "land":
 		var fwd_h := Vector3(-global_transform.basis.z.x, 0.0, -global_transform.basis.z.z).normalized()
@@ -4717,19 +4785,91 @@ func apply_collision_damage(
 		_ignite_fire(instigator)
 
 
+func _try_ballistic_cabin_occupant_hit(amount: float, hit_pos: Vector3, ray_origin: Vector3, attacker: Node) -> bool:
+	if domain != "land" or is_tank() or hit_pos == Vector3.ZERO:
+		return false
+	if not has_ai_driver and _passenger_npcs.is_empty():
+		return false
+	var cfg_c: Dictionary = ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])
+	var sz: Vector3 = cfg_c.get("size", Vector3(1.9, 1.4, 4.6)) as Vector3
+	var hit_loc: Vector3 = to_local(hit_pos)
+	var b_dir: Vector3 = hit_pos - ray_origin
+	if b_dir.length_squared() > 0.01:
+		var inner_pt: Vector3 = to_local(hit_pos + b_dir.normalized() * 0.55)
+		if inner_pt.y > hit_loc.y:
+			hit_loc = hit_loc.lerp(inner_pt, 0.5)
+	var y_min: float = sz.y * (0.28 if is_motorcycle() else 0.34)
+	var y_max: float = sz.y * (1.28 if is_motorcycle() else 1.06)
+	var x_half: float = sz.x * (0.65 if is_motorcycle() else 0.48)
+	var z_half: float = sz.z * 0.40
+	if hit_loc.y < y_min or hit_loc.y > y_max or absf(hit_loc.x) > x_half or absf(hit_loc.z) > z_half:
+		return false
+	var is_head_band: bool = hit_loc.y >= sz.y * (0.72 if is_motorcycle() else 0.55)
+	if has_ai_driver and (is_motorcycle() or hit_loc.x <= 0.22):
+		var occ_dmg: float = amount * (2.6 if is_head_band else 1.0)
+		_ai_driver_hp -= occ_dmg
+		dmg_front = maxf(dmg_front, 0.36)
+		_sync_damage_visuals()
+		if _ai_driver_hp <= 0.0:
+			_kill_cabin_ai_driver(attacker, is_head_band)
+		elif attacker == GameState.player:
+			GameState.notify_hit(false, is_head_band)
+		return true
+	for raw_p: Variant in _passenger_npcs:
+		if raw_p is NpcActor and is_instance_valid(raw_p):
+			var p_npc: NpcActor = raw_p as NpcActor
+			if not p_npc.is_dead:
+				p_npc.apply_damage(amount, p_npc.global_position + Vector3(0.0, 1.52 if is_head_band else 1.05, 0.0), attacker)
+				return true
+	return false
+
+
+func _kill_cabin_ai_driver(attacker: Node, was_headshot: bool) -> void:
+	if not has_ai_driver:
+		return
+	var was_police_drv: bool = is_police
+	has_ai_driver = false
+	doors_locked = false
+	cop_crew = maxi(0, cop_crew - 1)
+	is_braking = true
+	if ai_mode in ["TRAFFIC", "POLICE_PURSUIT"]:
+		ai_mode = "PARKED"
+	_sync_ai_driver_visual()
+	if GameState.spawner != null and GameState.spawner.has_method("spawn_ejected_driver"):
+		var left_vec: Vector3 = -Vector3(global_transform.basis.x.x, 0.0, global_transform.basis.x.z).normalized()
+		var out_pos: Vector3 = global_position + left_vec * (get_half_width() + 0.62) + Vector3(0.0, 0.22, 0.0)
+		var spawned_drv: Object = GameState.spawner.call("spawn_ejected_driver", out_pos, was_police_drv, _ai_driver_seed, vehicle_type)
+		if spawned_drv is NpcActor:
+			var d_npc: NpcActor = spawned_drv as NpcActor
+			pulse_door_open(0, 1.1)
+			var hit_y: float = 1.56 if was_headshot else 1.05
+			d_npc.apply_damage(maxf(d_npc.hp + d_npc.armor + 50.0, 250.0), d_npc.global_position + Vector3(0.0, hit_y, 0.0), attacker)
+			return
+	if attacker == GameState.player:
+		GameState.notify_hit(true, was_headshot)
+		if was_police_drv:
+			GameState.law_killed += 1
+			GameState.evaluate_crime("kill_police", global_position)
+		else:
+			GameState.evaluate_crime("kill_ped", global_position)
+
+
 func apply_ballistic_damage(amount: float, hit_pos: Vector3, ray_origin: Vector3, attacker: Node = null) -> void:
 	if is_destroyed:
 		return
 	if is_tank() and amount < 180.0:
 		return
+	if doors_locked and amount >= 6.0:
+		doors_locked = false
+	var hit_cabin_occupant: bool = _try_ballistic_cabin_occupant_hit(amount, hit_pos, ray_origin, attacker)
 	var punctured_wheel: int = -1
-	if domain == "land" and hit_pos != Vector3.ZERO and get_wheel_count() > 0:
+	if not hit_cabin_occupant and domain == "land" and hit_pos != Vector3.ZERO and get_wheel_count() > 0:
 		var seg_end: Vector3 = hit_pos
 		var b_dir: Vector3 = (hit_pos - ray_origin)
 		if b_dir.length_squared() > 0.01:
 			seg_end = hit_pos + b_dir.normalized() * 0.95
 		punctured_wheel = try_puncture_wheel_near(seg_end, ray_origin, attacker)
-	var chassis_dmg: float = amount * (0.28 if punctured_wheel >= 0 else 1.0)
+	var chassis_dmg: float = amount * (0.20 if hit_cabin_occupant else (0.28 if punctured_wheel >= 0 else 1.0))
 	if driver_player != null and GameState.hundred_percent_unlocked:
 		chassis_dmg *= 0.5
 	hp -= chassis_dmg
@@ -4754,6 +4894,8 @@ func apply_melee_vehicle_damage(amount: float, hit_pos: Vector3, attacker: Node 
 		return
 	if is_tank():
 		return
+	if doors_locked and amount >= 8.0:
+		doors_locked = false
 	var punctured_wheel: int = -1
 	if can_cut_tire and domain == "land" and hit_pos != Vector3.ZERO and get_wheel_count() > 0:
 		punctured_wheel = try_puncture_wheel_near(hit_pos, Vector3.INF, attacker)
@@ -5145,6 +5287,8 @@ func _explode(attacker: Node) -> void:
 		AudioManager.update_icecream_jingle(false)
 		GameState.ice_cream_deals_session = 0
 	is_destroyed = true
+	if GameState.mission_manager != null and is_instance_valid(GameState.mission_manager) and GameState.mission_manager.has_method("notify_rampage_vehicle_destroyed"):
+		GameState.mission_manager.call("notify_rampage_vehicle_destroyed", self, attacker)
 	if domain == "air":
 		GameState.aircraft_destroyed += 1
 	elif domain == "water":

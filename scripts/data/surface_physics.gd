@@ -64,29 +64,67 @@ const PROFILES: Dictionary = {
 }
 
 
+const SURFACE_GRID_PATH: String = "res://assets/vc/world/col/vc_surface_grid.bin"
+
+static var _grid_loaded: bool = false
+static var _grid_valid: bool = false
+static var _grid_nx: int = 0
+static var _grid_nz: int = 0
+static var _grid_min_x: float = -2000.0
+static var _grid_min_z: float = -2000.0
+static var _grid_cell_m: float = 2.5
+static var _grid_cells: PackedByteArray = PackedByteArray()
+
+
+static func _ensure_grid_loaded() -> void:
+	if _grid_loaded:
+		return
+	_grid_loaded = true
+	var f: FileAccess = FileAccess.open(SURFACE_GRID_PATH, FileAccess.READ)
+	if f == null:
+		var abs_p: String = ProjectSettings.globalize_path(SURFACE_GRID_PATH)
+		if FileAccess.file_exists(abs_p):
+			f = FileAccess.open(abs_p, FileAccess.READ)
+	if f == null or f.get_length() < 28:
+		return
+	var magic: String = f.get_buffer(4).get_string_from_ascii()
+	var ver: int = f.get_32()
+	var min_x: float = f.get_float()
+	var min_z: float = f.get_float()
+	var cell_m: float = f.get_float()
+	var nx: int = f.get_32()
+	var nz: int = f.get_32()
+	var expected_bytes: int = nx * nz * 2
+	if magic != "VCSG" or ver != 1 or nx <= 0 or nz <= 0 or cell_m <= 0.0:
+		return
+	var buf: PackedByteArray = f.get_buffer(expected_bytes)
+	if buf.size() < expected_bytes:
+		return
+	_grid_nx = nx
+	_grid_nz = nz
+	_grid_min_x = min_x
+	_grid_min_z = min_z
+	_grid_cell_m = cell_m
+	_grid_cells = buf
+	_grid_valid = true
+
+
 static func sample_surface(pos: Vector3, road_wetness: float) -> int:
-	# 北角遥控越野沙滩赛道与东岛海岸线白沙滩
-	if pos.x >= 655.0 and pos.x <= 915.0 and pos.z >= -905.0 and pos.z <= -650.0 and pos.y <= 15.0:
-		return SurfaceType.SAND
-	if pos.y <= 9.5 and pos.z >= -1300.0 and pos.z <= 1660.0:
-		var beach_edge_x: float = 575.0 if pos.z < 50.0 else (465.0 if pos.z < 450.0 else 355.0)
-		if pos.x >= beach_edge_x:
-			return SurfaceType.SAND
-	# 市中心北侧越野泥地赛场与小海地废车堆场碎石土路
-	if pos.x >= -625.0 and pos.x <= -395.0 and pos.z >= -1545.0 and pos.z <= -1385.0 and pos.y <= 14.0:
-		return SurfaceType.LOOSE
-	if pos.x >= -1396.0 and pos.x <= -1210.0 and pos.z >= -230.0 and pos.z <= 42.0 and pos.y <= 10.0:
-		return SurfaceType.LOOSE
-
-	var in_leaf_links: bool = (pos.x >= -213.0 and pos.x <= 163.0 and pos.z >= -797.0 and pos.z <= 241.0 and pos.y <= 18.0)
-	var in_starfish: bool = (pos.x >= -695.0 and pos.x <= -140.0 and pos.z >= 285.0 and pos.z <= 780.0 and pos.y <= 12.0)
-	if in_leaf_links or in_starfish:
-		var on_island_road: bool = false
-		if GameState.city_root is ViceCityWorld:
-			on_island_road = (GameState.city_root as ViceCityWorld).is_on_car_road(pos, 17.5)
-		if not on_island_road:
-			return SurfaceType.GRASS
-
+	_ensure_grid_loaded()
+	if _grid_valid:
+		var ix: int = int(floor((pos.x - _grid_min_x) / _grid_cell_m))
+		var iz: int = int(floor((pos.z - _grid_min_z) / _grid_cell_m))
+		if ix >= 0 and ix < _grid_nx and iz >= 0 and iz < _grid_nz:
+			var off: int = (iz * _grid_nx + ix) * 2
+			var st: int = int(_grid_cells[off])
+			var qy: int = int(_grid_cells[off + 1])
+			if qy != 255:
+				var cell_y: float = float(qy) / 6.0 - 6.0
+				if pos.y > cell_y + 3.6:
+					return SurfaceType.WET if road_wetness >= 0.45 else SurfaceType.ROAD
+				if (st == SurfaceType.ROAD or st == SurfaceType.HARD) and road_wetness >= 0.45:
+					return SurfaceType.WET
+				return clampi(st, SurfaceType.ROAD, SurfaceType.GRASS)
 	return SurfaceType.WET if road_wetness >= 0.45 else SurfaceType.ROAD
 
 

@@ -568,6 +568,9 @@ func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -
 			v_id = _pick_district_vehicle_type(gpos)
 		var col_ovr := Color(0, 0, 0, 0)
 		var c1: int = int(g.get("c1", -1))
+		var c2: int = int(g.get("c2", -1))
+		var alarm_prob: int = int(g.get("alarm", 0))
+		var lock_prob: int = int(g.get("lock", 0))
 		if v_id == "kaufman_cab" and GameState.completed_missions.has("cabmaggedon") and Vector2(gpos.x + 1003.1, gpos.z + 207.4).length_squared() < 25.0:
 			v_id = "zebra"
 		elif v_id == "infernus" and GameState.completed_missions.has("rub_out") and Vector2(gpos.x + 363.0, gpos.z - 532.2).length_squared() < 25.0:
@@ -575,11 +578,21 @@ func _maintain_vc_car_generators(center: Vector3, allow_visible: bool = false) -
 			yaw_g = 0.0
 		if c1 >= 0 and c1 < VehicleCatalog.COLOR_PALETTE.size():
 			col_ovr = VehicleCatalog.COLOR_PALETTE[c1]
-		var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
-		if gy < -50.0:
-			continue
-		gpos.y = gy + 0.12
+		var v_dom: String = String(VehicleCatalog.get_spec(v_id).get("domain", "land"))
+		if v_dom == "water":
+			gpos.y = -0.26
+		else:
+			var gy: float = _sample_node_ground(gpos, 2.4, 3.6, false)
+			if gy < -50.0:
+				continue
+			gpos.y = gy + 0.12
 		var pv: VehicleActor = spawn_vehicle(v_id, gpos, yaw_g, "PARKED", col_ovr, "vc_cargen")
+		if pv != null:
+			if c2 >= 0 and c2 < VehicleCatalog.COLOR_PALETTE.size():
+				pv.set_paint_color(pv.paint_color, VehicleCatalog.COLOR_PALETTE[c2])
+			pv.has_car_alarm = (alarm_prob > 0 and randi_range(0, 99) < alarm_prob)
+			if lock_prob > 0 and pv.domain == "land" and not pv.is_motorcycle():
+				pv.doors_locked = (randi_range(0, 99) < lock_prob)
 		_active_cargens[i] = pv
 
 
@@ -594,6 +607,7 @@ func _maintain_world_population() -> void:
 
 	var traffic_count: int = 0
 	var patrol_cruiser_count: int = 0
+	var marine_cruise_count: int = 0
 	for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
 		var v: VehicleActor = v_node as VehicleActor
 		if v == null or not is_instance_valid(v):
@@ -606,6 +620,11 @@ func _maintain_world_population() -> void:
 		if v.ai_mode == "PARKED":
 			if d_v > 135.0 or (d_v > 72.0 and not v_in_view):
 				v.queue_free()
+		elif v.ai_mode == "MARINE_CRUISE":
+			if d_v > 320.0 or (d_v > 235.0 and not v_in_view):
+				v.queue_free()
+			else:
+				marine_cruise_count += 1
 		elif d_v > 225.0 or (d_v > 155.0 and not v_in_view):
 			v.queue_free()
 		elif v.ai_mode in ["TRAFFIC", "TRAFFIC_PANIC"]:
@@ -618,6 +637,9 @@ func _maintain_world_population() -> void:
 	var td_mult: float = 0.55 if td_idx == 0 else (1.40 if td_idx == 2 else 1.0)
 	var max_cars: int = maxi(4, int(roundf(float(MAX_TRAFFIC_CARS) * td_mult)))
 	var max_peds: int = maxi(6, int(roundf(float(MAX_PEDESTRIANS) * td_mult)))
+
+	if GameState.use_real_vc_world and GameState.active_interior_id == "" and marine_cruise_count < 3:
+		_try_spawn_ambient_marine_boat(p_pos)
 
 	if traffic_count < max_cars:
 		var spawn_burst: int = mini(2, max_cars - traffic_count)
@@ -1136,6 +1158,32 @@ func spawn_zone_npc(zone_spec: Dictionary, pos: Vector3, seed_override: int = -1
 
 func _spawn_vice_bay_wildlife() -> void:
 	if GameState.use_real_vc_world:
+		return
+
+
+func _try_spawn_ambient_marine_boat(p_pos: Vector3) -> void:
+	const MARINE_POOL: Array[String] = ["reefer", "rio", "tropic", "marquis", "speeder", "coastguard"]
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	for _att: int in range(10):
+		var ang: float = randf() * TAU
+		var dist_m: float = randf_range(105.0, 220.0)
+		var bx: float = p_pos.x + cos(ang) * dist_m
+		var bz: float = clampf(p_pos.z + sin(ang) * dist_m, -1860.0, 1860.0)
+		var b_cand := Vector3(bx, -0.26, bz)
+		if not GameState.is_water_xz(bx, bz):
+			continue
+		if not _is_hidden_from_player_camera(b_cand, 95.0, 185.0):
+			continue
+		var gq := PhysicsRayQueryParameters3D.create(Vector3(bx, 2.5, bz), Vector3(bx, -2.5, bz), 1)
+		if not space.intersect_ray(gq).is_empty():
+			continue
+		if not _is_vehicle_space_free(b_cand, 18.0):
+			continue
+		var boat_id: String = MARINE_POOL[randi() % MARINE_POOL.size()]
+		var cruise_yaw: float = 0.0 if randf() < 0.5 else PI
+		var m_boat: VehicleActor = spawn_vehicle(boat_id, b_cand, cruise_yaw, "MARINE_CRUISE")
+		if m_boat != null:
+			m_boat.has_ai_driver = true
 		return
 
 

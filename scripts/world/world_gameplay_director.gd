@@ -117,6 +117,10 @@ var _vip_booth_tier: int = 1
 var _vip_booth_dancer: NpcActor = null
 var _vip_warn_cd: float = 0.0
 var _polhq_warn_cd: float = 0.0
+var _bank_alarm_triggered: bool = false
+var _bank_cash_cooldown: float = 0.0
+var _bank_cash_nodes: Array[Node3D] = []
+var _portal_deny_cd: float = 0.0
 var _stadium_portal_node: MeshInstance3D = null
 
 var _prop_cells_data: Dictionary = {}
@@ -154,6 +158,12 @@ func reset_runtime_world_state() -> void:
 	_garage_spawned_cars.clear()
 	_robbery_states.clear()
 	_garage_rearm.clear()
+	_bank_alarm_triggered = false
+	_bank_cash_cooldown = 0.0
+	for bcn: Node3D in _bank_cash_nodes:
+		if bcn != null and is_instance_valid(bcn):
+			bcn.queue_free()
+	_bank_cash_nodes.clear()
 	_last_sunshine_sig = ""
 	_last_trophy_sig = ""
 
@@ -193,7 +203,16 @@ func _build_portal_and_counter_markers() -> void:
 	add_child(markers_root)
 
 	for p: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
-		_portal_markers.append({"data": p})
+		var mi_p: MeshInstance3D = null
+		if bool(p.get("show_corona", false)):
+			mi_p = MeshInstance3D.new()
+			mi_p.mesh = _corona_mesh
+			mi_p.material_override = _corona_mat_pink
+			mi_p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi_p.position = (p["trigger"] as Vector3) + Vector3(0.0, 0.35, 0.0)
+			mi_p.visible = false
+			markers_root.add_child(mi_p)
+		_portal_markers.append({"data": p, "mesh": mi_p})
 
 	# 海曼纪念体育馆夜间赛事入口 (20:00..24:00 开放)
 	_stadium_portal_node = MeshInstance3D.new()
@@ -256,6 +275,10 @@ func _process(delta: float) -> void:
 		_polhq_warn_cd = maxf(0.0, _polhq_warn_cd - delta)
 	if _vip_warn_cd > 0.0:
 		_vip_warn_cd = maxf(0.0, _vip_warn_cd - delta)
+	if _portal_deny_cd > 0.0:
+		_portal_deny_cd = maxf(0.0, _portal_deny_cd - delta)
+	if _bank_cash_cooldown > 0.0 and GameState.active_interior_id != "int_bank":
+		_bank_cash_cooldown = maxf(0.0, _bank_cash_cooldown - delta)
 
 	_tick_world_dynamic_props(delta, pl)
 	_tick_garage_doors(delta, pl)
@@ -290,16 +313,38 @@ func _tick_portals_and_special_interiors(delta: float, pl: PlayerController) -> 
 
 	for item: Dictionary in _portal_markers:
 		var pd: Dictionary = item["data"] as Dictionary
+		var mi_portal: MeshInstance3D = item.get("mesh", null) as MeshInstance3D
 		if String(pd["from_int"]) != cur_int:
+			if mi_portal != null:
+				mi_portal.visible = false
 			continue
 		var trig: Vector3 = pd["trigger"] as Vector3
 		var d2: float = ppos.distance_squared_to(trig)
+		var req_prop_p: String = String(pd.get("req_property", ""))
+		var prop_ok_p: bool = (req_prop_p == "" or GameState.is_property_owned(req_prop_p))
+		if mi_portal != null:
+			mi_portal.visible = (d2 <= 3025.0 and prop_ok_p and not (cur_int == "" and _is_blocked_by_active_mission_corona(trig)))
+			if mi_portal.visible:
+				mi_portal.scale = Vector3(pulse, 1.0, pulse)
 		if d2 > 3025.0:
 			continue
-		if not in_veh and _portal_cd <= 0.0 and not pl.is_wasted and not pl.is_busted and not GameState.cutscene_active:
+		var bike_allowed: bool = (
+			bool(pd.get("allow_bike", false))
+			and in_veh
+			and pl.current_vehicle.is_motorcycle
+			and not pl.current_vehicle.is_destroyed
+		)
+		if (not in_veh or bike_allowed) and _portal_cd <= 0.0 and not pl.is_wasted and not pl.is_busted and not GameState.cutscene_active:
 			var rad: float = float(pd.get("radius", 1.8))
+			if bike_allowed:
+				rad = maxf(rad, 2.8)
 			if absf(ppos.y - trig.y) <= 2.6 and Vector2(ppos.x - trig.x, ppos.z - trig.z).length() <= rad:
 				if cur_int == "" and _is_blocked_by_active_mission_corona(trig):
+					continue
+				if not prop_ok_p:
+					if _portal_deny_cd <= 0.0:
+						_portal_deny_cd = 3.2
+						GameState.show_help_message("需先购置该处公寓资产方可使用私人天台升降梯。", 3.0)
 					continue
 				_execute_portal_transition(pl, pd)
 				return
@@ -324,6 +369,47 @@ func _tick_portals_and_special_interiors(delta: float, pl: PlayerController) -> 
 		if ppos.distance_to(lobby_entry) > 5.8:
 			_polhq_warn_cd = 8.0
 			GameState.ensure_min_wanted_stars(2, 95.0, "擅闯警局内部禁区", ppos, true)
+
+	# 大腐败银行自由漫游二楼与金库禁区（非银行劫案期间上楼触发 4 星警报并刷新金库/办公室现金捆）
+	var active_mid_now: String = GameState.active_mission_id
+	if cur_int == "int_bank" and active_mid_now != "the_job":
+		if _bank_cash_nodes.is_empty() and _bank_cash_cooldown <= 0.0:
+			for bpos: Vector3 in WorldGameplayCatalog.BANK_UPSTAIRS_CASH_POSITIONS:
+				var cash_n: Node3D = WorldSpawner.build_pickup_prop_visual("money.glb", Color(0.32, 0.96, 0.44), 1.0, 0.0, 0.0)
+				if cash_n != null:
+					add_child(cash_n)
+					cash_n.global_position = bpos + Vector3(0.0, 0.25, 0.0)
+					_bank_cash_nodes.append(cash_n)
+		for bi: int in range(_bank_cash_nodes.size() - 1, -1, -1):
+			var bnode: Node3D = _bank_cash_nodes[bi]
+			if bnode == null or not is_instance_valid(bnode):
+				_bank_cash_nodes.remove_at(bi)
+				continue
+			bnode.rotation.y += delta * 2.1
+			if ppos.distance_squared_to(bnode.global_position) <= 2.4:
+				GameState.add_cash(500)
+				AudioManager.play_sfx("cash", -3.8, 1.08)
+				bnode.queue_free()
+				_bank_cash_nodes.remove_at(bi)
+				_bank_cash_cooldown = 180.0
+		var ac: Vector3 = WorldGameplayCatalog.BANK_UPSTAIRS_ALARM_CENTER
+		var ah: Vector3 = WorldGameplayCatalog.BANK_UPSTAIRS_ALARM_HALF
+		var in_bank_restricted: bool = (
+			(absf(ppos.x - ac.x) <= ah.x and absf(ppos.y - ac.y) <= ah.y and absf(ppos.z - ac.z) <= ah.z)
+			or (ppos.y >= 8.2 and ppos.x <= -915.0)
+		)
+		if in_bank_restricted and not _bank_alarm_triggered:
+			_bank_alarm_triggered = true
+			AudioManager.play_sfx("buzzer_deny", -2.5, 1.18)
+			GameState.ensure_min_wanted_stars(4, 150.0, "擅闯大腐败银行二楼与金库禁区", ppos, true)
+			GameState.show_help_message("警报拉响！您已闯入银行二楼与金库重地（4 星通缉）！", 3.6)
+	elif cur_int != "int_bank":
+		_bank_alarm_triggered = false
+		if not _bank_cash_nodes.is_empty():
+			for bnode_old: Node3D in _bank_cash_nodes:
+				if bnode_old != null and is_instance_valid(bnode_old):
+					bnode_old.queue_free()
+			_bank_cash_nodes.clear()
 
 	# 极点俱乐部双包厢演出：前排单间始终开放（每 5 秒打赏 $5；购置资产后累计 $300 解锁资产分红与后排老板专属包厢）
 	if cur_int == "int_stripclb" and not in_veh:
@@ -412,10 +498,20 @@ func _execute_portal_transition(pl: PlayerController, pd: Dictionary) -> void:
 	else:
 		GameState.active_interior_id = to_int
 
-	pl.velocity = Vector3.ZERO
-	pl.global_position = dest + Vector3(0.0, 0.15, 0.0)
-	if pl.has_method("set_facing_yaw"):
-		pl.set_facing_yaw(deg_to_rad(yaw_deg))
+	var ride_bike: VehicleActor = null
+	if bool(pd.get("allow_bike", false)) and pl.current_vehicle != null and is_instance_valid(pl.current_vehicle) and pl.current_vehicle.is_motorcycle:
+		ride_bike = pl.current_vehicle
+	if ride_bike != null:
+		ride_bike.velocity = Vector3.ZERO
+		ride_bike.current_speed = 0.0
+		ride_bike.global_position = dest + Vector3(0.0, 0.55, 0.0)
+		ride_bike.rotation = Vector3(0.0, deg_to_rad(yaw_deg), 0.0)
+		pl.global_position = ride_bike.global_position
+	else:
+		pl.velocity = Vector3.ZERO
+		pl.global_position = dest + Vector3(0.0, 0.15, 0.0)
+		if pl.has_method("set_facing_yaw"):
+			pl.set_facing_yaw(deg_to_rad(yaw_deg))
 	if title != "":
 		GameState.district_changed.emit(title, "")
 
@@ -560,7 +656,15 @@ func _tick_counters(_delta: float, pl: PlayerController) -> void:
 			continue
 		var tpos: Vector3 = d["trigger_pos"] as Vector3
 		var d2: float = ppos.distance_squared_to(tpos)
-		mi.visible = (d2 <= 2025.0)
+		if kind == "fast_food":
+			var f_clerk: NpcActor = _store_clerks.get("food_" + String(d["id"]), null) as NpcActor
+			var clerk_ok: bool = (f_clerk == null or (is_instance_valid(f_clerk) and not f_clerk.is_dead))
+			var need_heal: bool = (pl.hp < 100.0 - 0.5)
+			mi.visible = (d2 <= 2025.0 and clerk_ok and need_heal and GameState.cash > 0)
+			if not mi.visible:
+				continue
+		else:
+			mi.visible = (d2 <= 2025.0)
 		if in_veh or pl.is_wasted or pl.is_busted or GameState.cutscene_active:
 			continue
 		if absf(ppos.y - tpos.y) > 2.2 or Vector2(ppos.x - tpos.x, ppos.z - tpos.z).length() > 1.35:
@@ -570,17 +674,18 @@ func _tick_counters(_delta: float, pl: PlayerController) -> void:
 			return
 		elif kind == "fast_food" and _fastfood_cd <= 0.0:
 			_fastfood_cd = 2.4
-			var price: int = int(d.get("price", 5))
-			if pl.hp >= pl.max_hp - 0.5:
-				GameState.show_help_message("您现在精力充沛，无需进食。", 2.2)
-			elif GameState.cash < price:
-				AudioManager.play_sfx("buzzer_deny", -5.0, 1.0)
-				GameState.show_help_message("购买热食套餐需要 $%d。" % price, 2.5)
-			elif GameState.spend_cash(price):
-				pl.hp = pl.max_hp
+			var missing_hp: int = maxi(1, 100 - int(floor(pl.hp)))
+			var cost: int = mini(GameState.cash, missing_hp)
+			if cost > 0 and GameState.spend_cash(cost):
+				pl.hp = maxf(pl.hp, 100.0)
 				AudioManager.play_sfx("cash", -4.5, 1.06)
 				AudioManager.play_sfx("pickup", -4.0, 1.12)
-				GameState.show_help_message("享用 %s 招牌套餐（-$%d），生命值已补满。" % [String(d["name"]), price], 2.8)
+				var v_pref: String = String(d.get("voice_prefix", "crust"))
+				var v_cnt: int = maxi(1, int(d.get("voice_count", 9)))
+				var clerk_cue: String = "%s%02d" % [v_pref, randi_range(1, v_cnt)]
+				var tommy_cue: String = "fud_%02d" % randi_range(1, 20)
+				AudioManager.play_mission_voice_sequence([clerk_cue, tommy_cue], 0.22)
+				GameState.show_help_message("享用 %s 招牌套餐（-$%d），生命值已恢复。" % [String(d["name"]), cost], 2.8)
 
 
 func _open_showcase_mode(pl: PlayerController, store_d: Dictionary) -> void:
@@ -789,20 +894,31 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 								var c2_hex: String = String(sv.get("color2", ""))
 								if c2_hex != "":
 									var col2 := Color.from_string(c2_hex, col)
-									spawned.paint_color_2 = col2
-									if spawned.secondary_paint_mat != null:
-										spawned.secondary_paint_mat.albedo_color = col2
+									spawned.set_paint_color(col, col2)
+								var saved_extra: int = int(sv.get("extra_idx", -2))
+								if saved_extra >= -1:
+									spawned.set_meta("extra_variant_idx", saved_extra)
+									if spawned.has_method("apply_extra_variant"):
+										spawned.call("apply_extra_variant", saved_extra)
+								var proofs_d: Variant = sv.get("proofs", {})
+								if proofs_d is Dictionary:
+									var pd_dict := proofs_d as Dictionary
+									for pk: String in ["bullet_proof", "fire_proof", "explosion_proof", "damage_proof"]:
+										if bool(pd_dict.get(pk, false)):
+											spawned.set_meta(pk, true)
 								spawned.repair_full()
 								spawned.repair_all_tires()
 								spawned_list.append(spawned)
 					_garage_spawned_cars[gid] = spawned_list
-			if not has_land_veh and d_pl > 8.5 and d_pl < 24.0:
+			var pl_in_any_veh: bool = (veh != null and is_instance_valid(veh) and not veh.is_destroyed)
+			var pl_outside_box: bool = not _is_point_in_garage(pl.global_position, g, 1.8)
+			if not pl_in_any_veh and pl_outside_box and d_pl > 8.5 and d_pl < 26.0:
 				var found_inside: Array[VehicleActor] = []
 				for v_raw: Variant in GameState.get_cached_vehicles():
 					if not (v_raw is VehicleActor) or not is_instance_valid(v_raw):
 						continue
 					var cand := v_raw as VehicleActor
-					if cand.driver_player == null and cand.domain == "land" and not cand.is_destroyed and _is_point_in_garage(cand.global_position, g, -0.15):
+					if cand.driver_player == null and not cand.is_destroyed and _is_point_in_garage(cand.global_position, g, -0.15):
 						found_inside.append(cand)
 				if not found_inside.is_empty():
 					if found_inside.size() > cap:
@@ -814,22 +930,32 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 						cand_v.repair_all_tires()
 						var c1_h: String = cand_v.paint_color.to_html(false)
 						var c2_h: String = cand_v.paint_color_2.to_html(false)
+						var ex_idx: int = int(cand_v.get_meta("extra_variant_idx", -2))
+						var pr_dict: Dictionary = {}
+						for pk_s: String in ["bullet_proof", "fire_proof", "explosion_proof", "damage_proof"]:
+							if bool(cand_v.get_meta(pk_s, false)):
+								pr_dict[pk_s] = true
 						new_records.append({
 							"type": cand_v.vehicle_type,
 							"color": c1_h,
 							"color2": c2_h,
+							"extra_idx": ex_idx,
+							"proofs": pr_dict,
 							"pos": [snappedf(cand_v.global_position.x, 0.02), snappedf(cand_v.global_position.y, 0.02), snappedf(cand_v.global_position.z, 0.02)],
 							"yaw": snappedf(cand_v.rotation.y, 0.01),
 						})
-						new_sig_parts.append("%s:%s:%s" % [cand_v.vehicle_type, c1_h, c2_h])
+						new_sig_parts.append("%s:%s:%s:%d" % [cand_v.vehicle_type, c1_h, c2_h, ex_idx])
 					_garage_spawned_cars[gid] = found_inside
 					var old_records: Array = _normalize_stored_garage_records(GameState.stored_garage_vehicles.get(gid, []), center)
 					var old_sig_parts := PackedStringArray()
 					for or_d: Dictionary in old_records:
-						old_sig_parts.append("%s:%s:%s" % [String(or_d.get("type", "")), String(or_d.get("color", "")), String(or_d.get("color2", ""))])
+						old_sig_parts.append("%s:%s:%s:%d" % [String(or_d.get("type", "")), String(or_d.get("color", "")), String(or_d.get("color2", "")), int(or_d.get("extra_idx", -2))])
 					if "|".join(new_sig_parts) != "|".join(old_sig_parts):
 						GameState.stored_garage_vehicles[gid] = new_records
 						GameState.show_help_message("%s 已存入并自动修复您的载具（%d / %d）。" % [String(g["name"]), new_records.size(), cap], 2.8)
+				elif _garage_spawned_cars.has(gid) and GameState.stored_garage_vehicles.has(gid) and _is_garage_door_fully_closed(gid):
+					GameState.stored_garage_vehicles.erase(gid)
+					_garage_spawned_cars.erase(gid)
 			continue
 
 		if not has_land_veh:
@@ -1015,6 +1141,7 @@ func on_player_aim_check(player_pos: Vector3, cam_origin: Vector3, cam_fwd: Vect
 				"cooldown": 0.0,
 				"data": r,
 			}
+			AudioManager.play_mission_voice("gimme%02d" % randi_range(1, 15))
 			GameState.show_help_message("持续用枪瞄准店员迫使其交出全部收银现金！", 3.2)
 			break
 
@@ -1142,7 +1269,10 @@ func _stream_clerks_and_props(pl: PlayerController) -> void:
 				continue
 			clerk_specs.append({"key": "ammu_" + String(s["id"]), "int": String(s["interior_id"]), "pos": s["clerk_pos"], "yaw": float(s["clerk_yaw_deg"])})
 		for f: Dictionary in WorldGameplayCatalog.FAST_FOOD_COUNTERS:
-			clerk_specs.append({"key": "food_" + String(f["id"]), "int": String(f["interior_id"]), "pos": f["clerk_pos"], "yaw": 0.0, "role": "clerk"})
+			var fc_pos: Vector3 = f["clerk_pos"] as Vector3
+			var ft_pos: Vector3 = f["trigger_pos"] as Vector3
+			var f_yaw_deg: float = rad_to_deg(atan2(-(ft_pos.x - fc_pos.x), -(ft_pos.z - fc_pos.z)))
+			clerk_specs.append({"key": "food_" + String(f["id"]), "int": String(f["interior_id"]), "pos": fc_pos, "yaw": f_yaw_deg, "role": "clerk"})
 		clerk_specs.append({"key": "bar_bartender", "int": "int_bar", "pos": Vector3(-594.8, 4.75, -631.5), "yaw": 0.0, "role": "mitch_baker"})
 		clerk_specs.append({"key": "bar_biker_pool", "int": "int_bar", "pos": Vector3(-598.0, 4.75, -635.2), "yaw": 90.0, "role": "bikers"})
 		clerk_specs.append({"key": "polhq_desk_sgt", "int": "int_polhq", "pos": Vector3(388.8, 5.35, 479.0), "yaw": 315.0, "role": "police"})

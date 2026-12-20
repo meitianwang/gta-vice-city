@@ -1349,6 +1349,10 @@ func _process_driving_state(delta: float) -> void:
 func start_boarding_vehicle(veh: VehicleActor) -> void:
 	if veh == null or not is_instance_valid(veh) or not veh.can_be_hijacked():
 		return
+	if veh.doors_locked and not veh.is_destroyed and not veh.has_ai_driver and veh.domain == "land" and not veh.is_motorcycle():
+		AudioManager.play_sfx("reload", -5.0, 1.38)
+		GameState.show_help_message("车门已上锁！", 1.8)
+		return
 	is_crouching = false
 	_reset_locomotion_state()
 	# Boats and helicopters board immediately; land vehicles play the door/mount transition.
@@ -1690,6 +1694,9 @@ func _cycle_carried_weapon(step: int) -> void:
 	if get_active_sight_mode() in ["sniper", "laserscope", "camera"]:
 		sniper_zoom_fov = clampf(sniper_zoom_fov - float(step) * 4.5, 11.0, 52.0)
 		return
+	if GameState.mission_manager != null and is_instance_valid(GameState.mission_manager) and GameState.mission_manager.has_method("is_rampage_weapon_locked"):
+		if bool(GameState.mission_manager.call("is_rampage_weapon_locked")):
+			return
 	var slots: Array[int] = []
 	for i: int in range(WeaponSystem.WEAPONS.size()):
 		if i < owned_weapons.size() and owned_weapons[i]:

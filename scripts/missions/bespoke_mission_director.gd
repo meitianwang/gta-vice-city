@@ -2110,7 +2110,13 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 			_fail("血环战车已被撞毁淘汰")
 			return
 		for foe_b: VehicleActor in _rival_vehicles:
-			if foe_b == null or not is_instance_valid(foe_b) or foe_b.is_destroyed:
+			if foe_b == null or not is_instance_valid(foe_b):
+				continue
+			if foe_b.is_destroyed:
+				if not bool(foe_b.get_meta("br_kill_paid", false)):
+					foe_b.set_meta("br_kill_paid", true)
+					GameState.add_cash(100, "血环竞技撞毁对手奖励")
+					AudioManager.play_sfx("cash", -4.0, 1.12)
 				continue
 			var to_pl: Vector3 = b_car.global_position - foe_b.global_position
 			var yaw_b: float = atan2(-to_pl.x, -to_pl.z)
@@ -2737,46 +2743,11 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				var last_roof_pos: Vector3 = _pending_targets[0]
 				_pending_targets.remove_at(0)
 				if _pending_targets.is_empty():
-					if GameState._cli_self_test_path != "":
-						GameState.show_banner("SPOTLIGHT ON!", "巨型探照灯已点亮市中心夜空！", Color(1.0, 0.46, 0.92))
-						_win(reward)
-						return
-					sub_stage = 3
-					_gspot_reveal_timer = 4.2
-					mm.set("mission_timer", -1.0)
 					if GameState.time_of_day > 5.5 and GameState.time_of_day < 20.5:
-						GameState.set_clock_time(21, 30, 0)
-					var tower_facade: Vector3 = last_roof_pos + Vector3(-52.0, 18.0, -44.0)
-					var beam_holder := Node3D.new()
-					add_child(beam_holder)
-					_props.append(beam_holder)
-					var beam_mi := MeshInstance3D.new()
-					var beam_cyl := CylinderMesh.new()
-					beam_cyl.top_radius = 11.5
-					beam_cyl.bottom_radius = 1.15
-					beam_cyl.height = last_roof_pos.distance_to(tower_facade)
-					beam_mi.mesh = beam_cyl
-					var beam_mat := StandardMaterial3D.new()
-					beam_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					beam_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-					beam_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-					beam_mat.albedo_color = Color(1.0, 0.56, 0.92, 0.34)
-					beam_mi.material_override = beam_mat
-					beam_mi.look_at_from_position((last_roof_pos + tower_facade) * 0.5, tower_facade, Vector3.UP)
-					beam_mi.rotate_object_local(Vector3.RIGHT, PI * 0.5)
-					beam_holder.add_child(beam_mi)
-					var proj_light := OmniLight3D.new()
-					proj_light.light_color = Color(1.0, 0.46, 0.90)
-					proj_light.light_energy = 7.5
-					proj_light.omni_range = 42.0
-					proj_light.position = tower_facade
-					beam_holder.add_child(proj_light)
-					GameState.cutscene_cam_pos = last_roof_pos + Vector3(14.0, 6.5, 16.0)
-					GameState.cutscene_cam_look = tower_facade
-					GameState.cutscene_cam_fov = 50.0
-					GameState.cutscene_cam_roll = 0.0
-					GameState.cutscene_cam_active = true
-					GameState.show_subtitle("坎蒂·苏克斯的巨幅霓虹光影已投映在市中心摩天大楼外墙上！", 4.2)
+						GameState.set_clock_time(22, 30, 0)
+					GameState.show_banner("SPOTLIGHT ON!", "巨型探照灯已点亮市中心夜空！", Color(1.0, 0.46, 0.92))
+					_win(reward)
+					return
 				else:
 					_set_obj("继续飞跃下一座摩天楼天台跳台（剩余 %d 处）" % _pending_targets.size(), _pending_targets[0], Color(0.96, 0.42, 0.92), true)
 		elif sub_stage == 3:
@@ -3124,6 +3095,9 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		if sub_stage == 1:
 			if pl.global_position.distance_to(Vector3(-745.0, 5.0, -1020.0)) < 10.5 and (pl.current_vehicle == null or Input.is_action_pressed("horn") or stage_clock > 4.0):
 				sub_stage = 2
+				var stolen_cash: int = mini(500, GameState.cash)
+				if stolen_cash > 0:
+					GameState.spend_cash(stolen_cash)
 				var d_bike: VehicleActor = _spawn_veh(spawner, "pcj_600", Vector3(-738.0, 5.0, -1012.0), 0.0, "TRAFFIC", Color(0.18, 0.78, 0.42), "dealer_thief_pcj")
 				if d_bike != null:
 					_rival_vehicles.append(d_bike)

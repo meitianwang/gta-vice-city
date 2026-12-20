@@ -87,6 +87,12 @@ const INTERIOR_PORTALS: Array[Dictionary] = [
 	{"id": "kaufman_exit", "from_int": "int_kaufman", "to_int": "", "trigger": Vector3(-1005.5, 4.4, -196.8), "radius": 1.6, "dest": Vector3(-1011.5, 4.6, -200.2), "yaw_deg": 110.0, "title": "小海地", "store_weapons": false, "cop_restricted": false},
 	{"id": "recstudio_enter", "from_int": "", "to_int": "int_recstudio", "trigger": Vector3(-69.2, 4.3, -932.5), "radius": 1.8, "dest": Vector3(-76.5, 3.9, -932.8), "yaw_deg": 90.0, "title": "电影厂摄影棚", "store_weapons": false, "cop_restricted": false},
 	{"id": "recstudio_exit", "from_int": "int_recstudio", "to_int": "", "trigger": Vector3(-72.2, 3.9, -932.8), "radius": 1.7, "dest": Vector3(-66.0, 4.3, -932.5), "yaw_deg": 270.0, "title": "虾岛制片厂", "store_weapons": false, "cop_restricted": false},
+	{"id": "hyman_roof_up", "from_int": "", "to_int": "", "trigger": Vector3(-830.9, 4.5, -1312.4), "radius": 1.85, "dest": Vector3(-815.0, 59.4, -1353.9), "yaw_deg": 0.0, "title": "海曼豪宅天台停机坪", "store_weapons": false, "cop_restricted": false, "show_corona": true, "req_property": "hyman_condo"},
+	{"id": "hyman_roof_down", "from_int": "", "to_int": "", "trigger": Vector3(-811.7, 60.4, -1354.2), "radius": 1.85, "dest": Vector3(-829.6, 4.5, -1308.8), "yaw_deg": 180.0, "title": "市中心", "store_weapons": false, "cop_restricted": false, "show_corona": true},
+	{"id": "vcn_roof_up", "from_int": "", "to_int": "", "trigger": Vector3(-557.1, 15.8, -782.1), "radius": 1.85, "dest": Vector3(-556.1, 90.5, -787.8), "yaw_deg": 0.0, "title": "VCN 新闻大厦天台", "store_weapons": false, "cop_restricted": false, "show_corona": true},
+	{"id": "vcn_roof_down", "from_int": "", "to_int": "", "trigger": Vector3(-551.8, 91.5, -787.4), "radius": 1.85, "dest": Vector3(-562.1, 15.8, -782.0), "yaw_deg": 180.0, "title": "市中心", "store_weapons": false, "cop_restricted": false, "show_corona": true},
+	{"id": "office_roof_up", "from_int": "", "to_int": "", "trigger": Vector3(-410.5, 4.1, -1120.9), "radius": 2.2, "dest": Vector3(-446.9, 49.6, -1128.3), "yaw_deg": 90.0, "title": "市中心写字楼高层", "store_weapons": false, "cop_restricted": false, "show_corona": true, "allow_bike": true},
+	{"id": "office_roof_down", "from_int": "", "to_int": "", "trigger": Vector3(-442.8, 49.6, -1128.3), "radius": 2.2, "dest": Vector3(-406.5, 4.1, -1120.9), "yaw_deg": 270.0, "title": "市中心", "store_weapons": false, "cop_restricted": false, "show_corona": true, "allow_bike": true},
 ]
 
 const GARAGES: Array[Dictionary] = [
@@ -141,17 +147,28 @@ const ROBBABLE_STORES: Array[Dictionary] = [
 ]
 
 const FAST_FOOD_COUNTERS: Array[Dictionary] = [
-	{"id": "food_mall_1", "name": "北角美食广场汉堡铺", "interior_id": "int_mall", "trigger_pos": Vector3(445.66, 12.3, -1100.54), "clerk_pos": Vector3(445.8, 12.25, -1098.5), "price": 5},
-	{"id": "food_mall_2", "name": "北角美食广场炸鸡铺", "interior_id": "int_mall", "trigger_pos": Vector3(436.75, 12.2, -1105.8), "clerk_pos": Vector3(435.46, 12.27, -1104.0), "price": 5},
-	{"id": "food_mall_3", "name": "北角美食广场热狗铺", "interior_id": "int_mall", "trigger_pos": Vector3(434.5, 12.2, -1139.3), "clerk_pos": Vector3(433.0, 12.29, -1140.5), "price": 5},
-	{"id": "food_mall_4", "name": "北角美食广场披萨铺", "interior_id": "int_mall", "trigger_pos": Vector3(451.24, 12.24, -1146.5), "clerk_pos": Vector3(451.4, 12.23, -1148.42), "price": 5},
-	{"id": "food_mall_5", "name": "北角西翼快餐台", "interior_id": "int_mall", "trigger_pos": Vector3(375.76, 12.6, -1147.7), "clerk_pos": Vector3(375.9, 12.6, -1149.7), "price": 5},
-	{"id": "food_mall_6", "name": "北角西翼披萨吧", "interior_id": "int_mall", "trigger_pos": Vector3(394.16, 12.6, -1139.12), "clerk_pos": Vector3(395.0, 12.55, -1141.2), "price": 5},
-	{"id": "food_mall_7", "name": "北角西翼咖啡点心台", "interior_id": "int_mall", "trigger_pos": Vector3(392.96, 12.55, -1108.7), "clerk_pos": Vector3(394.4, 12.6, -1107.6), "price": 5},
-	{"id": "food_mall_8", "name": "北角西翼冷饮热食台", "interior_id": "int_mall", "trigger_pos": Vector3(376.47, 12.58, -1101.7), "clerk_pos": Vector3(375.87, 12.57, -1099.75), "price": 5},
-	{"id": "food_haiti_pizza", "name": "小海地披萨餐厅", "interior_id": "", "trigger_pos": Vector3(-1041.3, 4.6, -80.45), "clerk_pos": Vector3(-1039.5, 4.6, -80.0), "price": 5},
-	{"id": "food_downtown_pizza", "name": "市中心披萨餐厅", "interior_id": "", "trigger_pos": Vector3(-903.0, 4.5, -800.3), "clerk_pos": Vector3(-904.7, 4.5, -800.4), "price": 5},
-	{"id": "food_vicepoint_pizza", "name": "北角海滨披萨餐厅", "interior_id": "", "trigger_pos": Vector3(421.1, 4.5, -88.8), "clerk_pos": Vector3(419.4, 4.3, -89.7), "price": 5},
+	{"id": "food_mall_1", "name": "北角美食广场汉堡铺", "interior_id": "int_mall", "trigger_pos": Vector3(445.66, 12.3, -1100.54), "clerk_pos": Vector3(445.8, 12.25, -1098.5), "price": 5, "voice_prefix": "burg_", "voice_count": 12},
+	{"id": "food_mall_2", "name": "北角美食广场披萨档", "interior_id": "int_mall", "trigger_pos": Vector3(436.75, 12.2, -1105.8), "clerk_pos": Vector3(435.46, 12.27, -1104.0), "price": 5, "voice_prefix": "crust", "voice_count": 9},
+	{"id": "food_mall_3", "name": "北角美食广场热狗铺", "interior_id": "int_mall", "trigger_pos": Vector3(434.5, 12.2, -1139.3), "clerk_pos": Vector3(433.0, 12.29, -1140.5), "price": 5, "voice_prefix": "shaft", "voice_count": 8},
+	{"id": "food_mall_4", "name": "北角美食广场卷饼铺", "interior_id": "int_mall", "trigger_pos": Vector3(451.24, 12.24, -1146.5), "clerk_pos": Vector3(451.4, 12.23, -1148.42), "price": 5, "voice_prefix": "band_", "voice_count": 8},
+	{"id": "food_mall_5", "name": "北角西翼汉堡台", "interior_id": "int_mall", "trigger_pos": Vector3(375.76, 12.6, -1147.7), "clerk_pos": Vector3(375.9, 12.6, -1149.7), "price": 5, "voice_prefix": "burg_", "voice_count": 12},
+	{"id": "food_mall_6", "name": "北角西翼披萨吧", "interior_id": "int_mall", "trigger_pos": Vector3(394.16, 12.6, -1139.12), "clerk_pos": Vector3(395.0, 12.55, -1141.2), "price": 5, "voice_prefix": "crust", "voice_count": 9},
+	{"id": "food_mall_7", "name": "北角西翼热狗点心台", "interior_id": "int_mall", "trigger_pos": Vector3(392.96, 12.55, -1108.7), "clerk_pos": Vector3(394.4, 12.6, -1107.6), "price": 5, "voice_prefix": "shaft", "voice_count": 8},
+	{"id": "food_mall_8", "name": "北角西翼冷饮热食台", "interior_id": "int_mall", "trigger_pos": Vector3(376.47, 12.58, -1101.7), "clerk_pos": Vector3(375.87, 12.57, -1099.75), "price": 5, "voice_prefix": "band_", "voice_count": 8},
+	{"id": "food_haiti_pizza", "name": "小海地披萨餐厅", "interior_id": "", "trigger_pos": Vector3(-1041.3, 4.6, -80.45), "clerk_pos": Vector3(-1039.5, 4.6, -80.0), "price": 5, "voice_prefix": "crust", "voice_count": 9},
+	{"id": "food_downtown_pizza", "name": "市中心披萨餐厅", "interior_id": "", "trigger_pos": Vector3(-903.0, 4.5, -800.3), "clerk_pos": Vector3(-904.7, 4.5, -800.4), "price": 5, "voice_prefix": "crust", "voice_count": 9},
+	{"id": "food_vicepoint_pizza", "name": "北角海滨披萨餐厅", "interior_id": "", "trigger_pos": Vector3(421.1, 4.5, -88.8), "clerk_pos": Vector3(419.4, 4.3, -89.7), "price": 5, "voice_prefix": "crust", "voice_count": 9},
+]
+
+const BANK_UPSTAIRS_ALARM_CENTER: Vector3 = Vector3(-926.81, 7.39, 327.84)
+const BANK_UPSTAIRS_ALARM_HALF: Vector3 = Vector3(4.2, 4.2, 4.2)
+const BANK_UPSTAIRS_CASH_POSITIONS: Array[Vector3] = [
+	Vector3(-965.28, 9.00, 334.64),
+	Vector3(-965.37, 9.00, 333.39),
+	Vector3(-927.50, 11.20, 339.48),
+	Vector3(-930.09, 11.20, 339.57),
+	Vector3(-932.97, 11.20, 339.47),
+	Vector3(-923.43, 8.38, 333.24),
 ]
 
 const UNIQUE_STUNT_JUMPS: Array[Dictionary] = [

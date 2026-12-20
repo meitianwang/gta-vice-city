@@ -318,6 +318,9 @@ var hundred_percent_unlocked: bool = false
 var ice_cream_deals_session: int = 0
 var ice_cream_deals_total: int = 0
 var bridges_unlocked: bool = false
+var bridge_announcement_played: bool = false
+var pending_story_calls: Array[Dictionary] = []
+var answered_phone_calls: Array[String] = []
 var wanted_probation_stars: int = 0
 var wanted_probation_timer: float = 0.0
 
@@ -365,6 +368,8 @@ var _syncing_clock: bool = false
 
 var time_of_day: float = 21.0:
 	set(value):
+		if not _syncing_clock and value >= 24.0:
+			clock_days_passed += int(floorf(value / 24.0))
 		var wrapped: float = fposmod(value, 24.0)
 		time_of_day = wrapped
 		if not _syncing_clock:
@@ -3539,10 +3544,119 @@ func _tick_cli_automation() -> void:
 			var rating_57_ok: bool = (CRIMINAL_RATING_LADDER.size() >= 48 and not InputMap.has_action("surrender"))
 			var post8_ok: bool = (not ve_pre_copland and ve_post_copland and armor_100_ok and env_bypass_ok and west_open_ok and handling_val_ok and rating_57_ok)
 
+			# ── Post9Parity: 24-item deep closure assertions ──
+			var roof_elev_cnt: int = 0
+			for ip_d: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
+				if bool(ip_d.get("show_corona", false)):
+					roof_elev_cnt += 1
+			var elev6_ok: bool = (roof_elev_cnt == 6 and WorldGameplayCatalog.FAST_FOOD_COUNTERS.size() == 11 and WorldGameplayCatalog.BANK_UPSTAIRS_CASH_POSITIONS.size() == 6)
+			var audio74_ok: bool = (
+				(FileAccess.file_exists("res://assets/vc/audio/ambience/bopen.ogg") or FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/ambience/bopen.ogg")))
+				and (FileAccess.file_exists("res://assets/vc/audio/story/fist.ogg") or FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/story/fist.ogg")))
+				and (FileAccess.file_exists("res://assets/vc/audio/mission_voice/gimme01.ogg") or FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/mission_voice/gimme01.ogg")))
+				and (FileAccess.file_exists("res://assets/vc/audio/mission_voice/fud_01.ogg") or FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/audio/mission_voice/fud_01.ogg")))
+				and AudioManager._bopen_stream != null
+				and AudioManager._ambience_streams.has("strip")
+			)
+			var cut71_ok: bool = (
+				CutsceneDirector.has_scene("gspot")
+				and CutsceneDirector.has_scene("fist")
+				and String(MissionManager.MISSION_OUTRO_SCENES.get("g_spotlight", "")) == "gspot"
+				and String(MissionManager.MISSION_OUTRO_SCENES.get("publicity_tour", "")) == "fist"
+			)
+			var surf_grid_ok: bool = (
+				SurfacePhysics.sample_surface(Vector3(500.0, 4.0, 800.0), 0.0) == SurfacePhysics.SurfaceType.SAND
+				and SurfacePhysics.sample_surface(Vector3(-991.0, 2.0, -1593.0), 0.0) == SurfacePhysics.SurfaceType.GRASS
+				and SurfacePhysics.sample_surface(Vector3(116.0, 3.5, 801.0), 0.0) == SurfacePhysics.SurfaceType.ROAD
+				and VehicleCatalog.has_offroad_ability("sandking")
+				and VehicleCatalog.has_offroad_ability("sanchez")
+				and not VehicleCatalog.has_offroad_ability("infernus")
+				and is_equal_approx(float(VehicleCatalog.get_spec("skimmer").get("damage_mult", 0.0)), 0.5)
+				and int(VehicleCatalog.get_spec("airtrain").get("value", 0)) == 10000
+			)
+			var cargen_water_cnt: int = 0
+			var cargen_lock_cnt: int = 0
+			var cargen_alarm_cnt: int = 0
+			if city_root is ViceCityWorld:
+				for cg_d: Dictionary in (city_root as ViceCityWorld).get_car_generators():
+					var cg_vt: String = String(cg_d.get("v", ""))
+					if String(VehicleCatalog.get_spec(cg_vt).get("domain", "land")) == "water":
+						cargen_water_cnt += 1
+					if int(cg_d.get("lock", 0)) > 0:
+						cargen_lock_cnt += 1
+					if int(cg_d.get("alarm", 0)) > 0:
+						cargen_alarm_cnt += 1
+			var cargen_148_ok: bool = (cargen_water_cnt == 5 and cargen_lock_cnt >= 13 and cargen_alarm_cnt >= 17 and spawner != null and spawner.has_method("_try_spawn_ambient_marine_boat"))
+			var rmp_veh_cnt: int = 0
+			var rmp_hs_cnt: int = 0
+			for rmp_d: Dictionary in PickupCatalog.RAMPAGES:
+				if bool(rmp_d.get("vehicle_destroy", false)):
+					rmp_veh_cnt += 1
+				if bool(rmp_d.get("headshot_only", false)):
+					rmp_hs_cnt += 1
+			var rmp_modes_ok: bool = (rmp_veh_cnt == 4 and rmp_hs_cnt == 1 and mission_manager != null and mission_manager.has_method("is_rampage_weapon_locked"))
+			var sv_cm9: Array[String] = completed_missions.duplicate()
+			var sv_cash9: int = cash
+			var sv_is9: int = intro_stage
+			intro_stage = 4
+			completed_missions = ["naval_engagement", "psycho_killer"]
+			cash = 500
+			var halo_gate_ok: bool = (
+				MissionManager.is_mission_corona_visible("trojan_voodoo")
+				and MissionManager.get_mission_corona_gate_message("trojan_voodoo") != ""
+				and MissionManager.is_mission_corona_visible("publicity_tour")
+				and MissionManager.get_mission_corona_gate_message("publicity_tour") != ""
+				and MissionManager.get_mission_corona_gate_message("keep_your_friends_close") != ""
+			)
+			completed_missions = sv_cm9
+			cash = sv_cash9
+			intro_stage = sv_is9
+
+			var sv_days9: int = clock_days_passed
+			var sv_h9: int = clock_hours
+			var sv_m9: int = clock_minutes
+			var sv_s9: int = clock_seconds
+			clock_days_passed = 2
+			set_clock_time(21, 0, 0)
+			time_of_day = time_of_day + 6.0
+			var midnight_roll_ok: bool = (clock_days_passed == 3 and clock_hours == 3)
+			clock_days_passed = sv_days9
+			set_clock_time(sv_h9, sv_m9, sv_s9)
+
+			var law4_spike_ok: bool = false
+			if city_root != null:
+				var test_cop := NpcActor.new()
+				city_root.add_child(test_cop)
+				test_cop.global_position = pl.global_position + Vector3(8.0, 0.2, 8.0)
+				test_cop.setup_npc("police_patrol", 101)
+				var test_fbi := NpcActor.new()
+				city_root.add_child(test_fbi)
+				test_fbi.global_position = pl.global_position + Vector3(9.5, 0.2, 8.0)
+				test_fbi.setup_npc("fbi", 102)
+				var strip_n: Node3D = test_cop.deploy_foot_spike_strip_across(pl.global_position + Vector3(12.0, 0.0, 12.0), 0.0)
+				var test_enf := VehicleActor.new()
+				city_root.add_child(test_enf)
+				test_enf.global_position = pl.global_position + Vector3(14.0, 0.5, 10.0)
+				test_enf.setup_vehicle("enforcer", Color(0, 0, 0, 0), "POLICE_PURSUIT")
+				var enf_crew_ok: bool = (test_enf.cop_crew == 4)
+				test_enf._kill_cabin_ai_driver(null, true)
+				var cab_kill_ok: bool = (not test_enf.has_ai_driver and test_enf.cop_crew == 3)
+				law4_spike_ok = (test_cop.faction == "police" and test_fbi.faction == "fbi" and strip_n != null and strip_n.get_child_count() == 4 and enf_crew_ok and cab_kill_ok)
+				if strip_n != null and is_instance_valid(strip_n):
+					strip_n.queue_free()
+				test_enf.queue_free()
+				test_cop.queue_free()
+				test_fbi.queue_free()
+
+			var post9_ok: bool = (elev6_ok and audio74_ok and cut71_ok and surf_grid_ok and cargen_148_ok and rmp_modes_ok and halo_gate_ok and midnight_roll_ok and law4_spike_ok)
+			var post9_sub: String = "%s(%d,%d,%d,%d,%d,%d,%d,%d,%d)" % [
+				str(post9_ok), int(elev6_ok), int(audio74_ok), int(cut71_ok), int(surf_grid_ok), int(cargen_148_ok), int(rmp_modes_ok), int(halo_gate_ok), int(midnight_roll_ok), int(law4_spike_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok)
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub
 			]
 
 			var report: Dictionary = {
@@ -3776,8 +3890,8 @@ func _update_live_gameplay_stats(dt: float) -> void:
 				_cur_wheelie_m = 0.0
 		else:
 			distance_by_car_m += step_m
-			var tilt_z: float = absf(cv.visual_root.rotation.z) if cv.visual_root != null else absf(cv.rotation.z)
-			if tilt_z > 0.30 and tilt_z < 1.38 and spd_kmh > 14.0:
+			var tilt_z: float = cv.get_two_wheel_tilt_rad() if cv.has_method("get_two_wheel_tilt_rad") else (absf(cv.visual_root.rotation.z) if cv.visual_root != null else absf(cv.rotation.z))
+			if tilt_z >= 0.28 and tilt_z < 1.38 and spd_kmh > 13.0:
 				_cur_two_wheel_sec += dt
 				_cur_two_wheel_m += step_m
 				two_wheels_best_sec = maxf(two_wheels_best_sec, _cur_two_wheel_sec)
@@ -5385,6 +5499,9 @@ func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
 		"max_armor_bonus_unlocked": max_armor_bonus_unlocked,
 		"hundred_percent_unlocked": hundred_percent_unlocked,
 		"bridges_unlocked": are_bridges_open(),
+		"bridge_announcement_played": bridge_announcement_played,
+		"pending_story_calls": pending_story_calls.duplicate(true),
+		"answered_phone_calls": answered_phone_calls.duplicate(),
 		"properties_state": props_state,
 		"radio_station_index": radio_station_index,
 		"player_state": p_state,
@@ -5525,6 +5642,9 @@ func prepare_new_game_state() -> void:
 	max_armor_bonus_unlocked = false
 	hundred_percent_unlocked = false
 	bridges_unlocked = false
+	bridge_announcement_played = false
+	pending_story_calls.clear()
+	answered_phone_calls.clear()
 	properties = _clone_default_properties()
 	if is_inside_tree() and get_tree() != null:
 		var wgd_reset: Node = get_tree().root.find_child("WorldGameplayDirector", true, false)
@@ -5694,6 +5814,14 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	max_armor_bonus_unlocked = bool(d.get("max_armor_bonus_unlocked", side_jobs_completed.has("vigilante_12")))
 	hundred_percent_unlocked = bool(d.get("hundred_percent_unlocked", false))
 	bridges_unlocked = bool(d.get("bridges_unlocked", completed_missions.has("phnom_penh_86")))
+	bridge_announcement_played = bool(d.get("bridge_announcement_played", false))
+	pending_story_calls.clear()
+	for psc_v: Variant in (d.get("pending_story_calls", []) as Array):
+		if psc_v is Dictionary:
+			pending_story_calls.append((psc_v as Dictionary).duplicate(true))
+	answered_phone_calls.clear()
+	for apc_v: Variant in (d.get("answered_phone_calls", []) as Array):
+		answered_phone_calls.append(String(apc_v))
 	var saved_props: Array = d.get("properties_state", []) as Array
 	for sp_v: Variant in saved_props:
 		if typeof(sp_v) != TYPE_DICTIONARY:
