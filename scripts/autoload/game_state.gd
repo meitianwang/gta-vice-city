@@ -509,6 +509,10 @@ var unique_stunts_completed: Array[int] = []
 var completed_assets: Array[String] = []
 var stored_garage_vehicles: Dictionary = {}
 var sunshine_import_delivered: Array[String] = []
+var trial_by_dirt_best_sec: int = 999999
+var trial_by_dirt_records_count: int = 0
+var test_track_best_sec: int = 999999
+var test_track_records_count: int = 0
 
 
 func get_signal_group(rx: float, rz: float) -> int:
@@ -734,7 +738,7 @@ func is_property_revenue_active(prop_id: String) -> bool:
 	if not is_property_owned(prop_id):
 		return false
 	if prop_id == "vercetti_estate":
-		return completed_missions.has("shakedown") or completed_assets.has(prop_id)
+		return completed_missions.has("cop_land") or completed_assets.has(prop_id)
 	var p: Dictionary = get_property_by_id(prop_id)
 	if int(p.get("daily_income", 0)) <= 0:
 		return false
@@ -754,6 +758,17 @@ func complete_property_asset(prop_id: String, custom_sub: String = "") -> bool:
 	show_banner("资产已掌控！ASSET COMPLETED", sub_t, Color(0.98, 0.78, 0.24))
 	property_state_changed.emit()
 	return true
+
+
+func sync_sunshine_autos_income_tier() -> void:
+	var sun_p: Dictionary = get_property_by_id("sunshine_autos")
+	if sun_p.is_empty():
+		return
+	var completed_lists: int = clampi(int(sunshine_import_delivered.size() / 6), 0, 4)
+	var daily_tiers: Array[int] = [1500, 4000, 6500, 9000]
+	var tier_rev: int = daily_tiers[maxi(0, completed_lists - 1)] if completed_lists >= 1 else 1500
+	sun_p["daily_income"] = tier_rev
+	sun_p["max_income"] = tier_rev
 
 
 func is_wearing_cop_uniform() -> bool:
@@ -3472,10 +3487,62 @@ func _tick_cli_automation() -> void:
 			else:
 				delete_save_slot(8)
 
+			var sv_cm8: Array[String] = completed_missions.duplicate()
+			var sv_ca8: Array[String] = completed_assets.duplicate()
+			var sv_ve8: bool = vercetti_estate_owned
+			var sv_ve_prop_owned: bool = false
+			for pi8: int in range(properties.size()):
+				if String(properties[pi8].get("id", "")) == "vercetti_estate":
+					sv_ve_prop_owned = bool(properties[pi8].get("owned", false))
+					properties[pi8]["owned"] = true
+			vercetti_estate_owned = true
+			completed_assets.clear()
+			completed_missions = ["shakedown"]
+			var ve_pre_copland: bool = is_property_revenue_active("vercetti_estate")
+			completed_missions = ["shakedown", "cop_land"]
+			var ve_post_copland: bool = is_property_revenue_active("vercetti_estate")
+			completed_missions = sv_cm8
+			completed_assets = sv_ca8
+			vercetti_estate_owned = sv_ve8
+			for pi8r: int in range(properties.size()):
+				if String(properties[pi8r].get("id", "")) == "vercetti_estate":
+					properties[pi8r]["owned"] = sv_ve_prop_owned
+
+			var sv_hp8: float = pl.hp
+			var sv_ar8: float = pl.armor
+			var sv_ws8: bool = pl.is_wasted
+			pl.is_wasted = false
+			pl.hp = 100.0
+			pl.armor = 50.0
+			pl.apply_damage(30.0, pl.global_position, null, false)
+			var armor_100_ok: bool = (is_equal_approx(pl.hp, 100.0) and is_equal_approx(pl.armor, 20.0))
+			pl.apply_damage(15.0, pl.global_position, null, true)
+			var env_bypass_ok: bool = (is_equal_approx(pl.hp, 85.0) and is_equal_approx(pl.armor, 20.0))
+			pl.hp = sv_hp8
+			pl.armor = sv_ar8
+			pl.is_wasted = sv_ws8
+
+			var west_open_cnt: int = 0
+			for mc_d: Dictionary in MissionCatalogData.CATALOG:
+				var mcid: String = String(mc_d.get("id", ""))
+				if mcid in ["top_fun_rc_raider", "trial_by_dirt", "test_track"] and (mc_d.get("requires", ["x"]) as Array).is_empty():
+					west_open_cnt += 1
+			var west_open_ok: bool = (west_open_cnt == 3)
+			var handling_val_ok: bool = (
+				int(VehicleCatalog.get_spec("sabre").get("value", 0)) == 19000
+				and int(VehicleCatalog.get_spec("phoenix").get("value", 0)) == 45000
+				and int(VehicleCatalog.get_spec("vcn_maverick").get("value", 0)) == 50000
+				and is_equal_approx(float(WeaponCatalog.get_by_id("fists").get("range", 0.0)), 2.4)
+				and not bool(WeaponCatalog.get_by_id("carbine").get("move_aim", true))
+				and not bool(WeaponCatalog.get_by_id("flamethrower").get("move_aim", true))
+			)
+			var rating_57_ok: bool = (CRIMINAL_RATING_LADDER.size() >= 48 and not InputMap.has_action("surrender"))
+			var post8_ok: bool = (not ve_pre_copland and ve_post_copland and armor_100_ok and env_bypass_ok and west_open_ok and handling_val_ok and rating_57_ok)
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok)
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok)
 			]
 
 			var report: Dictionary = {
@@ -3775,7 +3842,6 @@ func _register_input_actions() -> void:
 	_bind_keys("heli_descend", [KEY_C, KEY_CTRL])
 	_bind_keys("aircraft_rocket", [KEY_Q])
 	_bind_keys("crouch_toggle", [KEY_C])
-	_bind_keys("surrender", [KEY_X])
 	_bind_keys("weapon_1", [KEY_1])
 	_bind_keys("weapon_2", [KEY_2])
 	_bind_keys("weapon_3", [KEY_3])
@@ -4957,32 +5023,133 @@ func get_completion_percentage() -> float:
 	return float(get_completion_stats().get("percent", 0.0))
 
 
+const CRIMINAL_RATING_LADDER: Array[Array] = [
+	[20, "Upstanding Citizen", "正直公民"],
+	[50, "Nobody Special", "泛泛之辈"],
+	[75, "Litterer", "乱丢垃圾犯"],
+	[100, "Shoplifter", "商店小偷"],
+	[120, "Vandal", "毁坏犯"],
+	[150, "Do boy", "跑腿"],
+	[200, "Pickpocket", "扒手"],
+	[240, "Clepto", "盗贼"],
+	[270, "Snitch", "告密者"],
+	[300, "Rat", "钻营鼠辈"],
+	[335, "Leece", "骗术师"],
+	[370, "Scam Artist", "诈骗专家"],
+	[400, "Trickster", "魔术师"],
+	[450, "Numbers Runner", "数据捏造员"],
+	[500, "Hustler", "江湖骗子"],
+	[550, "Bully", "恶棍"],
+	[600, "Riff-Raff", "地痞"],
+	[610, "Scalawag", "无赖"],
+	[650, "Ruffian", "恶霸"],
+	[700, "Outlaw", "不法之徒"],
+	[850, "Thug", "混混"],
+	[1000, "Drop Man", "犯罪头目"],
+	[1005, "SA Goon", "圣安暴徒"],
+	[1150, "Goon", "暴徒"],
+	[1500, "Ex-Con", "前科犯"],
+	[1700, "Felon", "重罪犯"],
+	[2000, "Bag Man", "收账员"],
+	[2100, "Wiseguy", "智者"],
+	[2300, "Wheelman", "车手"],
+	[2500, "Hired Muscle", "受雇打手"],
+	[2750, "Hatchetman", "刀斧手"],
+	[3000, "Headhunter", "猎杀专员"],
+	[3500, "Enforcer", "职业杀手"],
+	[4000, "Ronin", "浪人"],
+	[5000, "Fixer", "操纵者"],
+	[7500, "Hitman", "杀手"],
+	[10000, "Associate", "副手"],
+	[12500, "Butcher", "屠夫"],
+	[15000, "Cleaner", "清洁工"],
+	[17500, "Assassin", "刺客"],
+	[20000, "Consigliere", "参谋"],
+	[25000, "Made Man", "功成名就"],
+	[30000, "Right-Hand Man", "得力助手"],
+	[35000, "Executioner", "刽子手"],
+	[45000, "Lieutenant", "干部"],
+	[50000, "Underboss", "小头目"],
+	[60000, "Capo", "头目"],
+	[70000, "Boss", "老大"],
+]
+
+
 func get_criminal_rating_info() -> Dictionary:
-	var score: int = int(cash / 500) + completed_missions.size() * 150 + total_kills * 5 + hidden_packages_collected.size() * 40 + rampages_completed.size() * 90 + stunts_completed * 35 + stores_robbed * 50 - times_cheated * 1000 - times_busted * 30 - hospital_visits * 20
+	var comp_pct: float = get_completion_percentage()
+	var acc_pts: int = 0
+	if bullets_fired > 100:
+		var acc_ratio: float = clampf(float(bullets_hit) / float(maxi(1, bullets_fired)) * 100.0, 0.0, 200.0)
+		acc_pts = int(roundf(acc_ratio * 0.5))
+	var helis_down: int = int(aircraft_destroyed)
+	var score: int = (
+		fires_extinguished_total
+		+ people_saved_ambulance
+		+ criminals_killed
+		+ total_kills
+		+ helis_down * 30
+		+ int(roundf(comp_pct * 35.0))
+		+ int(cash / 5000)
+		+ acc_pts
+		- times_busted * 3
+		- hospital_visits * 3
+		- times_cheated * 999
+	)
+	var owned_props_cnt: int = 0
 	for p: Dictionary in properties:
 		if bool(p.get("owned", false)) and String(p.get("id", "")) != "ocean_view_hotel":
-			score += 160
+			owned_props_cnt += 1
+
 	var is_en: bool = (get_ui_lang() == "en")
-	var title: String = "平民" if not is_en else "Upstanding Citizen"
+	var title_en: String = "Upstanding Citizen"
+	var title_zh: String = "正直公民"
 	if score < 0:
-		title = "骗子" if not is_en else "Total Liar"
-	elif score >= 10000:
-		title = "罪恶之王" if not is_en else "Godfather"
-	elif score >= 5000:
-		title = "维尔切蒂教父" if not is_en else "Don"
-	elif score >= 3200:
-		title = "海湾霸主" if not is_en else "Capo"
-	elif score >= 2000:
-		title = "铁血老板" if not is_en else "Boss"
-	elif score >= 1100:
-		title = "家族二把手" if not is_en else "Right-Hand Man"
-	elif score >= 500:
-		title = "王牌打手" if not is_en else "Butcher"
-	elif score >= 150:
-		title = "黑帮干将" if not is_en else "Associate"
-	elif score >= 25:
-		title = "街头混混" if not is_en else "Street Punk"
-	return {"score": score, "title": title}
+		if score <= -6000:
+			title_en = "Total Liar"
+			title_zh = "谎话精"
+		elif score <= -4000:
+			title_en = "Cheater"
+			title_zh = "老千"
+		elif score <= -2000:
+			title_en = "Hacker"
+			title_zh = "黑客"
+		elif score <= -500:
+			title_en = "Embarrassment"
+			title_zh = "丢人现眼"
+		else:
+			title_en = "Untrustworthy"
+			title_zh = "两面三刀"
+	elif score >= 100000:
+		if cash > 10000000 and (hundred_percent_unlocked or comp_pct >= 99.9):
+			title_en = "Godfather"
+			title_zh = "教父"
+		else:
+			title_en = "Don"
+			title_zh = "大佬"
+	elif score >= 80000:
+		if owned_props_cnt >= 10:
+			title_en = "Kingpin"
+			title_zh = "龙头"
+		else:
+			title_en = "Boss"
+			title_zh = "老大"
+	elif score >= 70000:
+		title_en = "Boss"
+		title_zh = "老大"
+	elif score >= 1150 and score < 1300:
+		if times_busted > 0:
+			title_en = "Jailbird"
+			title_zh = "囚犯"
+		else:
+			title_en = "Goon"
+			title_zh = "暴徒"
+	else:
+		for entry: Array in CRIMINAL_RATING_LADDER:
+			if score < int(entry[0]):
+				title_en = String(entry[1])
+				title_zh = String(entry[2])
+				break
+	return {"score": score, "title": title_en if is_en else title_zh}
 
 
 func _ensure_save_dir() -> void:
@@ -5096,6 +5263,8 @@ func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
 		props_state.append({
 			"id": String(p.get("id", "")),
 			"owned": bool(p.get("owned", false)),
+			"daily_income": int(p.get("daily_income", 0)),
+			"max_income": int(p.get("max_income", int(p.get("daily_income", 0)))),
 			"pending_income": int(p.get("pending_income", 0)),
 			"income_accum": float(p.get("income_accum", float(int(p.get("pending_income", 0)))))
 		})
@@ -5205,6 +5374,10 @@ func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
 		"taxi_boost_jump_unlocked": taxi_boost_jump_unlocked or taxi_boost_unlocked,
 		"cone_crazy_best_sec": cone_crazy_best_sec,
 		"cone_crazy_records_count": cone_crazy_records_count,
+		"trial_by_dirt_best_sec": trial_by_dirt_best_sec,
+		"trial_by_dirt_records_count": trial_by_dirt_records_count,
+		"test_track_best_sec": test_track_best_sec,
+		"test_track_records_count": test_track_records_count,
 		"fireproof_player": fireproof_player,
 		"fast_reload_unlocked": fast_reload_unlocked,
 		"infinite_sprint_unlocked": infinite_sprint_unlocked,
@@ -5337,6 +5510,10 @@ func prepare_new_game_state() -> void:
 	taxi_boost_jump_unlocked = false
 	cone_crazy_best_sec = 999999
 	cone_crazy_records_count = 0
+	trial_by_dirt_best_sec = 999999
+	trial_by_dirt_records_count = 0
+	test_track_best_sec = 999999
+	test_track_records_count = 0
 	ice_cream_deals_session = 0
 	ice_cream_deals_total = 0
 	boatyard_cc_level = 1
@@ -5349,6 +5526,10 @@ func prepare_new_game_state() -> void:
 	hundred_percent_unlocked = false
 	bridges_unlocked = false
 	properties = _clone_default_properties()
+	if is_inside_tree() and get_tree() != null:
+		var wgd_reset: Node = get_tree().root.find_child("WorldGameplayDirector", true, false)
+		if wgd_reset != null and wgd_reset.has_method("reset_runtime_world_state"):
+			wgd_reset.call("reset_runtime_world_state")
 	var t_prof: Dictionary = protagonist_profiles["tommy"]
 	t_prof["hp"] = 100.0
 	t_prof["armor"] = 0.0
@@ -5502,6 +5683,10 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	taxi_boost_jump_unlocked = taxi_boost_unlocked
 	cone_crazy_best_sec = int(d.get("cone_crazy_best_sec", 999999))
 	cone_crazy_records_count = int(d.get("cone_crazy_records_count", 0))
+	trial_by_dirt_best_sec = int(d.get("trial_by_dirt_best_sec", 999999))
+	trial_by_dirt_records_count = int(d.get("trial_by_dirt_records_count", 0))
+	test_track_best_sec = int(d.get("test_track_best_sec", 999999))
+	test_track_records_count = int(d.get("test_track_records_count", 0))
 	fireproof_player = bool(d.get("fireproof_player", side_jobs_completed.has("firefighter_12")))
 	fast_reload_unlocked = bool(d.get("fast_reload_unlocked", side_jobs_completed.has("rifle_range_45")))
 	infinite_sprint_unlocked = bool(d.get("infinite_sprint_unlocked", side_jobs_completed.has("paramedic_12")))
@@ -5519,11 +5704,16 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 			if String(properties[i].get("id", "")) == pid:
 				var cur_p: Dictionary = properties[i]
 				cur_p["owned"] = bool(spd.get("owned", cur_p["owned"]))
+				if spd.has("daily_income"):
+					cur_p["daily_income"] = int(spd.get("daily_income", cur_p.get("daily_income", 0)))
+				if spd.has("max_income"):
+					cur_p["max_income"] = int(spd.get("max_income", cur_p.get("max_income", 0)))
 				var pend_v: int = int(spd.get("pending_income", 0))
 				cur_p["pending_income"] = pend_v
 				cur_p["income_accum"] = float(spd.get("income_accum", float(pend_v)))
 				properties[i] = cur_p
 				break
+	sync_sunshine_autos_income_tier()
 	clock_days_passed = int(d.get("clock_days_passed", 0))
 	reset_active_cheats()
 	has_cheated = bool(d.get("has_cheated", false))
@@ -6244,6 +6434,26 @@ func _tick_cli_closure_suite(pl: PlayerController) -> void:
 		var im5: Image = get_viewport().get_texture().get_image()
 		if im5 != null:
 			im5.save_png(base_p + "_5_mansion_trophies.png")
+		active_interior_id = "int_club"
+		if vcw != null:
+			vcw.set_active_interior("int_club")
+		pl.teleport_to_world_pos(Vector3(482.5, 3.45, 67.5), 0.0, true)
+		_pickup_suite_cam.look_at_from_position(Vector3(482.2, 4.95, 67.4), Vector3(473.2, 4.2, 59.5), Vector3.UP)
+	elif _cli_frame_counter == 156:
+		var im6: Image = get_viewport().get_texture().get_image()
+		if im6 != null:
+			im6.save_png(base_p + "_6_malibu_stage_crowd.png")
+		active_interior_id = "int_polhq"
+		if vcw != null:
+			vcw.set_active_interior("int_polhq")
+		if spawner != null and spawner.has_method("force_materialize_world_pickups_near"):
+			spawner.call("force_materialize_world_pickups_near", Vector3(405.7, 6.3, 485.6), 40.0)
+		pl.teleport_to_world_pos(Vector3(402.2, 5.35, 484.8), 0.0, true)
+		_pickup_suite_cam.look_at_from_position(Vector3(401.8, 6.95, 483.8), Vector3(405.7, 6.1, 485.6), Vector3.UP)
+	elif _cli_frame_counter == 186:
+		var im7: Image = get_viewport().get_texture().get_image()
+		if im7 != null:
+			im7.save_png(base_p + "_7_polhq_locker_cop_outfit.png")
 		VCAssetLoader.clear_cache()
 		get_tree().quit(0)
 

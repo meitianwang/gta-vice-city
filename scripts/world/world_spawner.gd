@@ -439,7 +439,7 @@ func get_unlocked_progression_vehicle_specs() -> Array[Dictionary]:
 		specs.append({"key": "prog_cherry_mrwhoop", "type": "mr_whoopee", "pos": Vector3(-867.61, 4.11, 572.20), "yaw": deg_to_rad(277.5), "col": Color(0.98, 0.82, 0.88), "always": false})
 	if GameState.completed_missions.has("dildo_dodo"):
 		specs.append({"key": "prog_jetty_skimmer", "type": "skimmer", "pos": Vector3(-141.10, -0.35, -1030.40), "yaw": PI, "col": Color(0.96, 0.94, 0.90), "always": false})
-	if GameState.completed_missions.has("stadium_bloodring"):
+	if GameState.side_jobs_completed.has("stadium_bloodring") or GameState.completed_missions.has("stadium_bloodring"):
 		specs.append({"key": "prog_bloodring_b", "type": "bloodring_b", "pos": Vector3(-1131.40, 2.40, -1236.60), "yaw": deg_to_rad(241.0), "col": Color(0.76, 0.22, 0.18), "always": false})
 		specs.append({"key": "prog_bloodring_a", "type": "bloodring", "pos": Vector3(-1115.40, 2.40, -1265.10), "yaw": deg_to_rad(238.0), "col": Color(0.24, 0.44, 0.72), "always": false})
 	if GameState.is_property_owned("boatyard"):
@@ -447,7 +447,7 @@ func get_unlocked_progression_vehicle_specs() -> Array[Dictionary]:
 		specs.append({"key": "prog_boatyard_squalo", "type": "squalo", "pos": Vector3(-576.40, -0.28, 1505.20), "yaw": deg_to_rad(250.0), "col": Color(0.96, 0.96, 0.98), "always": false})
 	if GameState.completed_missions.has("publicity_tour"):
 		specs.append({"key": "prog_love_fist", "type": "love_fist", "pos": Vector3(-865.29, 3.82, -1158.36), "yaw": deg_to_rad(2.3), "col": Color(0.08, 0.08, 0.10), "always": false})
-	if GameState.completed_missions.has("the_fastest_boat"):
+	if GameState.completed_missions.has("phnom_penh_86"):
 		specs.append({"key": "prog_baron2_predator", "type": "predator", "pos": Vector3(-69.30, -0.30, -72.62), "yaw": deg_to_rad(104.6), "col": Color(0.16, 0.26, 0.46), "always": false})
 		specs.append({"key": "prog_baron2_tropic", "type": "tropic", "pos": Vector3(237.48, -0.30, -302.24), "yaw": deg_to_rad(86.2), "col": Color(0.96, 0.96, 0.98), "always": false})
 		specs.append({"key": "prog_baron2_dinghy1", "type": "dinghy", "pos": Vector3(403.03, -0.30, 178.58), "yaw": deg_to_rad(350.0), "col": Color(0.88, 0.36, 0.18), "always": false})
@@ -665,16 +665,21 @@ func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> Vehi
 	if stars < 3 or GameState.player == null or not is_instance_valid(GameState.player) or (GameState.active_cull_zone_flags & 16) != 0:
 		return null
 
-	var desired_helis: int = 2 if stars >= 4 else 1
-	var active_helis: int = 0
+	var active_pol_helis: int = 0
+	var active_news_helis: int = 0
 	var existing_heli: VehicleActor = null
 	for v_node: Node in get_tree().get_nodes_in_group("vehicles"):
 		var vh: VehicleActor = v_node as VehicleActor
 		if vh != null and is_instance_valid(vh) and not vh.is_destroyed and vh.ai_mode == "POLICE_HELI":
-			active_helis += 1
-			existing_heli = vh
-	if active_helis >= desired_helis:
+			if vh.vehicle_type == "vcn_maverick":
+				active_news_helis += 1
+			else:
+				active_pol_helis += 1
+				existing_heli = vh
+	var want_news: bool = (stars >= 5 and active_pol_helis >= 1 and active_news_helis < 1)
+	if active_pol_helis >= 1 and not want_news:
 		return existing_heli
+	var active_helis: int = active_pol_helis + active_news_helis
 
 	var p_pos: Vector3 = GameState.player.global_position
 	var cam: Camera3D = get_viewport().get_camera_3d()
@@ -698,7 +703,7 @@ func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> Vehi
 		h_pos.z = clampf(h_pos.z, -470.0, 470.0)
 	h_pos.y = spawn_alt
 
-	var heli_Type: String = "police_maverick"
+	var heli_Type: String = "vcn_maverick" if want_news else "police_maverick"
 	var face_yaw: float = atan2(-(p_pos.x - h_pos.x), -(p_pos.z - h_pos.z))
 	var cop_heli: VehicleActor = spawn_vehicle(heli_Type, h_pos, face_yaw, "POLICE_HELI")
 	cop_heli.has_ai_driver = true
@@ -726,7 +731,7 @@ func _maintain_police_response() -> void:
 
 	var p_pos: Vector3 = GameState.player.global_position
 	var p_veh: VehicleActor = GameState.player.get("current_vehicle") as VehicleActor
-	var player_in_water: bool = GameState.is_water_xz(p_pos.x, p_pos.z) or (p_veh != null and is_instance_valid(p_veh) and p_veh.domain == "sea")
+	var player_in_water: bool = GameState.is_water_xz(p_pos.x, p_pos.z) or (p_veh != null and is_instance_valid(p_veh) and p_veh.domain == "water")
 
 	# 绝不凭空在玩家面前刷出步行警察！所有警力均通过远处视锥外/街角遮挡出动的警车（或海上武装巡逻艇）赶赴现场追捕
 	if player_in_water:

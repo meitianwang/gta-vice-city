@@ -41,62 +41,6 @@ func get_spike_strip_world_center() -> Vector3:
 
 func _build_barricades_and_spike_strip() -> void:
 	var s: float = side_sign
-
-	# 共享红蓝爆闪警示灯材质与高可视反光材质
-	var red_beacon := StandardMaterial3D.new()
-	red_beacon.albedo_color = Color(1.0, 0.14, 0.20)
-	red_beacon.emission_enabled = true
-	red_beacon.emission = Color(1.0, 0.12, 0.18)
-	red_beacon.emission_energy_multiplier = 4.5
-	strobe_mats_red.append(red_beacon)
-
-	var blue_beacon := StandardMaterial3D.new()
-	blue_beacon.albedo_color = Color(0.14, 0.52, 1.0)
-	blue_beacon.emission_enabled = true
-	blue_beacon.emission = Color(0.14, 0.52, 1.0)
-	blue_beacon.emission_energy_multiplier = 0.6
-	strobe_mats_blue.append(blue_beacon)
-
-	var police_blue_mat := StandardMaterial3D.new()
-	police_blue_mat.albedo_color = Color(0.10, 0.28, 0.68)
-	police_blue_mat.roughness = 0.36
-	police_blue_mat.metallic = 0.25
-
-	var white_refl_mat := StandardMaterial3D.new()
-	white_refl_mat.albedo_color = Color(0.96, 0.98, 1.0)
-	white_refl_mat.roughness = 0.25
-	white_refl_mat.emission_enabled = true
-	white_refl_mat.emission = Color(0.85, 0.92, 1.0)
-	white_refl_mat.emission_energy_multiplier = 0.55
-
-	var hazard_yellow_mat := StandardMaterial3D.new()
-	hazard_yellow_mat.albedo_color = Color(1.0, 0.78, 0.10)
-	hazard_yellow_mat.roughness = 0.32
-	hazard_yellow_mat.emission_enabled = true
-	hazard_yellow_mat.emission = Color(1.0, 0.68, 0.08)
-	hazard_yellow_mat.emission_energy_multiplier = 0.85
-
-	var dark_steel_mat := StandardMaterial3D.new()
-	dark_steel_mat.albedo_color = Color(0.14, 0.15, 0.18)
-	dark_steel_mat.metallic = 0.78
-	dark_steel_mat.roughness = 0.34
-
-	var chrome_spike_mat := StandardMaterial3D.new()
-	chrome_spike_mat.albedo_color = Color(0.92, 0.95, 1.0)
-	chrome_spike_mat.metallic = 0.95
-	chrome_spike_mat.roughness = 0.12
-	chrome_spike_mat.emission_enabled = true
-	chrome_spike_mat.emission = Color(0.75, 0.84, 0.98)
-	chrome_spike_mat.emission_energy_multiplier = 0.38
-
-	var cone_orange_mat := StandardMaterial3D.new()
-	cone_orange_mat.albedo_color = Color(1.0, 0.38, 0.06)
-	cone_orange_mat.roughness = 0.42
-	cone_orange_mat.emission_enabled = true
-	cone_orange_mat.emission = Color(1.0, 0.32, 0.04)
-	cone_orange_mat.emission_energy_multiplier = 0.55
-
-	# 1. 三具可高速撞飞的 VCPD 警用防暴拒马护栏 (BreakableProp, Layer 16, sub_roadbarrier.glb)
 	var world_parent: Node = get_parent() if get_parent() != null else self
 	var bar_x_list: Array[float] = [-8.5 * s, -3.2 * s, 2.05 * s]
 	for b_idx: int in range(bar_x_list.size()):
@@ -117,46 +61,18 @@ func _build_barricades_and_spike_strip() -> void:
 			barrier_mesh.position = Vector3(0.0, 0.69, 0.0)
 			prop.add_child(barrier_mesh)
 
-		for lamp_side: int in [-1, 1]:
-			var dome := MeshInstance3D.new()
-			var dm := SphereMesh.new()
-			dm.radius = 0.085
-			dm.height = 0.15
-			dome.mesh = dm
-			dome.position = Vector3(float(lamp_side) * 0.92, 1.08, 0.0)
-			dome.material_override = red_beacon if ((lamp_side + b_idx) % 2 == 0) else blue_beacon
-			prop.add_child(dome)
-
 		world_parent.add_child(prop)
 		prop.global_position = to_global(Vector3(bar_x_list[b_idx], 0.0, 1.05))
 		prop.rotation.y = rotation.y
 		barricades.append(prop)
 
-	# 2. 路障旁高可视荧光雪糕筒锥桶
 	for cx_off: float in [-9.4 * s, 1.35 * s, 9.45 * s]:
-		var cone_m := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.04
-		cyl.bottom_radius = 0.21
-		cyl.height = 0.68
-		cyl.radial_segments = 12
-		cone_m.mesh = cyl
-		cone_m.position = Vector3(cx_off, 0.34, 1.55)
-		cone_m.material_override = cone_orange_mat
-		add_child(cone_m)
+		var cone_node: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/trafficcone.glb", true)
+		if cone_node != null:
+			cone_node.name = "TrafficCone"
+			cone_node.position = Vector3(cx_off, 0.34, 1.55)
+			add_child(cone_node)
 
-		var band := MeshInstance3D.new()
-		var bcyl := CylinderMesh.new()
-		bcyl.top_radius = 0.095
-		bcyl.bottom_radius = 0.135
-		bcyl.height = 0.14
-		bcyl.radial_segments = 12
-		band.mesh = bcyl
-		band.position = Vector3(cx_off, 0.42, 1.55)
-		band.material_override = white_refl_mat
-		add_child(band)
-
-	# 3. 铺设在唯一空旷逃生车道上的 6.8m 伸缩折叠钢刺破胎带 (SpikeStripRoot, plc_stinger.glb)
 	spike_strip_node = Node3D.new()
 	spike_strip_node.name = "SpikeStripRoot"
 	spike_strip_node.position = Vector3(5.85 * s, 0.02, 0.25)
@@ -170,36 +86,24 @@ func _build_barricades_and_spike_strip() -> void:
 			stinger_seg.rotation_degrees = Vector3(0.0, 90.0, 0.0)
 			spike_strip_node.add_child(stinger_seg)
 
-	# 钉刺带两端地面红色爆闪战术警示灯饼 + 点光源映亮钢刺寒光
-	for puck_x: float in [-STRIP_HALF_WIDTH + 0.08, 0.0, STRIP_HALF_WIDTH - 0.08]:
-		var puck := MeshInstance3D.new()
-		var pm := CylinderMesh.new()
-		pm.top_radius = 0.09
-		pm.bottom_radius = 0.11
-		pm.height = 0.05
-		pm.radial_segments = 12
-		puck.mesh = pm
-		puck.position = Vector3(puck_x, 0.04, 0.28)
-		puck.material_override = red_beacon if puck_x != 0.0 else blue_beacon
-		spike_strip_node.add_child(puck)
-
-	flare_omni = OmniLight3D.new()
-	flare_omni.light_color = Color(1.0, 0.24, 0.16)
-	flare_omni.light_energy = 2.1
-	flare_omni.light_specular = 1.6
-	flare_omni.omni_range = 7.5
-	flare_omni.omni_attenuation = 1.3
-	flare_omni.shadow_enabled = false
-	flare_omni.position = Vector3(0.0, 0.48, 0.15)
-	spike_strip_node.add_child(flare_omni)
-
 
 func _spawn_blockade_cruisers_and_officers() -> void:
 	if spawner_ref == null or not is_instance_valid(spawner_ref):
 		return
 	var s: float = side_sign
+	var stars: int = GameState.wanted_level
+	var blockade_veh_id: String = "vcpd_cruiser"
+	var unit_r: String = "police"
+	if stars >= 6:
+		blockade_veh_id = "barracks_ol"
+		unit_r = "army"
+	elif stars == 5:
+		blockade_veh_id = "fbi_rancher"
+		unit_r = "fbi"
+	elif stars == 4:
+		blockade_veh_id = "enforcer"
+		unit_r = "swat"
 
-	# 两辆斜向八字横停封锁主车道的 VCPD 警车（红蓝警灯全开，实体可撞击冲卡！）
 	var car_configs: Array[Dictionary] = [
 		{"local": Vector3(-6.05 * s, 0.24, -0.35), "yaw_off": 1.18 * s},
 		{"local": Vector3(-0.65 * s, 0.24, -0.55), "yaw_off": -1.12 * s},
@@ -207,12 +111,10 @@ func _spawn_blockade_cruisers_and_officers() -> void:
 	for cfg: Dictionary in car_configs:
 		var c_pos: Vector3 = to_global(cfg["local"])
 		var c_yaw: float = rotation.y + float(cfg["yaw_off"])
-		var cop_car: VehicleActor = spawner_ref.call("spawn_vehicle", "vcpd_cruiser", c_pos, c_yaw, "POLICE_ROADBLOCK") as VehicleActor
+		var cop_car: VehicleActor = spawner_ref.call("spawn_vehicle", blockade_veh_id, c_pos, c_yaw, "POLICE_ROADBLOCK") as VehicleActor
 		if cop_car != null:
 			cruisers.append(cop_car)
 
-	# 两名依托警车车体掩护向来车举枪拦截的 VCPD 警员（4星以上升级 SWAT）
-	var unit_r: String = "swat" if GameState.wanted_level >= 4 else "police"
 	var cop_offsets: Array[Vector3] = [
 		Vector3(-4.55 * s, 0.14, -2.55),
 		Vector3(-1.85 * s, 0.14, -2.75),

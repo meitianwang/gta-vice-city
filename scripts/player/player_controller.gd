@@ -117,7 +117,6 @@ var _pivot_brake_timer: float = 0.0
 var _turn_bank: float = 0.0
 var _exit_vehicle_grace: float = 0.0
 var _greet_cooldown: float = 0.0
-var _surrender_timer: float = 0.0
 var nearest_property: Dictionary = {}
 var is_swimming: bool = false
 var is_drowning: bool = false
@@ -641,21 +640,6 @@ func _physics_process(delta: float) -> void:
 		_cough_slow_timer = maxf(0.0, _cough_slow_timer - delta)
 	if _cough_sfx_cd > 0.0:
 		_cough_sfx_cd = maxf(0.0, _cough_sfx_cd - delta)
-	if _surrender_timer > 0.0:
-		_surrender_timer = maxf(0.0, _surrender_timer - delta)
-		velocity.x = move_toward(velocity.x, 0.0, delta * 14.0)
-		velocity.z = move_toward(velocity.z, 0.0, delta * 14.0)
-		if not is_on_floor():
-			velocity.y -= GRAVITY * delta
-		else:
-			velocity.y = -0.4
-		move_and_slide()
-		if visuals != null and is_instance_valid(visuals):
-			visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, "hands_up")
-		_end_focus_physics_step()
-		if _surrender_timer <= 0.0:
-			_finish_surrender_citation()
-		return
 
 	if is_wasted:
 		_wasted_timer -= delta
@@ -1144,7 +1128,7 @@ func _process_on_foot_state(delta: float) -> void:
 			_jump_stage = "fall_collapse"
 			_jump_stage_dur = 1.15
 			_jump_timer = _jump_stage_dur
-			apply_damage(clampf((impact_v - 14.0) * 4.2, 8.0, 65.0), global_position)
+			apply_damage(clampf((impact_v - 14.0) * 4.2, 8.0, 65.0), global_position, null, true)
 		elif impact_v >= 9.6 or (_jump_stage == "fall" and impact_v >= 6.8):
 			_jump_stage = "fall_land"
 			_jump_stage_dur = 0.34
@@ -1262,7 +1246,7 @@ func _process_on_foot_state(delta: float) -> void:
 		var wcfg: Dictionary = WeaponSystem.WEAPONS[weapon_index]
 		var wid_f: String = String(wcfg["id"])
 		var aim_mode_f: String = String(wcfg.get("aim_mode", "none"))
-		if wid_f in ["grenade", "molotov", "teargas"]:
+		if wid_f in ["grenade", "molotov", "teargas", "remote_grenade"]:
 			if Input.is_action_pressed("fire") and fire_cooldown <= 0.0 and not is_reloading and _weapon_index_has_usable_ammo(weapon_index):
 				_throw_charging = true
 				_throw_charge_time = minf(_throw_charge_time + delta, 0.70)
@@ -1587,7 +1571,7 @@ func apply_teargas_cough(gas_center: Vector3) -> void:
 	if _cough_sfx_cd <= 0.0:
 		_cough_sfx_cd = 1.45
 		AudioManager.play_tommy_voice("pain", false, 0.65)
-	apply_damage(3.2, gas_center, null)
+	apply_damage(3.2, gas_center, null, true)
 
 
 func exit_current_vehicle() -> void:
@@ -1625,7 +1609,7 @@ func exit_current_vehicle() -> void:
 			visuals.rotation.y = atan2(-car_vel.x, -car_vel.z)
 		_player_knockdown_timer = 1.28
 		visuals.start_knockdown(velocity, 1.28, randi(), true, was_bike)
-		apply_damage(clampf((car_spd - 9.0) * 0.85, 6.0, 22.0), global_position, null)
+		apply_damage(clampf((car_spd - 9.0) * 0.85, 6.0, 22.0), global_position, null, true)
 		AudioManager.play_sfx("melee", -6.0, 0.82)
 	else:
 		velocity = car_vel * 0.35
@@ -1666,7 +1650,7 @@ func knock_off_motorcycle(throw_vel: Vector3, scrape_dmg: float) -> void:
 	AudioManager.update_radio_playback(false, "")
 	AudioManager.play_sfx("melee", -5.5, 0.84)
 	if scrape_dmg > 0.5:
-		apply_damage(scrape_dmg, global_position, null)
+		apply_damage(scrape_dmg, global_position, null, true)
 
 
 func force_eject_from_explosion() -> void:
@@ -1934,7 +1918,11 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 
 		var combo_knockdown: bool = (not use_ground_move) and (bool(move_def.get("knockdown", false)) or (wid in ["baseball_bat", "golf_club", "nightstick", "hammer"] and swing_idx == 2))
 		visuals.trigger_melee_swing(swing_idx, swing_style)
+		var adren_active: bool = (GameState.adrenaline_timer > 0.0)
 		var combo_dmg: float = float(wcfg["damage"]) * (1.0 if wid in ["chainsaw", "screwdriver"] else float(move_def["dmg_mult"]))
+		if adren_active:
+			combo_dmg = maxf(combo_dmg * 4.5, 150.0)
+			combo_knockdown = true
 		var reach_m: float = float(wcfg["range"]) * (1.0 if wid not in ["fists", "brass_knuckle"] and not use_ground_move else float(move_def["reach_mult"]))
 		var punch_origin: Vector3 = global_position + Vector3(0.0, 1.05, 0.0)
 		var punch_fwd: Vector3 = -Basis(Vector3.UP, visuals.rotation.y).z
@@ -2260,6 +2248,12 @@ func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, co
 			AudioManager.play_sfx("fist_hit", -2.8, randf_range(0.95, 1.06))
 		var final_melee_dmg: float = maxf(dmg, 16.0) if was_downed else dmg
 		hit_npc.apply_melee_damage(final_melee_dmg, chosen_pt, self, combo_knockdown and not was_downed)
+		if GameState.adrenaline_timer > 0.0:
+			var push_d: Vector3 = (hit_npc.global_position - global_position)
+			push_d.y = 0.0
+			if push_d.length_squared() < 0.01:
+				push_d = -Basis(Vector3.UP, visuals.rotation.y).z
+			hit_npc.velocity += push_d.normalized() * 11.5 + Vector3(0.0, 3.6, 0.0)
 		if hit_npc.is_dead or combo_knockdown or was_downed:
 			AudioManager.play_tommy_voice("fight", false, 0.45)
 	else:
@@ -2999,12 +2993,12 @@ func apply_vehicle_hit(_from_pos: Vector3, veh_vel: Vector3, _attacker: Node) ->
 	apply_damage(bump_dmg, global_position + Vector3(0.0, 0.9, 0.0), null)
 
 
-func apply_damage(amount: float, _hit_pos: Vector3, _attacker: Node = null) -> void:
+func apply_damage(amount: float, _hit_pos: Vector3, _attacker: Node = null, bypass_armor: bool = false) -> void:
 	if is_wasted:
 		return
 	var remain: float = amount
-	if armor > 0.0:
-		var absorbed: float = minf(armor, remain * 0.75)
+	if not bypass_armor and armor > 0.0:
+		var absorbed: float = minf(armor, remain)
 		armor -= absorbed
 		remain -= absorbed
 	hp = maxf(0.0, hp - remain)
@@ -3051,7 +3045,6 @@ func _trigger_wasted() -> void:
 	_aim_hold_timer = 0.0
 	_melee_combo = 0
 	_melee_combo_reset = 0.0
-	_surrender_timer = 0.0
 	is_crouching = false
 	_wasted_duration = 3.4
 	_wasted_timer = _wasted_duration
@@ -3224,7 +3217,6 @@ func trigger_busted() -> void:
 	_aim_hold_timer = 0.0
 	_melee_combo = 0
 	_melee_combo_reset = 0.0
-	_surrender_timer = 0.0
 	is_crouching = false
 	_wasted_duration = 3.2
 	_wasted_timer = _wasted_duration
@@ -3235,10 +3227,6 @@ func trigger_busted() -> void:
 	AudioManager.play_sfx("phone", -4.0, 0.65)
 	GameState.clear_wanted(false)
 	velocity = Vector3.ZERO
-
-
-func _finish_surrender_citation() -> void:
-	_surrender_timer = 0.0
 
 
 func _notify_nearby_gunshot() -> void:

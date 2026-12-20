@@ -809,7 +809,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "国际机场货运区 Top Fun [RC]",
 		"reward": 100,
 		"repeatable": true,
-		"requires": ["phnom_penh_86"],
+		"requires": [],
 		"start_pos": Vector3(-1235.17, 8.77, 1235.17),
 		"color": Color(0.96, 0.88, 0.26),
 		"desc": "操控 RC Raider 遥控直升机限时穿越国际机场机库与货场全部高难度检查点。"
@@ -845,7 +845,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "市中心北侧泥地越野场 [OR]",
 		"reward": 100,
 		"repeatable": true,
-		"requires": ["phnom_penh_86"],
+		"requires": [],
 		"start_pos": Vector3(-425.80, 3.80, -1407.00),
 		"color": Color(0.36, 0.92, 0.44),
 		"desc": "骑乘桑切斯越野摩托在泥地坡道赛场完成两圈极限计时挑战。"
@@ -857,7 +857,7 @@ const CATALOG: Array[Dictionary] = [
 		"contact": "市中心北侧越野测试场 [OR]",
 		"reward": 100,
 		"repeatable": true,
-		"requires": ["phnom_penh_86"],
+		"requires": [],
 		"start_pos": Vector3(-426.00, 4.50, -1412.50),
 		"color": Color(0.36, 0.92, 0.44),
 		"desc": "驾驶陆地巡洋越野车征服市中心泥泞陡坡测试环线。"

@@ -3619,8 +3619,6 @@ func _update_vehicle_side_job(delta: float) -> void:
 						break
 		_refresh_pizza_blips_and_objective(pl, nearest_shop)
 		if _pizza_waiting_customers.is_empty():
-			var pz_pay: int = 100 * _side_job_level
-			GameState.add_cash(pz_pay, "披萨外卖第 %d 级完成奖" % _side_job_level)
 			AudioManager.play_sfx("mission_pass", -3.5, 1.16)
 			if _side_job_level >= 10:
 				if not GameState.max_hp_bonus_unlocked:
@@ -3636,7 +3634,7 @@ func _update_vehicle_side_job(delta: float) -> void:
 				stop_vehicle_side_job(false)
 				return
 			else:
-				GameState.show_banner("PIZZA ROUND %d DELIVERED!" % _side_job_level, "第 %d 轮顾客全部送达 · 奖金 +$%d" % [_side_job_level, pz_pay], Color(1.0, 0.78, 0.24))
+				GameState.show_banner("PIZZA ROUND %d DELIVERED!" % _side_job_level, "第 %d 轮顾客全部送达 · 返回披萨店补货开启下一轮！" % _side_job_level, Color(1.0, 0.78, 0.24))
 			if not GameState.side_jobs_completed.has("pizza"):
 				GameState.side_jobs_completed.append("pizza")
 			_side_job_level += 1

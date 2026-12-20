@@ -4706,6 +4706,8 @@ func apply_collision_damage(
 	elif other_veh != null and other_veh.driver_player != null:
 		owner_scale = 0.67
 	var hp_loss: float = (impact_speed - min_hp_spd) * (1.85 if is_scrape else 6.4) * dmg_mult * owner_scale
+	if driver_player != null and GameState.hundred_percent_unlocked:
+		hp_loss *= 0.5
 	if hp_loss <= 0.1:
 		return
 	var instigator: Node = other_veh.driver_player if (other_veh != null and other_veh.driver_player != null) else driver_player
@@ -4728,6 +4730,8 @@ func apply_ballistic_damage(amount: float, hit_pos: Vector3, ray_origin: Vector3
 			seg_end = hit_pos + b_dir.normalized() * 0.95
 		punctured_wheel = try_puncture_wheel_near(seg_end, ray_origin, attacker)
 	var chassis_dmg: float = amount * (0.28 if punctured_wheel >= 0 else 1.0)
+	if driver_player != null and GameState.hundred_percent_unlocked:
+		chassis_dmg *= 0.5
 	hp -= chassis_dmg
 	if hit_pos != Vector3.ZERO and punctured_wheel < 0 and chassis_dmg > 2.0:
 		var hit_loc_b: Vector3 = to_local(hit_pos)
@@ -4754,6 +4758,8 @@ func apply_melee_vehicle_damage(amount: float, hit_pos: Vector3, attacker: Node 
 	if can_cut_tire and domain == "land" and hit_pos != Vector3.ZERO and get_wheel_count() > 0:
 		punctured_wheel = try_puncture_wheel_near(hit_pos, Vector3.INF, attacker)
 	var chassis_dmg: float = amount * (0.25 if punctured_wheel >= 0 else 0.75)
+	if driver_player != null and GameState.hundred_percent_unlocked:
+		chassis_dmg *= 0.5
 	hp -= chassis_dmg
 	if hit_pos != Vector3.ZERO and punctured_wheel < 0:
 		var hit_loc_m: Vector3 = to_local(hit_pos)
@@ -5319,7 +5325,7 @@ func _compute_police_heli_ai(delta: float) -> Vector4:
 
 	# 3 星及以上通缉：舱门特警射手仅在真正目视锁定且视线无建筑遮挡时向地面目标发射可见曳光压制点射
 	_heli_burst_cd -= delta
-	if GameState.wanted_level >= 3 and GameState.in_police_sight and _heli_burst_cd <= 0.0 and player_dist_flat < 78.0:
+	if GameState.wanted_level >= 3 and vehicle_type in ["police_maverick", "vcpd_heli"] and GameState.in_police_sight and _heli_burst_cd <= 0.0 and player_dist_flat < 78.0:
 		if GameState.has_clear_world_los(global_position - Vector3(0.0, 1.0, 0.0), p_pos + Vector3(0.0, 1.1, 0.0)):
 			_heli_burst_cd = randf_range(1.25, 2.05) if GameState.wanted_level == 3 else randf_range(0.78, 1.35)
 			_fire_police_heli_burst(p_pos + Vector3(0.0, 0.9, 0.0))
@@ -5474,7 +5480,7 @@ func _update_police_heli_searchlight(delta: float) -> void:
 	if searchlight_gimbal == null or searchlight_spot == null or searchlight_beam_pivot == null:
 		return
 
-	var beam_should_on: bool = (ai_mode == "POLICE_HELI") or (driver_player != null and vehicle_type in ["police_maverick", "chopper", "vcpd_heli"] and (player_siren_active or GameState.night_factor > 0.25))
+	var beam_should_on: bool = ((ai_mode == "POLICE_HELI" and vehicle_type in ["police_maverick", "vcpd_heli"]) or (driver_player != null and vehicle_type in ["police_maverick", "chopper", "vcpd_heli"] and (player_siren_active or GameState.night_factor > 0.25)))
 	searchlight_active = beam_should_on
 	if not beam_should_on:
 		searchlight_spot.visible = false

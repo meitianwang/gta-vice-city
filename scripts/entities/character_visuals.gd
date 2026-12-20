@@ -4200,6 +4200,17 @@ func animate(
 		_set_elbow_bend("Left", 48.0, b, 0.0)
 		_set_elbow_bend("Right", 48.0, b, 0.0)
 		_set_bone_model_euler("Head", Vector3(8.0, 0.0, 0.0), b)
+	elif gesture_mode == "club_dance":
+		_clear_hand_ik_if_needed()
+		var beat_a: float = sin(_gesture_clock * 6.2)
+		var beat_b: float = cos(_gesture_clock * 6.2)
+		var half_b: float = sin(_gesture_clock * 3.1)
+		_set_bone_model_euler("Spine", Vector3(beat_b * 6.5, half_b * 12.0, beat_a * 7.5), b)
+		_set_bone_model_euler("LeftArm", Vector3(-92.0 - beat_a * 28.0, -16.0, -_arm_relax_deg + 22.0), b)
+		_set_bone_model_euler("RightArm", Vector3(-92.0 + beat_a * 28.0, 16.0, _arm_relax_deg - 22.0), b)
+		_set_elbow_bend("Left", 68.0 + beat_b * 22.0, b, 12.0)
+		_set_elbow_bend("Right", 68.0 - beat_b * 22.0, b, 12.0)
+		_set_bone_model_euler("Head", Vector3(absf(beat_a) * 8.0 - 3.0, half_b * 10.0, beat_a * 4.0), b)
 	elif gesture_mode == "entering_car":
 		_clear_hand_ik_if_needed()
 		_set_bone_model_euler("LeftArm", Vector3(-68.0, 14.0, -_arm_relax_deg + 8.0), b)
@@ -4608,7 +4619,7 @@ func _apply_keyframe_locomotion_and_jump(
 	var use_aim_ik: bool = has_firearm and (_aim_blend > 0.04 or is_aiming or is_reloading) and gesture_mode == "" and _melee_swing <= 0.0
 	var use_melee_swing: bool = (_melee_swing > 0.0)
 	var use_motion_melee: bool = (use_melee_swing and _melee_motion_clip != "" and _motion_clips.has(_melee_motion_clip))
-	var use_upper_gesture: bool = gesture_mode in ["cower", "hands_up", "call_police", "argue"]
+	var use_upper_gesture: bool = gesture_mode in ["cower", "hands_up", "call_police", "argue", "club_dance"]
 
 	if use_motion_melee:
 		var m_ph: float = clampf(1.0 - _melee_swing, 0.0, 1.0)
@@ -4690,6 +4701,17 @@ func _apply_keyframe_locomotion_and_jump(
 		_set_elbow_bend("Left", 48.0, b, 0.0)
 		_set_elbow_bend("Right", 48.0, b, 0.0)
 		_set_bone_model_euler("Head", Vector3(8.0, 0.0, 0.0), b)
+	elif gesture_mode == "club_dance":
+		_clear_hand_ik_if_needed()
+		var beat_a: float = sin(_gesture_clock * 6.2)
+		var beat_b: float = cos(_gesture_clock * 6.2)
+		var half_b: float = sin(_gesture_clock * 3.1)
+		_set_bone_model_euler("Spine", Vector3(beat_b * 6.5, half_b * 12.0, beat_a * 7.5), b)
+		_set_bone_model_euler("LeftArm", Vector3(-92.0 - beat_a * 28.0, -16.0, -_arm_relax_deg + 22.0), b)
+		_set_bone_model_euler("RightArm", Vector3(-92.0 + beat_a * 28.0, 16.0, _arm_relax_deg - 22.0), b)
+		_set_elbow_bend("Left", 68.0 + beat_b * 22.0, b, 12.0)
+		_set_elbow_bend("Right", 68.0 - beat_b * 22.0, b, 12.0)
+		_set_bone_model_euler("Head", Vector3(absf(beat_a) * 8.0 - 3.0, half_b * 10.0, beat_a * 4.0), b)
 	elif gesture_mode == "call_police":
 		_clear_hand_ik_if_needed()
 		var pw: float = sin(_gesture_clock * 5.2) * 10.0

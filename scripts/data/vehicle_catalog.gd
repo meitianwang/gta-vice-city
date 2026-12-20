@@ -227,7 +227,7 @@ const VEHICLES: Dictionary = {
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 30.0,
 		"wheelbase": 2.84, "max_lat_g": 11.20, "grip": 9.10, "drift_grip": 1.78, "roll_factor": 0.128,
 		"traction_bias": 0.50, "susp_force": 1.40, "susp_damp": 0.15, "damage_mult": 0.60,
-		"max_hp": 1000.0, "value": 35000, "size": Vector3(2.00, 1.50, 4.90),
+		"max_hp": 1000.0, "value": 45000, "size": Vector3(2.00, 1.50, 4.90),
 		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[1, 1], [3, 3], [2, 2], [6, 6], [79, 41], [8, 41], [12, 76], [16, 76], [23, 76]],
 	},
 	"sabre_turbo": {
@@ -245,7 +245,7 @@ const VEHICLES: Dictionary = {
 		"gears": 4, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 2.84, "max_lat_g": 10.37, "grip": 8.33, "drift_grip": 1.72, "roll_factor": 0.143,
 		"traction_bias": 0.51, "susp_force": 1.20, "susp_damp": 0.15, "damage_mult": 0.52,
-		"max_hp": 1000.0, "value": 35000, "size": Vector3(2.00, 1.50, 4.90),
+		"max_hp": 1000.0, "value": 19000, "size": Vector3(2.00, 1.50, 4.90),
 		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[2, 39], [9, 39], [17, 1], [21, 1], [33, 0], [37, 0], [41, 29], [56, 29]],
 	},
 	"hotring": {
@@ -691,7 +691,7 @@ const VEHICLES: Dictionary = {
 	},
 	"pcj_600": {
 		"name": "PCJ-600 公路竞速跑摩", "domain": "land", "visual_class": "sport_bike", "mesh_base": "pcj_600",
-		"mass": 500.0, "max_speed_kmh": 188.0, "max_speed": 52.22, "accel": 14.20, "brake": 22.00,
+		"mass": 500.0, "max_speed_kmh": 188.0, "handling_max_velocity": 190.0, "bike_drag": 0.015, "max_speed": 52.22, "accel": 14.20, "brake": 22.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.04, "roll_factor": 0.240,
 		"traction_bias": 0.48, "susp_force": 0.85, "susp_damp": 0.15, "damage_mult": 0.15,
@@ -700,7 +700,7 @@ const VEHICLES: Dictionary = {
 	},
 	"faggio": {
 		"name": "Faggio 意式复古踏板车", "domain": "land", "visual_class": "scooter", "mesh_base": "faggio",
-		"mass": 350.0, "max_speed_kmh": 115.0, "max_speed": 31.94, "accel": 8.20, "brake": 22.00,
+		"mass": 350.0, "max_speed_kmh": 115.0, "handling_max_velocity": 190.0, "bike_drag": 0.040, "max_speed": 31.94, "accel": 8.20, "brake": 22.00,
 		"gears": 3, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.04, "roll_factor": 0.240,
 		"traction_bias": 0.49, "susp_force": 1.00, "susp_damp": 0.15, "damage_mult": 0.11,
@@ -709,7 +709,7 @@ const VEHICLES: Dictionary = {
 	},
 	"pizza_boy": {
 		"name": "Pizza Boy 披萨外卖踏板车", "domain": "land", "visual_class": "pizza_scooter", "mesh_base": "faggio",
-		"mass": 350.0, "max_speed_kmh": 115.0, "max_speed": 31.94, "accel": 8.20, "brake": 22.00,
+		"mass": 350.0, "max_speed_kmh": 115.0, "handling_max_velocity": 190.0, "bike_drag": 0.040, "max_speed": 31.94, "accel": 8.20, "brake": 22.00,
 		"gears": 3, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.04, "roll_factor": 0.240,
 		"traction_bias": 0.49, "susp_force": 1.00, "susp_damp": 0.15, "damage_mult": 0.11,
@@ -718,7 +718,7 @@ const VEHICLES: Dictionary = {
 	},
 	"sanchez": {
 		"name": "Sanchez 越野泥地摩托", "domain": "land", "visual_class": "dirt_bike", "mesh_base": "pcj_600",
-		"mass": 500.0, "max_speed_kmh": 158.0, "max_speed": 43.89, "accel": 12.60, "brake": 22.00,
+		"mass": 500.0, "max_speed_kmh": 158.0, "handling_max_velocity": 190.0, "bike_drag": 0.022, "max_speed": 43.89, "accel": 12.60, "brake": 22.00,
 		"gears": 5, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 16.00, "grip": 13.80, "drift_grip": 2.56, "roll_factor": 0.240,
 		"traction_bias": 0.48, "susp_force": 0.85, "susp_damp": 0.15, "damage_mult": 0.15,
@@ -727,7 +727,7 @@ const VEHICLES: Dictionary = {
 	},
 	"freeway": {
 		"name": "Freeway 美式哈雷巡航重机", "domain": "land", "visual_class": "chopper_bike", "mesh_base": "pcj_600",
-		"mass": 800.0, "max_speed_kmh": 152.0, "max_speed": 42.22, "accel": 11.40, "brake": 22.00,
+		"mass": 800.0, "max_speed_kmh": 152.0, "handling_max_velocity": 190.0, "bike_drag": 0.025, "max_speed": 42.22, "accel": 11.40, "brake": 22.00,
 		"gears": 4, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 14.64, "grip": 11.76, "drift_grip": 1.87, "roll_factor": 0.240,
 		"traction_bias": 0.51, "susp_force": 0.65, "susp_damp": 0.20, "damage_mult": 0.24,
@@ -736,7 +736,7 @@ const VEHICLES: Dictionary = {
 	},
 	"angel": {
 		"name": "Angel 飞车党定制哈雷", "domain": "land", "visual_class": "chopper_bike", "mesh_base": "pcj_600",
-		"mass": 800.0, "max_speed_kmh": 156.0, "max_speed": 43.33, "accel": 11.80, "brake": 22.00,
+		"mass": 800.0, "max_speed_kmh": 156.0, "handling_max_velocity": 190.0, "bike_drag": 0.024, "max_speed": 43.33, "accel": 11.80, "brake": 22.00,
 		"gears": 4, "drive_type": "R", "engine_type": "P", "steer_lock": 35.0,
 		"wheelbase": 1.40, "max_lat_g": 14.64, "grip": 11.76, "drift_grip": 1.96, "roll_factor": 0.240,
 		"traction_bias": 0.52, "susp_force": 0.65, "susp_damp": 0.20, "damage_mult": 0.24,
@@ -839,7 +839,7 @@ const VEHICLES: Dictionary = {
 		"gears": 1, "drive_type": "4", "engine_type": "P", "steer_lock": 30.0,
 		"wheelbase": 3.94, "max_lat_g": 9.00, "grip": 6.37, "drift_grip": 1.94, "roll_factor": 0.034,
 		"traction_bias": 0.50, "susp_force": 5.00, "susp_damp": 0.15, "damage_mult": 0.65,
-		"max_hp": 1000.0, "value": 45000, "size": Vector3(2.30, 2.35, 6.80),
+		"max_hp": 1000.0, "value": 50000, "size": Vector3(2.30, 2.35, 6.80),
 		"has_siren": false, "is_bike": false, "underglow": false, "color_pairs": [[1, 2]],
 	},
 	"police_maverick": {

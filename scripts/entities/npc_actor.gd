@@ -11,7 +11,11 @@ var armor: float = 0.0
 var is_dead: bool = false
 
 var visuals: CharacterVisuals = null
-var ai_state: String = "wander" # wander, flee, brawl, driver_argue, combat, clerk_idle, clerk_hands_up
+var ai_state: String = "wander" # wander, flee, brawl, driver_argue, combat, clerk_idle, clerk_hands_up, club_dance, indoor_stroll
+var _indoor_patrol_a: Vector3 = Vector3.ZERO
+var _indoor_patrol_b: Vector3 = Vector3.ZERO
+var _indoor_patrol_to_b: bool = true
+var _dance_base_yaw: float = 0.0
 var ped_stat: Dictionary = {}
 var _seed_val: int = 0
 var _driver_vehicle_type: String = ""
@@ -696,7 +700,7 @@ func _physics_process(delta: float) -> void:
 	if player_ref != null and is_instance_valid(player_ref):
 		dist_to_player = global_position.distance_to(player_ref.global_position)
 
-	if role == "clerk":
+	if role == "clerk" and ai_state in ["clerk_idle", "clerk_hands_up"]:
 		if player_ref != null and is_instance_valid(player_ref) and dist_to_player < 16.0:
 			var to_cust: Vector3 = player_ref.global_position - global_position
 			to_cust.y = 0.0
@@ -705,6 +709,39 @@ func _physics_process(delta: float) -> void:
 		var g_mode: String = "hands_up" if ai_state == "clerk_hands_up" else ""
 		visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, g_mode)
 		return
+
+	if ai_state == "club_dance":
+		velocity = Vector3.ZERO
+		var sway_y: float = _dance_base_yaw + sin(float(Time.get_ticks_msec()) * 0.0024 + float(_seed_val % 11)) * 0.28
+		visuals.rotation.y = lerp_angle(visuals.rotation.y, sway_y, delta * 5.0)
+		visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, "club_dance")
+		return
+
+	if ai_state == "indoor_stroll":
+		if mission_tag.begins_with("mall_guard_") and GameState.wanted_level > 0 and player_ref != null and is_instance_valid(player_ref) and dist_to_player < 26.0:
+			arm_clerk_for_retaliation(player_ref, "pistol")
+		else:
+			var tgt_pt: Vector3 = _indoor_patrol_b if _indoor_patrol_to_b else _indoor_patrol_a
+			var to_pt: Vector3 = tgt_pt - global_position
+			to_pt.y = 0.0
+			if to_pt.length() < 0.85:
+				_indoor_patrol_to_b = not _indoor_patrol_to_b
+				tgt_pt = _indoor_patrol_b if _indoor_patrol_to_b else _indoor_patrol_a
+				to_pt = tgt_pt - global_position
+				to_pt.y = 0.0
+			var stroll_spd: float = 1.32 * _walk_speed_mult
+			if to_pt.length() > 0.05:
+				var dir_s: Vector3 = to_pt.normalized()
+				velocity.x = dir_s.x * stroll_spd
+				velocity.z = dir_s.z * stroll_spd
+				visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-dir_s.x, -dir_s.z), delta * 7.0)
+			else:
+				velocity.x = 0.0
+				velocity.z = 0.0
+			velocity.y = -0.5 if is_on_floor() else velocity.y - 19.6 * delta
+			move_and_slide()
+			visuals.animate(delta, Vector2(velocity.x, velocity.z).length(), false, 0.0, 0.0, 0.0, false, "")
+			return
 
 	if ai_state == "prostitute_ride":
 		_tick_prostitute_ride(delta, player_ref)
@@ -2089,6 +2126,9 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 					_provoked_by_player = true
 				ai_state = "combat"
 				_alert_faction_allies(attacker as Node3D, 26.0)
+		elif role == "clerk" and mission_tag.begins_with("ammu_"):
+			if attacker is Node3D:
+				arm_clerk_for_retaliation(attacker as Node3D, "shotgun")
 		elif role != "clerk":
 			if attacker is Node3D:
 				_combat_enemy = attacker as Node3D
@@ -2146,6 +2186,32 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 
 	if killed:
 		_die(gun_can_decap or blade_decap)
+
+
+func arm_clerk_for_retaliation(target: Node3D, weapon_id: String = "shotgun") -> void:
+	if is_dead:
+		return
+	_carried_weapons[weapon_id] = WeaponCatalog.get_ped_initial_ammo(weapon_id)
+	_npc_mag_max = maxi(6, int(WeaponCatalog.get_by_id(weapon_id).get("clip_size", 8)))
+	_npc_mag_ammo = _npc_mag_max
+	if visuals != null and is_instance_valid(visuals):
+		visuals.set_visible_weapon(weapon_id)
+	_combat_enemy = target
+	ai_state = "combat"
+
+
+func configure_club_dancer(base_yaw_rad: float) -> void:
+	_dance_base_yaw = base_yaw_rad
+	ai_state = "club_dance"
+	if visuals != null and is_instance_valid(visuals):
+		visuals.rotation.y = base_yaw_rad
+
+
+func configure_indoor_stroll(pt_a: Vector3, pt_b: Vector3) -> void:
+	_indoor_patrol_a = pt_a
+	_indoor_patrol_b = pt_b
+	_indoor_patrol_to_b = true
+	ai_state = "indoor_stroll"
 
 
 func start_sunbathing(towel_color: Color = Color(0.96, 0.34, 0.56)) -> void:

@@ -20,7 +20,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "fists", "name": "徒手格斗 (Unarmed)", "short": "拳头",
 		"slot": 0, "category": "melee", "fire_type": "MELEE",
-		"damage": 8.0, "range": 1.28, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
+		"damage": 8.0, "range": 2.4, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
@@ -29,7 +29,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "brass_knuckle", "name": "黄铜指虎 (Brass Knuckles)", "short": "指虎",
 		"slot": 0, "category": "melee", "fire_type": "MELEE",
-		"damage": 16.0, "range": 1.32, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
+		"damage": 16.0, "range": 2.0, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 50, "shop": "hardware",
@@ -39,7 +39,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "screwdriver", "name": "重型螺丝刀 (Screwdriver)", "short": "螺丝刀",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 45.0, "range": 1.38, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
+		"damage": 45.0, "range": 1.8, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 10, "shop": "hardware",
@@ -48,7 +48,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "golf_club", "name": "高尔夫球杆 (Golf Club)", "short": "球杆",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 21.0, "range": 1.56, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
+		"damage": 21.0, "range": 1.5, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 120, "shop": "hardware",
@@ -57,7 +57,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "nightstick", "name": "VCPD 警棍 (Nightstick)", "short": "警棍",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 21.0, "range": 1.48, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
+		"damage": 21.0, "range": 1.5, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 80, "shop": "hardware",
@@ -66,7 +66,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "knife", "name": "战术短刀 (Knife)", "short": "短刀",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 21.0, "range": 1.42, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
+		"damage": 21.0, "range": 1.8, "fire_rate": 0.25, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 90, "shop": "hardware",
@@ -75,7 +75,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "baseball_bat", "name": "木质棒球棍 (Baseball Bat)", "short": "棒球棍",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 21.0, "range": 1.66, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
+		"damage": 21.0, "range": 2.0, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 80, "shop": "hardware",
@@ -84,7 +84,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "hammer", "name": "铁匠羊角锤 (Hammer)", "short": "铁锤",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 21.0, "range": 1.44, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
+		"damage": 21.0, "range": 1.5, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 20, "shop": "hardware",
@@ -93,7 +93,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "cleaver", "name": "厨师砍骨刀 (Meat Cleaver)", "short": "砍骨刀",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 24.0, "range": 1.48, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
+		"damage": 24.0, "range": 1.9, "fire_rate": 0.28, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 50, "shop": "hardware",
@@ -102,7 +102,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "machete", "name": "丛林开山刀 (Machete)", "short": "开山刀",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 24.0, "range": 1.62, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
+		"damage": 24.0, "range": 2.0, "fire_rate": 0.30, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 100, "shop": "hardware",
@@ -111,7 +111,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "katana", "name": "东洋武士刀 (Katana)", "short": "武士刀",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 30.0, "range": 1.78, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
+		"damage": 30.0, "range": 2.1, "fire_rate": 0.34, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 300, "shop": "hardware",
@@ -120,7 +120,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "chainsaw", "name": "工业油锯 (Chainsaw)", "short": "电锯",
 		"slot": 1, "category": "melee", "fire_type": "MELEE",
-		"damage": 35.0, "range": 1.60, "fire_rate": 0.24, "pellets": 1, "spread": 0.0,
+		"damage": 35.0, "range": 1.7, "fire_rate": 0.24, "pellets": 1, "spread": 0.0,
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.1,
 		"auto": true, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.004, "recoil_yaw": 0.004, "price": 500, "shop": "hardware",
@@ -274,7 +274,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "carbine", "name": "M4 军用突击步枪 (M4)", "short": "M4 步枪",
 		"slot": 6, "category": "long_gun", "fire_type": "INSTANT_HIT",
-		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "move_aim": true, "move_fire": false, "aim_move": false,
+		"aim_mode": "first_person_rifle", "sight_kind": "ring_lg", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 40.0, "range": 90.0, "fire_rate": 0.100, "pellets": 1, "spread": 0.011,
 		"clip_size": 30, "reserve_max": 9999, "reload_time": 1.00,
 		"auto": true, "drive_by": false, "crouch_fire": true,
@@ -295,7 +295,7 @@ const WEAPONS: Array[Dictionary] = [
 	{
 		"id": "flamethrower", "name": "军用火焰喷射器 (Flamethrower)", "short": "喷火器",
 		"slot": 7, "category": "heavy", "fire_type": "AREA_EFFECT",
-		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": true, "move_fire": false, "aim_move": false,
+		"aim_mode": "third_person", "sight_kind": "ring_sm", "move_aim": false, "move_fire": false, "aim_move": false,
 		"damage": 25.0, "range": 5.1, "fire_rate": 0.033, "pellets": 1, "spread": 0.08,
 		"clip_size": 500, "reserve_max": 9999, "reload_time": 0.10,
 		"auto": true, "drive_by": false, "crouch_fire": false,

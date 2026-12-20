@@ -19,10 +19,10 @@ const OUTFIT_PICKUPS: Array[Dictionary] = [
 	{"pos": Vector3(364.2, 13.0, -1086.1), "int": "int_mall", "outfit_idx": 2, "req_mission": "riot"},
 	{"pos": Vector3(106.5, 15.7, -253.0), "int": "", "outfit_idx": 3, "req_mission": "four_iron"},
 	{"pos": Vector3(-1025.2, 4.8, 429.2), "int": "", "outfit_idx": 4, "req_mission": "two_bit_hit"},
-	{"pos": Vector3(395.5, 5.35, 483.5), "int": "int_polhq", "outfit_idx": 5, "req_mission": "cop_land"},
+	{"pos": Vector3(405.7, 6.3, 485.6), "int": "int_polhq", "outfit_idx": 5, "req_mission": "cop_land"},
 	{"pos": Vector3(465.3, 9.7, 57.4), "int": "int_club", "outfit_idx": 8, "req_mission": "the_job"},
-	{"pos": Vector3(414.3, 19.4, -1042.0), "int": "int_mall", "outfit_idx": 9, "req_mission": "cop_land"},
-	{"pos": Vector3(158.3, 4.6, 1275.9), "int": "", "outfit_idx": 6, "req_asset": "pole_position"},
+	{"pos": Vector3(414.3, 19.4, -1042.0), "int": "int_mall", "outfit_idx": 9, "req_mission": "treacherous_swine"},
+	{"pos": Vector3(158.3, 4.6, 1275.9), "int": "", "outfit_idx": 6, "req_prop": "pole_position"},
 	{"pos": Vector3(-917.4, 5.0, -885.1), "int": "", "outfit_idx": 7, "req_mission": "supply_and_demand"},
 	{"pos": Vector3(-384.5, 19.3, 591.9), "int": "int_mansion", "outfit_idx": 0, "req_prop": "vercetti_estate"},
 	{"pos": Vector3(-820.2, 60.4, -1364.1), "int": "", "outfit_idx": 0, "req_prop": "hyman_condo"},
@@ -107,6 +107,9 @@ var _showcase_input_cd: float = 0.0
 
 var _store_clerks: Dictionary = {} # key -> NpcActor
 var _robbery_states: Dictionary = {} # rob_id -> Dictionary
+var _last_aim_origin: Vector3 = Vector3.ZERO
+var _last_aim_fwd: Vector3 = Vector3.FORWARD
+var _last_aim_msec: int = -99999
 var _fastfood_cd: float = 0.0
 var _vip_booth_timer: float = 0.0
 var _vip_booth_active: bool = false
@@ -129,6 +132,30 @@ var _corona_mesh: CylinderMesh = null
 
 func setup(world_node: Node3D) -> void:
 	_world = world_node
+
+
+func reset_runtime_world_state() -> void:
+	_broken_prop_keys.clear()
+	for k_cell: Variant in _active_prop_cells.keys():
+		var cell_n: Node3D = _active_prop_cells[k_cell] as Node3D
+		if cell_n != null and is_instance_valid(cell_n):
+			cell_n.queue_free()
+	_active_prop_cells.clear()
+	for k_prz: Variant in _sunshine_prize_cars.keys():
+		var prz_v: VehicleActor = _sunshine_prize_cars[k_prz] as VehicleActor
+		if prz_v != null and is_instance_valid(prz_v):
+			prz_v.queue_free()
+	_sunshine_prize_cars.clear()
+	for k_gar: Variant in _garage_spawned_cars.keys():
+		var arr_g: Array = _garage_spawned_cars[k_gar] as Array
+		for gv_item: Variant in arr_g:
+			if gv_item is VehicleActor and is_instance_valid(gv_item):
+				(gv_item as VehicleActor).queue_free()
+	_garage_spawned_cars.clear()
+	_robbery_states.clear()
+	_garage_rearm.clear()
+	_last_sunshine_sig = ""
+	_last_trophy_sig = ""
 
 
 func _ready() -> void:
@@ -806,6 +833,12 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 			continue
 
 		if not has_land_veh:
+			if kind == "import_export" and GameState.is_property_owned("sunshine_autos") and not _is_point_in_garage(pl.global_position, g, 1.4):
+				var cand_imp: VehicleActor = _find_unoccupied_wanted_import_vehicle(g)
+				if cand_imp != null and _is_garage_door_fully_closed(gid):
+					_consume_import_export_vehicle(cand_imp, pl)
+					_garage_rearm[gid] = true
+					continue
 			if pl.global_position.distance_to(center) > 10.5:
 				_garage_rearm[gid] = true
 			continue
@@ -885,33 +918,7 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				GameState.show_help_message("当前第 %d 份求购清单尚需：%s。" % [list_idx + 1, "、".join(needed)], 4.2)
 				continue
 			_garage_rearm[gid] = false
-			GameState.sunshine_import_delivered.append(key_deliv)
-			var import_pay: int = 100 if vtype == "pizza_boy" else 500
-			if pl.has_method("_exit_vehicle"):
-				pl.call("_exit_vehicle")
-			veh.queue_free()
-			GameState.add_cash(import_pay, "阳光车行求购交付")
-			AudioManager.play_sfx("mission_pass", -3.2, 1.08)
-			if (GameState.sunshine_import_delivered.size() % 6) == 0:
-				var completed_lists: int = clampi(GameState.sunshine_import_delivered.size() / 6, 1, 4)
-				var daily_tiers: Array[int] = [1500, 4000, 6500, 9000]
-				var sun_p: Dictionary = GameState.get_property_by_id("sunshine_autos")
-				if not sun_p.is_empty():
-					sun_p["daily_income"] = daily_tiers[completed_lists - 1]
-					sun_p["max_income"] = daily_tiers[completed_lists - 1]
-				if not GameState.completed_assets.has("sunshine_autos"):
-					GameState.complete_property_asset("sunshine_autos")
-				else:
-					GameState.show_banner("求购清单达成！", "阳光车行每日分红提升至 $%d" % daily_tiers[completed_lists - 1], Color(0.98, 0.78, 0.24))
-				var prize_types: Array[String] = ["deluxo", "sabre_turbo", "sandking", "hotring"]
-				var prize_t: String = prize_types[completed_lists - 1]
-				_last_sunshine_sig = ""
-				_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
-				GameState.show_help_message("全新展厅奖品车 %s 已停入阳光车行玻璃展厅！" % String(VehicleCatalog.get_spec(prize_t).get("name", prize_t)), 4.4)
-			else:
-				_last_sunshine_sig = ""
-				_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
-				GameState.show_help_message("求购车辆交付成功（+$%d）！本轮进度：%d / 6。" % [import_pay, GameState.sunshine_import_delivered.size() % 6], 4.0)
+			GameState.show_help_message("求购车辆已停入库内，请下车并走出车库门外完成交付结算。", 3.8)
 
 
 func _start_respray_sequence(veh: VehicleActor, gid: String = "", free_respray: bool = false) -> void:
@@ -965,6 +972,24 @@ func _tick_respray_sequence(delta: float) -> void:
 func on_player_aim_check(player_pos: Vector3, cam_origin: Vector3, cam_fwd: Vector3) -> void:
 	var cur_int: String = GameState.active_interior_id
 	var fwd_n: Vector3 = cam_fwd.normalized()
+	_last_aim_origin = cam_origin
+	_last_aim_fwd = fwd_n
+	_last_aim_msec = Time.get_ticks_msec()
+
+	for s_am: Dictionary in WorldGameplayCatalog.WEAPON_SHOWCASE_STORES:
+		if String(s_am.get("kind", "")) == "hardware" or String(s_am.get("interior_id", "")) != cur_int:
+			continue
+		var am_key: String = "ammu_" + String(s_am["id"])
+		var am_clerk: NpcActor = _store_clerks.get(am_key, null) as NpcActor
+		if am_clerk == null or not is_instance_valid(am_clerk) or am_clerk.is_dead or am_clerk.ai_state == "combat":
+			continue
+		if player_pos.distance_to(am_clerk.global_position) <= 14.0:
+			var to_am: Vector3 = (am_clerk.global_position + Vector3(0.0, 1.25, 0.0)) - cam_origin
+			if to_am.length_squared() > 0.04 and fwd_n.dot(to_am.normalized()) >= 0.85:
+				am_clerk.arm_clerk_for_retaliation(GameState.player, "shotgun")
+				GameState.show_help_message("武装国度店主：敢在我的枪店拔枪？！尝尝霰弹的厉害！", 3.4)
+				return
+
 	for r: Dictionary in WorldGameplayCatalog.ROBBABLE_STORES:
 		if String(r["interior_id"]) != cur_int:
 			continue
@@ -985,6 +1010,7 @@ func on_player_aim_check(player_pos: Vector3, cam_origin: Vector3, cam_fwd: Vect
 			_robbery_states[rid] = {
 				"active": true,
 				"elapsed": 0.0,
+				"aim_off": 0.0,
 				"bundles": 0,
 				"cooldown": 0.0,
 				"data": r,
@@ -994,6 +1020,15 @@ func on_player_aim_check(player_pos: Vector3, cam_origin: Vector3, cam_fwd: Vect
 
 
 func on_player_gunshot_near(shot_pos: Vector3) -> void:
+	var cur_int_s: String = GameState.active_interior_id
+	for s_am2: Dictionary in WorldGameplayCatalog.WEAPON_SHOWCASE_STORES:
+		if String(s_am2.get("kind", "")) == "hardware" or String(s_am2.get("interior_id", "")) != cur_int_s:
+			continue
+		var am_key2: String = "ammu_" + String(s_am2["id"])
+		var am_clerk2: NpcActor = _store_clerks.get(am_key2, null) as NpcActor
+		if am_clerk2 != null and is_instance_valid(am_clerk2) and not am_clerk2.is_dead and am_clerk2.ai_state != "combat":
+			if shot_pos.distance_to(am_clerk2.global_position) <= 18.0:
+				am_clerk2.arm_clerk_for_retaliation(GameState.player, "shotgun")
 	for rid: Variant in _robbery_states.keys():
 		var st: Dictionary = _robbery_states[rid] as Dictionary
 		if not bool(st.get("active", false)):
@@ -1005,7 +1040,7 @@ func on_player_gunshot_near(shot_pos: Vector3) -> void:
 
 
 func _tick_robberies(delta: float, pl: PlayerController) -> void:
-	var aiming_gun: bool = (pl.is_reticle_visible() and pl.weapon_index > 0)
+	var aiming_gun: bool = (pl.is_reticle_visible() and pl.weapon_index > 0 and (Time.get_ticks_msec() - _last_aim_msec) <= 220)
 	for rid_v: Variant in _robbery_states.keys():
 		var rid: String = String(rid_v)
 		var st: Dictionary = _robbery_states[rid] as Dictionary
@@ -1036,13 +1071,35 @@ func _tick_robberies(delta: float, pl: PlayerController) -> void:
 				GameState.ensure_min_wanted_stars(2, 75.0, "商铺店员拉响警报", cpos, true)
 			continue
 
+		var locked_on_clerk: bool = false
+		if aiming_gun:
+			var to_ck_now: Vector3 = (clerk.global_position + Vector3(0.0, 1.25, 0.0)) - _last_aim_origin
+			if to_ck_now.length_squared() >= 0.04 and _last_aim_fwd.dot(to_ck_now.normalized()) >= 0.78:
+				locked_on_clerk = true
+
+		if not locked_on_clerk:
+			var aim_off_t: float = float(st.get("aim_off", 0.0)) + delta
+			st["aim_off"] = aim_off_t
+			if aim_off_t >= 0.45:
+				st["active"] = false
+				st["cooldown"] = 45.0
+				clerk.ai_state = "clerk_idle"
+				_robbery_states[rid] = st
+				GameState.ensure_min_wanted_stars(2, 75.0, String(r["name"]) + " 店员拉响警报", cpos, true)
+				GameState.show_help_message("准星移开店员，店员已蹲下按响警报！", 3.0)
+			else:
+				_robbery_states[rid] = st
+			continue
+
+		st["aim_off"] = 0.0
 		clerk.ai_state = "clerk_hands_up"
-		var rate: float = 1.0 if aiming_gun else 0.28
-		var el: float = float(st.get("elapsed", 0.0)) + delta * rate
+		var el: float = float(st.get("elapsed", 0.0)) + delta
 		st["elapsed"] = el
 		var bundles: int = int(st.get("bundles", 0))
 		var thresholds: Array[float] = [2.2, 5.0, 7.8, 10.6]
+		var bundle_amounts: Array[int] = [50, 100, 250, 600]
 		if bundles < thresholds.size() and el >= thresholds[bundles]:
+			var drop_amt: int = bundle_amounts[bundles]
 			bundles += 1
 			st["bundles"] = bundles
 			var to_pl: Vector3 = (pl.global_position - cpos)
@@ -1051,15 +1108,16 @@ func _tick_robberies(delta: float, pl: PlayerController) -> void:
 				to_pl = Vector3.FORWARD
 			var drop_pos: Vector3 = cpos + to_pl.normalized() * 1.15 + Vector3(randf_range(-0.25, 0.25), 0.25, randf_range(-0.25, 0.25))
 			if GameState.spawner != null and GameState.spawner.has_method("spawn_loot_drop"):
-				GameState.spawner.call("spawn_loot_drop", drop_pos, 250, false)
+				GameState.spawner.call("spawn_loot_drop", drop_pos, drop_amt, false)
 			else:
-				GameState.add_cash(250, "商铺收银捆钞")
+				GameState.add_cash(drop_amt, "商铺收银捆钞")
 			AudioManager.play_sfx_3d("cash", drop_pos, -4.5, 1.0 + float(bundles) * 0.05, 28.0)
 
 			if bundles == 1:
 				GameState.register_store_robbed(rid)
-				GameState.ensure_min_wanted_stars(1, 50.0, "持枪打劫 " + String(r["name"]), cpos, false)
 			elif bundles == 2:
+				GameState.ensure_min_wanted_stars(1, 50.0, "持枪打劫 " + String(r["name"]), cpos, false)
+			elif bundles == 3:
 				GameState.ensure_min_wanted_stars(2, 85.0, String(r["name"]) + " 触发联网警报", cpos, true)
 			elif bundles >= 4:
 				GameState.ensure_min_wanted_stars(3, 120.0, String(r["name"]) + " 重度劫案", cpos, true)
@@ -1088,21 +1146,33 @@ func _stream_clerks_and_props(pl: PlayerController) -> void:
 		clerk_specs.append({"key": "bar_bartender", "int": "int_bar", "pos": Vector3(-594.8, 4.75, -631.5), "yaw": 0.0, "role": "mitch_baker"})
 		clerk_specs.append({"key": "bar_biker_pool", "int": "int_bar", "pos": Vector3(-598.0, 4.75, -635.2), "yaw": 90.0, "role": "bikers"})
 		clerk_specs.append({"key": "polhq_desk_sgt", "int": "int_polhq", "pos": Vector3(388.8, 5.35, 479.0), "yaw": 315.0, "role": "police"})
+		_append_indoor_ambient_specs(clerk_specs)
 
 		for sp: Dictionary in clerk_specs:
 			var ckey: String = String(sp["key"])
 			var cpos: Vector3 = sp["pos"] as Vector3
 			var match_int: bool = (String(sp["int"]) == cur_int)
-			var near: bool = match_int and (ppos.distance_squared_to(cpos) <= 2304.0)
+			var dist_lim_sq: float = 8100.0 if cur_int != "" else 2304.0
+			var near: bool = match_int and (ppos.distance_squared_to(cpos) <= dist_lim_sq)
 			var existing: NpcActor = _store_clerks.get(ckey, null) as NpcActor
 			if near:
 				if existing == null or not is_instance_valid(existing):
 					var spawn_role: String = String(sp.get("role", "clerk"))
 					var npc: NpcActor = GameState.spawner.call("spawn_npc", spawn_role, cpos, ckey, ckey.hash()) as NpcActor
 					if npc != null:
-						npc.ai_state = "clerk_idle"
-						if npc.visuals != null:
-							npc.visuals.rotation.y = deg_to_rad(float(sp["yaw"]))
+						var custom_style: String = String(sp.get("style", ""))
+						if custom_style != "" and npc.visuals != null:
+							npc.visuals.setup_style(custom_style, ckey.hash())
+						var mode_s: String = String(sp.get("mode", "clerk_idle"))
+						var yaw_r: float = deg_to_rad(float(sp.get("yaw", 0.0)))
+						if mode_s == "club_dance":
+							npc.configure_club_dancer(yaw_r)
+						elif mode_s == "indoor_stroll":
+							npc.configure_indoor_stroll(cpos, sp.get("patrol_b", cpos) as Vector3)
+						else:
+							npc.ai_state = "clerk_idle"
+							if npc.visuals != null:
+								npc.visuals.rotation.y = yaw_r
 						_store_clerks[ckey] = npc
 			else:
 				if existing != null and is_instance_valid(existing):
@@ -1629,7 +1699,11 @@ func _should_garage_door_open(g: Dictionary, pl: PlayerController) -> bool:
 		var owned: bool = (prop_id == "vercetti_estate" and GameState.vercetti_estate_owned) or GameState.is_property_owned(prop_id)
 		return owned and d_pl <= 14.5
 	if kind == "import_export":
-		return GameState.is_property_owned("sunshine_autos") and (in_land_veh or d_pl <= 8.5) and d_pl <= 15.5
+		if not GameState.is_property_owned("sunshine_autos") or d_pl > 15.5:
+			return false
+		if not in_land_veh and not _is_point_in_garage(ppos, g, 1.4) and _find_unoccupied_wanted_import_vehicle(g) != null:
+			return false
+		return in_land_veh or d_pl <= 8.5
 	return in_land_veh and d_pl <= 15.5
 
 
@@ -1674,6 +1748,73 @@ func _get_garage_capacity(gid: String) -> int:
 	if gid in ["store_ocean_heights", "store_el_swanko"]:
 		return 1
 	return 2
+
+
+func _find_unoccupied_wanted_import_vehicle(g: Dictionary) -> VehicleActor:
+	if GameState.sunshine_import_delivered.size() >= SUNSHINE_IMPORT_LISTS.size() * 6:
+		return null
+	var list_idx: int = clampi(GameState.sunshine_import_delivered.size() / 6, 0, SUNSHINE_IMPORT_LISTS.size() - 1)
+	var cur_list: Array = SUNSHINE_IMPORT_LISTS[list_idx]
+	for v_raw: Variant in GameState.get_cached_vehicles():
+		if not (v_raw is VehicleActor) or not is_instance_valid(v_raw):
+			continue
+		var cand := v_raw as VehicleActor
+		if cand.driver_player != null or cand.domain != "land" or cand.is_destroyed:
+			continue
+		if not _is_point_in_garage(cand.global_position, g, -0.10):
+			continue
+		var rk: String = "%d:%s" % [list_idx, cand.vehicle_type]
+		if cur_list.has(cand.vehicle_type) and not GameState.sunshine_import_delivered.has(rk):
+			return cand
+	return null
+
+
+func _is_garage_door_fully_closed(gid: String) -> bool:
+	if not _garage_door_bindings.has(gid):
+		return true
+	var entries: Array = _garage_door_bindings[gid] as Array
+	for e_d: Variant in entries:
+		if not (e_d is Dictionary):
+			continue
+		var ed := e_d as Dictionary
+		var mi: MeshInstance3D = ed.get("node", null) as MeshInstance3D
+		if mi != null and is_instance_valid(mi):
+			var cpos: Vector3 = ed["closed_pos"] as Vector3
+			if mi.position.y > cpos.y + 0.08:
+				return false
+	return true
+
+
+func _consume_import_export_vehicle(cand: VehicleActor, pl: PlayerController) -> void:
+	if cand == null or not is_instance_valid(cand):
+		return
+	var list_idx: int = clampi(GameState.sunshine_import_delivered.size() / 6, 0, SUNSHINE_IMPORT_LISTS.size() - 1)
+	var vtype: String = cand.vehicle_type
+	var key_deliv: String = "%d:%s" % [list_idx, vtype]
+	if GameState.sunshine_import_delivered.has(key_deliv):
+		return
+	GameState.sunshine_import_delivered.append(key_deliv)
+	var import_pay: int = 100 if vtype == "pizza_boy" else 500
+	cand.queue_free()
+	GameState.add_cash(import_pay, "阳光车行求购交付")
+	AudioManager.play_sfx("mission_pass", -3.2, 1.08)
+	if (GameState.sunshine_import_delivered.size() % 6) == 0:
+		var completed_lists: int = clampi(GameState.sunshine_import_delivered.size() / 6, 1, 4)
+		GameState.sync_sunshine_autos_income_tier()
+		var daily_tiers: Array[int] = [1500, 4000, 6500, 9000]
+		if not GameState.completed_assets.has("sunshine_autos"):
+			GameState.complete_property_asset("sunshine_autos")
+		else:
+			GameState.show_banner("求购清单达成！", "阳光车行每日分红提升至 $%d" % daily_tiers[completed_lists - 1], Color(0.98, 0.78, 0.24))
+		var prize_types: Array[String] = ["deluxo", "sabre_turbo", "sandking", "hotring"]
+		var prize_t: String = prize_types[completed_lists - 1]
+		_last_sunshine_sig = ""
+		_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
+		GameState.show_help_message("全新展厅奖品车 %s 已停入阳光车行玻璃展厅！" % String(VehicleCatalog.get_spec(prize_t).get("name", prize_t)), 4.4)
+	else:
+		_last_sunshine_sig = ""
+		_refresh_sunshine_chalkboard_and_prizes(pl.global_position)
+		GameState.show_help_message("求购车辆交付成功（+$%d）！本轮进度：%d / 6。" % [import_pay, GameState.sunshine_import_delivered.size() % 6], 4.0)
 
 
 func _normalize_stored_garage_records(raw_val: Variant, fallback_center: Vector3) -> Array:
@@ -1755,4 +1896,43 @@ func _tick_mall_escalators(delta: float, pl: PlayerController) -> void:
 			pl.global_position.z += lane_dir * 1.42 * delta
 			break
 	return
+
+
+func _append_indoor_ambient_specs(out_specs: Array[Dictionary]) -> void:
+	# 马里布夜总会：吧台酒保、门卫、舞台四名造型领舞与舞池男女宾客
+	out_specs.append({"key": "club_bartender", "int": "int_club", "pos": Vector3(491.2, 3.44, 65.8), "yaw": 245.0, "role": "clerk", "style": "clerk", "mode": "clerk_idle"})
+	out_specs.append({"key": "club_bouncer", "int": "int_club", "pos": Vector3(485.8, 3.44, 70.6), "yaw": 215.0, "role": "clerk", "style": "security_a", "mode": "clerk_idle"})
+	out_specs.append({"key": "club_stage_cop", "int": "int_club", "pos": Vector3(470.5, 3.92, 61.4), "yaw": 45.0, "role": "civ", "style": "cop", "mode": "club_dance"})
+	out_specs.append({"key": "club_stage_biker", "int": "int_club", "pos": Vector3(472.0, 3.92, 59.8), "yaw": 45.0, "role": "civ", "style": "bikers", "mode": "club_dance"})
+	out_specs.append({"key": "club_stage_worker", "int": "int_club", "pos": Vector3(473.6, 3.92, 58.3), "yaw": 45.0, "role": "civ", "style": "construction", "mode": "club_dance"})
+	out_specs.append({"key": "club_stage_sailor", "int": "int_club", "pos": Vector3(475.1, 3.92, 56.9), "yaw": 45.0, "role": "civ", "style": "dockworker", "mode": "club_dance"})
+	out_specs.append({"key": "club_guest_1", "int": "int_club", "pos": Vector3(475.6, 2.95, 65.2), "yaw": 210.0, "role": "civ", "style": "night_f1", "mode": "club_dance"})
+	out_specs.append({"key": "club_guest_2", "int": "int_club", "pos": Vector3(478.4, 2.95, 63.8), "yaw": 35.0, "role": "civ", "style": "night_f2", "mode": "club_dance"})
+	out_specs.append({"key": "club_guest_3", "int": "int_club", "pos": Vector3(476.8, 2.95, 61.8), "yaw": 140.0, "role": "civ", "style": "spandex1", "mode": "club_dance"})
+	out_specs.append({"key": "club_guest_4", "int": "int_club", "pos": Vector3(479.8, 2.95, 65.4), "yaw": 295.0, "role": "civ", "style": "civ_m2", "mode": "club_dance"})
+	out_specs.append({"key": "club_guest_5", "int": "int_club", "pos": Vector3(480.6, 2.95, 62.2), "yaw": 225.0, "role": "civ", "style": "civ_f3", "mode": "club_dance"})
+	out_specs.append({"key": "club_guest_6", "int": "int_club", "pos": Vector3(474.6, 2.95, 63.4), "yaw": 60.0, "role": "civ", "style": "street_m1", "mode": "club_dance"})
+
+	# 极点俱乐部外厅：主舞台双舞娘、吧台酒保、门卫与前厅看客
+	out_specs.append({"key": "strip_stage_1", "int": "int_stripclb", "pos": Vector3(78.2, 4.52, 1455.2), "yaw": 120.0, "role": "civ", "style": "stripper1", "mode": "club_dance"})
+	out_specs.append({"key": "strip_stage_2", "int": "int_stripclb", "pos": Vector3(81.0, 4.52, 1452.6), "yaw": 35.0, "role": "civ", "style": "stripper2", "mode": "club_dance"})
+	out_specs.append({"key": "strip_bartender", "int": "int_stripclb", "pos": Vector3(88.6, 3.53, 1454.2), "yaw": 270.0, "role": "clerk", "style": "clerk", "mode": "clerk_idle"})
+	out_specs.append({"key": "strip_bouncer", "int": "int_stripclb", "pos": Vector3(89.5, 3.53, 1460.2), "yaw": 215.0, "role": "clerk", "style": "security_b", "mode": "clerk_idle"})
+	out_specs.append({"key": "strip_patron_1", "int": "int_stripclb", "pos": Vector3(83.6, 3.53, 1456.4), "yaw": 290.0, "role": "clerk", "style": "civ_m1", "mode": "clerk_idle"})
+	out_specs.append({"key": "strip_patron_2", "int": "int_stripclb", "pos": Vector3(80.4, 3.53, 1457.2), "yaw": 195.0, "role": "clerk", "style": "civ_m3", "mode": "clerk_idle"})
+	out_specs.append({"key": "strip_patron_3", "int": "int_stripclb", "pos": Vector3(85.6, 3.53, 1452.4), "yaw": 260.0, "role": "clerk", "style": "pimp_m1", "mode": "clerk_idle"})
+
+	# 北点大商场中庭走廊：闲逛顾客与巡逻保安
+	out_specs.append({"key": "mall_shopper_1", "int": "int_mall", "pos": Vector3(411.5, 12.18, -1062.0), "patrol_b": Vector3(411.5, 12.18, -1098.0), "yaw": 0.0, "role": "civ", "style": "shopper_f1", "mode": "indoor_stroll"})
+	out_specs.append({"key": "mall_shopper_2", "int": "int_mall", "pos": Vector3(416.6, 12.18, -1102.0), "patrol_b": Vector3(416.6, 12.18, -1060.0), "yaw": 180.0, "role": "civ", "style": "tourist_m1", "mode": "indoor_stroll"})
+	out_specs.append({"key": "mall_shopper_3", "int": "int_mall", "pos": Vector3(412.2, 12.18, -1148.0), "patrol_b": Vector3(412.2, 12.18, -1188.0), "yaw": 0.0, "role": "civ", "style": "tourist_jp_f", "mode": "indoor_stroll"})
+	out_specs.append({"key": "mall_shopper_4", "int": "int_mall", "pos": Vector3(415.8, 12.18, -1185.0), "patrol_b": Vector3(415.8, 12.18, -1146.0), "yaw": 180.0, "role": "civ", "style": "civ_f1", "mode": "indoor_stroll"})
+	out_specs.append({"key": "mall_guard_1", "int": "int_mall", "pos": Vector3(414.0, 12.18, -1072.0), "patrol_b": Vector3(414.0, 12.18, -1130.0), "yaw": 0.0, "role": "clerk", "style": "guard_pga", "mode": "indoor_stroll"})
+	out_specs.append({"key": "mall_guard_2", "int": "int_mall", "pos": Vector3(414.2, 12.18, -1165.0), "patrol_b": Vector3(414.2, 12.18, -1115.0), "yaw": 180.0, "role": "clerk", "style": "guard_pgb", "mode": "indoor_stroll"})
+
+	# 海景酒店一楼大堂：前台接待员与大堂旅客
+	out_specs.append({"key": "hotel_receptionist", "int": "int_hotel", "pos": Vector3(217.8, 5.03, 1271.2), "yaw": 90.0, "role": "clerk", "style": "clerk", "mode": "clerk_idle"})
+	out_specs.append({"key": "hotel_guest_1", "int": "int_hotel", "pos": Vector3(221.4, 5.03, 1280.4), "yaw": 210.0, "role": "clerk", "style": "tourist_jp_m", "mode": "clerk_idle"})
+	out_specs.append({"key": "hotel_guest_2", "int": "int_hotel", "pos": Vector3(220.6, 5.03, 1269.6), "yaw": 35.0, "role": "clerk", "style": "civ_f2", "mode": "clerk_idle"})
+
 

@@ -1321,7 +1321,6 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			_set_obj("跨上 PCJ-600 冲过第 1 处检查点触发 2 分钟街巷飞跃计时 (0/%d)" % target_goal, pcj_sp, col, true)
 
 		"trial_by_dirt":
-			# 桑切斯泥地 2 圈计时赛：第 2 圈触发持砍刀的海地帮摩托伏击手！
 			var td_sp := Vector3(-425.8, 3.8, -1407.0)
 			var td_bike: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "sanchez", td_sp, deg_to_rad(80.0), Color(0.96, 0.58, 0.14), "dirt_sanchez")
 			mm.set("_target_vehicle", td_bike)
@@ -1335,17 +1334,18 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			for _l: int in range(2):
 				for p_td: Vector3 in loop_td:
 					_pending_targets.append(p_td)
+			if GameState.trial_by_dirt_records_count >= 1:
+				_spawn_dirt_track_barrels(loop_td)
 			lap_current = 1
 			lap_total = 2
 			score_pts = 0
 			target_goal = _pending_targets.size()
-			mm.set("mission_timer", 180.0)
+			mm.set("mission_timer", -1.0)
 			GameState.active_mission_counter_label = "LAP"
-			GameState.active_mission_counter_text = "1 / 2"
-			_set_obj("骑乘桑切斯越野摩托完成 2 圈泥地赛道（小心第 2 圈海地帮砍刀骑手伏击）", td_sp, col, true)
+			GameState.active_mission_counter_text = "1 / 2 · 00:00"
+			_set_obj("骑乘桑切斯越野摩托跑完 2 圈泥地赛道刷新个人最快纪录", _pending_targets[0], col, true)
 
 		"test_track":
-			# 陆地巡洋四驱车反向 2 圈泥地陡坡计时挑战
 			var tt_sp := Vector3(-426.0, 4.5, -1412.5)
 			var tt_suv: VehicleActor = _adopt_or_spawn_veh(pl, spawner, "landstalker", tt_sp, deg_to_rad(80.0), Color(0.24, 0.52, 0.34), "dirt_landstalker")
 			mm.set("_target_vehicle", tt_suv)
@@ -1359,14 +1359,16 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			for _l2: int in range(2):
 				for p_tt: Vector3 in loop_tt:
 					_pending_targets.append(p_tt)
+			if GameState.test_track_records_count >= 1:
+				_spawn_dirt_track_barrels(loop_tt)
 			lap_current = 1
 			lap_total = 2
 			score_pts = 0
 			target_goal = _pending_targets.size()
-			mm.set("mission_timer", 195.0)
+			mm.set("mission_timer", -1.0)
 			GameState.active_mission_counter_label = "LAP"
-			GameState.active_mission_counter_text = "1 / 2"
-			_set_obj("驾驶 Landstalker 四驱越野车反向跑完 2 圈泥地陡坡测试线", tt_sp, col, true)
+			GameState.active_mission_counter_text = "1 / 2 · 00:00"
+			_set_obj("驾驶 Landstalker 四驱越野车反向跑完 2 圈泥地赛道刷新最快纪录", _pending_targets[0], col, true)
 
 		"checkpoint_charlie", "stunt_boat_challenge":
 			var is_cc: bool = (mid == "checkpoint_charlie")
@@ -2129,9 +2131,8 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 				var first_br_win: bool = not GameState.side_jobs_completed.has("stadium_bloodring")
 				if first_br_win:
 					GameState.side_jobs_completed.append("stadium_bloodring")
-					if spawner != null:
-						spawner.spawn_vehicle("bloodring", _ground(Vector3(-1118.0, 14.0, -1318.0), 0.22), 0.0, "PARKED", Color(0.92, 0.28, 0.16), "stadium_prize_bloodring_a")
-						spawner.spawn_vehicle("bloodring_b", _ground(Vector3(-1118.0, 14.0, -1326.0), 0.22), 0.0, "PARKED", Color(0.24, 0.56, 0.92), "stadium_prize_bloodring_b")
+					if spawner != null and spawner.has_method("_sync_package_reward_vehicles"):
+						spawner.call("_sync_package_reward_vehicles")
 				if not GameState.completed_missions.has("hyman_memorial_arena"):
 					GameState.completed_missions.append("hyman_memorial_arena")
 				var br_prize: int = maxi(1, target_goal / 60) * 1000
@@ -2651,7 +2652,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		if _pending_targets.is_empty():
 			GameState.mission_blips.clear()
 			var cc_lv_done: int = clampi(GameState.boatyard_cc_level, 1, 6)
-			var cc_rewards: Array[int] = [5000, 6000, 7500, 9000, 11000, 15000]
+			var cc_rewards: Array[int] = [5000, 6000, 7000, 8000, 9000, 15000]
 			GameState.boatyard_cc_level = mini(6, cc_lv_done + 1)
 			_win(cc_rewards[cc_lv_done - 1])
 			return
@@ -2674,7 +2675,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 			if _pending_targets.is_empty():
 				GameState.mission_blips.clear()
 				var cc_lv_w: int = clampi(GameState.boatyard_cc_level, 1, 6)
-				var cc_rw: Array[int] = [5000, 6000, 7500, 9000, 11000, 15000]
+				var cc_rw: Array[int] = [5000, 6000, 7000, 8000, 9000, 15000]
 				GameState.boatyard_cc_level = mini(6, cc_lv_w + 1)
 				_win(cc_rw[cc_lv_w - 1])
 			else:
@@ -2682,8 +2683,14 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		return
 
 	if active_mid in ["trial_by_dirt", "test_track", "stunt_boat_challenge", "chopper_checkpoint_ocean", "chopper_checkpoint_vp", "chopper_checkpoint_lh", "chopper_checkpoint_dt"]:
+		if active_mid in ["trial_by_dirt", "test_track"]:
+			var sec_i: int = maxi(0, int(floor(stage_clock)))
+			GameState.active_mission_counter_text = "%d / 2 · %02d:%02d" % [lap_current, sec_i / 60, sec_i % 60]
 		if _pending_targets.is_empty():
-			_win(reward)
+			if active_mid in ["trial_by_dirt", "test_track"]:
+				_finish_dirt_time_trial(active_mid)
+			else:
+				_win(reward)
 			return
 		var chk_rad: float = 17.5 if active_mid.begins_with("chopper_") else (13.5 if active_mid in ["checkpoint_charlie", "stunt_boat_challenge"] else 9.5)
 		if pl.global_position.distance_to(_pending_targets[0]) < chk_rad:
@@ -2691,18 +2698,23 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 			_pending_targets.remove_at(0)
 			score_pts += 1
 			if active_mid in ["trial_by_dirt", "test_track"]:
-				lap_current = 2 if score_pts >= 4 else 1
-				GameState.active_mission_counter_text = "%d / 2" % lap_current
-				if active_mid == "trial_by_dirt" and score_pts == 4:
-					for hi_d: int in range(3):
-						_spawn_foe(spawner, Vector3(-955.0 + float(hi_d) * 8.0, 5.8, -505.0), "haitian", "machete", 115.0, "dirt_haitian_ambush")
-					GameState.show_subtitle("海地帮伏击手：别让那小子跑完第二圈，砍翻他的摩托！", 5.0)
+				var half_pts: int = maxi(1, target_goal / 2)
+				lap_current = 2 if score_pts >= half_pts else 1
+				var sec_now: int = maxi(0, int(floor(stage_clock)))
+				GameState.active_mission_counter_text = "%d / 2 · %02d:%02d" % [lap_current, sec_now / 60, sec_now % 60]
+				var prior_recs: int = GameState.trial_by_dirt_records_count if active_mid == "trial_by_dirt" else GameState.test_track_records_count
+				if score_pts == half_pts and prior_recs >= 2:
+					_spawn_dirt_track_haitian_bikers(spawner)
 			else:
 				GameState.active_mission_counter_text = "%d / %d" % [score_pts, target_goal]
 			if _pending_targets.is_empty():
-				_win(reward)
+				if active_mid in ["trial_by_dirt", "test_track"]:
+					_finish_dirt_time_trial(active_mid)
+				else:
+					_win(reward)
 			else:
-				_set_obj("限时挑战进行中 (%d/%d)" % [score_pts, target_goal], _pending_targets[0], Color(0.38, 0.94, 0.82), true)
+				var prog_msg: String = ("越野计时赛进行中 (%d/%d)" if active_mid in ["trial_by_dirt", "test_track"] else "限时挑战进行中 (%d/%d)") % [score_pts, target_goal]
+				_set_obj(prog_msg, _pending_targets[0], Color(0.38, 0.94, 0.82), true)
 		return
 
 	if active_mid == "g_spotlight":
@@ -2820,7 +2832,11 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 
 	if active_mid == "no_escape":
 		if sub_stage == 1:
-			if pl.global_position.distance_to(Vector3(395.5, 5.35, 483.5)) < 6.0 or (GameState.active_interior_id == "int_polhq" and pl.global_position.distance_to(Vector3(393.8, 5.4, 475.8)) < 8.5):
+			var locker_pos := Vector3(405.7, 5.35, 485.6)
+			if GameState.active_interior_id == "int_polhq" and GameState.active_mission_target_pos.distance_to(locker_pos) > 1.0:
+				_spawn_glow_marker(locker_pos, Color(0.98, 0.72, 0.34), 1.0, 2.0)
+				_set_obj("进入东侧警员更衣室换上警局制服伪装", locker_pos, Color(0.96, 0.24, 0.68), true)
+			if pl.global_position.distance_to(locker_pos) < 4.5 or (GameState.active_interior_id == "int_polhq" and GameState.is_wearing_cop_uniform()):
 				sub_stage = 2
 				GameState.set_outfit("cop")
 				AudioManager.play_sfx("pickup", -3.0, 1.1)
@@ -4290,4 +4306,47 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 			else:
 				AudioManager.play_mission_voice("finkill", "汤米：从此北方黑手党彻底滚出罪恶都市——这座城市现在姓维尔切蒂！")
 				_win(reward)
+			return
+
+
+func _spawn_dirt_track_barrels(track_pts: Array[Vector3]) -> void:
+	var barrel_offsets: Array[Vector3] = [
+		Vector3(1.4, 0.0, -1.2),
+		Vector3(-1.5, 0.0, 1.3),
+	]
+	for bi: int in range(track_pts.size()):
+		if bi % 2 == 1:
+			var base_p: Vector3 = track_pts[bi]
+			for bo: Vector3 in barrel_offsets:
+				_spawn_explosive_barrel(_ground(base_p + bo, 0.05))
+
+
+func _spawn_dirt_track_haitian_bikers(spawner: Node) -> void:
+	if spawner == null:
 		return
+	for hi_d: int in range(3):
+		var bp := _ground(Vector3(-508.0 + float(hi_d) * 6.5, 4.4, -1446.0 + float(hi_d) * 3.0), 0.15)
+		_spawn_veh(spawner, "sanchez", bp + Vector3(1.3, 0.0, 0.0), deg_to_rad(35.0), "PARKED", Color(0.72, 0.16, 0.18), "dirt_haitian_bike_%d" % hi_d)
+		_spawn_foe(spawner, bp, "haitian", "machete", 100.0, "dirt_haitian_ambush")
+	GameState.show_subtitle("海地帮砍刀骑手：别让那小子再刷纪录，冲上赛道砍翻他！", 5.0)
+
+
+func _finish_dirt_time_trial(mid_name: String) -> void:
+	var elapsed_whole: int = maxi(1, int(ceil(stage_clock)))
+	var is_dirt_bike: bool = (mid_name == "trial_by_dirt")
+	var prev_best: int = GameState.trial_by_dirt_best_sec if is_dirt_bike else GameState.test_track_best_sec
+	var is_rain: bool = (GameState.rain_intensity >= 0.25 or GameState.weather_mode in ["RAINY", "HURRICANE"])
+	var payout: int = 0
+	if elapsed_whole < prev_best:
+		if is_dirt_bike:
+			GameState.trial_by_dirt_best_sec = elapsed_whole
+			GameState.trial_by_dirt_records_count += 1
+		else:
+			GameState.test_track_best_sec = elapsed_whole
+			GameState.test_track_records_count += 1
+		payout = 300 if is_rain else 100
+		var rec_sub: String = "大雨泥泞赛道三倍破纪录奖（%02d:%02d）！" % [elapsed_whole / 60, elapsed_whole % 60] if is_rain else "刷新个人赛道最快纪录（%02d:%02d）！" % [elapsed_whole / 60, elapsed_whole % 60]
+		GameState.show_help_message(rec_sub, 4.2)
+	else:
+		GameState.show_help_message("完赛用时 %02d:%02d（当前最快纪录 %02d:%02d，刷新纪录可赢取奖金）。" % [elapsed_whole / 60, elapsed_whole % 60, prev_best / 60, prev_best % 60], 4.2)
+	_win(payout)
