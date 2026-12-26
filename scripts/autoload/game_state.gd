@@ -2410,6 +2410,9 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode.begins_with("r8_"):
 		_tick_cli_r8_shots(pl, _cli_shot_mode)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "r9_portals":
+		_tick_cli_r9_portals(pl)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -4300,10 +4303,94 @@ func _tick_cli_automation() -> void:
 				str(r8_ok), int(r8_hyman_ok), int(r8_malibu_ok), int(r8_int_wp_ok), int(r8_mall_doors_ok), int(r8_pole_ok), int(r8_poulet_ok), r7_col_degen, r8_col_collinear, int(r8_dead_ok)
 			]
 
+			var r9_col_ok: bool = (r7_col_cnt == 41 and r7_col_degen == 0 and r8_col_collinear == 0)
+			var r9_roof_miss: int = 41
+			var r9_roof_lat_miss: int = 205
+			var r9_roof_trig_ok: bool = false
+			var r9_roof_floor_ok: bool = false
+			var r9_strip_miss: int = 41
+			var r9_strip_lat_miss: int = 123
+			var r9_strip_trig_ok: bool = false
+			var r9_strip_floor_ok: bool = false
+			if r7_w3d != null and r6_vcw_n != null and r6_vcw_n.has_method("set_active_interior"):
+				var r9_sp: PhysicsDirectSpaceState3D = r7_w3d.direct_space_state
+				var r9_prev_int: String = active_interior_id
+				var r9_prev_pos: Vector3 = pl.global_position
+				var r9_prev_vel: Vector3 = pl.velocity
+				active_interior_id = ""
+				r6_vcw_n.call("set_active_interior", "")
+				if r6_vcw_n.has_method("force_load_around"):
+					r6_vcw_n.call("force_load_around", Vector3(-335.0, 29.0, 576.5), 200.0)
+					r6_vcw_n.call("force_load_around", Vector3(95.3, 3.8, 1468.3), 200.0)
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+				var r9_checks: Array[Dictionary] = [
+					{"in_id": "mansion_roof_in", "out_id": "mansion_roof_out", "lats": [-1.0, -0.5, 0.0, 0.5, 1.0]},
+					{"in_id": "strip_enter", "out_id": "strip_exit", "lats": [-0.5, 0.0, 0.5]},
+				]
+				for r9_idx: int in range(r9_checks.size()):
+					var r9_cfg: Dictionary = r9_checks[r9_idx]
+					var r9_in_id: String = String(r9_cfg["in_id"])
+					var r9_out_id: String = String(r9_cfg["out_id"])
+					var r9_lats: Array = r9_cfg["lats"] as Array
+					var r9_t := Vector3.ZERO
+					var r9_d := Vector3.ZERO
+					for r9_pd: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
+						if String(r9_pd.get("id", "")) == r9_in_id:
+							r9_t = r9_pd.get("trigger", Vector3.ZERO) as Vector3
+						elif String(r9_pd.get("id", "")) == r9_out_id:
+							r9_d = r9_pd.get("dest", Vector3.ZERO) as Vector3
+					var r9_th: Dictionary = r9_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r9_t + Vector3(0.0, 1.2, 0.0), r9_t + Vector3(0.0, -1.5, 0.0), 1))
+					var r9_t_ok: bool = (not r9_th.is_empty() and absf(float((r9_th["normal"] as Vector3).y)) >= 0.5)
+					var r9_dir := Vector2(r9_t.x - r9_d.x, r9_t.z - r9_d.z)
+					var r9_ln: float = maxf(r9_dir.length(), 0.001)
+					var r9_perp := Vector2(-r9_dir.y / r9_ln, r9_dir.x / r9_ln)
+					var r9_cm: int = 0
+					var r9_lm: int = 0
+					for r9_lv: Variant in r9_lats:
+						var r9_lat: float = float(r9_lv)
+						for r9_si: int in range(41):
+							var r9_frac: float = float(r9_si) / 40.0
+							var r9_p: Vector3 = r9_d.lerp(r9_t, r9_frac)
+							var r9_px: float = r9_p.x + r9_perp.x * r9_lat
+							var r9_pz: float = r9_p.z + r9_perp.y * r9_lat
+							var r9_h: Dictionary = r9_sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(r9_px, r9_p.y + 1.6, r9_pz), Vector3(r9_px, r9_p.y - 2.2, r9_pz), 1))
+							if r9_h.is_empty() or absf(float((r9_h["normal"] as Vector3).y)) < 0.5:
+								r9_lm += 1
+								if absf(r9_lat) < 0.01:
+									r9_cm += 1
+					if r9_idx == 0:
+						r9_roof_trig_ok = r9_t_ok
+						r9_roof_miss = r9_cm
+						r9_roof_lat_miss = r9_lm
+					else:
+						r9_strip_trig_ok = r9_t_ok
+						r9_strip_miss = r9_cm
+						r9_strip_lat_miss = r9_lm
+				pl.teleport_to_world_pos(Vector3(-338.2, 29.4, 575.4), PI * 0.5, false)
+				for _r9_f1: int in range(6):
+					await get_tree().physics_frame
+				r9_roof_floor_ok = pl.is_on_floor()
+				pl.teleport_to_world_pos(Vector3(96.4, 3.85, 1470.1), PI, false)
+				for _r9_f2: int in range(6):
+					await get_tree().physics_frame
+				r9_strip_floor_ok = pl.is_on_floor()
+				active_interior_id = r9_prev_int
+				r6_vcw_n.call("set_active_interior", r9_prev_int)
+				await get_tree().physics_frame
+				pl.global_position = r9_prev_pos
+				pl.velocity = r9_prev_vel
+			var r9_ok: bool = (r9_col_ok and r9_roof_trig_ok and r9_roof_miss == 0 and r9_roof_lat_miss == 0 and r9_roof_floor_ok and r9_strip_trig_ok and r9_strip_miss == 0 and r9_strip_lat_miss == 0 and r9_strip_floor_ok)
+			var r9_sub: String = "%s(col=%d/%d,roof=%d/%d/%d/fl=%d,strip=%d/%d/%d/fl=%d)" % [
+				str(r9_ok), r7_col_degen, r8_col_collinear,
+				int(r9_roof_trig_ok), r9_roof_miss, r9_roof_lat_miss, int(r9_roof_floor_ok),
+				int(r9_strip_trig_ok), r9_strip_miss, r9_strip_lat_miss, int(r9_strip_floor_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub
 			]
 
 			var report: Dictionary = {
@@ -7582,4 +7669,49 @@ func _tick_cli_r8_shots(pl: PlayerController, mode: String) -> void:
 				im_s.save_png(base_p + "_pole_save.png")
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)
+
+
+func _tick_cli_r9_portals(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 62.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(Vector3(-335.0, 29.0, 576.5), 200.0)
+		pl.teleport_to_world_pos(Vector3(-338.2, 29.4, 575.4), PI * 0.5, false)
+		_pickup_suite_cam.look_at_from_position(Vector3(-340.6, 31.2, 571.6), Vector3(-336.8, 29.4, 576.0), Vector3.UP)
+	elif _cli_frame_counter == 36:
+		print("[r9_portals] mansion_roof_in pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+		var im1: Image = get_viewport().get_texture().get_image()
+		if im1 != null:
+			im1.save_png(base_p + "_mansion_roof.png")
+		_pickup_suite_cam.look_at_from_position(Vector3(-334.2, 30.8, 572.6), Vector3(-338.5, 29.4, 575.6), Vector3.UP)
+	elif _cli_frame_counter == 50:
+		print("[r9_portals] mansion_roof_east pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+		var im1b: Image = get_viewport().get_texture().get_image()
+		if im1b != null:
+			im1b.save_png(base_p + "_mansion_roof_east.png")
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(Vector3(95.3, 3.8, 1468.3), 200.0)
+		pl.teleport_to_world_pos(Vector3(96.4, 3.85, 1470.1), PI, false)
+		_pickup_suite_cam.look_at_from_position(Vector3(99.5, 5.4, 1474.8), Vector3(95.6, 3.9, 1468.8), Vector3.UP)
+	elif _cli_frame_counter == 78:
+		print("[r9_portals] strip_enter pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+		var im2: Image = get_viewport().get_texture().get_image()
+		if im2 != null:
+			im2.save_png(base_p + "_strip_enter.png")
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
 
