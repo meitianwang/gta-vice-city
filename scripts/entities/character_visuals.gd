@@ -182,7 +182,8 @@ const EXT_FIREARM_CLIPS: Dictionary = {
 		"crouch_reload": "rifle/rifle_crouchload",
 	},
 	"m60": {
-		"aim": "m60/weapon_mg",
+		"aim": "m60/m60_fire",
+		"carry": "m60/weapon_mg",
 		"fire": "m60/m60_fire",
 		"reload": "m60/m60_reload",
 		"crouch_fire": "m60/m60_crouchfire",
@@ -196,7 +197,7 @@ const EXT_FIREARM_CLIPS: Dictionary = {
 		"crouch_reload": "sniper/weapon_sniper",
 	},
 	"flame": {
-		"aim": "flame/weapon_mg",
+		"aim": "flame/flame_fire",
 		"fire": "flame/flame_fire",
 		"reload": "flame/weapon_mg",
 		"crouch_fire": "flame/flame_fire",
@@ -356,10 +357,23 @@ const PED_IFP_GESTURE_CLIPS: Dictionary = {
 	"seat_idle": "seat_idle",
 	"seat_rvrs": "seat_rvrs",
 	"seat_up": "seat_up",
-	"bather_down": "batherdown",
-	"bather_idle": "batherscape",
 	"bather_up": "batherup",
 }
+
+const FIREARM_AIM_IDLE_PHASE: Dictionary = {
+	"colt45/colt45_fire": 0.45,
+	"colt45/colt45_cop": 0.68,
+	"python/python_fire": 0.68,
+	"uzi/uzi_fire": 0.72,
+	"tec/tec_fire": 0.75,
+	"shotgun/shotgun_fire": 0.65,
+	"buddy/buddy_fire": 0.40,
+	"rifle/rifle_fire": 0.60,
+	"m60/m60_fire": 0.60,
+	"flame/flame_fire": 0.40,
+}
+
+const ONESHOT_GESTURE_MODES: Array[String] = ["seat_down", "seat_up", "seat_rvrs", "bomber"]
 
 const PED_IFP_VEHICLE_CLIPS: Dictionary = {
 	"sit_std": "car_sit",
@@ -545,7 +559,6 @@ var _action_clip_phase: float = 0.0
 var _ragdoll_clip_id: String = ""
 var _knockdown_fall_clip: String = ""
 var _knockdown_getup_clip: String = ""
-var _style_preset: String = ""
 var _is_cop_ped: bool = false
 var _fire_clip_timer: float = 0.0
 var _fire_clip_dur: float = 0.24
@@ -562,6 +575,13 @@ var _sunbathe_exit_timer: float = 0.0
 var _sunbathe_exit_dur: float = 1.333
 var _sunbathe_exit_escape: bool = false
 var _shotgun_pump_pending: bool = false
+var _shotgun_pump_timer: float = 0.0
+var _shotgun_pump_dur: float = 1.467
+var _is_reloading_now: bool = false
+var _last_two_hand_basis: Basis = Basis.IDENTITY
+var _has_last_two_hand_basis: bool = false
+var _oneshot_gesture_clock: float = 0.0
+var _oneshot_gesture_last: String = ""
 var _locked_door_timer: float = 0.0
 var _last_board_side: float = -1.0
 var _veh_bike_fallen: bool = false
@@ -834,7 +854,6 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	var actual_preset: String = preset
 	if actual_preset == "player":
 		actual_preset = "tommy"
-	_style_preset = actual_preset
 	_is_cop_ped = actual_preset in ["police", "swat", "fbi", "army", "vice_squad", "police_patrol", "cop"]
 
 	var glb_path: String = CHAR_GLB_MALE
@@ -1890,7 +1909,7 @@ static func _is_melee_or_thrown_prop(wid: String) -> bool:
 	return wid in [
 		"brass_knuckle", "screwdriver", "golf_club", "nightstick", "knife",
 		"baseball_bat", "hammer", "cleaver", "machete", "katana", "chainsaw",
-		"grenade", "molotov", "teargas"
+		"grenade", "remote_grenade", "detonator", "molotov", "teargas"
 	]
 
 
@@ -1908,38 +1927,76 @@ func set_visible_weapon(weapon_id: String) -> void:
 		(_weapon_meshes[k] as Node3D).visible = (k == model_key)
 	if muzzle_marker != null:
 		match model_key:
-			"pistol", "python":
-				muzzle_marker.position = Vector3(0.0, 0.052, -0.26)
-			"smg", "mp5", "tec9", "uzi":
-				muzzle_marker.position = Vector3(0.0, 0.052, -0.44)
-			"carbine", "ruger", "m60":
-				muzzle_marker.position = Vector3(0.0, 0.054, -0.75)
-			"shotgun", "chromegun":
-				muzzle_marker.position = Vector3(0.0, 0.058, -0.73)
+			"pistol":
+				muzzle_marker.position = Vector3(-0.040, 0.116, -0.241)
+			"python":
+				muzzle_marker.position = Vector3(-0.023, 0.130, -0.376)
+			"smg", "ingram":
+				muzzle_marker.position = Vector3(-0.033, 0.105, -0.277)
+			"uzi":
+				muzzle_marker.position = Vector3(0.004, 0.102, -0.385)
+			"tec9":
+				muzzle_marker.position = Vector3(-0.022, 0.115, -0.408)
+			"mp5":
+				muzzle_marker.position = Vector3(0.026, 0.182, -0.458)
+			"carbine", "m4":
+				muzzle_marker.position = Vector3(0.031, 0.132, -0.625)
+			"ruger", "kruger":
+				muzzle_marker.position = Vector3(0.033, 0.162, -0.696)
+			"m60":
+				muzzle_marker.position = Vector3(0.017, 0.221, -0.864)
+			"shotgun", "spas12":
+				muzzle_marker.position = Vector3(0.032, 0.198, -0.710)
+			"chromegun":
+				muzzle_marker.position = Vector3(0.044, 0.189, -0.774)
 			"stubby":
-				muzzle_marker.position = Vector3(0.0, 0.054, -0.42)
-			"sniper", "laserscope":
-				muzzle_marker.position = Vector3(0.0, 0.054, -0.88)
+				muzzle_marker.position = Vector3(0.018, 0.174, -0.547)
+			"sniper":
+				muzzle_marker.position = Vector3(0.044, 0.172, -0.764)
+			"laserscope":
+				muzzle_marker.position = Vector3(0.070, 0.130, -0.812)
 			"flamethrower":
-				muzzle_marker.position = Vector3(0.0, 0.055, -0.78)
+				muzzle_marker.position = Vector3(0.027, 0.457, -1.105)
 			"rpg":
-				muzzle_marker.position = Vector3(0.0, 0.068, -0.84)
+				muzzle_marker.position = Vector3(-0.039, 0.112, -0.665)
 			"minigun":
-				muzzle_marker.position = Vector3(0.0, 0.035, -0.78)
+				muzzle_marker.position = Vector3(0.008, -0.004, -0.388)
 			"katana", "baseball_bat", "golf_club", "machete", "chainsaw":
 				muzzle_marker.position = Vector3(0.0, 0.02, -0.82)
 			_:
 				muzzle_marker.position = Vector3(0.0, 0.052, -0.28)
 	if breech_marker != null:
-		match weapon_id:
+		match model_key:
 			"pistol":
-				breech_marker.position = Vector3(0.022, 0.056, -0.08)
-			"smg":
-				breech_marker.position = Vector3(0.028, 0.054, -0.11)
-			"carbine":
-				breech_marker.position = Vector3(0.030, 0.054, -0.14)
-			"shotgun":
-				breech_marker.position = Vector3(0.028, 0.052, -0.11)
+				breech_marker.position = Vector3(-0.022, 0.116, -0.09)
+			"python":
+				breech_marker.position = Vector3(-0.018, 0.125, -0.14)
+			"smg", "ingram":
+				breech_marker.position = Vector3(-0.024, 0.105, -0.09)
+			"uzi":
+				breech_marker.position = Vector3(0.012, 0.108, -0.11)
+			"tec9":
+				breech_marker.position = Vector3(-0.012, 0.115, -0.12)
+			"mp5":
+				breech_marker.position = Vector3(0.028, 0.180, -0.16)
+			"carbine", "m4":
+				breech_marker.position = Vector3(0.030, 0.136, -0.17)
+			"ruger", "kruger":
+				breech_marker.position = Vector3(0.032, 0.160, -0.18)
+			"m60":
+				breech_marker.position = Vector3(0.026, 0.215, -0.20)
+			"shotgun", "spas12":
+				breech_marker.position = Vector3(0.032, 0.195, -0.18)
+			"chromegun":
+				breech_marker.position = Vector3(0.036, 0.185, -0.17)
+			"stubby":
+				breech_marker.position = Vector3(0.024, 0.172, -0.15)
+			"sniper":
+				breech_marker.position = Vector3(0.038, 0.170, -0.18)
+			"laserscope":
+				breech_marker.position = Vector3(0.042, 0.140, -0.19)
+			"minigun":
+				breech_marker.position = Vector3(0.035, 0.010, -0.08)
 			_:
 				breech_marker.position = Vector3(0.025, 0.052, -0.10)
 	_refresh_holster_and_sling_visibility()
@@ -2093,7 +2150,7 @@ func trigger_fire_recoil(weapon_id: String = "") -> void:
 		var f_map: Dictionary = EXT_FIREARM_CLIPS[f_grp]
 		var fc_name: String = String(f_map["fire"])
 		_fire_clip_id = fc_name
-		_fire_clip_dur = clampf(get_motion_clip_duration(fc_name, 0.26), 0.14, 0.85)
+		_fire_clip_dur = clampf(get_motion_clip_duration(fc_name, 0.26), 0.14, 2.50)
 		_fire_clip_timer = _fire_clip_dur
 	match wid:
 		"pistol", "python":
@@ -2115,6 +2172,8 @@ func trigger_fire_recoil(weapon_id: String = "") -> void:
 			if wid != "stubby":
 				_pump_phase = 1.0
 				_shotgun_pump_pending = true
+				_shotgun_pump_timer = 0.0
+				_shotgun_pump_dur = maxf(0.4, get_motion_clip_duration(String(EXT_FIREARM_CLIPS["shotgun"]["pump"]), 1.467))
 		"rpg":
 			_recoil_kick = minf(1.5, _recoil_kick + 1.25)
 			_recoil_pitch = minf(22.0, _recoil_pitch + 14.0)
@@ -2142,10 +2201,22 @@ func trigger_bike_hit() -> void:
 func trigger_sunbathe_exit(is_escape: bool = false) -> void:
 	_sunbathe_exit_escape = is_escape
 	if is_escape:
-		_sunbathe_exit_dur = maxf(0.6, get_motion_clip_duration(String(EXT_SUNBATHE_CLIPS["scape"]), 1.333))
+		var sc_id: String = _pick_sunbathe_escape_clip()
+		_sunbathe_exit_dur = maxf(0.6, get_motion_clip_duration(sc_id, 1.333))
 	else:
 		_sunbathe_exit_dur = 3.6
 	_sunbathe_exit_timer = _sunbathe_exit_dur
+
+
+func _pick_sunbathe_escape_clip() -> String:
+	var m_sb: int = absi(_npc_seed) % 3
+	if m_sb == 2 and _motion_clips.has("batherscape"):
+		return "batherscape"
+	return String(EXT_SUNBATHE_CLIPS["scape" if m_sb == 0 else "scape_alt"])
+
+
+static func _get_firearm_idle_aim_phase(clip_id: String) -> float:
+	return float(FIREARM_AIM_IDLE_PHASE.get(clip_id, 0.45))
 
 
 func trigger_hit_flinch(hit_from_world: Vector3, strength: float = 1.0, hit_zone: String = "torso") -> void:
@@ -2210,6 +2281,9 @@ func set_vehicle_transition(mode: String, progress: float, side: float = -1.0, i
 	if mode != "":
 		_last_board_side = _veh_trans_side
 	_veh_trans_is_jack = is_jack
+	if mode != "locked_door":
+		_locked_door_timer = 0.0
+	_veh_trans_clip_override = ""
 	if clip_override != "":
 		_veh_trans_clip_override = clip_override
 	elif mode == "locked_door":
@@ -2229,8 +2303,6 @@ func set_vehicle_transition(mode: String, progress: float, side: float = -1.0, i
 		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["rolldoor_low" if _veh_is_low else "rolldoor_std"])
 	elif mode == "crawlout":
 		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["crawlout_rhs"])
-	elif mode == "":
-		_veh_trans_clip_override = ""
 
 
 func trigger_vehicle_exit(is_bike: bool = false, side: float = -1.0, is_low: bool = false, veh_anim_class: String = "", is_rear_bail: bool = false) -> void:
@@ -2247,6 +2319,7 @@ func trigger_vehicle_exit(is_bike: bool = false, side: float = -1.0, is_low: boo
 		_exit_trans_clip = String(bk_map[ex_key])
 	elif _veh_trans_clip_override == String(PED_IFP_VEHICLE_CLIPS["crawlout_rhs"]):
 		_exit_trans_clip = _veh_trans_clip_override
+		_veh_trans_clip_override = ""
 	elif _veh_anim_class == "coach":
 		_exit_side = -1.0
 		_exit_trans_clip = String(EXT_COACH_CLIPS["getout_lhs"])
@@ -2428,6 +2501,8 @@ static func get_all_wired_clip_names() -> Array[String]:
 	for skv: Variant in EXT_SKATE_CLIPS.values():
 		out_set[String(skv)] = true
 	out_set[EXT_LANCE_CLIP] = true
+	out_set["batherdown"] = true
+	out_set["batherscape"] = true
 	var out: Array[String] = []
 	for k: String in out_set.keys():
 		out.append(k)
@@ -2722,6 +2797,8 @@ func _apply_protagonist_cheat_visuals(delta: float) -> void:
 func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
 	if weapon_mount == null or _skel == null or _vc_model_node == null or pelvis_root == null:
 		return
+	if not pelvis_root.is_inside_tree() or not _skel.is_inside_tree():
+		return
 	var wid: String = _active_weapon_id
 	if wid == "" or wid == "fists":
 		return
@@ -2735,19 +2812,25 @@ func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
 	var mount_basis: Basis
 	var grip_offset := Vector3(0.0, 0.0, 0.0)
 	if w_group == "two_armed_gun" and l_idx >= 0:
-		var l_xf: Transform3D = skel_to_pelvis * _skel.get_bone_global_pose(l_idx)
-		var dir_fwd: Vector3 = l_xf.origin - r_xf.origin
-		if dir_fwd.length_squared() > 0.004:
-			var z_ax: Vector3 = -dir_fwd.normalized()
-			var up_hint: Vector3 = rb.y.normalized()
-			if absf(z_ax.dot(up_hint)) > 0.94:
-				up_hint = Vector3.UP
-			var x_ax: Vector3 = up_hint.cross(z_ax).normalized()
-			var y_ax: Vector3 = z_ax.cross(x_ax).normalized()
-			mount_basis = Basis(x_ax, y_ax, z_ax)
+		if _is_reloading_now:
+			mount_basis = _last_two_hand_basis if _has_last_two_hand_basis else Basis.IDENTITY
+			grip_offset = Vector3(0.0, -0.02, 0.03)
 		else:
-			mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
-		grip_offset = Vector3(0.0, -0.02, 0.03)
+			var l_xf: Transform3D = skel_to_pelvis * _skel.get_bone_global_pose(l_idx)
+			var dir_fwd: Vector3 = l_xf.origin - r_xf.origin
+			if dir_fwd.length_squared() > 0.004:
+				var z_ax: Vector3 = -dir_fwd.normalized()
+				var up_hint: Vector3 = rb.y.normalized()
+				if absf(z_ax.dot(up_hint)) > 0.94:
+					up_hint = Vector3.UP
+				var x_ax: Vector3 = up_hint.cross(z_ax).normalized()
+				var y_ax: Vector3 = z_ax.cross(x_ax).normalized()
+				mount_basis = Basis(x_ax, y_ax, z_ax)
+			else:
+				mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
+			_last_two_hand_basis = mount_basis
+			_has_last_two_hand_basis = true
+			grip_offset = Vector3(0.0, -0.02, 0.03)
 	elif w_group == "chainsaw" and l_idx >= 0:
 		var l_xf_c: Transform3D = skel_to_pelvis * _skel.get_bone_global_pose(l_idx)
 		var dir_c: Vector3 = (l_xf_c.origin + Vector3(0.0, -0.09, 0.0)) - r_xf.origin
@@ -2769,9 +2852,32 @@ func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
 			grip_offset = Vector3(0.0, -0.02, 0.07)
 		elif wid == "minigun":
 			grip_offset = Vector3(0.0, -0.10, 0.04)
+	elif wid in ["detonator", "remote_grenade"]:
+		mount_basis = Basis(-rb.z, rb.y, rb.x).orthonormalized()
+		grip_offset = Vector3(0.0, -0.02, 0.02)
 	elif _is_melee_or_thrown_prop(wid) and wid not in ["grenade", "molotov", "teargas", "camera"]:
 		mount_basis = Basis(rb.z, rb.x, rb.y).orthonormalized()
-		grip_offset = Vector3(0.0, 0.0, 0.06)
+		match wid:
+			"katana":
+				grip_offset = Vector3(0.018, 0.06, 0.070)
+			"baseball_bat":
+				grip_offset = Vector3(0.013, 0.10, 0.068)
+			"golf_club":
+				grip_offset = Vector3(0.015, 0.08, 0.042)
+			"nightstick":
+				grip_offset = Vector3(0.030, 0.10, 0.068)
+			"knife":
+				grip_offset = Vector3(0.038, 0.04, 0.095)
+			"machete":
+				grip_offset = Vector3(0.020, 0.04, 0.068)
+			"cleaver", "meat_cleaver":
+				grip_offset = Vector3(0.036, 0.03, 0.070)
+			"hammer":
+				grip_offset = Vector3(0.036, 0.02, 0.055)
+			"screwdriver":
+				grip_offset = Vector3(0.018, 0.02, 0.095)
+			_:
+				grip_offset = Vector3(0.0, 0.04, 0.06)
 	else:
 		mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
 		grip_offset = Vector3(0.0, -0.02, 0.01)
@@ -2793,11 +2899,11 @@ func set_vehicle_drive_state(speed_norm: float, steer: float, reversing: bool = 
 	_veh_bike_fallen = bike_fallen
 
 
-func trigger_bike_elbow(side: float = 1.0) -> void:
-	if EXT_BIKE_CLIPS.has(_veh_anim_class):
-		_bike_elbow_clip = String(EXT_BIKE_CLIPS[_veh_anim_class]["kick"])
-	else:
+func trigger_bike_elbow(side: float = 1.0, use_elbow: bool = false) -> void:
+	if use_elbow or not EXT_BIKE_CLIPS.has(_veh_anim_class):
 		_bike_elbow_clip = String(PED_IFP_VEHICLE_CLIPS["bike_elbow_r" if side >= 0.0 else "bike_elbow_l"])
+	else:
+		_bike_elbow_clip = String(EXT_BIKE_CLIPS[_veh_anim_class]["kick"])
 	_bike_elbow_timer = 0.44
 
 
@@ -2864,7 +2970,7 @@ func snap_combat_aim(aim_pitch: float = 0.0, is_crouching: bool = false, _is_swi
 	if _can_use_motion_bank():
 		var f_clip: String = _resolve_firearm_motion_clip(_active_weapon_id, is_crouching, false, _fire_clip_timer > 0.0)
 		if f_clip != "" and _motion_clips.has(f_clip):
-			var f_ph: float = clampf(1.0 - _fire_clip_timer / maxf(0.05, _fire_clip_dur), 0.0, 1.0) if _fire_clip_timer > 0.0 else 0.40
+			var f_ph: float = clampf(1.0 - _fire_clip_timer / maxf(0.05, _fire_clip_dur), 0.0, 1.0) if _fire_clip_timer > 0.0 else _get_firearm_idle_aim_phase(f_clip)
 			var tm_fa: int = _sample_motion_into(f_clip, f_ph, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose_masked(1.0, tm_fa, UPPER_BODY_MASK, false)
 			_apply_motion_pose_to_skeleton(0.016)
@@ -3457,7 +3563,7 @@ func _apply_airborne_pose(
 		if has_firearm and (_aim_blend > 0.05 or is_aiming or is_reloading):
 			var af_clip: String = _resolve_firearm_motion_clip(_active_weapon_id, false, is_reloading, _fire_clip_timer > 0.0)
 			if af_clip != "" and _motion_clips.has(af_clip):
-				var af_ph: float = reload_progress if is_reloading else (clampf(1.0 - _fire_clip_timer / maxf(0.05, _fire_clip_dur), 0.0, 1.0) if _fire_clip_timer > 0.0 else 0.40)
+				var af_ph: float = reload_progress if is_reloading else (clampf(1.0 - _fire_clip_timer / maxf(0.05, _fire_clip_dur), 0.0, 1.0) if _fire_clip_timer > 0.0 else _get_firearm_idle_aim_phase(af_clip))
 				var tm_af: int = _sample_motion_into(af_clip, af_ph, _motion_tmp_q, _motion_tmp_t)
 				_blend_tmp_into_pose_masked(maxf(_aim_blend, 0.75), tm_af, UPPER_BODY_MASK, false)
 			_apply_motion_pose_to_skeleton(delta)
@@ -3477,7 +3583,7 @@ func _resolve_firearm_motion_clip(wid: String, is_crouching: bool, is_reloading:
 	if is_reloading:
 		return String(f_map["crouch_reload" if is_crouching else "reload"])
 	if is_firing:
-		if f_grp == "shotgun" and _shotgun_pump_pending and _fire_clip_timer < _fire_clip_dur * 0.45:
+		if f_grp == "shotgun" and _shotgun_pump_timer > 0.0:
 			return String(f_map["pump"])
 		return String(f_map["crouch_fire" if is_crouching else "fire"])
 	if f_grp == "colt45" and _is_cop_ped and not is_crouching:
@@ -3567,7 +3673,8 @@ func _apply_vehicle_seated_pose(
 			var tm_br: int = _sample_motion_into(rev_bk, fposmod(_gesture_clock * 1.3, 1.0), _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(rev_b * 0.90, tm_br)
 		if is_driver and absf(steer_val) > 0.08:
-			var lr_bk: String = String(bk_map["left"] if steer_val < 0.0 else bk_map["right"])
+			var lean_left: bool = (steer_val > 0.0) if (bk_grp in ["bikeh", "bikes"]) else (steer_val < 0.0)
+			var lr_bk: String = String(bk_map["left"] if lean_left else bk_map["right"])
 			var tm_bl: int = _sample_motion_into(lr_bk, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(clampf(absf(steer_val), 0.0, 1.0) * 0.90, tm_bl)
 		if db_b > 0.05 and has_firearm:
@@ -3635,7 +3742,8 @@ func _apply_vehicle_seated_pose(
 			var dc_p: float = clampf(1.0 - (_door_close_timer / 0.34), 0.0, 1.0)
 			var tm_dc: int = _sample_motion_into(_door_close_clip, dc_p, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose_masked(1.0 - dc_p * dc_p, tm_dc, UPPER_BODY_MASK, false)
-		pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -_hips_rest_y + 0.16, 0.0), clampf(delta * 12.0, 0.0, 1.0))
+		var seated_pelvis_y: float = 0.0 if _veh_is_boat else (-_hips_rest_y + 0.16)
+		pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, seated_pelvis_y, 0.0), clampf(delta * 12.0, 0.0, 1.0))
 		pelvis_root.rotation_degrees = Vector3.ZERO
 		_apply_motion_pose_to_skeleton(delta)
 		if db_b > 0.15 and has_firearm:
@@ -3767,7 +3875,7 @@ func _apply_cover_pose(
 		if _can_use_motion_bank():
 			var cf_clip: String = _resolve_firearm_motion_clip(_active_weapon_id, not is_high_cover, is_reloading, _fire_clip_timer > 0.0)
 			if cf_clip != "" and _motion_clips.has(cf_clip):
-				var cf_ph: float = reload_progress if is_reloading else (clampf(1.0 - _fire_clip_timer / maxf(0.05, _fire_clip_dur), 0.0, 1.0) if _fire_clip_timer > 0.0 else 0.40)
+				var cf_ph: float = reload_progress if is_reloading else (clampf(1.0 - _fire_clip_timer / maxf(0.05, _fire_clip_dur), 0.0, 1.0) if _fire_clip_timer > 0.0 else _get_firearm_idle_aim_phase(cf_clip))
 				var tm_cf: int = _sample_motion_into(cf_clip, cf_ph, _motion_tmp_q, _motion_tmp_t)
 				_blend_tmp_into_pose_masked(pk, tm_cf, UPPER_BODY_MASK, false)
 				_apply_motion_pose_to_skeleton(delta)
@@ -3833,12 +3941,23 @@ func animate(
 		_phone_out_timer = maxf(0.0, _phone_out_timer - delta)
 	if _shot_partial_timer > 0.0:
 		_shot_partial_timer = maxf(0.0, _shot_partial_timer - delta)
+	_is_reloading_now = is_reloading
 	if _fire_clip_timer > 0.0:
 		_fire_clip_timer = maxf(0.0, _fire_clip_timer - delta)
-		if _fire_clip_timer <= 0.0:
+		if _fire_clip_timer <= 0.0 and _shotgun_pump_pending:
 			_shotgun_pump_pending = false
+			_shotgun_pump_timer = _shotgun_pump_dur
+	elif _shotgun_pump_timer > 0.0:
+		_shotgun_pump_timer = maxf(0.0, _shotgun_pump_timer - delta)
 	if _locked_door_timer > 0.0:
 		_locked_door_timer = maxf(0.0, _locked_door_timer - delta)
+		if _locked_door_timer <= 0.0 and _veh_trans_clip_override in ["car_doorlocked_lhs", "car_doorlocked_rhs"]:
+			_veh_trans_clip_override = ""
+	if gesture_mode != _oneshot_gesture_last:
+		_oneshot_gesture_last = gesture_mode
+		_oneshot_gesture_clock = 0.0
+	else:
+		_oneshot_gesture_clock += delta
 	if _melee_draw_timer > 0.0:
 		_melee_draw_timer = maxf(0.0, _melee_draw_timer - delta)
 	if _sunbathe_exit_timer > 0.0:
@@ -4508,7 +4627,7 @@ func _apply_keyframe_locomotion_and_jump(
 		idle_clip = "idle_tired"
 	elif _anim_group == "skate" and _motion_clips.has(String(EXT_SKATE_CLIPS["idle"])):
 		idle_clip = String(EXT_SKATE_CLIPS["idle"])
-	elif (_style_preset == "lance" or gesture_mode == "lance") and _active_weapon_id in ["", "fists"] and _motion_clips.has(EXT_LANCE_CLIP):
+	elif gesture_mode == "lance" and _active_weapon_id in ["", "fists"] and _motion_clips.has(EXT_LANCE_CLIP):
 		idle_clip = EXT_LANCE_CLIP
 	elif w_group == "two_armed_gun":
 		idle_clip = "idle_armed"
@@ -4751,7 +4870,8 @@ func _apply_keyframe_locomotion_and_jump(
 	if _melee_swing > 0.0:
 		_melee_swing = maxf(0.0, _melee_swing - delta / maxf(0.24, _melee_duration))
 
-	var use_aim_ik: bool = has_firearm and (_aim_blend > 0.04 or is_aiming or is_reloading or _fire_clip_timer > 0.0) and gesture_mode == "" and _melee_swing <= 0.0
+	var is_pumping_shotgun: bool = (_shotgun_pump_timer > 0.0 and resolve_ext_firearm_group(_active_weapon_id) == "shotgun")
+	var use_aim_ik: bool = has_firearm and (_aim_blend > 0.04 or is_aiming or is_reloading or _fire_clip_timer > 0.0 or is_pumping_shotgun) and gesture_mode == "" and _melee_swing <= 0.0
 	var use_melee_swing: bool = (_melee_swing > 0.0)
 	var use_motion_melee: bool = (use_melee_swing and _melee_motion_clip != "" and _motion_clips.has(_melee_motion_clip))
 	var melee_ext_grp: String = resolve_ext_melee_group(_active_weapon_id)
@@ -4774,17 +4894,22 @@ func _apply_keyframe_locomotion_and_jump(
 		var tm_dr: int = _sample_motion_into(_melee_draw_clip, dr_ph, _motion_tmp_q, _motion_tmp_t)
 		_blend_tmp_into_pose_masked(0.92, tm_dr, UPPER_BODY_MASK, false)
 	elif use_aim_ik:
-		var is_firing_now: bool = (_fire_clip_timer > 0.0)
+		var is_firing_now: bool = (_fire_clip_timer > 0.0 or is_pumping_shotgun)
 		var f_clip: String = _resolve_firearm_motion_clip(_active_weapon_id, is_crouching, is_reloading, is_firing_now)
 		if f_clip != "" and _motion_clips.has(f_clip):
-			var f_dur: float = maxf(0.08, _fire_clip_dur if is_firing_now else get_motion_clip_duration(f_clip, 0.5))
-			var f_ph: float = reload_progress if is_reloading else (clampf(1.0 - _fire_clip_timer / f_dur, 0.0, 1.0) if is_firing_now else 0.40)
+			var f_dur: float = maxf(0.08, _shotgun_pump_dur if (is_pumping_shotgun and _fire_clip_timer <= 0.0) else (_fire_clip_dur if _fire_clip_timer > 0.0 else get_motion_clip_duration(f_clip, 0.5)))
+			var f_ph: float = reload_progress if is_reloading else (clampf(1.0 - _shotgun_pump_timer / f_dur, 0.0, 1.0) if (is_pumping_shotgun and _fire_clip_timer <= 0.0) else (clampf(1.0 - _fire_clip_timer / f_dur, 0.0, 1.0) if _fire_clip_timer > 0.0 else _get_firearm_idle_aim_phase(f_clip)))
 			var f_w: float = clampf(maxf(_aim_blend, 0.90 if (is_reloading or is_firing_now) else 0.0), 0.0, 1.0)
 			var tm_f: int = _sample_motion_into(f_clip, f_ph, _motion_tmp_q, _motion_tmp_t)
 			if is_moving_upper or _melee_swing > 0.0 or not is_crouching:
 				_blend_tmp_into_pose_masked(f_w, tm_f, UPPER_BODY_MASK, false)
 			else:
 				_blend_tmp_into_pose(f_w, tm_f)
+	elif has_firearm and not use_aim_ik and move_speed >= 0.25 and gesture_mode == "" and resolve_ext_firearm_group(_active_weapon_id) == "m60" and _motion_clips.has(String(EXT_FIREARM_CLIPS["m60"]["carry"])):
+		var mc_clip: String = String(EXT_FIREARM_CLIPS["m60"]["carry"])
+		var mc_dur: float = maxf(0.4, get_motion_clip_duration(mc_clip, 1.0))
+		var tm_mc: int = _sample_motion_into(mc_clip, fposmod(_gesture_clock / mc_dur, 1.0), _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose_masked(0.82, tm_mc, UPPER_BODY_MASK, false)
 	elif melee_ext_grp != "" and move_speed >= 0.25 and gesture_mode == "" and _motion_clips.has(String(EXT_MELEE_CLIPS[melee_ext_grp]["idle"])):
 		var mi_clip: String = String(EXT_MELEE_CLIPS[melee_ext_grp]["idle"])
 		var mi_dur: float = maxf(0.4, get_motion_clip_duration(mi_clip, 1.0))
@@ -4798,10 +4923,11 @@ func _apply_keyframe_locomotion_and_jump(
 			var tm_st: int = _sample_motion_into(st_clip, fposmod(_gesture_clock / st_dur, 1.0), _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(0.96, tm_st)
 	elif gesture_mode == "sunbathe":
-		var bd_dur: float = maxf(0.5, get_motion_clip_duration(String(EXT_SUNBATHE_CLIPS["down"]), 5.833))
+		var bd_clip: String = "batherdown" if (absi(_npc_seed) % 2 == 1 and _motion_clips.has("batherdown")) else String(EXT_SUNBATHE_CLIPS["down"])
+		var bd_dur: float = maxf(0.5, get_motion_clip_duration(bd_clip, 5.833))
 		if _sunbathe_elapsed < bd_dur:
 			var sb_ph: float = clampf(_sunbathe_elapsed / bd_dur, 0.0, 1.0)
-			var tm_sb_dn: int = _sample_motion_into(String(EXT_SUNBATHE_CLIPS["down"]), sb_ph, _motion_tmp_q, _motion_tmp_t)
+			var tm_sb_dn: int = _sample_motion_into(bd_clip, sb_ph, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(0.98, tm_sb_dn)
 		else:
 			var idle_t: float = _sunbathe_elapsed - bd_dur
@@ -4816,7 +4942,7 @@ func _apply_keyframe_locomotion_and_jump(
 	elif _sunbathe_exit_timer > 0.0:
 		var sbu_p: float = clampf(1.0 - _sunbathe_exit_timer / maxf(0.25, _sunbathe_exit_dur), 0.0, 1.0)
 		if _sunbathe_exit_escape:
-			var sc_clip: String = String(EXT_SUNBATHE_CLIPS["scape" if (_npc_seed % 2 == 0) else "scape_alt"])
+			var sc_clip: String = _pick_sunbathe_escape_clip()
 			var tm_sc: int = _sample_motion_into(sc_clip, sbu_p, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(1.0 - sbu_p * 0.35, tm_sc)
 		else:
@@ -4881,7 +5007,7 @@ func _apply_keyframe_locomotion_and_jump(
 		var g_clip: String = String(PED_IFP_GESTURE_CLIPS[gesture_mode])
 		if _motion_clips.has(g_clip):
 			var g_dur: float = maxf(0.4, float(_motion_clips[g_clip]["dur"]))
-			var g_ph: float = fposmod(_gesture_clock / g_dur, 1.0)
+			var g_ph: float = clampf(_oneshot_gesture_clock / g_dur, 0.0, 1.0) if (gesture_mode in ONESHOT_GESTURE_MODES) else fposmod(_gesture_clock / g_dur, 1.0)
 			var tm_g: int = _sample_motion_into(g_clip, g_ph, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(0.95, tm_g)
 	elif (_hit_flinch_timer > 0.0 or _shot_partial_timer > 0.0) and not use_aim_ik and not use_melee_swing:

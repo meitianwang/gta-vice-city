@@ -2428,6 +2428,15 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r1_ground":
 		_tick_cli_anim_r1_ground(pl)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r2_w":
+		_tick_cli_anim_r2_w(pl)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r2_b":
+		_tick_cli_anim_r2_b(pl)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r2_v":
+		_tick_cli_anim_r2_v(pl)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -4641,11 +4650,12 @@ func _tick_cli_automation() -> void:
 			r1_vis.trigger_melee_swing(0, "chainsaw")
 			if r1_vis._melee_duration <= 0.90:
 				r1_fails.append("chainsaw_dur:%.2f" % r1_vis._melee_duration)
-			# shotgun pump reachability
+			# shotgun pump reachability (plays cleanly from 0.0 after fire clip ends)
 			r1_vis.set_visible_weapon("shotgun")
 			r1_vis.trigger_fire_recoil("shotgun")
-			r1_vis._pump_phase = 0.0
-			r1_vis._fire_clip_timer = r1_vis._fire_clip_dur * 0.25
+			r1_vis._fire_clip_timer = 0.0
+			r1_vis._shotgun_pump_pending = false
+			r1_vis._shotgun_pump_timer = r1_vis._shotgun_pump_dur
 			if r1_vis._resolve_firearm_motion_clip("shotgun", false, false, true) != "shotgun/weapon_pump":
 				r1_fails.append("shotgun_pump")
 			# aim pitch rotates local Y, not Z + dt-scaled wall_obstruct
@@ -4719,10 +4729,114 @@ func _tick_cli_automation() -> void:
 			var anim_r1_ok: bool = r1_fails.is_empty()
 			var anim_r1_sub: String = "%s(veh=%d/bad=%d,fails=%s)" % [str(anim_r1_ok), r1_veh_cnt, r1_veh_bad, ",".join(r1_fails)]
 
+			# --- AnimR2Parity: 12-item Round-2 closure verification ---
+			var r2_anim_fails: Array[String] = []
+			var man_raw_r2: String = FileAccess.get_file_as_string("res://assets/vc/cutscenes/cutscene_manifest.json")
+			var man_d_r2: Variant = JSON.parse_string(man_raw_r2)
+			if man_d_r2 is Dictionary and (man_d_r2 as Dictionary).has("scenes"):
+				var sc_r2: Dictionary = (man_d_r2 as Dictionary)["scenes"] as Dictionary
+				for cs_id: String in ["cok_4b", "int_m2", "rok_4a"]:
+					if not sc_r2.has(cs_id):
+						r2_anim_fails.append("cs_miss:" + cs_id)
+					else:
+						var sd_cs: Dictionary = sc_r2[cs_id] as Dictionary
+						var cam_cs: Dictionary = sd_cs.get("camera", {}) as Dictionary
+						if (cam_cs.get("pos", []) as Array).size() < 4 or (cam_cs.get("target", []) as Array).size() < 4:
+							r2_anim_fails.append("cs_cam:" + cs_id)
+				if String((sc_r2.get("cok_4b", {}) as Dictionary).get("audio", "")) != "cok_4b":
+					r2_anim_fails.append("cok_4b_aud")
+				if ((sc_r2.get("rok_4a", {}) as Dictionary).get("lights", []) as Array).size() < 3:
+					r2_anim_fails.append("rok_4a_lights")
+			else:
+				r2_anim_fails.append("man_parse")
+			if String(MissionManager.MISSION_OUTRO_SCENES.get("jury_fury", "")) != "int_m2":
+				r2_anim_fails.append("int_m2_wire")
+			if String(MissionManager.OUTRO_CHAIN_NEXT.get("fist", "")) != "rok_4a":
+				r2_anim_fails.append("rok_4a_wire")
+			var r2v := CharacterVisuals.new()
+			r2v.setup_style("tommy", 0)
+			r2v._veh_anim_class = "bikeh"
+			r2v.trigger_bike_elbow(1.0, true)
+			if r2v._bike_elbow_clip != "bike_elbow_r":
+				r2_anim_fails.append("elbow_r:" + r2v._bike_elbow_clip)
+			r2v.trigger_bike_elbow(-1.0, true)
+			if r2v._bike_elbow_clip != "bike_elbow_l":
+				r2_anim_fails.append("elbow_l:" + r2v._bike_elbow_clip)
+			r2v.trigger_bike_elbow(1.0, false)
+			if r2v._bike_elbow_clip != "bikeh/bikeh_kick":
+				r2_anim_fails.append("bikeh_kick:" + r2v._bike_elbow_clip)
+			if not pl.has_method("_apply_bike_melee_hit"):
+				r2_anim_fails.append("bike_hit_fn")
+			r2v.set_vehicle_transition("align_low", 0.5, -1.0)
+			r2v.set_vehicle_transition("entering_car", 0.2, -1.0)
+			if r2v._veh_trans_clip_override != "":
+				r2_anim_fails.append("ov_enter_leak:" + r2v._veh_trans_clip_override)
+			r2v.set_vehicle_transition("locked_door", 0.5, -1.0)
+			r2v.animate(0.70, 0.0, false, 0.0, 0.0, 0.0, false, "")
+			if r2v._veh_trans_clip_override != "":
+				r2_anim_fails.append("ov_lock_leak:" + r2v._veh_trans_clip_override)
+			r2v.set_vehicle_transition("crawlout", 0.5, 1.0)
+			r2v.trigger_vehicle_exit(false, 1.0, false, "car", false)
+			if r2v._veh_trans_clip_override != "":
+				r2_anim_fails.append("ov_crawl_leak:" + r2v._veh_trans_clip_override)
+			r2v.set_visible_weapon("flamethrower")
+			if absf(r2v.muzzle_marker.position.z - (-1.105)) > 0.02:
+				r2_anim_fails.append("muz_flame:%.3f" % r2v.muzzle_marker.position.z)
+			r2v.set_visible_weapon("minigun")
+			if absf(r2v.muzzle_marker.position.z - (-0.388)) > 0.02:
+				r2_anim_fails.append("muz_mini:%.3f" % r2v.muzzle_marker.position.z)
+			r2v.set_visible_weapon("rpg")
+			if absf(r2v.muzzle_marker.position.z - (-0.665)) > 0.02:
+				r2_anim_fails.append("muz_rpg:%.3f" % r2v.muzzle_marker.position.z)
+			r2v.set_visible_weapon("python")
+			r2v.trigger_fire_recoil("python")
+			if r2v._fire_clip_dur <= 1.2:
+				r2_anim_fails.append("py_dur:%.2f" % r2v._fire_clip_dur)
+			if CharacterVisuals.PED_IFP_GESTURE_CLIPS.has("bather_down") or CharacterVisuals.PED_IFP_GESTURE_CLIPS.has("bather_idle"):
+				r2_anim_fails.append("dead_bather_keys")
+			for os_k: String in ["seat_down", "seat_up", "seat_rvrs", "bomber"]:
+				if not (os_k in CharacterVisuals.ONESHOT_GESTURE_MODES):
+					r2_anim_fails.append("oneshot:" + os_k)
+			var ph_py: float = float(CharacterVisuals.FIREARM_AIM_IDLE_PHASE.get("python/python_fire", 0.0))
+			var ph_bd: float = float(CharacterVisuals.FIREARM_AIM_IDLE_PHASE.get("buddy/buddy_fire", 0.0))
+			var ph_tc: float = float(CharacterVisuals.FIREARM_AIM_IDLE_PHASE.get("tec/tec_fire", 0.0))
+			if ph_py < 0.65 or ph_bd >= 0.50 or ph_tc < 0.70:
+				r2_anim_fails.append("aim_ph:%.2f/%.2f/%.2f" % [ph_py, ph_bd, ph_tc])
+			var wired_r2: Array[String] = CharacterVisuals.get_all_wired_clip_names()
+			for wc: String in ["bike_elbow_l", "bike_elbow_r", "batherdown", "batherscape"]:
+				if not (wc in wired_r2):
+					r2_anim_fails.append("unwired:" + wc)
+			r2v._npc_seed = 2
+			if r2v._pick_sunbathe_escape_clip() != "batherscape":
+				r2_anim_fails.append("sb_escape_var")
+			r2v.free()
+			var va_r2 := VehicleActor.new()
+			va_r2.vehicle_type = "pcj_600"
+			var sp_pcj: Dictionary = va_r2.get_seat_local_pose(false)
+			va_r2.vehicle_type = "sanchez"
+			var sp_san: Dictionary = va_r2.get_seat_local_pose(false)
+			va_r2.vehicle_type = "freeway"
+			var sp_frw: Dictionary = va_r2.get_seat_local_pose(false)
+			va_r2.vehicle_type = "faggio"
+			var sp_fag: Dictionary = va_r2.get_seat_local_pose(false)
+			if (sp_pcj["pos"] as Vector3).y < 0.74 or (sp_san["pos"] as Vector3).y < 0.74 or (sp_frw["pos"] as Vector3).y > 0.62 or (sp_fag["pos"] as Vector3).y > 0.65:
+				r2_anim_fails.append("bike_seats")
+			for oc_ok: String in ["pony", "bf_injection", "mesa_grande", "stallion", "squalo", "dinghy", "maverick", "hunter", "skimmer"]:
+				va_r2.vehicle_type = oc_ok
+				if not va_r2.has_open_cockpit():
+					r2_anim_fails.append("oc_false:" + oc_ok)
+			for oc_no: String in ["coach", "rc_bandit", "airtrain"]:
+				va_r2.vehicle_type = oc_no
+				if va_r2.has_open_cockpit():
+					r2_anim_fails.append("oc_true:" + oc_no)
+			va_r2.free()
+			var anim_r2_ok: bool = r2_anim_fails.is_empty()
+			var anim_r2_sub: String = "%s(fails=%s)" % [str(anim_r2_ok), ",".join(r2_anim_fails)]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok and anim_r1_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s AnimPhaseBParity=%s AnimR1Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub, anim_pb_sub, anim_r1_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok and anim_r1_ok and anim_r2_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s AnimPhaseBParity=%s AnimR1Parity=%s AnimR2Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub, anim_pb_sub, anim_r1_sub, anim_r2_sub
 			]
 
 			var report: Dictionary = {
@@ -8494,4 +8608,228 @@ func _tick_cli_anim_r1_ground(pl: PlayerController) -> void:
 			pl.set_physics_process(true)
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)
+
+
+func _tick_cli_anim_r2_w(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 42.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(Vector3(246.0, 3.6, 1278.0), 160.0)
+		pl.teleport_to_world_pos(Vector3(246.0, 3.6, 1278.0), PI, false)
+		pl.set_physics_process(false)
+		pl.visuals.rotation = Vector3(0.0, 2.35, 0.0)
+	var w_steps: Array[Dictionary] = [
+		{"f": 24, "w": "katana", "out": "_01_katana_grip.png", "aim": false, "rel": false, "melee": true},
+		{"f": 40, "w": "baseball_bat", "out": "_02_bat_grip.png", "aim": false, "rel": false, "melee": true},
+		{"f": 56, "w": "detonator", "out": "_03_detonator.png", "aim": false, "rel": false, "melee": false},
+		{"f": 72, "w": "python", "out": "_04_python_aim.png", "aim": true, "rel": false, "melee": false},
+		{"f": 88, "w": "python", "out": "_05_python_reload.png", "aim": true, "rel": true, "melee": false},
+	]
+	if _cli_frame_counter >= 10:
+		var idx: int = 0
+		for si: int in range(w_steps.size()):
+			if _cli_frame_counter <= int(w_steps[si]["f"]):
+				idx = si
+				break
+		var st: Dictionary = w_steps[idx]
+		var wid_s: String = String(st["w"])
+		pl.visuals.set_visible_weapon(wid_s)
+		if bool(st["melee"]):
+			pl.visuals.trigger_melee_swing(0, wid_s)
+			pl.visuals._melee_swing = 0.55
+		else:
+			pl.visuals._melee_swing = 0.0
+		pl.visuals.animate(0.016, 0.0, bool(st["aim"]), 0.0, 0.0, 0.0, false, "", false, false, bool(st["rel"]), 0.45 if bool(st["rel"]) else 0.0)
+		if wid_s == "detonator":
+			_pickup_suite_cam.look_at_from_position(pl.global_position + Vector3(-1.35, 1.05, 1.35), pl.global_position + Vector3(-0.08, 0.90, -0.15), Vector3.UP)
+		else:
+			_pickup_suite_cam.look_at_from_position(pl.global_position + Vector3(1.15, 1.32, 1.85), pl.global_position + Vector3(0.08, 1.05, -0.05), Vector3.UP)
+		if _cli_frame_counter == int(st["f"]):
+			var im_w: Image = get_viewport().get_texture().get_image()
+			if im_w != null:
+				im_w.save_png(base_p + String(st["out"]))
+			if idx == w_steps.size() - 1:
+				pl.set_physics_process(true)
+				VCAssetLoader.clear_cache()
+				get_tree().quit(0)
+
+
+func _tick_cli_anim_r2_b(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 46.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		active_interior_id = ""
+		var road_ctr := Vector3(250.5, 3.6, 1280.0)
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(road_ctr, 160.0)
+		pl.teleport_to_world_pos(road_ctr, PI, false)
+		pl.set_physics_process(false)
+		pl.visuals.visible = false
+		var b_grp := Node3D.new()
+		b_grp.name = "CliR2Bikes"
+		get_tree().current_scene.add_child(b_grp)
+		var sp_st: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+		var specs: Array[Dictionary] = [
+			{"id": "sanchez", "pos": Vector3(247.0, 3.6, 1273.5), "st": 0.0},
+			{"id": "pcj_600", "pos": Vector3(249.5, 3.6, 1273.5), "st": 0.0},
+			{"id": "freeway", "pos": Vector3(252.0, 3.6, 1273.5), "st": -0.85},
+			{"id": "faggio", "pos": Vector3(254.5, 3.6, 1273.5), "st": 0.0},
+		]
+		for bi: int in range(specs.size()):
+			var sp: Dictionary = specs[bi]
+			var rp: Vector3 = sp["pos"] as Vector3
+			var rq := PhysicsRayQueryParameters3D.create(rp + Vector3(0.0, 10.0, 0.0), rp + Vector3(0.0, -8.0, 0.0), 1)
+			var rh: Dictionary = sp_st.intersect_ray(rq)
+			var gy: float = float(rh["position"].y) + 0.04 if not rh.is_empty() else rp.y
+			var v := VehicleActor.new()
+			b_grp.add_child(v)
+			v.setup_vehicle(String(sp["id"]), Color(0, 0, 0, 0), "AI_TRAFFIC")
+			v.has_ai_driver = true
+			v.set_physics_process(false)
+			v.global_position = Vector3(rp.x, gy, rp.z)
+			v.rotation = Vector3(0.0, PI, 0.0)
+			v.steer_input = float(sp["st"])
+			v.current_speed = 10.0 if absf(float(sp["st"])) > 0.1 else 0.0
+			v._sync_ai_driver_visual()
+	elif _cli_frame_counter >= 10:
+		var bg: Node = get_tree().current_scene.get_node_or_null("CliR2Bikes")
+		if bg != null and bg.get_child_count() >= 4:
+			var vb_f := bg.get_child(2) as VehicleActor
+			var shots: Array[Dictionary] = [
+				{"f": 24, "pos": Vector3(244.8, 4.95, 1276.6), "tgt": Vector3(247.0, 4.45, 1273.5), "out": "_06_sanchez.png", "st": 0.0},
+				{"f": 38, "pos": Vector3(247.3, 4.95, 1276.6), "tgt": Vector3(249.5, 4.45, 1273.5), "out": "_07_pcj600.png", "st": 0.0},
+				{"f": 52, "pos": Vector3(252.0, 5.05, 1277.4), "tgt": Vector3(252.0, 4.45, 1273.5), "out": "_08_freeway_left.png", "st": -0.9},
+				{"f": 66, "pos": Vector3(252.0, 5.05, 1277.4), "tgt": Vector3(252.0, 4.45, 1273.5), "out": "_09_freeway_right.png", "st": 0.9},
+				{"f": 80, "pos": Vector3(256.6, 4.95, 1276.6), "tgt": Vector3(254.5, 4.45, 1273.5), "out": "_10_faggio.png", "st": 0.0},
+			]
+			var s_idx: int = 0
+			for si: int in range(shots.size()):
+				if _cli_frame_counter <= int(shots[si]["f"]):
+					s_idx = si
+					break
+			var ss: Dictionary = shots[s_idx]
+			if vb_f != null:
+				vb_f.steer_input = float(ss["st"])
+				vb_f.current_speed = 10.0 if absf(float(ss["st"])) > 0.1 else 0.0
+				var dv_f: CharacterVisuals = vb_f._ai_driver_visuals as CharacterVisuals
+				if dv_f != null:
+					dv_f.set_vehicle_drive_state(0.5 if absf(float(ss["st"])) > 0.1 else 0.0, float(ss["st"]), false, 0.0, false, false, false, false, "bikeh", false, false)
+					dv_f.animate(0.016, 0.0, false, 0.0, float(ss["st"]), 0.0, false, "riding_bike")
+			_pickup_suite_cam.look_at_from_position(ss["pos"] as Vector3, ss["tgt"] as Vector3, Vector3.UP)
+			if _cli_frame_counter == int(ss["f"]):
+				var im_b: Image = get_viewport().get_texture().get_image()
+				if im_b != null:
+					im_b.save_png(base_p + String(ss["out"]))
+				if s_idx == shots.size() - 1:
+					bg.free()
+					pl.visuals.visible = true
+					pl.set_physics_process(true)
+					VCAssetLoader.clear_cache()
+					get_tree().quit(0)
+
+
+func _tick_cli_anim_r2_v(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 48.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		active_interior_id = ""
+		var road_ctr := Vector3(250.5, 3.6, 1280.0)
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(road_ctr, 160.0)
+		pl.teleport_to_world_pos(road_ctr, PI, false)
+		pl.set_physics_process(false)
+		pl.visuals.visible = false
+		var v_grp := Node3D.new()
+		v_grp.name = "CliR2Veh"
+		get_tree().current_scene.add_child(v_grp)
+		var sp_st: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+		var v_specs: Array[Dictionary] = [
+			{"id": "pony", "pos": Vector3(248.5, 3.6, 1286.0)},
+			{"id": "squalo", "pos": Vector3(254.0, 3.6, 1286.0)},
+			{"id": "maverick", "pos": Vector3(262.0, 3.6, 1286.0)},
+		]
+		for vs: Dictionary in v_specs:
+			var rp: Vector3 = vs["pos"] as Vector3
+			var rq := PhysicsRayQueryParameters3D.create(rp + Vector3(0.0, 10.0, 0.0), rp + Vector3(0.0, -8.0, 0.0), 1)
+			var rh: Dictionary = sp_st.intersect_ray(rq)
+			var gy: float = float(rh["position"].y) + 0.08 if not rh.is_empty() else rp.y
+			var v := VehicleActor.new()
+			v_grp.add_child(v)
+			v.setup_vehicle(String(vs["id"]), Color(0, 0, 0, 0), "AI_TRAFFIC")
+			v.has_ai_driver = true
+			v.set_physics_process(false)
+			v.global_position = Vector3(rp.x, gy, rp.z)
+			v.rotation = Vector3(0.0, PI, 0.0)
+			v._sync_ai_driver_visual()
+		var rq_l := PhysicsRayQueryParameters3D.create(Vector3(245.5, 14.0, 1280.0), Vector3(245.5, -2.0, 1280.0), 1)
+		var rh_l: Dictionary = sp_st.intersect_ray(rq_l)
+		var ly: float = float(rh_l["position"].y) if not rh_l.is_empty() else 3.6
+		var ln_r := Node3D.new()
+		v_grp.add_child(ln_r)
+		ln_r.global_position = Vector3(245.5, ly, 1280.0)
+		var ln := CharacterVisuals.new()
+		ln_r.add_child(ln)
+		ln.setup_style("lance", 0)
+		ln.rotation = Vector3(0.0, 3.05, 0.0)
+	elif _cli_frame_counter >= 10:
+		var vg: Node = get_tree().current_scene.get_node_or_null("CliR2Veh")
+		if vg != null and vg.get_child_count() >= 4:
+			var ln_v: CharacterVisuals = vg.get_child(3).get_child(0) as CharacterVisuals
+			if ln_v != null:
+				ln_v.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+			var vshots: Array[Dictionary] = [
+				{"f": 24, "pos": Vector3(249.6, 5.55, 1289.2), "tgt": Vector3(248.8, 5.05, 1286.6), "out": "_11_pony_driver.png"},
+				{"f": 38, "pos": Vector3(257.6, 7.60, 1288.8), "tgt": Vector3(253.5, 6.20, 1286.4), "out": "_12_squalo_driver.png"},
+				{"f": 52, "pos": Vector3(264.6, 6.00, 1291.2), "tgt": Vector3(262.4, 5.20, 1287.5), "out": "_13_maverick_pilot.png"},
+				{"f": 66, "pos": Vector3(245.5, 4.8, 1283.8), "tgt": Vector3(245.5, 4.45, 1280.0), "out": "_14_lance_idle.png"},
+			]
+			var vi: int = 0
+			for si: int in range(vshots.size()):
+				if _cli_frame_counter <= int(vshots[si]["f"]):
+					vi = si
+					break
+			var vss: Dictionary = vshots[vi]
+			_pickup_suite_cam.look_at_from_position(vss["pos"] as Vector3, vss["tgt"] as Vector3, Vector3.UP)
+			if _cli_frame_counter == int(vss["f"]):
+				var im_v: Image = get_viewport().get_texture().get_image()
+				if im_v != null:
+					im_v.save_png(base_p + String(vss["out"]))
+				if vi == vshots.size() - 1:
+					vg.free()
+					pl.visuals.visible = true
+					pl.set_physics_process(true)
+					VCAssetLoader.clear_cache()
+					get_tree().quit(0)
 

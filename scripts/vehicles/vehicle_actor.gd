@@ -4857,19 +4857,39 @@ func fire_tank_cannon(world_node: Node) -> bool:
 
 
 func has_open_cockpit() -> bool:
-	return vehicle_type in ["stinger", "banshee", "comet", "squalo", "jetmax", "speeder", "pcj_600", "faggio", "pizza_boy", "sanchez", "freeway", "angel", "caddy"]
+	if vehicle_type in ["coach", "rc_bandit", "rc_baron", "rc_goblin", "rc_raider", "airtrain"]:
+		return false
+	return true
 
 
 func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 	var side_sign: float = 1.0 if is_passenger else -1.0
 	match vehicle_type:
-		"pcj_600", "sanchez", "freeway", "angel":
+		"pcj_600":
 			return {
-				"pos": Vector3(0.0, 0.58, 0.24 if not is_passenger else 0.58),
+				"pos": Vector3(0.0, 0.78, 0.34 if not is_passenger else 0.64),
 				"scale": 0.92,
-				"recline": -16.0,
-				"wheel_center": Vector3(0.0, 0.96, -0.66),
+				"recline": -10.0,
+				"wheel_center": Vector3(0.0, 0.96, -0.64),
 				"wheel_radius": 0.30,
+				"wheel_tilt": 10.0,
+			}
+		"sanchez":
+			return {
+				"pos": Vector3(0.0, 0.78, 0.28 if not is_passenger else 0.60),
+				"scale": 0.92,
+				"recline": -8.0,
+				"wheel_center": Vector3(0.0, 1.04, -0.56),
+				"wheel_radius": 0.32,
+				"wheel_tilt": 8.0,
+			}
+		"freeway", "angel":
+			return {
+				"pos": Vector3(0.0, 0.58, 0.28 if not is_passenger else 0.60),
+				"scale": 0.92,
+				"recline": -6.0,
+				"wheel_center": Vector3(0.0, 1.06, -0.58),
+				"wheel_radius": 0.31,
 				"wheel_tilt": 10.0,
 			}
 		"faggio", "pizza_boy":
@@ -4899,14 +4919,59 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.150,
 				"wheel_tilt": 20.0,
 			}
-		"squalo", "jetmax", "speeder", "predator":
+		"pony", "rumpo", "burrito", "boxville", "mule", "yankee", "benson", "top_fun", "securicar", "enforcer", "swat_van", "barrack_ol", "flatbed":
 			return {
-				"pos": Vector3(side_sign * 0.46, 0.56, 0.34),
+				"pos": Vector3(side_sign * 0.48, 1.18, -0.95),
 				"scale": 0.84,
-				"recline": 12.0,
-				"wheel_center": Vector3(-0.46, 0.90, -0.14),
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.48, 1.34, -1.36),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"maverick", "police_maverick", "vcn_maverick", "sea_sparrow", "sparrow", "hunter", "skimmer":
+			return {
+				"pos": Vector3(side_sign * 0.44, 1.24, -1.80),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.44, 1.38, -2.15),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"squalo":
+			return {
+				"pos": Vector3(-side_sign * 0.68, 1.70, -0.10),
+				"scale": 0.86,
+				"recline": 6.0,
+				"wheel_center": Vector3(0.68, 2.48, -0.62),
+				"wheel_radius": 0.16,
+				"wheel_tilt": 24.0,
+			}
+		"jetmax", "speeder", "predator":
+			return {
+				"pos": Vector3(side_sign * 0.48, 1.05, 0.24),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.48, 1.60, -0.18),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 24.0,
+			}
+		"tropic", "rio", "marquis", "reefer", "coastg":
+			return {
+				"pos": Vector3(side_sign * 0.46, 0.65, 0.25),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.46, 1.18, -0.22),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 24.0,
+			}
+		"dinghy":
+			return {
+				"pos": Vector3(side_sign * 0.38, 0.40, 0.45),
+				"scale": 0.82,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.38, 0.96, 0.05),
+				"wheel_radius": 0.140,
+				"wheel_tilt": 22.0,
 			}
 		_:
 			return {

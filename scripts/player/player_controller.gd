@@ -1368,10 +1368,12 @@ func _process_driving_state(delta: float) -> void:
 		elif firing_driveby_now:
 			_fire_vehicle_driveby(_vehicle_look_side)
 		elif is_bike_now and not has_driveby_gun and Input.is_action_just_pressed("fire"):
-			var elbow_s: float = float(_vehicle_look_side) if _vehicle_look_side != 0 else 1.0
+			var elbow_s: float = float(_vehicle_look_side) if _vehicle_look_side != 0 else (-1.0 if Input.is_action_pressed("move_left") else 1.0)
+			var use_elbow_now: bool = (absf(current_vehicle.current_speed) < 5.5) or (_vehicle_look_side != 0)
 			if visuals != null and is_instance_valid(visuals):
-				visuals.trigger_bike_elbow(elbow_s)
+				visuals.trigger_bike_elbow(elbow_s, use_elbow_now)
 			AudioManager.play_sfx("melee", -5.5, 1.08)
+			_apply_bike_melee_hit(elbow_s, use_elbow_now)
 
 
 func start_boarding_vehicle(veh: VehicleActor) -> void:
@@ -1616,7 +1618,35 @@ func end_rc_remote_session() -> void:
 		teleport_to_world_pos(_rc_return_pos, _rc_return_yaw)
 
 
-func trigger_bomber_gesture(dur: float = 1.1) -> void:
+func _apply_bike_melee_hit(side: float, is_elbow: bool) -> void:
+	if current_vehicle == null or not is_instance_valid(current_vehicle):
+		return
+	var right_dir: Vector3 = current_vehicle.global_transform.basis.x * (1.0 if side >= 0.0 else -1.0)
+	var hit_origin: Vector3 = current_vehicle.global_position + right_dir * 0.72 + Vector3(0.0, 0.9, 0.0)
+	var reach: float = 2.05 if is_elbow else 2.35
+	var dmg: float = 14.0 if is_elbow else 18.0
+	var tree_bm: SceneTree = get_tree()
+	if tree_bm == null:
+		return
+	for n_bm: Node in tree_bm.get_nodes_in_group("npcs"):
+		if not (n_bm is NpcActor):
+			continue
+		var npc_bm := n_bm as NpcActor
+		if not is_instance_valid(npc_bm) or npc_bm.is_dead or npc_bm.in_vehicle:
+			continue
+		var delta_bm: Vector3 = (npc_bm.global_position + Vector3(0.0, 0.9, 0.0)) - hit_origin
+		var flat_d: float = Vector2(delta_bm.x, delta_bm.z).length()
+		if flat_d > reach or absf(delta_bm.y) > 1.8:
+			continue
+		if flat_d > 0.08 and (delta_bm / maxf(0.08, delta_bm.length())).dot(right_dir) < -0.20:
+			continue
+		npc_bm.apply_melee_damage(dmg, hit_origin, self, not is_elbow)
+		AudioManager.play_sfx("fist_hit", -3.0, randf_range(0.92, 1.08))
+		GameState.evaluate_crime("assault", npc_bm.global_position)
+		break
+
+
+func trigger_bomber_gesture(dur: float = 0.60) -> void:
 	_bomber_anim_timer = maxf(_bomber_anim_timer, dur)
 
 

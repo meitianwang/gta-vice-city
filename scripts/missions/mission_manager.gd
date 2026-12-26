@@ -155,6 +155,7 @@ const MISSION_INTRO_CHAINS: Dictionary = {
 }
 
 const MISSION_OUTRO_SCENES: Dictionary = {
+	"jury_fury": "int_m2",
 	"the_shootist": "bank_2b",
 	"the_driver": "bank_3b",
 	"spilling_the_beans": "cnt_1b",
@@ -168,6 +169,7 @@ const MISSION_OUTRO_SCENES: Dictionary = {
 
 const OUTRO_CHAIN_NEXT: Dictionary = {
 	"finale": "fin_2",
+	"fist": "rok_4a",
 }
 
 const PROPERTY_PURCHASE_CUTSCENES: Dictionary = {

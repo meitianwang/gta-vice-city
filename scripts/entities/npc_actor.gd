@@ -1267,23 +1267,25 @@ func _physics_process(delta: float) -> void:
 					desired_vel = Vector3.ZERO
 					if GameState.ped_riot_cheat:
 						gesture_now = "riot"
-					elif _custom_visual_preset == "lance" or mission_tag == "lance":
+					elif (_custom_visual_preset == "lance" or mission_tag == "lance") and (hp < 55.0 or mission_tag == "lance_wounded"):
 						gesture_now = "lance"
 					elif _seat_phase != "":
 						_seat_phase_timer += delta
 						if _seat_phase == "down":
-							gesture_now = "seat_down"
-							if _seat_phase_timer >= 0.90:
+							var sd_clip: String = "seat_rvrs" if (absi(get_instance_id()) % 2 == 1) else "seat_down"
+							var sd_dur: float = 1.267 if sd_clip == "seat_rvrs" else 2.00
+							gesture_now = sd_clip
+							if _seat_phase_timer >= sd_dur:
 								_seat_phase = "idle"
 								_seat_phase_timer = 0.0
 						elif _seat_phase == "idle":
-							gesture_now = "seat_rvrs" if (player_ref != null and dist_to_player < 5.5) else "seat_idle"
-							if _idle_stop_timer <= 0.95:
+							gesture_now = "seat_idle"
+							if _idle_stop_timer <= 1.55:
 								_seat_phase = "up"
 								_seat_phase_timer = 0.0
 						else:
 							gesture_now = "seat_up"
-							if _idle_stop_timer <= 0.05:
+							if _seat_phase_timer >= 1.533 or _idle_stop_timer <= 0.05:
 								_seat_phase = ""
 								_seat_phase_timer = 0.0
 					else:
