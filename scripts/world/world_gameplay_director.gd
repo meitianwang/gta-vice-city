@@ -143,7 +143,6 @@ var _bomb_shop_busy_timer: float = 0.0
 var _bomb_shop_target_veh: VehicleActor = null
 var _bomb_shop_target_gid: String = ""
 
-var _corona_mat_gold: Material = null
 var _corona_mat_pink: Material = null
 var _corona_mesh: CylinderMesh = null
 
@@ -218,7 +217,6 @@ func _init_shared_marker_materials() -> void:
 	_corona_mesh.cap_top = false
 	_corona_mesh.cap_bottom = false
 
-	_corona_mat_gold = VCAssetLoader.create_soft_corona_material(Color(1.0, 0.82, 0.22, 0.56), 0.675)
 	_corona_mat_pink = VCAssetLoader.create_soft_corona_material(Color(1.0, 0.30, 0.74, 0.62), 0.675)
 
 

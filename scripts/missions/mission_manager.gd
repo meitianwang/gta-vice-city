@@ -351,7 +351,6 @@ var _intro_ken_vis: CharacterVisuals = null
 var _pending_story_calls: Array[Dictionary] = []
 var _active_phone_call: Dictionary = {}
 var _phone_manifest_cache: Dictionary = {}
-var _cap_collector_call_queued: bool = false
 
 var _side_job_type: String = "" # "", "taxi", "vigilante", "paramedic", "firefighter", "pizza"
 var _side_job_level: int = 0
@@ -3076,7 +3075,6 @@ func _try_queue_finale_collector_call() -> void:
 	if GameState.completed_missions.has("cap_the_collector") or _is_phone_call_queued_or_answered("mob_02"):
 		return
 	if is_mission_unlocked("cap_the_collector"):
-		_cap_collector_call_queued = true
 		_queue_mob_phone_call("mob_02", "小海地印钞厂紧急求援【干掉收账人】已在雷达上解锁！")
 
 

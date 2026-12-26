@@ -144,9 +144,9 @@ var _last_objective_announced: String = ""
 var _help_box_alpha: float = 0.0
 var _displayed_help_bbcode: String = ""
 var _banner_timer: float = 0.0
-var _wanted_flash: float = 0.0
 var _wanted_blink_clock: float = 0.0
 var _reticle_alpha: float = 0.0
+var _hud_lang: String = "zh"
 var _radio_popup_timer: float = 0.0
 var screen_fade_rect: ColorRect = null
 var blood_splatter_overlay: BloodSplatterOverlay = null
@@ -217,6 +217,8 @@ func _connect_signals() -> void:
 	GameState.subtitle_message_pushed.connect(_on_subtitle_message_pushed)
 	GameState.mission_title_pushed.connect(_on_mission_title_pushed)
 	GameState.vehicle_title_pushed.connect(_on_vehicle_title_pushed)
+	GameState.settings_changed.connect(_on_settings_changed)
+	_hud_lang = GameState.get_ui_lang()
 	GameState.headshot_triggered.connect(trigger_screen_blood_splatter)
 
 
@@ -283,7 +285,6 @@ func _process(delta: float) -> void:
 	if water_droplets_overlay != null:
 		water_droplets_overlay.tick_environment_spray(real_dt)
 
-	_wanted_flash += real_dt * 7.5
 	_wanted_blink_clock += real_dt
 
 	_update_top_right(real_dt)
@@ -300,9 +301,10 @@ func _process(delta: float) -> void:
 			sight_mode = "ring_sm"
 		if GameState.player.has_method("get_camera_shutter_flash"):
 			shutter_flash = float(GameState.player.call("get_camera_shutter_flash"))
-	_reticle_alpha = 1.0 if sight_mode != "" else 0.0
-	var drawing_now: bool = (sight_mode != "" or shutter_flash > 0.004)
+	_reticle_alpha = move_toward(_reticle_alpha, 1.0 if sight_mode != "" else 0.0, real_dt * 12.0)
+	var drawing_now: bool = (_reticle_alpha > 0.01 or shutter_flash > 0.004)
 	if crosshair_node != null and (drawing_now or _was_drawing_crosshair):
+		crosshair_node.modulate.a = 1.0 if shutter_flash > 0.004 else _reticle_alpha
 		crosshair_node.queue_redraw()
 	_was_drawing_crosshair = drawing_now
 
@@ -1148,6 +1150,15 @@ func _on_mission_title_pushed(title_text: String) -> void:
 	_mission_title_timer = 3.8
 
 
+func _on_settings_changed() -> void:
+	_hud_lang = GameState.get_ui_lang()
+	if world_map_overlay != null and world_map_overlay.visible:
+		world_map_overlay.queue_redraw()
+	if crosshair_node != null:
+		crosshair_node.queue_redraw()
+	_update_prompts_and_objective(0.0)
+
+
 func _on_vehicle_title_pushed(vehicle_name: String) -> void:
 	if vehicle_title_label == null:
 		return
@@ -1223,7 +1234,10 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 		sub_txt = _timed_subtitle_text
 		sub_col = Color(0.96, 0.96, 0.96, 1.0)
 	elif GameState.stunt_cam_active and GameState.stunt_ramp_name != "":
-		sub_txt = "%s  距离 %.1fm  高度 %.1fm" % [GameState.stunt_ramp_name, GameState.stunt_air_dist, GameState.stunt_air_height]
+		if _hud_lang == "en":
+			sub_txt = "%s  DIST %.1fm  HT %.1fm" % [GameState.stunt_ramp_name, GameState.stunt_air_dist, GameState.stunt_air_height]
+		else:
+			sub_txt = "%s  距离 %.1fm  高度 %.1fm" % [GameState.stunt_ramp_name, GameState.stunt_air_dist, GameState.stunt_air_height]
 		sub_col = Color(0.98, 0.88, 0.36, 1.0)
 	elif GameState.mission_manager != null and GameState.mission_manager.has_method("get_side_job_hud_hint"):
 		var sj_hint: String = String(GameState.mission_manager.call("get_side_job_hud_hint"))
@@ -1445,7 +1459,10 @@ class CrosshairCanvas extends Control:
 						var ring_c: Vector2 = pl.get_reticle_screen_pos(size)
 						var base_q: float = (18.0 if sight_mode == "ring_sm" else (24.0 if sight_mode == "ring_lg_3p" else 30.0)) * (h / 700.0)
 						var bloom_px: float = clampf(pl._crosshair_bloom, 0.0, 14.0) * 0.55
-						_draw_mirrored_quadrants(ring_tex, ring_c, base_q + bloom_px)
+						var t_mode_hud: int = int(GameState.user_settings.get("targeting_mode", 0))
+						var lock_tint: Color = Color(1.0, 0.32, 0.26, 0.96) if (pl.aim_target_locked and t_mode_hud != 2) else Color.WHITE
+						var q_lock: float = (base_q + bloom_px) * (0.90 if (pl.aim_target_locked and t_mode_hud != 2) else 1.0)
+						_draw_mirrored_quadrants(ring_tex, ring_c, q_lock, lock_tint)
 				"rocket":
 					var rkt_tex: Texture2D = hud_owner.get_sight_texture("site_rocket")
 					if rkt_tex != null:

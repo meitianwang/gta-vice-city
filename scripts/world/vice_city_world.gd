@@ -525,9 +525,10 @@ func set_active_interior(int_id: String) -> void:
 				var chand: Node3D = _mount_real_ipl_prop(inode, "man_f_chandelier", "res://assets/vc/props/man_f_chandelier.glb", Vector3(-378.3752, 30.5341, 593.9045), 0.0)
 				if chand != null:
 					var cl := OmniLight3D.new()
-					cl.light_color = Color(1.0, 0.88, 0.65)
-					cl.light_energy = 2.4
-					cl.omni_range = 18.0
+					cl.light_color = Color(1.0, 0.86, 0.62)
+					cl.light_energy = 0.72
+					cl.omni_range = 11.5
+					cl.omni_attenuation = 1.65
 					chand.add_child(cl)
 			elif int_id == "int_stadint":
 				_mount_real_ipl_prop(inode, "kick_start_banner01", "res://assets/vc/props/kick_start_banner01.glb", Vector3(-1396.5300, 301.3385, -1489.3682), 2.0 * atan2(0.7071067691, 0.7071067691))
@@ -1329,11 +1330,10 @@ func _populate_2dfx_bucket(bucket: Node3D, items: Array, is_interior: bool) -> v
 					pool.material_override = _get_2dfx_pool_mat(stex, col_a)
 					holder.add_child(pool)
 			if night_only:
-				holder.set_meta("night_only", true)
 				_fx_night_lights.append(holder)
 		elif ft == 1:
 			var pt_idx: int = int(rec.get("pt", 0))
-			var pcfg: Dictionary = ParticleCatalog.get_by_index(pt_idx)
+			var pcfg: Dictionary = ParticleCatalog.get_by_2dfx_particle_type(pt_idx)
 			var cp := CPUParticles3D.new()
 			cp.position = wp
 			cp.amount = 14
@@ -1342,7 +1342,6 @@ func _populate_2dfx_bucket(bucket: Node3D, items: Array, is_interior: bool) -> v
 			ParticleCatalog.apply_to_cpu_particles(cp, pcfg, col_a, float(rec.get("sc", -1.0)), dv, GameState.rain_intensity)
 			bucket.add_child(cp)
 		elif ft == 3:
-			bucket.set_meta("has_attractors", true)
 			_active_ped_attractors.append({
 				"pos": wp,
 				"kind": int(rec.get("at", 1)),

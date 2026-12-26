@@ -638,7 +638,7 @@
         -67.0
       ],
       "yaw_deg": 90.0,
-      "open_yaw_deg": 0.0,
+      "open_yaw_deg": 90.0,
       "rule": "haitian_gate",
       "interior_id": "",
       "model": "electricgate",

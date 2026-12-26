@@ -485,6 +485,21 @@ static func get_pedgrp_rows() -> Array:
 	return _pedgrp_rows
 
 
+const ZONE_TO_PEDGRP_ALIAS: Dictionary = {
+	"armybas": "docks",
+	"baggag": "airport",
+	"boatyrd": "docks",
+	"caryrd": "street5",
+	"gang1": "rich1",
+	"gang2": "ghetto2",
+	"iccream": "street4",
+	"kaufcab": "ghetto1",
+	"pornstu": "club1",
+	"printwk": "ghetto1",
+	"testt": "street1",
+}
+
+
 static func pick_zone_pedgrp_row(pos: Vector3, hour: float) -> Dictionary:
 	_ensure_zone_peds_loaded()
 	if _pedgrp_rows.is_empty():
@@ -501,6 +516,8 @@ static func pick_zone_pedgrp_row(pos: Vector3, hour: float) -> Dictionary:
 	var is_day: bool = (hour >= 6.0 and hour < 20.0)
 	var time_tok: String = "day" if is_day else "night"
 	var z_low: String = zkey.to_lower()
+	if ZONE_TO_PEDGRP_ALIAS.has(z_low):
+		z_low = String(ZONE_TO_PEDGRP_ALIAS[z_low])
 	for r_var: Variant in _pedgrp_rows:
 		if r_var is Dictionary:
 			var rd: Dictionary = r_var as Dictionary

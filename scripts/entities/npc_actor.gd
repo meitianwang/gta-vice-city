@@ -519,10 +519,12 @@ func _get_melee_swing_style(combo_idx: int) -> String:
 		"chainsaw":
 			return "chainsaw"
 		_:
+			if combo_idx == 2 and bool(ped_stat.get("can_roundhouse", false)):
+				return "fight_bkick_l"
 			if combo_idx == 2 and bool(ped_stat.get("can_kick", false)):
 				return "kick"
 			if combo_idx == 1 and bool(ped_stat.get("can_knee_head", false)) and randf() < 0.35:
-				return "kick"
+				return "knee"
 			return "jab" if combo_idx == 0 else "hook"
 
 
@@ -536,8 +538,8 @@ func _start_npc_melee_swing(target_node: Node3D) -> void:
 	var is_finisher: bool = (not punch_only and swing_idx == 2)
 	var style: String = _get_melee_swing_style(swing_idx)
 	_npc_melee_combo = (_npc_melee_combo + 1) % max_combo
-	var punch_rate: float = clampf(float(ped_stat.get("punch_rate", 1.0)), 0.55, 2.2)
-	_melee_cd = (randf_range(0.62, 0.84) if not is_finisher else randf_range(0.92, 1.18)) / punch_rate
+	var atk_rate_stat: float = clampf(0.82 + float(ped_stat.get("heading_change_rate", 7.5)) * 0.02 + float(ped_stat.get("attack_strength", 1.0)) * 0.10, 0.72, 1.55)
+	_melee_cd = (randf_range(0.62, 0.84) if not is_finisher else randf_range(0.92, 1.18)) / atk_rate_stat
 	visuals.trigger_melee_swing(swing_idx, style)
 
 	var wid: String = _get_active_weapon_id()
@@ -1524,7 +1526,9 @@ func _find_nearby_rival_gang_or_enemy(max_r: float) -> Node3D:
 		if other == null or other == self or not is_instance_valid(other) or other.is_dead:
 			continue
 		var is_rival: bool = false
-		if other.role == "gang" and (PedFactionData.are_factions_hostile(faction, other.faction) or PedFactionData.is_pedtype_threat(ped_type, other.ped_type)):
+		if PedFactionData.is_pedtype_threat(ped_type, other.ped_type):
+			is_rival = true
+		elif other.role == "gang" and PedFactionData.are_factions_hostile(faction, other.faction):
 			is_rival = true
 		elif faction == "vercetti_gang" and other._provoked_by_player and other.ai_state == "combat":
 			is_rival = true

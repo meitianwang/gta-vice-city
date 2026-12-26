@@ -3310,6 +3310,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 			if pl.global_position.distance_to(Vector3(-1065.0, 5.1, 145.0)) < 14.0:
 				for ex_i: int in range(3):
 					WeaponSystem.spawn_explosion(get_parent(), Vector3(-1135.0 + float(ex_i) * 5.0, 6.5, 65.0), 14.0, 400.0, null)
+				GameState.set_meta("haitian_factory_exploded", true)
 				if not GameState.completed_missions.has("trojan_voodoo"):
 					GameState.completed_missions.append("trojan_voodoo")
 				var vcw_tv: ViceCityWorld = mm.call("_get_vc_world") if mm.has_method("_get_vc_world") else null

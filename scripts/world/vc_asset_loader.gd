@@ -481,33 +481,121 @@ static func _append_gltf_clean(doc: GLTFDocument, abs_path: String, res_path: St
 			var parsed_j: Variant = JSON.parse_string(txt)
 			if parsed_j is Dictionary:
 				var j: Dictionary = parsed_j as Dictionary
-				var has_ext_uri: bool = false
 				var imgs_v: Variant = j.get("images", [])
-				if imgs_v is Array:
-					for im_raw: Variant in (imgs_v as Array):
-						if im_raw is Dictionary:
-							var u_s: String = String((im_raw as Dictionary).get("uri", ""))
-							if u_s != "" and not u_s.begins_with("data:"):
-								has_ext_uri = true
-								break
+				var texs_v: Variant = j.get("textures", [])
+				var mats_v: Variant = j.get("materials", [])
+				var imgs_a: Array = imgs_v as Array if imgs_v is Array else []
+				var texs_a: Array = texs_v as Array if texs_v is Array else []
+				var mats_a: Array = mats_v as Array if mats_v is Array else []
+				var has_ext_uri: bool = false
+				var old_to_new_img: Dictionary = {}
+				var new_images: Array = []
+				for ii: int in range(imgs_a.size()):
+					var im_raw: Variant = imgs_a[ii]
+					if im_raw is Dictionary:
+						var u_s: String = String((im_raw as Dictionary).get("uri", ""))
+						if u_s != "" and not u_s.begins_with("data:"):
+							has_ext_uri = true
+							continue
+					old_to_new_img[ii] = new_images.size()
+					new_images.append(im_raw)
 				if has_ext_uri:
-					var meta: Dictionary = _extract_gltf_meta_from_json(j, res_path)
-					# 外部贴图统一由 _load_image_safe / 缓存表按文件头解码加载，避免引擎内置 ResourceLoader 触发空加载器报错
-					j.erase("images")
-					j.erase("textures")
-					j.erase("samplers")
-					var mats_v: Variant = j.get("materials", [])
-					if mats_v is Array:
-						for m_raw: Variant in (mats_v as Array):
-							if m_raw is Dictionary:
-								var md: Dictionary = m_raw as Dictionary
-								md.erase("normalTexture")
-								md.erase("occlusionTexture")
-								md.erase("emissiveTexture")
-								var pbr_v: Variant = md.get("pbrMetallicRoughness", null)
-								if pbr_v is Dictionary:
-									(pbr_v as Dictionary).erase("baseColorTexture")
-									(pbr_v as Dictionary).erase("metallicRoughnessTexture")
+					var old_to_new_tex: Dictionary = {}
+					var new_textures: Array = []
+					for ti: int in range(texs_a.size()):
+						var tx_raw: Variant = texs_a[ti]
+						if tx_raw is Dictionary:
+							var src_i: int = int((tx_raw as Dictionary).get("source", -1))
+							if old_to_new_img.has(src_i):
+								var tx_copy: Dictionary = (tx_raw as Dictionary).duplicate()
+								tx_copy["source"] = int(old_to_new_img[src_i])
+								old_to_new_tex[ti] = new_textures.size()
+								new_textures.append(tx_copy)
+					var name_counts: Dictionary = {}
+					for m_cnt_raw: Variant in mats_a:
+						if m_cnt_raw is Dictionary:
+							var nm_c: String = String((m_cnt_raw as Dictionary).get("name", ""))
+							if nm_c != "":
+								name_counts[nm_c] = int(name_counts.get(nm_c, 0)) + 1
+					var base_dir: String = res_path.get_base_dir()
+					var mat_uris: Dictionary = {}
+					var mat_extra_uris: Dictionary = {}
+					var mat_extras: Dictionary = {}
+					var bv_mat_names: Dictionary = {}
+					for mi_idx: int in range(mats_a.size()):
+						var m_raw: Variant = mats_a[mi_idx]
+						if not (m_raw is Dictionary):
+							continue
+						var md: Dictionary = m_raw as Dictionary
+						var mname: String = String(md.get("name", ""))
+						var ext_bc: String = ""
+						var extra_slot: Dictionary = {}
+						var has_ext_slot: bool = false
+						var has_bv_slot: bool = false
+						var pbr_v: Variant = md.get("pbrMetallicRoughness", null)
+						if pbr_v is Dictionary:
+							var pbrd: Dictionary = pbr_v as Dictionary
+							for pk: String in ["baseColorTexture", "metallicRoughnessTexture"]:
+								if pbrd.has(pk) and pbrd[pk] is Dictionary:
+									var pslot: Dictionary = pbrd[pk] as Dictionary
+									var old_ti: int = int(pslot.get("index", -1))
+									if old_to_new_tex.has(old_ti):
+										pslot["index"] = int(old_to_new_tex[old_ti])
+										has_bv_slot = true
+									else:
+										var u_p: String = _resolve_tex_slot_uri(pslot, texs_a, imgs_a, base_dir)
+										if u_p != "":
+											has_ext_slot = true
+											if pk == "baseColorTexture":
+												ext_bc = u_p
+											else:
+												extra_slot["mr"] = u_p
+										pbrd.erase(pk)
+						for mk: String in ["normalTexture", "emissiveTexture", "occlusionTexture"]:
+							if md.has(mk) and md[mk] is Dictionary:
+								var mslot: Dictionary = md[mk] as Dictionary
+								var old_ti_m: int = int(mslot.get("index", -1))
+								if old_to_new_tex.has(old_ti_m):
+									mslot["index"] = int(old_to_new_tex[old_ti_m])
+									has_bv_slot = true
+								else:
+									var u_m: String = _resolve_tex_slot_uri(mslot, texs_a, imgs_a, base_dir)
+									if u_m != "":
+										has_ext_slot = true
+										if mk == "normalTexture":
+											extra_slot["n"] = u_m
+										elif mk == "emissiveTexture":
+											extra_slot["em"] = u_m
+									md.erase(mk)
+						if has_bv_slot and not has_ext_slot and mname != "":
+							bv_mat_names[mname] = true
+						var eff_name: String = mname
+						if has_ext_slot and mname != "" and int(name_counts.get(mname, 0)) > 1:
+							eff_name = "%s__vcext_%d" % [mname, mi_idx]
+							md["name"] = eff_name
+						if eff_name != "":
+							var ext_d: Variant = md.get("extras", null)
+							if ext_d is Dictionary:
+								mat_extras[eff_name] = (ext_d as Dictionary).duplicate()
+							if ext_bc != "":
+								mat_uris[eff_name] = ext_bc
+							if not extra_slot.is_empty():
+								mat_extra_uris[eff_name] = extra_slot
+					if new_images.is_empty() or new_textures.is_empty():
+						j.erase("images")
+						j.erase("textures")
+						j.erase("samplers")
+					else:
+						j["images"] = new_images
+						j["textures"] = new_textures
+					var node_scheds: Dictionary = (_extract_gltf_meta_from_json({"nodes": j.get("nodes", [])}, res_path))["node_scheds"] as Dictionary
+					var meta: Dictionary = {
+						"mat_uris": mat_uris,
+						"mat_extra_uris": mat_extra_uris,
+						"mat_extras": mat_extras,
+						"node_scheds": node_scheds,
+						"bv_mat_names": bv_mat_names,
+					}
 					var buf: PackedByteArray = JSON.stringify(j).to_utf8_buffer()
 					var bdir: String = abs_path.get_base_dir()
 					if not bdir.ends_with("/"):
@@ -679,26 +767,31 @@ static func _apply_world_pbr_detail(
 	_ensure_world_shaders()
 	var ext: Dictionary = mat_extras.get(mname, {}) as Dictionary
 	var slot_u: Dictionary = mat_extra_uris.get(mname, {}) as Dictionary
-	var d_tex: Texture2D = _fetch_cached_or_preloaded_tex(tex_res, false, preloaded_normals)
-	if d_tex != null:
-		sm.albedo_texture = d_tex
+	var has_embedded_tex: bool = (sm.albedo_texture != null or sm.normal_texture != null or sm.emission_texture != null or sm.roughness_texture != null or sm.metallic_texture != null)
+	var d_tex: Texture2D = sm.albedo_texture
+	if not has_embedded_tex and tex_res != "":
+		d_tex = _fetch_cached_or_preloaded_tex(tex_res, false, preloaded_normals)
+		if d_tex != null:
+			sm.albedo_texture = d_tex
 
-	var n_tex: Texture2D = null
-	if slot_u.has("n"):
-		n_tex = _fetch_cached_or_preloaded_tex(String(slot_u["n"]), true, preloaded_normals)
-	if n_tex == null and tex_res != "" and not bool(ext.get("flat_normal", false)):
-		var stem: String = tex_res.get_file().get_basename()
-		n_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_n/" + stem + ".jpg", true, preloaded_normals)
+	var n_tex: Texture2D = sm.normal_texture
+	if not has_embedded_tex:
+		if slot_u.has("n"):
+			n_tex = _fetch_cached_or_preloaded_tex(String(slot_u["n"]), true, preloaded_normals)
+		if n_tex == null and tex_res != "" and not bool(ext.get("flat_normal", false)):
+			var stem: String = tex_res.get_file().get_basename()
+			n_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_n/" + stem + ".jpg", true, preloaded_normals)
 
-	var em_tex: Texture2D = null
-	if slot_u.has("em"):
-		em_tex = _fetch_cached_or_preloaded_tex(String(slot_u["em"]), false, preloaded_normals)
-	var em_fn: String = String(ext.get("emissive_tex", ""))
-	if em_tex == null and em_fn != "":
-		em_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_e/" + em_fn, false, preloaded_normals)
+	var em_tex: Texture2D = sm.emission_texture
+	if not has_embedded_tex:
+		if slot_u.has("em"):
+			em_tex = _fetch_cached_or_preloaded_tex(String(slot_u["em"]), false, preloaded_normals)
+		var em_fn: String = String(ext.get("emissive_tex", ""))
+		if em_tex == null and em_fn != "":
+			em_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_e/" + em_fn, false, preloaded_normals)
 
 	var mr_tex: Texture2D = null
-	if slot_u.has("mr"):
+	if not has_embedded_tex and slot_u.has("mr"):
 		mr_tex = _fetch_cached_or_preloaded_tex(String(slot_u["mr"]), false, preloaded_normals)
 	if mr_tex != null:
 		sm.roughness_texture = mr_tex
@@ -1217,3 +1310,12 @@ static func clear_cache() -> void:
 	_tex_cache.clear()
 	_font_cache.clear()
 	_s_night_mats.clear()
+	_s_hlod_mats.clear()
+	_s_window_shader = null
+	_s_window_glass_shader = null
+	_s_decal_shader = null
+	_s_neon_vcol_shader = null
+	_s_neon_tube_night_shader = null
+	_s_corona_shader = null
+	_s_pool_water_shader = null
+	_s_shaders_ready = false

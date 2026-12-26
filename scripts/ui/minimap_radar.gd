@@ -23,7 +23,6 @@ var _last_radar_pos: Vector3 = Vector3(99999.0, 0.0, 99999.0)
 var _last_radar_yaw: float = 999.0
 
 var _map_tex: Texture2D = null
-var _ring_tex: Texture2D = null
 var _north_tex: Texture2D = null
 var _centre_tex: Texture2D = null
 var _waypoint_tex: Texture2D = null
@@ -71,7 +70,6 @@ func _ready() -> void:
 
 func _load_radar_assets() -> void:
 	_map_tex = VCAssetLoader.load_texture(RADAR_MAP_PATH)
-	_ring_tex = VCAssetLoader.load_texture(RADAR_RING_PATH)
 	_north_tex = VCAssetLoader.load_texture(RADAR_NORTH_PATH)
 	_centre_tex = VCAssetLoader.load_texture(RADAR_CENTRE_PATH)
 	_waypoint_tex = VCAssetLoader.load_texture(RADAR_WAYPOINT_PATH)
@@ -288,8 +286,7 @@ class _RadarOverlayCanvas extends Control:
 				var en: NpcActor = e_raw as NpcActor
 				if en == null or en.is_dead:
 					continue
-				var has_explicit_blip: bool = bool(en.get_meta("radar_blip", false))
-				if not has_explicit_blip and (en.mission_tag == "" or en.mission_tag in ["bouncer", "store_clerk", "ammu_clerk", "food_clerk", "club_crowd", "mall_shopper"]):
+				if en.mission_tag == "" or en.mission_tag in ["bouncer", "store_clerk", "ammu_clerk", "food_clerk", "club_crowd", "mall_shopper"]:
 					continue
 				if en.global_position.distance_to(p_pos) <= 320.0:
 					var ep: Vector2 = owner_radar.clamp_ray_to_circle(owner_radar.world_to_radar(en.global_position, p_pos, yaw, anchor), anchor, disc_center, rad - 2.0)

@@ -29,11 +29,7 @@ var _traction_loss: float = 0.85
 var _susp_anti_dive: float = 0.25
 var _susp_bias: float = 0.50
 var monetary_value: int = 12000
-var handling_dim: Vector3 = Vector3(2.0, 4.5, 1.5)
-var handling_max_vel_kmh: float = 160.0
-var handling_engine_accel: float = 20.0
-var handling_brake_decel: float = 10.0
-var handling_traction_mult: float = 1.0
+var handling_dim: Vector3 = Vector3(2.0, 1.5, 4.5)
 var _front_lights_type: int = 0
 var _rear_lights_type: int = 0
 var _exhaust_puff_cd: float = 0.0
@@ -202,13 +198,11 @@ var siren_coronas: Array[MeshInstance3D] = []
 var underbody_shadow_mi: MeshInstance3D = null
 var tail_omni: OmniLight3D = null
 var siren_omni: OmniLight3D = null
-var glass_mesh_inst: Node3D = null
 var glb_paint_mats: Array[StandardMaterial3D] = []
 var glb_paint2_mats: Array[StandardMaterial3D] = []
 var glb_all_mats: Array[Dictionary] = []
 var cockpit_root: Node3D = null
 var steering_wheel_pivot: Node3D = null
-var driver_hands_node: Node3D = null
 var rpm_bar_mesh: MeshInstance3D = null
 var center_screen_mat: StandardMaterial3D = null
 var cockpit_eye_local: Vector3 = Vector3(-0.37, 1.04, 0.05)
@@ -219,9 +213,7 @@ var searchlight_beam_pivot: Node3D = null
 var searchlight_beam_mat: StandardMaterial3D = null
 var searchlight_ground_disc: MeshInstance3D = null
 var searchlight_disc_mat: StandardMaterial3D = null
-var searchlight_active: bool = false
 var searchlight_locked_on_player: bool = false
-var searchlight_ground_pos: Vector3 = Vector3.ZERO
 var _searchlight_aim_world: Vector3 = Vector3.ZERO
 var _heli_orbit_angle: float = 0.0
 var _heli_orbit_dir: float = 1.0
@@ -251,7 +243,6 @@ var _heli_rocket_cd: float = 0.0
 var _gun_side_toggle: float = 1.0
 var is_submerged: bool = false
 var cop_crew: int = 0
-var preferred_lane_offset: float = 2.45
 var _last_turned_junction: Vector2 = Vector2(99999.0, 99999.0)
 
 # 撞车刮擦事故响应与双闪警示灯状态
@@ -262,7 +253,6 @@ var _incident_impact_spd: float = 0.0
 var _incident_from_attack: bool = false
 var _hazard_timer: float = 0.0
 var _hazard_phase: float = 0.0
-var driver_personality: String = "auto" # auto, argue
 var radio_station_idx: int = 10
 var entry_bonus_claimed: bool = false
 var has_car_alarm: bool = false
@@ -416,10 +406,10 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	var hdim_a: Array = hfull.get("dim", []) as Array
 	if hdim_a.size() >= 3:
 		handling_dim = Vector3(float(hdim_a[0]), float(hdim_a[2]), float(hdim_a[1]))
-	handling_max_vel_kmh = float(hfull.get("max_vel_kmh", 160.0))
-	handling_engine_accel = float(hfull.get("engine_accel", 20.0))
-	handling_brake_decel = float(hfull.get("brake_decel", 10.0))
-	handling_traction_mult = float(hfull.get("traction_mult", 1.0))
+	var h_max_vel_kmh: float = float(hfull.get("max_vel_kmh", 0.0))
+	var h_engine_accel: float = float(hfull.get("engine_accel", 0.0))
+	var h_brake_decel: float = float(hfull.get("brake_decel", 0.0))
+	var h_traction_mult: float = float(hfull.get("traction_mult", 0.0))
 	_front_lights_type = int(hfull.get("front_lights", 0))
 	_rear_lights_type = int(hfull.get("rear_lights", 0))
 	vehicle_mass = float(hfull.get("mass", cfg.get("mass", 1500.0)))
@@ -432,6 +422,20 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	max_lat_g = float(cfg["max_lat_g"])
 	normal_grip = float(cfg["grip"])
 	drift_grip = float(cfg["drift_grip"])
+	if domain == "land" and not is_motorcycle():
+		if h_max_vel_kmh > 10.0:
+			var vel_ratio: float = clampf((h_max_vel_kmh / 3.6) / maxf(10.0, max_speed), 0.78, 1.18)
+			max_speed *= lerpf(1.0, vel_ratio, 0.35)
+		if h_engine_accel > 1.0:
+			var acc_ratio: float = clampf((h_engine_accel * 0.42) / maxf(2.0, accel_rate), 0.80, 1.22)
+			accel_rate *= lerpf(1.0, acc_ratio, 0.35)
+		if h_brake_decel > 0.5:
+			var brk_ratio: float = clampf((h_brake_decel * 1.9) / maxf(4.0, brake_rate), 0.80, 1.22)
+			brake_rate *= lerpf(1.0, brk_ratio, 0.35)
+		if h_traction_mult > 0.1:
+			var trac_mult: float = clampf(h_traction_mult, 0.72, 1.32)
+			normal_grip *= lerpf(1.0, trac_mult, 0.35)
+			drift_grip *= lerpf(1.0, trac_mult, 0.25)
 	roll_factor = float(cfg["roll_factor"])
 	max_hp = float(cfg["max_hp"])
 	hp = max_hp
@@ -458,7 +462,6 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 		_heli_orbit_angle = randf() * TAU
 		_heli_orbit_dir = 1.0 if (randi() % 2 == 0) else -1.0
 	_cop_ram_side = 1.0 if (randi() % 2 == 0) else -1.0
-	preferred_lane_offset = 2.45 if (randi() % 2 == 0) else 7.15
 	_wave_phase = randf() * TAU
 	player_siren_active = false
 	entry_bonus_claimed = false
@@ -569,6 +572,8 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	rim_spark_emitters.clear()
 
 	var sz: Vector3 = cfg["size"]
+	if handling_dim.x > 0.4 and handling_dim.y > 0.4 and handling_dim.z > 0.8:
+		sz = sz.lerp(handling_dim, 0.25)
 	var vc_rig: Dictionary = CarMeshBuilder.get_vc_vehicle_rig(vehicle_type)
 	var cs := CollisionShape3D.new()
 	if domain == "water":
@@ -799,7 +804,6 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	blinker_mat = built.get("blinker_mat", null)
 	tail_omni = built.get("tail_omni", null)
 	siren_omni = built.get("siren_omni", null)
-	glass_mesh_inst = built.get("glass_inst", null)
 	glb_paint_mats.clear()
 	for pm: StandardMaterial3D in built.get("glb_paint_mats", []):
 		glb_paint_mats.append(pm)
@@ -828,7 +832,6 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	_last_applied_dmg_tier = -1.0
 	cockpit_root = built.get("cockpit_root", null)
 	steering_wheel_pivot = built.get("steering_wheel_pivot", null)
-	driver_hands_node = built.get("driver_hands", null)
 	rpm_bar_mesh = built.get("rpm_bar_mesh", null)
 	turret_pivot = built.get("turret_pivot", null)
 	cannon_muzzle = built.get("cannon_muzzle", null)
@@ -2759,7 +2762,6 @@ func _disable_all_dynamic_lights() -> void:
 		searchlight_beam_pivot.visible = false
 	if searchlight_ground_disc != null and is_instance_valid(searchlight_ground_disc):
 		searchlight_ground_disc.visible = false
-	searchlight_active = false
 	searchlight_locked_on_player = false
 
 
@@ -4872,7 +4874,7 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		_:
 			return {
-				"pos": Vector3(side_sign * 0.40, 0.44, 0.12),
+				"pos": Vector3(side_sign * 0.40, 0.44, clampf(seat_offset_dist - 0.13, -0.18, 0.36)),
 				"scale": 0.82,
 				"recline": 14.0,
 				"wheel_center": Vector3(-0.40, 0.84, -0.36),
@@ -6055,7 +6057,6 @@ func _update_police_heli_searchlight(delta: float) -> void:
 		return
 
 	var beam_should_on: bool = ((ai_mode == "POLICE_HELI" and vehicle_type in ["police_maverick", "vcpd_heli"]) or (driver_player != null and vehicle_type in ["police_maverick", "chopper", "vcpd_heli"] and (player_siren_active or GameState.night_factor > 0.25)))
-	searchlight_active = beam_should_on
 	if not beam_should_on:
 		searchlight_spot.visible = false
 		searchlight_beam_pivot.visible = false
@@ -6125,7 +6126,6 @@ func _update_police_heli_searchlight(delta: float) -> void:
 	if searchlight_beam_mat != null:
 		searchlight_beam_mat.albedo_color = Color(0.86, 0.95, 1.0, lerpf(0.42, 0.88, night_boost))
 
-	searchlight_ground_pos = hit_pt
 	if searchlight_ground_disc != null:
 		searchlight_ground_disc.visible = has_surface_hit
 		if has_surface_hit:

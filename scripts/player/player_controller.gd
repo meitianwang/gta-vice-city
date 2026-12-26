@@ -51,6 +51,7 @@ var reload_timer: float = 0.0
 var is_reloading: bool = false
 var _aim_hold_timer: float = 0.0
 var aim_target_locked: bool = false
+var aim_locked_target: Node3D = null
 var is_crouching: bool = false
 var _shoulder_side: float = 1.0
 var _melee_combo: int = 0
@@ -2666,27 +2667,30 @@ func _fire_vehicle_driveby(side_mode: int) -> bool:
 
 	var max_range: float = float(wcfg["range"])
 	var aim_dir: Vector3 = base_dir
-	var best_score: float = 999.0
-	for node: Node in get_tree().get_nodes_in_group("damageable"):
-		if node == self or node == current_vehicle or not (node is Node3D):
-			continue
-		if node is NpcActor and (node as NpcActor).is_dead:
-			continue
-		if node is VehicleActor and (node as VehicleActor).is_destroyed:
-			continue
-		var tgt_p: Vector3 = (node as Node3D).global_position + Vector3(0.0, 0.95, 0.0)
-		var to_t: Vector3 = tgt_p - muzzle_pos
-		var d_t: float = to_t.length()
-		if d_t < 0.8 or d_t > max_range:
-			continue
-		var dir_t: Vector3 = to_t / d_t
-		var flat_dot: float = Vector3(dir_t.x, 0.0, dir_t.z).normalized().dot(base_dir) if Vector2(dir_t.x, dir_t.z).length() > 0.05 else -1.0
-		if flat_dot < 0.92 or absf(dir_t.y) > 0.36:
-			continue
-		var score_t: float = d_t * (1.35 - flat_dot)
-		if score_t < best_score:
-			best_score = score_t
-			aim_dir = dir_t
+	var t_mode_db: int = int(GameState.user_settings.get("targeting_mode", 0))
+	if t_mode_db != 2:
+		var cone_min: float = 0.88 if t_mode_db == 1 else 0.92
+		var best_score: float = 999.0
+		for node: Node in get_tree().get_nodes_in_group("damageable"):
+			if node == self or node == current_vehicle or not (node is Node3D):
+				continue
+			if node is NpcActor and (node as NpcActor).is_dead:
+				continue
+			if node is VehicleActor and (node as VehicleActor).is_destroyed:
+				continue
+			var tgt_p: Vector3 = (node as Node3D).global_position + Vector3(0.0, 0.95, 0.0)
+			var to_t: Vector3 = tgt_p - muzzle_pos
+			var d_t: float = to_t.length()
+			if d_t < 0.8 or d_t > max_range:
+				continue
+			var dir_t: Vector3 = to_t / d_t
+			var flat_dot: float = Vector3(dir_t.x, 0.0, dir_t.z).normalized().dot(base_dir) if Vector2(dir_t.x, dir_t.z).length() > 0.05 else -1.0
+			if flat_dot < cone_min or absf(dir_t.y) > 0.36:
+				continue
+			var score_t: float = d_t * (1.35 - flat_dot)
+			if score_t < best_score:
+				best_score = score_t
+				aim_dir = dir_t
 
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
 	var exclude_rids: Array[RID] = [get_rid(), current_vehicle.get_rid()]
@@ -2751,6 +2755,7 @@ func is_reticle_visible() -> bool:
 
 func _update_aim_target_lock() -> void:
 	aim_target_locked = false
+	aim_locked_target = null
 	var target_mode: int = int(GameState.user_settings.get("targeting_mode", 0))
 	if target_mode == 2:
 		return
@@ -2774,8 +2779,41 @@ func _update_aim_target_lock() -> void:
 		var col: Object = hit["collider"]
 		if col is NpcActor and not (col as NpcActor).is_dead:
 			aim_target_locked = true
+			aim_locked_target = col as Node3D
 		elif col is VehicleActor and not (col as VehicleActor).is_destroyed:
 			aim_target_locked = true
+			aim_locked_target = col as Node3D
+	if not aim_target_locked:
+		var min_dot: float = 0.90 if target_mode == 1 else 0.965
+		var best_score: float = 1e9
+		for node: Node in get_tree().get_nodes_in_group("damageable"):
+			if node == self or node == current_vehicle or not (node is Node3D):
+				continue
+			if node is NpcActor and (node as NpcActor).is_dead:
+				continue
+			if node is VehicleActor and (node as VehicleActor).is_destroyed:
+				continue
+			var tgt_n := node as Node3D
+			var tgt_p: Vector3 = tgt_n.global_position + Vector3(0.0, 1.05, 0.0)
+			var to_t: Vector3 = tgt_p - cam_origin
+			var d_t: float = to_t.length()
+			if d_t < 1.2 or d_t > max_r:
+				continue
+			var dt: float = (to_t / d_t).dot(cam_fwd)
+			if dt < min_dot:
+				continue
+			var score: float = d_t * (1.25 - dt)
+			if score < best_score:
+				best_score = score
+				aim_target_locked = true
+				aim_locked_target = tgt_n
+	if target_mode == 1 and aim_target_locked and aim_locked_target != null and is_instance_valid(aim_locked_target) and current_vehicle == null:
+		var to_l: Vector3 = aim_locked_target.global_position - global_position
+		if Vector2(to_l.x, to_l.z).length_squared() > 0.25 and Input.is_action_pressed("aim"):
+			var lock_yaw: float = atan2(-to_l.x, -to_l.z)
+			cam_yaw = lerp_angle(cam_yaw, lock_yaw, 0.16)
+			if visuals != null and is_instance_valid(visuals):
+				visuals.rotation.y = cam_yaw
 
 
 func _update_camera(delta: float) -> void:

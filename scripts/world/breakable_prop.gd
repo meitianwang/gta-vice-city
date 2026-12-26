@@ -34,6 +34,9 @@ var _hp: float = 25.0
 var _floor_y: float = 0.14
 var _sway_time: float = 0.0
 var _keepie_count: int = 0
+var _sway_visual: Node3D = null
+var _sway_visual_checked: bool = false
+var _sway_base_y: float = 0.0
 
 
 func _ready() -> void:
@@ -442,19 +445,40 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 
 
 func _physics_process(delta: float) -> void:
-	if prop_kind == "buoy":
-		_sway_time += delta
-		var wy: float = GameState.get_water_level_at(global_position.x, global_position.z)
-		var amp: float = GameState.get_wave_amp_at()
-		global_position.y = wy + sin(_sway_time * 1.9 + origin_pos.x * 0.12) * amp * 0.65
-		rotation.x = sin(_sway_time * 1.5 + origin_pos.z * 0.10) * 0.12 * clampf(amp / 0.20, 0.6, 2.2)
-		rotation.z = cos(_sway_time * 1.3 + origin_pos.x * 0.08) * 0.12 * clampf(amp / 0.20, 0.6, 2.2)
-		return
-	if prop_kind == "palm":
+	if prop_kind == "buoy" or prop_kind == "palm":
+		var pl_ref: Node3D = GameState.player as Node3D
+		if pl_ref != null and is_instance_valid(pl_ref) and _rot_speed <= 0.0:
+			var dx: float = position.x - pl_ref.global_position.x
+			var dz: float = position.z - pl_ref.global_position.z
+			var dist_sq: float = dx * dx + dz * dz
+			if dist_sq > 10000.0: # > 100m: keep physics active, skip sway updates
+				return
+			if dist_sq > 1600.0 and ((Engine.get_physics_frames() + absi(get_instance_id())) & 3) != 0:
+				return
+		if not _sway_visual_checked:
+			_sway_visual_checked = true
+			for ch: Node in get_children():
+				if ch is Node3D and not (ch is CollisionShape3D):
+					_sway_visual = ch as Node3D
+					_sway_base_y = _sway_visual.position.y
+					break
+		var target_n: Node3D = _sway_visual if _sway_visual != null else self
+		if prop_kind == "buoy":
+			_sway_time += delta
+			var wy: float = GameState.get_water_level_at(global_position.x, global_position.z)
+			var amp: float = GameState.get_wave_amp_at()
+			var bob_y: float = sin(_sway_time * 1.9 + origin_pos.x * 0.12) * amp * 0.65
+			if _sway_visual != null:
+				_sway_visual.position.y = _sway_base_y + (wy - position.y) + bob_y
+			else:
+				position.y = wy + bob_y
+			target_n.rotation.x = sin(_sway_time * 1.5 + origin_pos.z * 0.10) * 0.12 * clampf(amp / 0.20, 0.6, 2.2)
+			target_n.rotation.z = cos(_sway_time * 1.3 + origin_pos.x * 0.08) * 0.12 * clampf(amp / 0.20, 0.6, 2.2)
+			return
 		_sway_time += delta
 		var wind: float = clampf(GameState.get_weather_wave_scale() * 0.018, 0.012, 0.075)
-		rotation.z = sin(_sway_time * 1.1 + origin_pos.x * 0.07) * wind + sin(_sway_time * 9.0) * _rot_speed * 0.025
-		rotation.x = cos(_sway_time * 0.9 + origin_pos.z * 0.07) * wind * 0.7
+		target_n.rotation.z = sin(_sway_time * 1.1 + origin_pos.x * 0.07) * wind + sin(_sway_time * 9.0) * _rot_speed * 0.025
+		target_n.rotation.x = cos(_sway_time * 0.9 + origin_pos.z * 0.07) * wind * 0.7
 		if _rot_speed > 0.0:
 			_rot_speed = move_toward(_rot_speed, 0.0, delta * 3.8)
 		return

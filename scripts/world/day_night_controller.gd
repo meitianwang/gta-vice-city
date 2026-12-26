@@ -282,13 +282,26 @@ func _setup_environment() -> void:
 	var tr_sh := Shader.new()
 	tr_sh.code = """
 shader_type canvas_item;
+uniform sampler2D screen_tex : hint_screen_texture, filter_linear_mipmap;
 uniform vec3 blur_rgb = vec3(0.0);
 uniform float blur_strength = 0.0;
+uniform vec2 trail_dir = vec2(0.0);
 void fragment() {
-	vec2 uv_c = UV - vec2(0.5);
-	float edge = clamp(dot(uv_c, uv_c) * 1.6, 0.0, 1.0);
-	float a = blur_strength * (0.35 + 0.65 * edge);
-	COLOR = vec4(blur_rgb, a);
+	vec2 uv = SCREEN_UV;
+	vec3 base = texture(screen_tex, uv).rgb;
+	vec2 uv_c = uv - vec2(0.5);
+	float edge = clamp(dot(uv_c, uv_c) * 1.9, 0.0, 1.0);
+	vec2 rad_dir = uv_c * 0.012 * (0.4 + blur_strength * 4.5);
+	vec2 tap_step = trail_dir * 0.0085 + rad_dir;
+	vec3 acc = base * 0.34;
+	acc += texture(screen_tex, clamp(uv - tap_step * 1.0, 0.0, 1.0)).rgb * 0.24;
+	acc += texture(screen_tex, clamp(uv - tap_step * 2.2, 0.0, 1.0)).rgb * 0.18;
+	acc += texture(screen_tex, clamp(uv - tap_step * 3.6, 0.0, 1.0)).rgb * 0.14;
+	acc += texture(screen_tex, clamp(uv - tap_step * 5.2, 0.0, 1.0)).rgb * 0.10;
+	float hi = smoothstep(0.45, 1.15, dot(acc, vec3(0.299, 0.587, 0.114)));
+	vec3 trail_col = mix(acc, acc * (0.86 + blur_rgb * 0.55) + blur_rgb * 0.14, 0.55 + hi * 0.35);
+	float w = clamp(blur_strength * (0.55 + 0.65 * edge + hi * 0.45), 0.0, 0.42);
+	COLOR = vec4(mix(base, trail_col, w), clamp(w * 0.92, 0.0, 0.42));
 }
 """
 	_trails_mat = ShaderMaterial.new()
@@ -953,11 +966,21 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		env.glow_bloom = clampf(0.06 + night_weight * 0.08, 0.04, 0.24)
 		var blur_rgb: Color = GameState.timecyc_blur
 		var blur_lum: float = clampf(blur_rgb.get_luminance(), 0.0, 0.85)
+		var trails_on: bool = (int(GameState.user_settings.get("bloom_level", 1)) > 0)
+		var cur_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
+		var trail_vel := Vector2.ZERO
+		if cur_cam != null and has_meta("_prev_cam_yaw"):
+			var py: float = float(get_meta("_prev_cam_yaw"))
+			var dyaw: float = wrapf(cur_cam.global_rotation.y - py, -PI, PI)
+			trail_vel = Vector2(clampf(dyaw * 8.0, -1.6, 1.6), 0.0)
+		if cur_cam != null:
+			set_meta("_prev_cam_yaw", cur_cam.global_rotation.y)
 		if _trails_mat != null:
 			_trails_mat.set_shader_parameter("blur_rgb", Vector3(blur_rgb.r, blur_rgb.g, blur_rgb.b))
-			_trails_mat.set_shader_parameter("blur_strength", clampf(blur_lum * 0.14, 0.0, 0.11))
+			_trails_mat.set_shader_parameter("blur_strength", clampf(blur_lum * 0.24, 0.0, 0.22) if trails_on else 0.0)
+			_trails_mat.set_shader_parameter("trail_dir", trail_vel if trails_on else Vector2.ZERO)
 		if _trails_layer != null:
-			_trails_layer.visible = (blur_lum > 0.02 and GameState.active_interior_id == "")
+			_trails_layer.visible = (trails_on and blur_lum > 0.02 and GameState.active_interior_id == "")
 		sun_light.shadow_opacity = clampf(lerpf(0.38, 0.96, GameState.timecyc_shadow_strength), 0.25, 0.98)
 		sun_light.shadow_blur = clampf(lerpf(1.8, 0.75, clampf(GameState.timecyc_pole_shadow, 0.0, 1.0)), 0.65, 2.2)
 

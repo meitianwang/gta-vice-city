@@ -19,6 +19,32 @@ const FLAG_CLIPOUT2D: int = 4096
 static var _loaded: bool = false
 static var _table: Dictionary = {}
 static var _by_index: Dictionary = {}
+static var _fx_tex_cache: Dictionary = {}
+
+
+static func clear_cache() -> void:
+	_fx_tex_cache.clear()
+
+# 2DFX type=1 particle IDs mapped to semantic particle.cfg entries
+const TWODFX_PARTICLE_MAP: Dictionary = {
+	0: "SPARK",
+	1: "STEAM",
+	2: "SMOKE",
+	3: "FLAME",
+	4: "CARFLAME",
+	5: "DRY_ICE",
+	6: "WATERSPRAY",
+	7: "WATER",
+	8: "STEAM2",
+	9: "SMOKE_SLOWMOTION",
+	10: "FIREBALL",
+}
+
+const ADDITIVE_PARTICLES: Array[String] = [
+	"SPARK", "SPARK_SMALL", "WATER_SPARK", "FLAME", "CARFLAME",
+	"FIREBALL", "GUNFLASH", "GUNFLASH_NOANIM", "EXPLOSION_MEDIUM",
+	"EXPLOSION_LARGE", "EXPLOSION_MFAST", "EXPLOSION_LFAST",
+]
 
 
 static func _ensure_loaded() -> void:
@@ -39,9 +65,79 @@ static func _ensure_loaded() -> void:
 			for k: Variant in _table.keys():
 				var entry: Variant = _table[k]
 				if entry is Dictionary:
-					var idx_v: int = int((entry as Dictionary).get("index", -1))
+					var ed: Dictionary = entry as Dictionary
+					ed["name"] = String(k)
+					var idx_v: int = int(ed.get("index", -1))
 					if idx_v >= 0:
-						_by_index[idx_v] = entry
+						_by_index[idx_v] = ed
+
+
+static func get_by_2dfx_particle_type(pt_idx: int) -> Dictionary:
+	_ensure_loaded()
+	var nm: String = String(TWODFX_PARTICLE_MAP.get(pt_idx, "SMOKE"))
+	if _table.has(nm):
+		return _table[nm] as Dictionary
+	return get_by_index(pt_idx)
+
+
+static func resolve_fx_texture_info(type_name: String) -> Dictionary:
+	var n: String = type_name.to_upper()
+	var path: String = "res://assets/vc/fx/fx_smoke_soft.png"
+	var h_frames: int = 1
+	if "SPARK" in n:
+		path = "res://assets/vc/fx/fx_spark.png"
+	elif "FLAME" in n or "FIREBALL" in n:
+		path = "res://assets/vc/fx/fx_flame_strip.png"
+		h_frames = 2
+	elif "EXPLOSION" in n:
+		path = "res://assets/vc/fx/fx_explo_strip.png"
+		h_frames = 6
+	elif "GUNFLASH" in n:
+		path = "res://assets/vc/fx/fx_gunflash_strip.png"
+		h_frames = 4
+	elif "BLOOD" in n:
+		path = "res://assets/vc/fx/fx_blood.png"
+	elif "BULLETHIT" in n:
+		path = "res://assets/vc/fx/fx_bullet_smoke.png"
+	elif "DUST" in n or "SAND" in n or "DIRT" in n:
+		path = "res://assets/vc/fx/fx_dust.png"
+	elif "WATERSPRAY" in n or "HYDRANT" in n or "CANNON" in n or "BOAT_THRUST" in n:
+		path = "res://assets/vc/fx/fx_waterspray_strip.png"
+		h_frames = 3
+	elif "CAR_SPLASH" in n or "BOAT_SPLASH" in n or "PED_SPLASH" in n or "WHEEL_WATER" in n:
+		path = "res://assets/vc/fx/fx_carsplash_strip.png"
+		h_frames = 4
+	elif "SPLASH" in n:
+		path = "res://assets/vc/fx/fx_splash_strip.png"
+		h_frames = 5
+	elif "RAIN" in n or "WATERDROP" in n:
+		path = "res://assets/vc/fx/fx_raindrop.png"
+	elif "WATER" in n:
+		path = "res://assets/vc/fx/fx_cloud.png"
+	elif "LEAF" in n or "LEAVES" in n:
+		path = "res://assets/vc/fx/fx_leaf_strip.png"
+		h_frames = 2
+	elif "FLYER" in n:
+		path = "res://assets/vc/fx/fx_flyer_strip.png"
+		h_frames = 2
+	elif "DEBRIS" in n:
+		path = "res://assets/vc/fx/fx_debris_strip.png"
+		h_frames = 4
+	elif "GUNSHELL" in n:
+		path = "res://assets/vc/fx/fx_gunshell.png"
+	elif "RUBBER" in n:
+		path = "res://assets/vc/fx/fx_rubber.png"
+	elif "BIRD" in n:
+		path = "res://assets/vc/fx/fx_bird_strip.png"
+		h_frames = 4
+	elif "STEAM" in n or "DRY_ICE" in n or "TEARGAS" in n or "CLOUD" in n or "SPRAY" in n:
+		path = "res://assets/vc/fx/fx_cloud.png"
+	elif "SMOKE" in n or "EXHAUST" in n:
+		path = "res://assets/vc/fx/fx_smoke_strip.png"
+		h_frames = 5
+	if not _fx_tex_cache.has(path):
+		_fx_tex_cache[path] = VCAssetLoader.load_texture(path)
+	return {"tex": _fx_tex_cache[path] as Texture2D, "h_frames": h_frames}
 
 
 static func get_by_index(idx: int) -> Dictionary:
@@ -201,6 +297,10 @@ static func apply_to_cpu_particles(
 		var mid_a: float = lerpf(a_init * 0.55, a_end * 0.35, b_t)
 		grad.add_point(b_t, Color(base_r * b_end, base_g * b_end, base_b * b_end, mid_a))
 	cp.color_ramp = grad
+	var pname: String = String(pcfg.get("name", "SMOKE")).to_upper()
+	var fx_info: Dictionary = resolve_fx_texture_info(pname)
+	var fx_tex: Texture2D = fx_info["tex"] as Texture2D
+	var fx_hframes: int = maxi(1, int(fx_info["h_frames"]))
 	var pflags: int = int(pcfg.get("flags", 0))
 	var start_f: int = maxi(0, int(pcfg.get("start_anim_frame", 0)))
 	var final_f: int = maxi(start_f, int(pcfg.get("final_anim_frame", 0)))
@@ -209,17 +309,21 @@ static func apply_to_cpu_particles(
 	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	if (pflags & FLAG_DRAW_OPAQUE) == 0:
 		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	if pname in ADDITIVE_PARTICLES:
+		pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	pmat.vertex_color_use_as_albedo = true
 	pmat.albedo_color = Color.WHITE
-	if final_f > start_f or anim_spd > 0.01:
+	if fx_tex != null:
+		pmat.albedo_texture = fx_tex
+	if fx_hframes > 1 or final_f > start_f or anim_spd > 0.01:
 		pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		pmat.particles_anim_h_frames = maxi(1, final_f - start_f + 1)
+		pmat.particles_anim_h_frames = fx_hframes
 		pmat.particles_anim_v_frames = 1
-		pmat.particles_anim_loop = (pflags & FLAG_CYCLE_ANIM) != 0
-		cp.anim_speed_min = anim_spd * 0.08
-		cp.anim_speed_max = anim_spd * 0.12
-		cp.anim_offset_min = float(start_f) / float(maxi(1, final_f + 1))
-		cp.anim_offset_max = float(final_f) / float(maxi(1, final_f + 1))
+		pmat.particles_anim_loop = (pflags & FLAG_CYCLE_ANIM) != 0 or fx_hframes > 1
+		cp.anim_speed_min = maxf(0.65, anim_spd * 0.08)
+		cp.anim_speed_max = maxf(1.25, anim_spd * 0.12)
+		cp.anim_offset_min = 0.0
+		cp.anim_offset_max = float(maxi(0, fx_hframes - 1)) / float(fx_hframes)
 	else:
 		pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	var sx: float = maxf(0.0, float(pcfg.get("stretch_x", 0.0)))

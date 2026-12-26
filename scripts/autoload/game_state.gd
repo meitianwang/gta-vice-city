@@ -11,7 +11,6 @@ signal gps_updated(has_target: bool, target_pos: Vector3, label: String, color: 
 signal mission_state_changed()
 signal radio_changed(station_idx: int, station_info: Dictionary)
 signal lightning_struck(bolt_pos: Vector3, close_strike: bool)
-signal protagonist_switched(protagonist_id: String)
 signal loadout_changed()
 signal property_state_changed()
 signal hidden_package_collected(collected_count: int, total_count: int)
@@ -102,6 +101,7 @@ func _exit_tree() -> void:
 	spawner = null
 	mission_manager = null
 	VCAssetLoader.clear_cache()
+	ParticleCatalog.clear_cache()
 	ViceCityWorld.clear_preloaded_bundle()
 	AssetLibrary.clear_cache()
 	CarMeshBuilder.clear_cache()
@@ -357,7 +357,7 @@ var player_skin_override_seed: int = 2026
 var _random_dress_cursor: int = 0
 
 ## 唯一主角 Tommy Vercetti（汤米·维尔切蒂）角色档案与挑战关卡进度
-var active_protagonist: String = "tommy"
+const active_protagonist: String = "tommy"
 var boatyard_cc_level: int = 1
 var bloodring_goal_sec: int = 60
 var cone_crazy_best_sec: int = 999999
@@ -883,7 +883,6 @@ func register_unique_stunt(jump_id: int) -> int:
 		return 0
 	unique_stunts_completed.append(jump_id)
 	stunts_completed = unique_stunts_completed.size()
-	stunt_jumps_completed = stunts_completed
 	var reward: int = stunts_completed * 100
 	if stunts_completed >= UNIQUE_STUNTS_TOTAL:
 		reward = 10000
@@ -3887,10 +3886,78 @@ func _tick_cli_automation() -> void:
 				str(r3_ok), r3_scm_cnt, int(r3_door_cfg), r3_palm_phys, r3_palm_tot, int(r3_mesh_ok), int(r3_phone_ok), int(r3_dead_ok), int(r3_settings_ok), int(r3_pedgrp_ok)
 			]
 
+			var r4_bv_ok: bool = true
+			var r4_bv_counts: Array[String] = []
+			for mn_i: String in ["int_mansion", "int_bank", "int_mall", "int_stadint"]:
+				var i_node: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/world/%s.gltf" % mn_i, false, false)
+				var tex_s: int = 0
+				if i_node != null:
+					var st_q: Array[Node] = [i_node]
+					while not st_q.is_empty():
+						var cq: Node = st_q.pop_back()
+						for ch_q: Node in cq.get_children():
+							st_q.append(ch_q)
+						if cq is MeshInstance3D and (cq as MeshInstance3D).mesh != null:
+							var mq: Mesh = (cq as MeshInstance3D).mesh
+							for si_q: int in range(mq.get_surface_count()):
+								var mat_q: Material = mq.surface_get_material(si_q)
+								if mat_q is BaseMaterial3D and (mat_q as BaseMaterial3D).albedo_texture != null:
+									tex_s += 1
+								elif mat_q is ShaderMaterial and (mat_q as ShaderMaterial).get_shader_parameter("albedo_tex") != null:
+									tex_s += 1
+					i_node.free()
+				var min_req: int = 200 if mn_i == "int_mansion" else (30 if mn_i == "int_bank" else (150 if mn_i == "int_mall" else 10))
+				if tex_s < min_req:
+					r4_bv_ok = false
+				r4_bv_counts.append("%s=%d" % [mn_i.trim_prefix("int_"), tex_s])
+			var r4_fx_info: Dictionary = ParticleCatalog.resolve_fx_texture_info("FLAME")
+			var r4_pt3: String = String(ParticleCatalog.get_by_2dfx_particle_type(3).get("name", ""))
+			var r4_pt6: String = String(ParticleCatalog.get_by_2dfx_particle_type(6).get("name", ""))
+			var r4_sp_cfg: Dictionary = ParticleCatalog.get_spec("SPARK")
+			var r4_fx_ok: bool = (r4_fx_info.get("tex") != null) and (r4_pt3 == "FLAME") and (r4_pt6 == "WATERSPRAY") and (int(r4_sp_cfg.get("default_life_ms", 0)) == 300) and (int(r4_sp_cfg.get("flags", 0)) == 48)
+			var r4_pedgrp_ok: bool = PedFactionData.ZONE_TO_PEDGRP_ALIAS.size() >= 11
+			var r4_door_phone_ok: bool = false
+			var r4_raw_d: String = FileAccess.get_file_as_string("res://scripts/data/vc_scm_dynamic_objects.json")
+			var r4_elec_ok: bool = false
+			if r4_raw_d != "":
+				var r4_pd: Variant = JSON.parse_string(r4_raw_d)
+				if r4_pd is Dictionary:
+					for de4_v: Variant in (r4_pd as Dictionary).get("scm_doors", []) as Array:
+						var de4: Dictionary = de4_v as Dictionary
+						if String(de4.get("id", "")) == "elec_gate_1":
+							r4_elec_ok = absf(float(de4.get("open_yaw_deg", -1.0)) - 90.0) < 0.1
+			var r4_mob17_ok: bool = false
+			var r4_raw_ph: String = FileAccess.get_file_as_string("res://scripts/data/vc_phone_calls.json")
+			if r4_raw_ph != "":
+				var r4_pph: Variant = JSON.parse_string(r4_raw_ph)
+				if r4_pph is Dictionary and (r4_pph as Dictionary).has("mob_17"):
+					for ln4_v: Variant in ((r4_pph as Dictionary)["mob_17"] as Dictionary).get("lines", []) as Array:
+						var ln4: Dictionary = ln4_v as Dictionary
+						if String(ln4.get("ogg", "")) == "mob_17e":
+							r4_mob17_ok = String(ln4.get("text", "")).strip_edges() != ""
+			var r4_grill_ok: bool = false
+			var r4_gn: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/bnk_grill01.glb", false, false)
+			if r4_gn != null:
+				var st_g: Array[Node] = [r4_gn]
+				while not st_g.is_empty():
+					var cg: Node = st_g.pop_back()
+					for ch_g: Node in cg.get_children():
+						st_g.append(ch_g)
+					if cg is MeshInstance3D and (cg as MeshInstance3D).mesh != null:
+						if (cg as MeshInstance3D).mesh.get_aabb().size.y > 2.0:
+							r4_grill_ok = true
+				r4_gn.free()
+			r4_door_phone_ok = r4_elec_ok and r4_mob17_ok and r4_grill_ok
+			var r4_dead_ok: bool = (not ("stunt_jumps_completed" in self)) and (not ("protagonist_switched" in self))
+			var r4_ok: bool = (r4_bv_ok and r4_fx_ok and r4_pedgrp_ok and r4_door_phone_ok and r4_dead_ok)
+			var r4_sub: String = "%s(bv=%d[%s],fx=%d,pg=%d,dp=%d,dead=%d)" % [
+				str(r4_ok), int(r4_bv_ok), ",".join(r4_bv_counts), int(r4_fx_ok), int(r4_pedgrp_ok), int(r4_door_phone_ok), int(r4_dead_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub
 			]
 
 			var report: Dictionary = {
@@ -4963,7 +5030,6 @@ func is_raining() -> bool:
 
 var rampages_completed: Array[int] = []
 var side_jobs_completed: Array[String] = []
-var stunt_jumps_completed: int = 0
 
 
 func get_criminal_rating() -> Dictionary:
@@ -5767,7 +5833,6 @@ func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
 		"cash": cash,
 		"total_kills": total_kills,
 		"stunts_completed": stunts_completed,
-		"stunt_jumps_completed": stunt_jumps_completed,
 		"stores_robbed": stores_robbed,
 		"good_citizen_bonuses": good_citizen_bonuses,
 		"keepie_uppy_best": keepie_uppy_best,
@@ -5932,7 +5997,6 @@ func prepare_new_game_state() -> void:
 	cash = 0
 	total_kills = 0
 	stunts_completed = 0
-	stunt_jumps_completed = 0
 	stores_robbed = 0
 	good_citizen_bonuses = 0
 	keepie_uppy_best = 0
@@ -6100,8 +6164,7 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	prepare_new_game_state()
 	cash = int(d.get("cash", 0))
 	total_kills = int(d.get("total_kills", 0))
-	stunts_completed = int(d.get("stunts_completed", 0))
-	stunt_jumps_completed = int(d.get("stunt_jumps_completed", stunts_completed))
+	stunts_completed = int(d.get("stunts_completed", d.get("stunt_jumps_completed", 0)))
 	stores_robbed = int(d.get("stores_robbed", 0))
 	good_citizen_bonuses = int(d.get("good_citizen_bonuses", 0))
 	keepie_uppy_best = int(d.get("keepie_uppy_best", 0))
@@ -6202,7 +6265,6 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 		unique_stunts_completed.append(int(us_v))
 	if not unique_stunts_completed.is_empty():
 		stunts_completed = unique_stunts_completed.size()
-		stunt_jumps_completed = stunts_completed
 	robbed_store_ids.clear()
 	for rs_v: Variant in (d.get("robbed_store_ids", []) as Array):
 		robbed_store_ids.append(String(rs_v))

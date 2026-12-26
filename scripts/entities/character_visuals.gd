@@ -48,7 +48,6 @@ static func clear_cache() -> void:
 	_motion_bone_names = PackedStringArray()
 	_motion_clips.clear()
 
-var _character_identity: String = ""
 var _contact_shadow_mi: MeshInstance3D = null
 
 
@@ -254,8 +253,6 @@ var _melee_style: String = "jab"
 var _floor_hit_timer: float = 0.0
 var resolved_glb_file: String = ""
 var _active_weapon_id: String = "fists"
-var _slung_long_id: String = ""
-var _holstered_side_id: String = ""
 
 var _ragdoll_active: bool = false
 var _ragdoll_time: float = 0.0
@@ -308,9 +305,7 @@ var _knockdown_time: float = 0.0
 var _knockdown_duration: float = 1.85
 var _knockdown_seed: int = 0
 var _knockdown_is_bailout: bool = false
-var _knockdown_ang_vel: float = 4.0
 var _ragdoll_air_spin: float = 0.0
-var _ragdoll_was_airborne: bool = false
 var _limp_factor: float = 0.0
 
 # 掩体贴靠与探身射击状态
@@ -478,7 +473,6 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	var actual_preset: String = preset
 	if actual_preset == "player":
 		actual_preset = "tommy"
-	_character_identity = actual_preset
 
 	var glb_path: String = CHAR_GLB_MALE
 	var target_h: float = 1.82
@@ -1606,10 +1600,8 @@ func set_visible_weapon(weapon_id: String) -> void:
 	_refresh_holster_and_sling_visibility()
 
 
-func set_loadout_visuals(active_weapon_id: String, slung_long_id: String, holstered_side_id: String) -> void:
+func set_loadout_visuals(active_weapon_id: String, _slung_long_id_in: String, _holstered_side_id_in: String) -> void:
 	_active_weapon_id = active_weapon_id
-	_slung_long_id = slung_long_id
-	_holstered_side_id = holstered_side_id
 	set_visible_weapon(active_weapon_id)
 
 
@@ -3043,7 +3035,6 @@ func start_ragdoll(impulse_vel: Vector3, seed_val: int = 0) -> void:
 	_ragdoll_pose_seed = absi(seed_val)
 	_ragdoll_ang_vel = clampf(impulse_vel.length() * 0.52, 3.2, 10.5)
 	_ragdoll_air_spin = 0.0
-	_ragdoll_was_airborne = impulse_vel.y > 1.8
 	var ko_pool: Array[String] = ["ko_skid_back", "ko_skid_front", "ko_spin_left", "ko_spin_right", "ko_shot_front", "ko_shot_stomach", "ko_shot_face"]
 	_ragdoll_clip_id = ko_pool[_ragdoll_pose_seed % ko_pool.size()]
 	_clear_hand_ik_if_needed()
@@ -3194,7 +3185,6 @@ func start_knockdown(impulse_vel: Vector3, duration: float = 1.85, seed_val: int
 			_knockdown_getup_clip = "getup_back"
 	var min_kd_dur: float = 1.24 if is_bailout else (2.15 if _can_use_motion_bank() else 1.15)
 	_knockdown_duration = maxf(min_kd_dur, duration)
-	_knockdown_ang_vel = clampf(impulse_vel.length() * 0.45, 3.0, 9.0)
 	_melee_swing = 0.0
 	_veh_trans_mode = ""
 	_clear_hand_ik_if_needed()
