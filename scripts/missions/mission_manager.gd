@@ -329,6 +329,7 @@ var _pizza_waiting_customers: Array[NpcActor] = []
 var _pizza_throw_cd: float = 0.0
 var _retry_taxi: VehicleActor = null
 var _retry_taxi_beacon: Node3D = null
+var _retry_taxi_prompt_cd: float = 0.0
 var _retry_mission_id: String = ""
 var _retry_mission_title: String = ""
 var _retry_mission_pos: Vector3 = Vector3.ZERO
@@ -717,12 +718,12 @@ func _tick_sunshine_race_selector(delta: float) -> void:
 	if Input.is_action_just_pressed("move_left") or Input.is_key_pressed(KEY_LEFT):
 		GameState.sunshine_race_selector_idx = posmod(GameState.sunshine_race_selector_idx - 1, SUNSHINE_RACE_IDS.size())
 		_refresh_sunshine_board_route(GameState.sunshine_race_selector_idx)
-		AudioManager.play_ui_sfx("ui_move")
+		AudioManager.play_sfx("ui_move")
 		_sunshine_input_cd = 0.18
 	elif Input.is_action_just_pressed("move_right") or Input.is_key_pressed(KEY_RIGHT):
 		GameState.sunshine_race_selector_idx = posmod(GameState.sunshine_race_selector_idx + 1, SUNSHINE_RACE_IDS.size())
 		_refresh_sunshine_board_route(GameState.sunshine_race_selector_idx)
-		AudioManager.play_ui_sfx("ui_move")
+		AudioManager.play_sfx("ui_move")
 		_sunshine_input_cd = 0.18
 	elif Input.is_key_pressed(KEY_ENTER) or Input.is_key_pressed(KEY_KP_ENTER) or Input.is_key_pressed(KEY_SPACE):
 		var chosen_id: String = SUNSHINE_RACE_IDS[clampi(GameState.sunshine_race_selector_idx, 0, SUNSHINE_RACE_IDS.size() - 1)]
@@ -734,7 +735,7 @@ func _tick_sunshine_race_selector(delta: float) -> void:
 		_close_sunshine_race_selector()
 		_sunshine_rearm_away = false
 		_sunshine_input_cd = 0.25
-		AudioManager.play_ui_sfx("ui_back")
+		AudioManager.play_sfx("ui_back")
 
 
 func _cleanup_intro_ken_actor() -> void:
@@ -1613,7 +1614,7 @@ func _end_active_phone_call(show_help: bool = true) -> void:
 	if pl != null and is_instance_valid(pl):
 		if pl.visuals != null:
 			pl.visuals.set_phone_visible(false)
-		if not pl.is_wasted and pl.current_vehicle == null and pl.weapon_index == 0 and prev_w > 0 and prev_w < pl.WEAPONS.size() and pl.has_method("_equip_weapon"):
+		if not pl.is_wasted and pl.current_vehicle == null and pl.weapon_index == 0 and prev_w > 0 and prev_w < WeaponSystem.WEAPONS.size() and pl.has_method("_equip_weapon"):
 			pl.call("_equip_weapon", prev_w)
 	if show_help and help_t != "":
 		GameState.show_help_message(help_t, 7.5)
@@ -2410,7 +2411,7 @@ func _check_corona_triggers() -> void:
 			if mid in SUNSHINE_RACE_IDS:
 				if _sunshine_rearm_away:
 					_open_sunshine_race_selector()
-					AudioManager.play_ui_sfx("ui_select")
+					AudioManager.play_sfx("ui_select")
 				return
 			start_mission(mid)
 			return
@@ -2500,7 +2501,7 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 	var entry_fee: int = int(chosen.get("entry_fee", 0))
 	if entry_fee > 0 and not skip_cutscene:
 		if GameState.cash < entry_fee:
-			AudioManager.play_ui_sfx("ui_error")
+			AudioManager.play_sfx("ui_error")
 			GameState.show_help_message("现金不足！参加【%s】需要缴纳报名费 $%d。" % [String(chosen["title"]).split(" (")[0], entry_fee], 4.5)
 			return
 	if not skip_cutscene and GameState._cli_self_test_path == "" and MISSION_CUTSCENE_SCENES.has(mission_id):
@@ -2517,7 +2518,7 @@ func start_mission(mission_id: String, skip_cutscene: bool = false) -> void:
 			return
 	if entry_fee > 0:
 		if not GameState.spend_cash(entry_fee):
-			AudioManager.play_ui_sfx("ui_error")
+			AudioManager.play_sfx("ui_error")
 			GameState.show_help_message("现金不足！参加【%s】需要缴纳报名费 $%d。" % [String(chosen["title"]).split(" (")[0], entry_fee], 4.5)
 			return
 
@@ -3289,8 +3290,12 @@ func _tick_retry_taxi(delta: float) -> void:
 	if pl.global_position.distance_to(_retry_taxi.global_position) > 135.0 and pl.current_vehicle != _retry_taxi:
 		_clear_retry_taxi()
 		return
+	if _retry_taxi_prompt_cd > 0.0:
+		_retry_taxi_prompt_cd = maxf(0.0, _retry_taxi_prompt_cd - delta)
 	if pl.current_vehicle == _retry_taxi:
-		GameState.interaction_prompt = "按 [H / 左Shift] 鸣笛支付 $9 车费直返【%s】任务起点" % _retry_mission_title
+		if _retry_taxi_prompt_cd <= 0.0:
+			_retry_taxi_prompt_cd = 1.6
+			GameState.show_help_message("按 [H / 左Shift] 鸣笛支付 $9 车费直返【%s】任务起点" % _retry_mission_title, 2.0)
 		if Input.is_action_just_pressed("horn") or Input.is_key_pressed(KEY_H) or Input.is_key_pressed(KEY_SHIFT):
 			trigger_retry_taxi_trip()
 

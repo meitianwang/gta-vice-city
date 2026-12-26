@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "world_y_offset": -6.0,
+  "grid_min_x": -2400.0,
+  "grid_max_x": 1600.0,
+  "grid_min_vy": -2000.0,
+  "grid_max_vy": 2000.0,
+  "coarse_dim": 64,
+  "fine_dim": 128,
+  "num_levels": 1,
+  "levels_vc_z": [
+    6.0
+  ],
+  "levels_godot_y": [
+    0.0
+  ],
+  "level_rects_vc": [
+    [
+      -3000.0,
+      3000.0,
+      3000.0,
+      -3000.0
+    ]
+  ],
+  "water_dat_rects": [
+    [
+      6.0,
+      -3000.0,
+      -3000.0,
+      3000.0,
+      3000.0
+    ]
+  ],
+  "base_wave_amp": 0.2,
+  "coarse_water_cells": 3058,
+  "fine_water_cells": 11669
+}

@@ -513,7 +513,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "polhq_open",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "od_clbdr_close"
     },
     {
       "id": "polhq_cell",
@@ -526,7 +527,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "no_escape_done",
-      "interior_id": "int_polhq"
+      "interior_id": "int_polhq",
+      "model": "od_celldoor02"
     },
     {
       "id": "malibu_front",
@@ -539,7 +541,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "malibu_open",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "od_clbdr_close"
     },
     {
       "id": "strip_back",
@@ -552,7 +555,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "pole_vip_locked",
-      "interior_id": "int_stripclb"
+      "interior_id": "int_stripclb",
+      "model": "strpbckdrclsd"
     },
     {
       "id": "mansion_main",
@@ -565,7 +569,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "before_rub_out",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "mansion_new_doors"
     },
     {
       "id": "mansion_office",
@@ -578,7 +583,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "rub_out_done",
-      "interior_id": "int_mansion"
+      "interior_id": "int_mansion",
+      "model": "man_doorclosed"
     },
     {
       "id": "wsh_apt_door",
@@ -591,7 +597,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "wshperdrclsd"
     },
     {
       "id": "kaufman_door",
@@ -604,7 +611,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "before_kaufman",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "haitaxidr"
     },
     {
       "id": "boathouse_door",
@@ -617,7 +625,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "before_boatyard",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "b_hse_doors"
     },
     {
       "id": "elec_gate_1",
@@ -631,7 +640,8 @@
       "yaw_deg": 90.0,
       "open_yaw_deg": 0.0,
       "rule": "haitian_gate",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "electricgate"
     },
     {
       "id": "elec_gate_2",
@@ -644,7 +654,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "electricgate"
     },
     {
       "id": "elec_gate_3",
@@ -657,7 +668,8 @@
       ],
       "yaw_deg": 249.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "electricgate"
     },
     {
       "id": "elec_gate_4",
@@ -670,7 +682,8 @@
       ],
       "yaw_deg": 98.5,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "electricgate"
     },
     {
       "id": "hav_garage_ext",
@@ -683,7 +696,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "hav_garagedoor1"
     },
     {
       "id": "gs_lift_bot_l",
@@ -696,7 +710,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dts_gs_liftdoorl"
     },
     {
       "id": "gs_lift_bot_r",
@@ -709,7 +724,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dts_gs_liftdoorr"
     },
     {
       "id": "gs_lift_top_l",
@@ -722,7 +738,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dts_gs_liftdoorl"
     },
     {
       "id": "gs_lift_top_r",
@@ -735,7 +752,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dts_gs_liftdoorr"
     },
     {
       "id": "gs_spotlight",
@@ -746,9 +764,10 @@
         39.8,
         -989.975
       ],
-      "yaw_deg": 0.0,
+      "yaw_deg": 160.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dts_spot_a"
     },
     {
       "id": "gs_projection",
@@ -761,7 +780,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "g_spotlight_beam",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dts_soapytitwank_a"
     },
     {
       "id": "gs_stairs_1",
@@ -774,7 +794,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dt_gspot_stairs"
     },
     {
       "id": "gs_stairs_2",
@@ -785,9 +806,10 @@
         10.058,
         -913.038
       ],
-      "yaw_deg": 0.0,
+      "yaw_deg": 157.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dt_gspot_stairs"
     },
     {
       "id": "hait_plant_l",
@@ -800,7 +822,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "before_trojan_voodoo",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "nhaitplatdr"
     },
     {
       "id": "hait_plant_r",
@@ -813,7 +836,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "before_trojan_voodoo",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "nhaitplatdrr"
     },
     {
       "id": "spad_dr_1",
@@ -826,7 +850,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "phnom_penh_done",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "spad_dr_closed1"
     },
     {
       "id": "spad_dr_2",
@@ -839,7 +864,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "phnom_penh_done",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "spad_dr_closed2"
     },
     {
       "id": "spad_dr_3",
@@ -852,7 +878,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "phnom_penh_done",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "spad_dr_closed3"
     },
     {
       "id": "ph_build_dr",
@@ -863,9 +890,10 @@
         8.616,
         -52.0
       ],
-      "yaw_deg": 0.0,
+      "yaw_deg": 270.0,
       "rule": "always_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "ph_build_dr_closed"
     },
     {
       "id": "ice_factory_dr",
@@ -878,7 +906,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "before_cherry_popper",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "icedoor"
     },
     {
       "id": "biker_bar_dr",
@@ -891,7 +920,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "biker_bar_closed",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "dts_bbdoor"
     },
     {
       "id": "golf_gates",
@@ -904,7 +934,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "four_iron_unlocked",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "golf_gatesclosed"
     },
     {
       "id": "print_door",
@@ -917,7 +948,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "before_print_works",
-      "interior_id": ""
+      "interior_id": "",
+      "model": "printdooor"
     },
     {
       "id": "phil_blast_win",
@@ -929,8 +961,9 @@
         341.061
       ],
       "yaw_deg": 0.0,
-      "rule": "boomshine_done",
-      "interior_id": ""
+      "rule": "bank_blast_window",
+      "interior_id": "",
+      "model": "unrocketed_win1"
     },
     {
       "id": "bank_grill_1",
@@ -943,7 +976,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
-      "interior_id": "int_bank"
+      "interior_id": "int_bank",
+      "model": "bnk_grill01"
     },
     {
       "id": "bank_grill_2",
@@ -956,7 +990,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
-      "interior_id": "int_bank"
+      "interior_id": "int_bank",
+      "model": "bnk_grill01"
     },
     {
       "id": "bank_grill_3",
@@ -969,7 +1004,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
-      "interior_id": "int_bank"
+      "interior_id": "int_bank",
+      "model": "bnk_grill01"
     },
     {
       "id": "bank_grill_4",
@@ -982,7 +1018,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
-      "interior_id": "int_bank"
+      "interior_id": "int_bank",
+      "model": "bnk_grill01"
     },
     {
       "id": "bank_grill_5",
@@ -995,7 +1032,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
-      "interior_id": "int_bank"
+      "interior_id": "int_bank",
+      "model": "bnk_grill01"
     },
     {
       "id": "bank_grill_6",
@@ -1008,7 +1046,8 @@
       ],
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
-      "interior_id": "int_bank"
+      "interior_id": "int_bank",
+      "model": "bnk_grill01"
     }
   ]
 }

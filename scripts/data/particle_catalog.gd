@@ -18,6 +18,7 @@ const FLAG_CLIPOUT2D: int = 4096
 
 static var _loaded: bool = false
 static var _table: Dictionary = {}
+static var _by_index: Dictionary = {}
 
 
 static func _ensure_loaded() -> void:
@@ -35,6 +36,19 @@ static func _ensure_loaded() -> void:
 		var parsed: Variant = JSON.parse_string(raw)
 		if parsed is Dictionary:
 			_table = parsed as Dictionary
+			for k: Variant in _table.keys():
+				var entry: Variant = _table[k]
+				if entry is Dictionary:
+					var idx_v: int = int((entry as Dictionary).get("index", -1))
+					if idx_v >= 0:
+						_by_index[idx_v] = entry
+
+
+static func get_by_index(idx: int) -> Dictionary:
+	_ensure_loaded()
+	if _by_index.has(idx):
+		return _by_index[idx] as Dictionary
+	return _table.get("SMOKE", {}) as Dictionary
 
 
 static func get_all() -> Dictionary:

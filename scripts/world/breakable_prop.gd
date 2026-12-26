@@ -11,6 +11,7 @@ const KIND_ALIASES: Dictionary = {
 	"news_vendor": "newspaper_box",
 	"bollard": "bollard_light",
 	"barrier": "wood_crate",
+	"bouy": "buoy",
 }
 
 signal shattered(prop: BreakableProp)
@@ -31,6 +32,8 @@ var _rot_speed: float = 0.0
 var _life: float = 0.0
 var _hp: float = 25.0
 var _floor_y: float = 0.14
+var _sway_time: float = 0.0
+var _keepie_count: int = 0
 
 
 func _ready() -> void:
@@ -38,7 +41,7 @@ func _ready() -> void:
 	add_to_group("damageable")
 	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
 	_hp = float(prof.get("hp", 25.0))
-	set_physics_process(false)
+	set_physics_process(prop_kind in ["buoy", "palm"])
 
 
 func configure_prop(kind: String) -> void:
@@ -50,6 +53,14 @@ func configure_prop(kind: String) -> void:
 		prop_kind = "gas_pump"
 	elif model_hint.find("hydrant") != -1:
 		prop_kind = "fire_hydrant"
+	elif model_hint.find("beachball") != -1:
+		prop_kind = "beachball"
+	elif model_hint.find("palm") != -1:
+		prop_kind = "palm"
+	elif model_hint.find("bouy") != -1 or model_hint.find("buoy") != -1:
+		prop_kind = "buoy"
+	elif model_hint.find("submarine") != -1 or model_hint.find("submar") != -1:
+		prop_kind = "submarine"
 	var prof: Dictionary = PropPhysicsData.get_profile(prop_kind)
 	_hp = float(prof.get("hp", 25.0))
 	if causes_explosion_override and _hp > 35.0:
@@ -245,6 +256,40 @@ func _spawn_glass_shards(world_p: Node, pos: Vector3, push_dir: Vector3) -> void
 
 
 func knock_down(hit_pos: Vector3, impact_vel: Vector3, attacker: Node = null) -> void:
+	if prop_kind == "submarine":
+		return
+	if prop_kind == "beachball":
+		_life = 28.0
+		_floor_y = minf(_floor_y, global_position.y)
+		var bdir: Vector3 = (global_position - hit_pos)
+		bdir.y = 0.0
+		if bdir.length_squared() < 0.001:
+			bdir = Vector3(impact_vel.x, 0.0, impact_vel.z)
+		if bdir.length_squared() < 0.001:
+			bdir = Vector3.FORWARD
+		_vel = bdir.normalized() * clampf(impact_vel.length() * 0.65, 2.2, 6.5) + Vector3(0.0, randf_range(5.4, 7.2), 0.0)
+		_rot_axis = Vector3(-bdir.z, 0.0, bdir.x).normalized()
+		if _rot_axis.length() < 0.1:
+			_rot_axis = Vector3.RIGHT
+		_rot_speed = 6.2
+		_keepie_count += 1
+		if _keepie_count > GameState.keepie_uppy_best:
+			GameState.keepie_uppy_best = _keepie_count
+		AudioManager.play_sfx_3d("crash_light", global_position, -12.0, randf_range(1.45, 1.72), 28.0, 5.0)
+		set_physics_process(true)
+		return
+	if prop_kind == "buoy":
+		var b_push: Vector3 = Vector3(impact_vel.x, 0.0, impact_vel.z)
+		_vel = b_push.normalized() * clampf(b_push.length() * 0.3, 1.0, 3.0) + Vector3(0.0, 1.5, 0.0)
+		_rot_axis = Vector3.RIGHT
+		_rot_speed = 2.8
+		set_physics_process(true)
+		return
+	if prop_kind == "palm":
+		_sway_time = 0.01
+		_rot_speed = 3.2
+		set_physics_process(true)
+		return
 	if is_broken:
 		return
 	is_broken = true
@@ -396,6 +441,39 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 
 
 func _physics_process(delta: float) -> void:
+	if prop_kind == "buoy":
+		_sway_time += delta
+		var wy: float = GameState.get_water_level_at(global_position.x, global_position.z)
+		var amp: float = GameState.get_wave_amp_at()
+		global_position.y = wy + sin(_sway_time * 1.9 + origin_pos.x * 0.12) * amp * 0.65
+		rotation.x = sin(_sway_time * 1.5 + origin_pos.z * 0.10) * 0.12 * clampf(amp / 0.20, 0.6, 2.2)
+		rotation.z = cos(_sway_time * 1.3 + origin_pos.x * 0.08) * 0.12 * clampf(amp / 0.20, 0.6, 2.2)
+		return
+	if prop_kind == "palm":
+		_sway_time += delta
+		var wind: float = clampf(GameState.get_weather_wave_scale() * 0.018, 0.012, 0.075)
+		rotation.z = sin(_sway_time * 1.1 + origin_pos.x * 0.07) * wind + sin(_sway_time * 9.0) * _rot_speed * 0.025
+		rotation.x = cos(_sway_time * 0.9 + origin_pos.z * 0.07) * wind * 0.7
+		if _rot_speed > 0.0:
+			_rot_speed = move_toward(_rot_speed, 0.0, delta * 3.8)
+		return
+	if prop_kind == "beachball":
+		_life -= delta
+		_vel.y -= 9.8 * delta
+		global_position += _vel * delta
+		if global_position.y <= _floor_y and _vel.y < 0.0:
+			global_position.y = _floor_y
+			_vel.y = absf(_vel.y) * 0.72
+			_vel.x *= 0.84
+			_vel.z *= 0.84
+			if _vel.y < 0.4:
+				_keepie_count = 0
+		if _rot_speed > 0.05:
+			global_transform.basis = global_transform.basis.rotated(_rot_axis, _rot_speed * delta).orthonormalized()
+			_rot_speed = move_toward(_rot_speed, 0.0, delta * 1.1)
+		if _life <= 0.0 and _vel.length() < 0.15:
+			set_physics_process(false)
+		return
 	_life -= delta
 	if _life <= 0.0:
 		queue_free()

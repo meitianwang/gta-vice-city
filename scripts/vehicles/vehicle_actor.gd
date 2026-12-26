@@ -24,6 +24,11 @@ var handling_flags: int = 0
 var bike_handling: Dictionary = {}
 var boat_handling: Dictionary = {}
 var flying_handling: Dictionary = {}
+var _handling_com: Vector3 = Vector3.ZERO
+var _traction_loss: float = 0.85
+var _susp_anti_dive: float = 0.25
+var _front_lights_type: int = 0
+var _rear_lights_type: int = 0
 var _exhaust_puff_cd: float = 0.0
 var _last_wheel_surf: Dictionary = {}
 var vehicle_mass: float = 1600.0
@@ -394,6 +399,13 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	bike_handling = VehicleCatalog.get_bike_handling(vehicle_type)
 	boat_handling = VehicleCatalog.get_boat_handling(vehicle_type)
 	flying_handling = VehicleCatalog.get_flying_handling(vehicle_type)
+	var com_a: Array = hfull.get("com", [0.0, 0.0, 0.0]) as Array
+	if com_a.size() >= 3:
+		_handling_com = Vector3(float(com_a[0]), float(com_a[2]), -float(com_a[1]))
+	_traction_loss = clampf(float(hfull.get("traction_loss", 0.85)), 0.35, 1.35)
+	_susp_anti_dive = clampf(float(hfull.get("susp_anti_dive", 0.25)), 0.0, 0.90)
+	_front_lights_type = int(hfull.get("front_lights", 0))
+	_rear_lights_type = int(hfull.get("rear_lights", 0))
 	vehicle_mass = float(hfull.get("mass", cfg.get("mass", 1500.0)))
 	has_siren = bool(cfg.get("has_siren", false))
 	display_name = String(cfg["name"])
@@ -407,7 +419,7 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	roll_factor = float(cfg["roll_factor"])
 	max_hp = float(cfg["max_hp"])
 	hp = max_hp
-	collision_damage_mult = float(cfg.get("damage_mult", 0.50))
+	collision_damage_mult = clampf(float(hfull.get("collision_dmg_mult", cfg.get("damage_mult", 0.50))), 0.15, 1.25) if hfull.has("collision_dmg_mult") else float(cfg.get("damage_mult", 0.50))
 	ai_mode = mode
 	has_ai_driver = (mode != "PARKED" and mode != "POLICE_ROADBLOCK")
 	is_submerged = false
@@ -1014,11 +1026,18 @@ func _process_water_physics(delta: float) -> void:
 		beached_ahead = true
 
 	var boat_move_res: Array = boat_handling.get("move_res", [0.9, 0.9, 0.9]) as Array
+	var boat_thrust_y: float = float(boat_handling.get("thrust_y", 0.65))
+	var boat_thrust_z: float = float(boat_handling.get("thrust_z", 0.20))
+	var boat_thrust_app_z: float = float(boat_handling.get("thrust_app_z", 0.0))
+	var boat_aq_force: float = float(boat_handling.get("aq_plane_force", 3.0))
+	var boat_aq_offset: float = float(boat_handling.get("aq_plane_offset", 0.0))
+	var boat_wave_audio: float = clampf(float(boat_handling.get("wave_audio_mult", 1.0)), 0.5, 5.0)
 	var boat_drag_scale: float = clampf(1.35 - float(boat_move_res[1] if boat_move_res.size() > 1 else 0.9) * 0.38, 0.72, 1.45)
 	var water_drag: float = (2.4 + accel_rate * 0.85 * raw_spd_ratio * raw_spd_ratio) * boat_drag_scale
 	if throttle > 0.05 and not beached_ahead:
-		var hydro_drag: float = accel_rate * pow(maxf(0.0, raw_spd_ratio), 1.0 + boat_drag_scale)
-		v_fwd += (accel_rate * throttle - hydro_drag) * delta
+		var thrust_scale: float = clampf(0.82 + boat_thrust_y * 0.28 + absf(boat_thrust_z) * 0.06, 0.72, 1.28)
+		var hydro_drag: float = accel_rate * thrust_scale * pow(maxf(0.0, raw_spd_ratio), 1.0 + boat_drag_scale)
+		v_fwd += (accel_rate * throttle * thrust_scale - hydro_drag) * delta
 	elif throttle < -0.05:
 		if v_fwd > 1.2:
 			v_fwd = move_toward(v_fwd, 0.0, brake_rate * absf(throttle) * delta)
@@ -1060,9 +1079,11 @@ func _process_water_physics(delta: float) -> void:
 
 	# 水面真实浮力波浪起伏（随晴朗/阴雨/飓风海况动态缩放波幅）
 	var wave_sc: float = GameState.get_weather_wave_scale()
-	var base_water_y: float = -0.28 if vehicle_type in ["squalo", "jetmax", "speeder"] else -0.22
-	var bob: float = (sin(_wave_phase + global_position.x * 0.12) * 0.065 + cos(_wave_phase * 0.8 + global_position.z * 0.10) * 0.045) * wave_sc
-	var target_y: float = base_water_y + bob
+	var w_surf_y: float = GameState.get_water_level_at(global_position.x, global_position.z)
+	var base_water_y: float = w_surf_y + (-0.28 if vehicle_type in ["squalo", "jetmax", "speeder"] else -0.22)
+	var plane_lift: float = clampf((absf(v_fwd) / maxf(1.0, max_speed)) * (boat_aq_force * 0.025) - boat_aq_offset * 0.02, -0.08, 0.26)
+	var bob: float = (sin(_wave_phase + global_position.x * 0.12) * 0.065 + cos(_wave_phase * 0.8 + global_position.z * 0.10) * 0.045) * wave_sc * lerpf(0.85, 1.25, clampf((boat_wave_audio - 1.0) / 3.0, 0.0, 1.0))
+	var target_y: float = base_water_y + plane_lift + bob
 	if is_airboat:
 		var c_gq := PhysicsRayQueryParameters3D.create(global_position + Vector3(0.0, 2.2, 0.0), global_position + Vector3(0.0, -2.2, 0.0), 1)
 		var c_ghit: Dictionary = space.intersect_ray(c_gq)
@@ -1093,7 +1114,11 @@ func _process_water_physics(delta: float) -> void:
 	# V 型船体高速破浪昂首姿态 + 压舷向内切弯侧倾 + 气垫船双垂尾方向舵联动 + 螺旋桨与尾流浪花
 	if visual_root != null:
 		var aq_lim_deg: float = clampf(float(boat_handling.get("aq_plane_limit", 7.0 if vehicle_type in ["squalo", "jetmax", "speeder"] else 3.8)), 1.5, 14.0)
-		var bow_rise: float = clampf(v_fwd / max_speed, -0.12, 1.0) * deg_to_rad(aq_lim_deg)
+		var bow_torque: float = clampf(1.0 + boat_thrust_app_z * 0.18, 0.75, 1.28)
+		var look_cam_h: float = float(boat_handling.get("look_lr_behind_cam_h", 0.0))
+		if look_cam_h > 0.01:
+			set_meta("look_lr_behind_cam_h", look_cam_h)
+		var bow_rise: float = clampf(v_fwd / max_speed, -0.12, 1.0) * deg_to_rad(aq_lim_deg) * bow_torque
 		var wave_pitch: float = cos(_wave_phase) * 0.022 * wave_sc
 		var carve_bank: float = steer_input * clampf(absf(v_fwd) / max_speed, 0.0, 1.0) * roll_factor
 		visual_root.rotation.x = lerpf(visual_root.rotation.x, bow_rise + wave_pitch + _impact_pitch, clampf(delta * 6.5, 0.0, 1.0))
@@ -1320,8 +1345,17 @@ func _process_air_physics(delta: float) -> void:
 
 	steer_input = move_toward(steer_input, yaw_in, 4.5 * delta)
 	var fly_yaw_scale: float = clampf(absf(float(flying_handling.get("yaw", -0.0025))) * 620.0, 0.72, 1.45) if not flying_handling.is_empty() else 1.0
+	var fly_yaw_stab: float = clampf(float(flying_handling.get("yaw_stab", 0.0)), -0.05, 0.05)
+	var fly_side_slip: float = clampf(float(flying_handling.get("side_slip", 0.1)), 0.02, 0.5)
+	var fly_roll_stab: float = clampf(absf(float(flying_handling.get("roll_stab", 0.007))), 0.001, 0.05)
+	var fly_pitch_stab: float = clampf(absf(float(flying_handling.get("pitch_stab", 0.008))), 0.001, 0.05)
+	var fly_form_lift: float = clampf(float(flying_handling.get("form_lift", 0.012)), 0.0, 0.08)
+	var fly_attack_lift: float = clampf(float(flying_handling.get("attack_lift", 0.15)), 0.0, 0.5)
+	var fly_thrust_falloff: float = clampf(float(flying_handling.get("thrust_falloff", 0.97)), 0.75, 1.0)
+	var fly_speed_res_a: Array = flying_handling.get("speed_res", [0.0, 200.0, 0.0]) as Array
+	var fly_speed_res_y: float = float(fly_speed_res_a[1] if fly_speed_res_a.size() > 1 else 200.0)
 	if rotor_rpm > 0.35:
-		rotation.y += steer_input * 1.65 * fly_yaw_scale * delta
+		rotation.y += steer_input * 1.65 * fly_yaw_scale * clampf(1.0 - absf(fly_yaw_stab) * 4.0, 0.72, 1.15) * delta
 
 	var fwd := Vector3(-sin(rotation.y), 0.0, -cos(rotation.y))
 	var right := Vector3(cos(rotation.y), 0.0, -sin(rotation.y))
@@ -1338,15 +1372,18 @@ func _process_air_physics(delta: float) -> void:
 			v_fwd = move_toward(v_fwd, 0.0, brake_rate * 0.68 * delta)
 
 		if absf(strafe_in) > 0.04:
-			v_lat = move_toward(v_lat, strafe_in * 18.0, accel_rate * 0.85 * delta)
+			v_lat = move_toward(v_lat, strafe_in * (18.0 + fly_side_slip * 12.0), accel_rate * 0.85 * delta)
 		else:
-			v_lat = move_toward(v_lat, 0.0, 12.5 * delta)
+			v_lat = move_toward(v_lat, 0.0, (12.5 + (fly_roll_stab + fly_pitch_stab) * 180.0) * delta)
 	else:
 		v_fwd = move_toward(v_fwd, 0.0, 18.0 * delta)
 		v_lat = move_toward(v_lat, 0.0, 18.0 * delta)
 
+	var alt_falloff: float = pow(fly_thrust_falloff, clampf(maxf(0.0, global_position.y - 45.0) / 35.0, 0.0, 4.0))
+	var aero_lift_bonus: float = 1.0 + clampf((absf(v_fwd) / maxf(1.0, max_speed)) * (fly_form_lift * 6.0 + fly_attack_lift * 0.35), 0.0, 0.25)
+	var spd_res_damp: float = clampf(200.0 / maxf(120.0, fly_speed_res_y), 0.65, 1.15)
 	var fly_thrust_scale: float = clampf(float(flying_handling.get("thrust", 0.35)) / 0.35, 0.78, 1.38) if not flying_handling.is_empty() else 1.0
-	var climb_max: float = (17.5 if vehicle_type == "hunter" else 15.0) * fly_thrust_scale
+	var climb_max: float = (17.5 if vehicle_type == "hunter" else 15.0) * fly_thrust_scale * alt_falloff * aero_lift_bonus * spd_res_damp
 	if (driver_player != null or ai_flying) and rotor_rpm > 0.35:
 		if absf(lift_in) > 0.04:
 			velocity.y = move_toward(velocity.y, lift_in * climb_max, 24.0 * delta)
@@ -1713,7 +1750,8 @@ func _process_land_physics(delta: float) -> void:
 	var rwd_oversteer: float = 0.74 if (drive_type == "R" and (handling_flags & VehicleCatalog.FLAG_NEUTRALHANDLING) == 0 and visual_class in ["muscle", "flame_muscle", "supercar", "lowrider"] and throttle > 0.72 and absf(steer_input) > 0.52) else 1.0
 	var tire_grip_mult: float = clampf(1.0 - float(rear_blown) * 0.38 - float(front_blown) * 0.16, 0.20, 1.0)
 	var surf_drift: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof["drift_mult"])
-	var active_grip: float = (drift_grip * surf_drift * tire_grip_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * surf_grip * rwd_oversteer * tire_grip_mult)
+	var tract_loss_mult: float = clampf(lerpf(1.12, 0.82, (_traction_loss - 0.5) / 0.5), 0.72, 1.25)
+	var active_grip: float = (drift_grip * surf_drift * tract_loss_mult * tire_grip_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * surf_grip * rwd_oversteer * tire_grip_mult)
 	if player_grip_boost:
 		active_grip *= 2.85
 	if _water_cannon_cd > 0.0:
@@ -1727,10 +1765,19 @@ func _process_land_physics(delta: float) -> void:
 		if Input.is_action_pressed("fire"):
 			fire_water_cannon(get_parent())
 	if is_motorcycle() and driver_player != null and is_instance_valid(driver_player):
-		var max_wh_rad: float = -deg_to_rad(clampf(float(bike_handling.get("wheelie_ang", 32.0)) * 0.62, 14.0, 32.0))
-		var max_st_rad: float = deg_to_rad(clampf(absf(float(bike_handling.get("stoppie_ang", 22.0))) * 0.58, 10.0, 24.0))
+		var max_wh_rad: float = -deg_to_rad(clampf(float(bike_handling.get("wheelie_ang_deg", 35.0)) * 0.62, 14.0, 32.0))
+		var max_st_rad: float = deg_to_rad(clampf(absf(float(bike_handling.get("stoppie_ang_deg", -40.0))) * 0.58, 10.0, 26.0))
+		var lean_fwd_f: float = clampf(float(bike_handling.get("lean_fwd_force", 0.15)) + float(bike_handling.get("lean_fwd_com", 0.25)) * 0.25, 0.08, 0.65)
+		var lean_bak_f: float = clampf(float(bike_handling.get("lean_bak_force", 0.15)) + float(bike_handling.get("lean_bak_com", 0.25)) * 0.25, 0.08, 0.65)
+		var wh_stab: float = clampf(float(bike_handling.get("wheelie_stab_mult", 0.7)), 0.4, 1.3)
+		var st_stab: float = clampf(float(bike_handling.get("stoppie_stab_mult", 0.6)), 0.4, 1.3)
 		var want_wheelie: float = max_wh_rad if (Input.is_action_pressed("crouch_toggle") and v_fwd > 7.5 and is_on_floor()) else (max_st_rad if (is_braking and v_fwd > 10.5 and is_on_floor()) else 0.0)
-		_wheelie_pitch = lerpf(_wheelie_pitch, want_wheelie, clampf(delta * 6.5, 0.0, 1.0))
+		var pitch_rate_b: float = (18.0 * lean_bak_f * wh_stab) if want_wheelie < 0.0 else ((18.0 * lean_fwd_f * st_stab) if want_wheelie > 0.0 else 6.5)
+		_wheelie_pitch = lerpf(_wheelie_pitch, want_wheelie, clampf(delta * clampf(pitch_rate_b, 4.0, 12.0), 0.0, 1.0))
+		if absf(_wheelie_pitch) > 0.12 and absf(steer_input) > 0.05:
+			rotation.y += steer_input * float(bike_handling.get("wheelie_steer", -0.009)) * 18.0 * delta
+		if absf(v_lat) > 1.5:
+			rotation.y += clampf(v_lat, -6.0, 6.0) * float(bike_handling.get("slip_steer", 0.5)) * 0.04 * delta
 		if visual_root != null:
 			visual_root.rotation.x = _wheelie_pitch
 		if _wheelie_pitch < -0.20 and is_on_floor() and v_fwd > 7.0:
@@ -2529,12 +2576,18 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 
 	var base_susp_roll: float = _ground_slope_roll + clampf(-lateral_g * roll_factor + blown_tilt_roll + dmg_tilt_roll + _impact_roll, -0.34, 0.34)
 	var target_roll: float = base_susp_roll + _rollover_angle
-	var target_pitch: float = _ground_slope_pitch + blown_tilt_pitch + dmg_tilt_pitch + clampf(longitudinal_g * 0.038, -0.09, 0.09) + _impact_pitch
+	var anti_dive_scale: float = clampf(1.0 - _susp_anti_dive * 0.65, 0.35, 1.0)
+	var com_pitch_bias: float = clampf(_handling_com.z * 0.02, -0.03, 0.03)
+	var target_pitch: float = _ground_slope_pitch + blown_tilt_pitch + dmg_tilt_pitch + com_pitch_bias + clampf(longitudinal_g * 0.038 * anti_dive_scale, -0.09, 0.09) + _impact_pitch
 	if is_motorcycle():
 		var spd_f: float = clampf(absf(current_speed) / 18.0, 0.0, 1.0)
-		var max_lean_r: float = deg_to_rad(clampf(float(bike_handling.get("max_lean", 27.0)), 16.0, 38.0))
-		target_roll = clampf(steer_input * (max_lean_r * 0.96) * spd_f + _impact_roll * 0.55, -max_lean_r, max_lean_r)
-		target_pitch = _ground_slope_pitch + blown_tilt_pitch + clampf(longitudinal_g * 0.048, -0.18, 0.22) + _impact_pitch * 0.65
+		var max_lean_r: float = deg_to_rad(clampf(float(bike_handling.get("max_lean_deg", 45.0)), 18.0, 48.0))
+		var anim_lean_r: float = deg_to_rad(clampf(float(bike_handling.get("full_anim_lean_deg", 38.0)), 16.0, 45.0))
+		var des_lean_f: float = clampf(float(bike_handling.get("des_lean", 0.93)), 0.5, 1.15)
+		var parked_com_lean: float = (float(bike_handling.get("no_player_com_z", 0.1)) * 0.35) if driver_player == null else 0.0
+		var eff_lean_r: float = minf(max_lean_r, anim_lean_r * des_lean_f * 1.15)
+		target_roll = clampf(steer_input * eff_lean_r * spd_f + parked_com_lean + _impact_roll * 0.55, -max_lean_r, max_lean_r)
+		target_pitch = _ground_slope_pitch + blown_tilt_pitch + clampf(longitudinal_g * 0.048 * anti_dive_scale, -0.18, 0.22) + _impact_pitch * 0.65
 	if not is_on_floor():
 		target_pitch = clampf(atan2(velocity.y, maxf(absf(current_speed), 11.0)) * 0.88, -0.48, 0.52)
 		target_roll = _rollover_angle + clampf(steer_input * -0.14 + blown_tilt_roll * 0.5, -0.36, 0.36)
@@ -2613,7 +2666,8 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 				w.rotation.x -= (current_speed / eff_r) * delta
 
 	if tail_light_mat != null:
-		tail_light_mat.emission_energy_multiplier = 4.8 if is_braking else 1.5
+		var r_scale: float = 1.25 if _rear_lights_type >= 2 else (0.90 if _rear_lights_type == 0 else 1.0)
+		tail_light_mat.emission_energy_multiplier = (4.8 if is_braking else 1.5) * r_scale
 
 	_smoke_timer -= delta
 	var drifting: bool = ((handbrake and absf(current_speed) > 7.5) or absf(v_lat) > 3.6 or (is_braking and not has_abs and absf(current_speed) > 19.0 and longitudinal_g < -1.2)) and is_on_floor()
@@ -2724,8 +2778,9 @@ func _update_vehicle_lights() -> void:
 			sp.visible = show_this_hl
 			if show_this_hl:
 				var dmg_dim: float = 0.42 if broken_here else (0.72 if (hp < max_hp * 0.40 and not flicker_on) else 1.0)
-				sp.light_energy = (4.6 if is_player_veh else 2.8) * clampf(storm_dim * 1.25, 0.35, 1.0) * dmg_dim
-				sp.spot_range = 56.0 if is_player_veh else 26.0
+				var fl_mult: float = 1.18 if _front_lights_type >= 2 else (0.88 if _front_lights_type == 0 else 1.0)
+				sp.light_energy = (4.6 if is_player_veh else 2.8) * clampf(storm_dim * 1.25, 0.35, 1.0) * dmg_dim * fl_mult
+				sp.spot_range = (56.0 if is_player_veh else 26.0) * (1.12 if _front_lights_type >= 2 else 1.0)
 
 	var show_cones: bool = lights_on and storm_dim > 0.22 and (is_player_veh or dist_p < 76.0)
 	var cam_flare: float = 1.0

@@ -840,7 +840,7 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		ocean_smat.set_shader_parameter("lagoon_color", w_rgb.darkened(0.18))
 		ocean_smat.set_shader_parameter("deep_color", w_rgb.darkened(0.48))
 		ocean_smat.set_shader_parameter("sunset_glint", tc_sun_core.lerp(tc_sun_corona, 0.35).lerp(light_col, 0.40))
-		ocean_smat.set_shader_parameter("wave_height", 0.20 * wave_sc)
+		ocean_smat.set_shader_parameter("wave_height", GameState.get_wave_amp_at())
 		ocean_smat.set_shader_parameter("wave_speed", lerpf(1.05, 1.95, clampf((wave_sc - 0.45) / 2.4, 0.0, 1.0)))
 
 	if rain_amt > 0.01:
@@ -876,7 +876,9 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	env.volumetric_fog_density = lerpf(0.00065, 0.0018 if night_weight > 0.35 else 0.0034, rain_amt)
 	env.volumetric_fog_sky_affect = lerpf(0.06, 0.85 if night_weight > 0.35 else 0.28, rain_amt)
 
-	var amb_col: Color = tc_amb.lerp(Color(0.74, 0.77, 0.84), 0.38).lerp(Color(0.44, 0.44, 0.54), night_weight * 0.45)
+	var amb_obj_mix: Color = GameState.timecyc_amb_obj.lerp(GameState.timecyc_amb_obj_bl, 0.35)
+	var amb_bl_mix: Color = GameState.timecyc_amb_bl.lerp(amb_obj_mix, 0.40)
+	var amb_col: Color = tc_amb.lerp(amb_bl_mix, 0.28).lerp(Color(0.74, 0.77, 0.84), 0.34).lerp(Color(0.44, 0.44, 0.54), night_weight * 0.45)
 	if _indoor_cutscene_active:
 		sun_light.visible = false
 		env.ambient_light_sky_contribution = 0.06
@@ -917,7 +919,10 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		env.ambient_light_color = amb_col
 		env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15) * tunnel_boost
 		env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
-		env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
+		var blur_lum: float = clampf(GameState.timecyc_blur.get_luminance(), 0.0, 0.85)
+		env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45)) + blur_lum * 0.14
+		env.glow_bloom = clampf(0.06 + blur_lum * 0.18 + night_weight * 0.08, 0.04, 0.28)
+		sun_light.shadow_opacity = clampf(lerpf(0.38, 0.96, GameState.timecyc_shadow_strength), 0.25, 0.98)
 
 	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
 	if active_cam != null:

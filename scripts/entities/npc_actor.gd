@@ -521,6 +521,8 @@ func _get_melee_swing_style(combo_idx: int) -> String:
 		_:
 			if combo_idx == 2 and bool(ped_stat.get("can_kick", false)):
 				return "kick"
+			if combo_idx == 1 and bool(ped_stat.get("can_knee_head", false)) and randf() < 0.35:
+				return "kick"
 			return "jab" if combo_idx == 0 else "hook"
 
 
@@ -537,7 +539,7 @@ func _start_npc_melee_swing(target_node: Node3D) -> void:
 	visuals.trigger_melee_swing(swing_idx, style)
 
 	var wid: String = _get_active_weapon_id()
-	var atk_mult: float = float(ped_stat.get("attack_mult", 1.0))
+	var atk_mult: float = clampf(float(ped_stat.get("attack_strength", ped_stat.get("attack_mult", 1.0))), 0.25, 3.0)
 	var base_dmg: float = 4.6
 	var swing_sfx: String = "melee_swing"
 	_pending_melee_hit_sfx = "fist_hit"
@@ -1386,10 +1388,11 @@ func _physics_process(delta: float) -> void:
 	if _evade_stage != "":
 		visuals.rotation.y = lerp_angle(visuals.rotation.y, _evade_facing_yaw, clampf(delta * 24.0, 0.0, 1.0))
 	elif not aiming_now and ai_state not in ["driver_argue", "brawl", "driver_brawl"] and gesture_now != "melee_guard":
+		var turn_rate_stat: float = clampf(float(ped_stat.get("heading_change_rate", PedFactionData.get_ped_type_spec(ped_type).get("heading_change_rate", 7.5))), 3.5, 16.0)
 		if spd > 0.12:
-			visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-velocity.x, -velocity.z), delta * 9.0)
+			visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-velocity.x, -velocity.z), clampf(delta * turn_rate_stat, 0.0, 1.0))
 		elif _waiting_at_light:
-			visuals.rotation.y = lerp_angle(visuals.rotation.y, _wait_facing_yaw, delta * 8.0)
+			visuals.rotation.y = lerp_angle(visuals.rotation.y, _wait_facing_yaw, clampf(delta * turn_rate_stat, 0.0, 1.0))
 	var yaw_rate_n: float = wrapf(visuals.rotation.y - prev_npc_yaw, -PI, PI) / maxf(delta, 0.001)
 	var wall_touch_n: bool = is_on_wall()
 	var tgt_bank_n: float = 0.0 if (aiming_now or wall_touch_n) else clampf(-yaw_rate_n * clampf(spd / 5.5, 0.0, 1.0) * 0.028, -0.12, 0.12)
@@ -1636,6 +1639,9 @@ func start_carjacked_reaction(eject_dir: Vector3, vehicle_type: String = "") -> 
 	var player_armed: bool = _is_player_holding_gun(player_ref) and bool(ped_stat.get("gun_panic", true))
 	var temper: int = int(ped_stat.get("temper", 28))
 	var is_fem: bool = visuals != null and visuals._is_female_rig
+	var lawfulness: int = int(ped_stat.get("lawfulness", 50))
+	var sexiness: int = int(ped_stat.get("sexiness", 50))
+	var avoid_player: bool = PedFactionData.pedtype_avoids(ped_type, "PLAYER1") and sexiness < 80
 	if role in ["police", "swat"]:
 		ai_state = "combat"
 	elif role == "gang" and faction != "vercetti_gang":
@@ -1643,11 +1649,13 @@ func start_carjacked_reaction(eject_dir: Vector3, vehicle_type: String = "") -> 
 		_combat_enemy = player_ref
 		ai_state = "combat"
 		_alert_faction_allies(player_ref, 24.0)
-	elif not is_fem and not player_armed and temper >= 58 and randf() < clampf(float(temper) / 95.0, 0.35, 0.85):
+	elif not is_fem and not player_armed and temper >= 58 and lawfulness < 75 and randf() < clampf(float(temper) / 95.0, 0.35, 0.85):
 		_combat_enemy = player_ref
 		ai_state = "brawl"
 		_state_timer = 10.5
 	else:
+		if avoid_player or player_armed or is_fem:
+			_play_voice("panic", true)
 		if player_ref != null and is_instance_valid(player_ref):
 			_flee_origin = player_ref.global_position
 		ai_state = "flee"
@@ -2140,7 +2148,7 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 	elif attacker is NpcActor and is_instance_valid(attacker):
 		attacker_wid = (attacker as NpcActor)._get_active_weapon_id()
 	var gun_can_decap: bool = is_headshot and WeaponCatalog.can_decapitate_head(attacker_wid)
-	var weakness_mult: float = clampf(lerpf(1.0, float(ped_stat.get("defend_weakness", 1.0)), 0.30), 0.75, 1.22) if (_in_melee_hit and role == "civ" and mission_tag == "" and amount < 500.0) else 1.0
+	var weakness_mult: float = clampf(float(ped_stat.get("defend_weakness", 1.0)), 0.4, 3.0) if (_in_melee_hit and mission_tag == "" and amount < 500.0) else 1.0
 	var final_dmg: float = maxf(amount * 2.65, hp + 25.0) if gun_can_decap else (amount * weakness_mult * (1.85 if is_headshot else 1.0))
 	if rel_y < 0.78 and not is_headshot and not _in_melee_hit:
 		_leg_cripple_timer = 3.5

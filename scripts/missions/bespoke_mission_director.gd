@@ -705,7 +705,7 @@ func _sync_ally_vehicle_boarding(ally: NpcActor, seat_idx: int, pl: PlayerContro
 		return
 	ally.visible = true
 	var pv: VehicleActor = pl.current_vehicle
-	if pv != null and is_instance_valid(pv) and pv.domain == "land" and seat_idx < maxi(1, int(pv.max_passenger_seats)):
+	if pv != null and is_instance_valid(pv) and pv.domain == "land" and seat_idx < maxi(1, pv.get_passenger_capacity()):
 		if not ally.in_vehicle and ally._boarding_vehicle == null:
 			if ally.global_position.distance_to(pv.global_position) > 16.0:
 				ally.global_position = pv.global_position + Vector3(1.8 + float(seat_idx) * 0.8, 0.2, 0.6)
@@ -1053,7 +1053,7 @@ func start_stadium_event(event_idx: int, spawner: WorldSpawner, pl: PlayerContro
 		GameState.active_mission_counter_text = "0 / %d" % target_goal
 		_set_obj("泥地摩托障碍赛：骑桑切斯按任意顺序收集全场全部 %d 处特技光环（5 分钟内完赛赢 $50,000 头奖）" % target_goal, _pending_targets[0], Color(0.98, 0.78, 0.24), false)
 
-	GameState.push_mission_title(titles[event_idx])
+	GameState.show_mission_title(titles[event_idx])
 	mm.call("refresh_corona_visibility")
 	GameState.mission_state_changed.emit()
 
@@ -1371,7 +1371,7 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			# 2:00 限时混乱度槽 (CHAOS METER)：摧毁载具、击倒街头巡警与敌帮以打满 100% 混乱槽
 			mm.set("mission_timer", 120.0)
 			custom_meter = 0.0
-			_chaos_prev_kills = int(GameState.stats.get("people_wasted", 0)) + int(GameState.stats.get("vehicles_destroyed", 0)) * 4
+			_chaos_prev_kills = GameState.total_kills + (GameState.road_vehicles_destroyed + GameState.boats_destroyed + GameState.aircraft_destroyed) * 4
 			_chaos_prev_veh_dmg = 0.0
 			if pl != null:
 				pl.give_weapon("mp5", true)
@@ -2779,7 +2779,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 
 	# ── 6. 仪表槽与特技挑战任务 (Chaos / Boomshine / Dildo Dodo / Cone Crazy / PCJ / Dirt / Boat / Chopper / Spotlight) ──
 	if active_mid == "messing_with_the_man":
-		var cur_score_k: int = int(GameState.stats.get("people_wasted", 0)) + int(GameState.stats.get("vehicles_destroyed", 0)) * 4
+		var cur_score_k: int = GameState.total_kills + (GameState.road_vehicles_destroyed + GameState.boats_destroyed + GameState.aircraft_destroyed) * 4
 		var diff_k: int = maxi(0, cur_score_k - _chaos_prev_kills)
 		_chaos_prev_kills = cur_score_k
 		if diff_k > 0:
@@ -3071,7 +3071,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		if sub_stage == 1:
 			if pl.global_position.distance_to(Vector3(106.5, 14.7, -267.2)) < 4.2:
 				sub_stage = 2
-				GameState.set_outfit("country_club")
+				pl.set_outfit_by_index(3)
 				pl.give_weapon("golf_club", true)
 				AudioManager.play_sfx("pickup", -3.0, 1.1)
 				score_pts = 0
@@ -3109,12 +3109,12 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 	if active_mid == "no_escape":
 		if sub_stage == 1:
 			var locker_pos := Vector3(405.7, 5.35, 485.6)
-			if GameState.active_interior_id == "int_polhq" and GameState.active_mission_target_pos.distance_to(locker_pos) > 1.0:
+			if GameState.active_interior_id == "int_polhq" and GameState.gps_target_pos.distance_to(locker_pos) > 1.0:
 				_spawn_glow_marker(locker_pos, Color(0.98, 0.72, 0.34), 1.0, 2.0)
 				_set_obj("进入东侧警员更衣室换上警局制服伪装", locker_pos, Color(0.96, 0.24, 0.68), true)
 			if pl.global_position.distance_to(locker_pos) < 4.5 or (GameState.active_interior_id == "int_polhq" and GameState.is_wearing_cop_uniform()):
 				sub_stage = 2
-				GameState.set_outfit("cop")
+				pl.set_outfit_by_index(5)
 				AudioManager.play_sfx("pickup", -3.0, 1.1)
 				var key_pos := Vector3(376.8, 6.82, 484.8)
 				_spawn_glow_marker(key_pos, Color(0.38, 0.88, 1.0), 1.0, 2.0)
@@ -3157,7 +3157,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		if sub_stage == 1:
 			if pl.global_position.distance_to(Vector3(-1032.0, 5.1, 468.0)) < 4.5:
 				sub_stage = 2
-				GameState.set_outfit("havana")
+				pl.set_outfit_by_index(4)
 				AudioManager.play_sfx("pickup", -3.0, 1.1)
 				var fun_p := Vector3(-962.0, 5.2, -168.0)
 				var hearse: VehicleActor = _spawn_veh(spawner, "romero", fun_p, 0.0, "PARKED", Color(0.10, 0.10, 0.12), "haitian_lord_hearse")
@@ -3191,7 +3191,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 		if sub_stage == 1:
 			if score_pts == 0:
 				if pl.current_vehicle != null and pl.current_vehicle.domain == "land" and not pl.current_vehicle.is_motorcycle() and pl.global_position.distance_to(Vector3(-1162.0, 4.9, 608.0)) < 14.0:
-					if int(pl.current_vehicle.max_passenger_seats) < 3:
+					if pl.current_vehicle.get_passenger_capacity() < 3:
 						GameState.show_subtitle("古巴头目：这车坐不下咱们四兄弟，换辆四门轿车过来！", 3.5)
 					else:
 						score_pts = 1
@@ -3709,7 +3709,7 @@ func update_bespoke(delta: float, pl: PlayerController, spawner: WorldSpawner) -
 						return
 					_sync_ally_vehicle_boarding(_ally_npcs[ai_r], ai_r, pl, delta)
 			if pl.global_position.distance_to(Vector3(-903.0, 4.5, -800.3)) < 10.5:
-				if pl.current_vehicle != null and int(pl.current_vehicle.max_passenger_seats) < 2:
+				if pl.current_vehicle != null and pl.current_vehicle.get_passenger_capacity() < 2:
 					GameState.show_subtitle("梅赛德斯：这车太挤啦汤米，换辆至少能坐我们两个女生的车来！", 3.5)
 				else:
 					sub_stage = 4
@@ -4010,9 +4010,9 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 				lance_ally.global_position = _ground(pl.global_position + Vector3(1.5, 0.0, 1.2), 0.1)
 		if sub_stage == 1:
 			var dist_lockup: float = pl.global_position.distance_to(lockup_p)
-			if dist_lockup < 32.0 and GameState.wanted_stars < 2:
+			if dist_lockup < 32.0 and GameState.wanted_level < 2:
 				GameState.ensure_min_wanted_stars(2, 120.0, "诱捕巡警行动", pl.global_position, true)
-			var want_door_open: bool = (GameState.wanted_stars >= 1 and dist_lockup < 24.0)
+			var want_door_open: bool = (GameState.wanted_level >= 1 and dist_lockup < 24.0)
 			_set_garage_override("mission_copland", 1 if want_door_open else 0)
 			if want_door_open and spawner != null:
 				var valid_lured: Array[NpcActor] = []
@@ -4042,7 +4042,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 					if np != null and is_instance_valid(np) and not np.is_dead and np.npc_role == "police":
 						if np.global_position.distance_to(lockup_p) < 10.5:
 							cops_in_box += 1
-			if pl_in_box and GameState.wanted_stars >= 1 and cops_in_box >= 2:
+			if pl_in_box and GameState.wanted_level >= 1 and cops_in_box >= 2:
 				if pl.current_vehicle != null:
 					pl.exit_current_vehicle()
 				if lance_ally != null and is_instance_valid(lance_ally):
@@ -4073,7 +4073,6 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 							if rm_extra >= 2:
 								break
 				GameState.clear_wanted(false)
-				GameState.set_outfit("cop")
 				if pl.has_method("set_outfit_by_index"):
 					pl.set_outfit_by_index(5)
 				if lance_ally != null and is_instance_valid(lance_ally) and lance_ally.visuals != null:
@@ -4190,7 +4189,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 				_set_obj("希拉里驾车接应时中弹牺牲！夺取接应出租车冲进小哈瓦那喷漆室消除四星通缉，再返回卡姆安全屋！", pns_lh, Color(0.32, 0.96, 0.62), true)
 				AudioManager.play_mission_voice("bk4_19b", "菲尔：希拉里替咱们挡枪倒下了！快上车冲去喷漆室甩掉条子！")
 		elif sub_stage == 6:
-			if GameState.wanted_stars == 0:
+			if GameState.wanted_level == 0:
 				_set_obj("通缉已解除！携金库巨款返回卡姆·琼斯安全屋分赃", cam_home, Color(0.32, 0.96, 0.62), true)
 				if pl.global_position.distance_to(cam_home) < 12.0:
 					_win(reward)
@@ -4308,7 +4307,7 @@ func _update_story_bespoke(delta: float, pl: PlayerController, spawner: WorldSpa
 			else:
 				GameState.set_gps_target(_vip_npc.global_position, "叛徒冈萨雷斯", Color(1.0, 0.32, 0.28))
 		elif sub_stage == 3:
-			if GameState.wanted_stars == 0 or pl.global_position.distance_to(pns_vp) < 9.0:
+			if GameState.wanted_level == 0 or pl.global_position.distance_to(pns_vp) < 9.0:
 				GameState.clear_wanted(false)
 				_win(reward)
 		return

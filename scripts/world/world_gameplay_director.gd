@@ -395,7 +395,7 @@ func _tick_portals_and_special_interiors(delta: float, pl: PlayerController) -> 
 		var bike_allowed: bool = (
 			bool(pd.get("allow_bike", false))
 			and in_veh
-			and pl.current_vehicle.is_motorcycle
+			and pl.current_vehicle.is_motorcycle()
 			and not pl.current_vehicle.is_destroyed
 		)
 		if (not in_veh or bike_allowed) and _portal_cd <= 0.0 and not pl.is_wasted and not pl.is_busted and not GameState.cutscene_active:
@@ -1080,7 +1080,7 @@ func _tick_garages(_delta: float, pl: PlayerController) -> void:
 				GameState.show_help_message("抱歉，炸弹改装工坊仅承接四轮陆地汽车。", 3.0)
 				continue
 			if bool(veh.get_meta("car_bomb_armed", false)) or veh.bomb_armed or veh.bomb_primed:
-				GameState.show_help_message("该载具已加装点火引爆与遥控起爆炸弹。", 2.8)
+				GameState.show_help_message("该载具已加装点火引爆炸弹。", 2.8)
 				continue
 			if GameState.cash < 500:
 				AudioManager.play_sfx("buzzer_deny", -4.5, 1.0)
@@ -1184,10 +1184,8 @@ func _tick_bomb_shop_sequence(delta: float, pl: PlayerController) -> void:
 	if _bomb_shop_target_veh != null and is_instance_valid(_bomb_shop_target_veh):
 		_bomb_shop_target_veh.set_meta("car_bomb_armed", true)
 		_bomb_shop_target_veh.arm_ignition_bomb()
-		if pl != null and is_instance_valid(pl) and pl.has_method("try_collect_dropped_weapon"):
-			pl.call("try_collect_dropped_weapon", "detonator", 1, true)
 		AudioManager.play_sfx("cash", -4.0, 1.05)
-		GameState.show_help_message("已加装点火引爆炸弹（-$500）：车内按【开火键】上膛后下车，下次有人发动即刻引爆；亦可用【遥控引爆器】远程起爆。", 4.8)
+		GameState.show_help_message("已加装点火引爆炸弹（-$500）：车内按【开火键】上膛后下车，下次有人发动即刻引爆。", 4.5)
 	_bomb_shop_target_veh = null
 	_bomb_shop_target_gid = ""
 	_respray_was_free = false
@@ -1985,32 +1983,46 @@ func _eval_scm_door_state(rule: String) -> Dictionary:
 		"haitian_gate":
 			var o6: bool = (am in ["juju_scramble", "bombs_away", "dirty_lickin_s", "trojan_voodoo"] or cm.has("juju_scramble"))
 			return {"open": o6, "show_closed": true}
-		"g_spotlight_active", "prop_g_spotlight":
+		"g_spotlight_active", "gspot_lift", "prop_g_spotlight", "g_spotlight_beam":
 			var g_on: bool = (am == "g_spotlight" or cm.has("g_spotlight"))
-			if rule == "prop_g_spotlight":
+			if rule == "prop_g_spotlight" or rule == "g_spotlight_beam":
 				return {"open": false, "show_closed": g_on}
 			return {"open": g_on, "show_closed": true}
-		"trojan_voodoo_done":
+		"trojan_voodoo_done", "before_trojan_voodoo":
 			var tv: bool = cm.has("trojan_voodoo")
 			return {"open": tv, "show_closed": not tv}
 		"sunshine_owned":
 			var so: bool = GameState.is_property_owned("sunshine_autos")
 			return {"open": so, "show_closed": not so}
-		"cherry_owned":
+		"cherry_owned", "before_cherry_popper":
 			var co: bool = GameState.is_property_owned("cherry_popper")
 			return {"open": co, "show_closed": not co}
-		"golf_open":
+		"golf_open", "four_iron_unlocked":
 			var go: bool = (am == "four_iron" or cm.has("four_iron"))
 			return {"open": go, "show_closed": not go}
-		"printworks_open":
+		"printworks_open", "before_print_works":
 			var po: bool = (GameState.is_property_owned("print_works") or am in ["spilling_the_beans", "hit_the_courier", "cap_the_collector"])
 			return {"open": po, "show_closed": true}
+		"phnom_penh_done":
+			var pp_done: bool = (cm.has("phnom_penh_86") or am == "phnom_penh_86")
+			return {"open": pp_done, "show_closed": not pp_done}
+		"biker_bar_closed":
+			var bb_open: bool = (am in ["alloy_wheels_of_steel", "messing_with_the_man", "hog_tied"] or cm.has("hog_tied"))
+			return {"open": bb_open, "show_closed": not bb_open}
+		"boomshine_done":
+			var bs_done: bool = (cm.has("boomshine_saigon") or cm.has("the_job"))
+			return {"open": bs_done, "show_closed": not bs_done}
+		"bank_blast_window":
+			var bw_open: bool = (am == "the_job" or cm.has("the_job"))
+			return {"open": bw_open, "show_closed": not bw_open}
 		"dildo_dodo_done":
 			var dd_done: bool = (am == "dildo_dodo" or cm.has("dildo_dodo"))
 			return {"open": dd_done, "show_closed": not dd_done}
-		"bank_job_active":
+		"bank_job_active", "bank_security_grille":
 			var bj: bool = (am == "the_job")
 			return {"open": bj, "show_closed": true}
+		"always_closed":
+			return {"open": false, "show_closed": true}
 		_:
 			return {"open": false, "show_closed": true}
 

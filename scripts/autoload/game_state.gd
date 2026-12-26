@@ -120,10 +120,54 @@ const WATER_SUBCELL_STEP: float = 16.0
 const WATER_CELL_DIM: int = 128
 const WATER_SUBCELL_DIM: int = 256
 const WATER_MASK_RES_PATH: String = "res://scripts/data/vc_water_mask.bin"
+const WATERPRO_RES_PATH: String = "res://scripts/data/vc_waterpro.json"
 
 var _vc_water_mask_loaded: bool = false
 var _vc_water_cells: PackedByteArray = PackedByteArray()
 var _vc_open_water_subcells: PackedByteArray = PackedByteArray()
+var _vc_waterpro_loaded: bool = false
+var _vc_waterpro_base_y: float = 0.0
+var _vc_waterpro_base_wave_amp: float = 0.20
+var _vc_waterpro_rects: Array = []
+
+
+func _ensure_vc_waterpro_loaded() -> void:
+	if _vc_waterpro_loaded:
+		return
+	_vc_waterpro_loaded = true
+	var raw: String = ""
+	if FileAccess.file_exists(WATERPRO_RES_PATH):
+		raw = FileAccess.get_file_as_string(WATERPRO_RES_PATH)
+	else:
+		var abs_p: String = ProjectSettings.globalize_path(WATERPRO_RES_PATH)
+		if FileAccess.file_exists(abs_p):
+			raw = FileAccess.get_file_as_string(abs_p)
+	if raw == "":
+		return
+	var parsed: Variant = JSON.parse_string(raw)
+	if parsed is Dictionary:
+		var d: Dictionary = parsed as Dictionary
+		var ly: Array = d.get("levels_godot_y", []) as Array
+		if not ly.is_empty():
+			_vc_waterpro_base_y = float(ly[0])
+		_vc_waterpro_base_wave_amp = float(d.get("base_wave_amp", 0.20))
+		_vc_waterpro_rects = d.get("water_dat_rects", []) as Array
+
+
+func get_water_level_at(x: float, z: float) -> float:
+	_ensure_vc_waterpro_loaded()
+	var vy: float = -z
+	for rr: Variant in _vc_waterpro_rects:
+		if rr is Array and (rr as Array).size() >= 5:
+			var a: Array = rr as Array
+			if x >= float(a[1]) and x <= float(a[3]) and vy >= float(a[2]) and vy <= float(a[4]):
+				return float(a[0]) - 6.0
+	return _vc_waterpro_base_y
+
+
+func get_wave_amp_at() -> float:
+	_ensure_vc_waterpro_loaded()
+	return _vc_waterpro_base_wave_amp * get_weather_wave_scale()
 
 
 func _ensure_vc_water_mask_loaded() -> void:
@@ -644,7 +688,6 @@ var stunt_time_scale: float = 1.0
 var stunt_air_height: float = 0.0
 var stunt_air_dist: float = 0.0
 var stunt_ramp_name: String = ""
-var stunt_lineup_index: int = 0
 
 
 func set_stunt_slowmo(active: bool, target_scale: float = 1.0) -> void:
@@ -2447,17 +2490,20 @@ func _tick_cli_automation() -> void:
 				c1.max_hp = 100.0
 				c1.hp = 100.0
 				var fist_dmg: float = float(WeaponCatalog.get_by_id("fists")["damage"])
+				var dw_c1: float = clampf(float(c1.ped_stat.get("defend_weakness", 1.0)), 0.4, 3.0)
 				c1.apply_melee_damage(fist_dmg, c1.global_position + Vector3(0.0, 1.0, 0.0), null, false)
 				punch_after_hp = c1.hp
 				c1.apply_melee_damage(fist_dmg * 1.65, c1.global_position + Vector3(0.0, 1.0, 0.0), null, true)
-				combo_kd_ok = (not c1.is_dead and c1._knockdown_timer > 0.0 and c1.hp > 70.0)
+				var exp_p1: float = maxf(0.0, 100.0 - fist_dmg * dw_c1)
+				var exp_p2: float = maxf(0.0, exp_p1 - fist_dmg * 1.65 * dw_c1)
+				combo_kd_ok = (c1._knockdown_timer > 0.0 or c1.is_dead) and is_equal_approx(c1.hp, exp_p2)
 				var c2: NpcActor = civ_cands[1]
 				c2.max_hp = 100.0
 				c2.hp = 100.0
 				c2.apply_vehicle_hit(c2.global_position - Vector3(0.0, 0.0, 1.5), Vector3(0.0, 0.0, 7.0), null)
 				bump_after_hp = c2.hp
 				bump_survived_ok = (not c2.is_dead and c2._knockdown_timer > 0.0 and c2.hp > 60.0)
-			var combat_hp_ok: bool = (veh_1000_ok and punch_after_hp >= 90.0 and combo_kd_ok and bump_survived_ok)
+			var combat_hp_ok: bool = (veh_1000_ok and punch_after_hp > 0.0 and punch_after_hp <= 97.0 and combo_kd_ok and bump_survived_ok)
 			var move_ok: bool = moved_dist > 0.35
 			var fps_now: float = Engine.get_frames_per_second()
 			var proc_ms: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
@@ -3766,10 +3812,35 @@ func _tick_cli_automation() -> void:
 				str(post10_ok), int(d1_ok), int(d2_ok), int(d3_ok), int(d45_ok), int(d6_ok), int(d7_ok)
 			]
 
+			# ── Round2Parity: Round-2 14-item alignment assertions ──
+			var r2_cull_ok: bool = false
+			var raw_cz: String = FileAccess.get_file_as_string("res://scripts/data/vc_cull_zones.json")
+			if raw_cz != "":
+				var p_cz: Variant = JSON.parse_string(raw_cz)
+				if p_cz is Dictionary:
+					r2_cull_ok = ((p_cz as Dictionary).get("zones", []) as Array).size() == 631
+			var r2_doors_ok: bool = false
+			var raw_dr: String = FileAccess.get_file_as_string("res://scripts/data/vc_scm_dynamic_objects.json")
+			if raw_dr != "":
+				var p_dr: Variant = JSON.parse_string(raw_dr)
+				if p_dr is Dictionary:
+					var dlist: Array = (p_dr as Dictionary).get("scm_doors", []) as Array
+					r2_doors_ok = dlist.size() >= 39
+			var r2_water_ok: bool = (absf(get_water_level_at(0.0, 0.0)) < 1.0 and get_wave_amp_at() > 0.0)
+			var r2_part_ok: bool = ParticleCatalog.get_by_index(0).has("default_life_ms")
+			var r2_bike_h: Dictionary = VehicleCatalog.get_bike_handling("pcj600")
+			var r2_hand_ok: bool = r2_bike_h.has("wheelie_ang_deg") and r2_bike_h.has("stoppie_ang_deg") and r2_bike_h.has("max_lean_deg")
+			var r2_ped_ok: bool = (not PedFactionData.get_pedgrp_rows().is_empty()) and PedFactionData.pedtype_avoids("CIVMALE", "PLAYER1")
+			var r2_stats_ok: bool = (not ("stunt_lineup_index" in self)) and get_best_insane_stunt_title(false) != "" and get_best_insane_stunt_title(true) != ""
+			var r2_ok: bool = (r2_cull_ok and r2_doors_ok and r2_water_ok and r2_part_ok and r2_hand_ok and r2_ped_ok and r2_stats_ok)
+			var r2_sub: String = "%s(cull=%d,doors=%d,w=%d,p=%d,h=%d,ped=%d,st=%d)" % [
+				str(r2_ok), int(r2_cull_ok), int(r2_doors_ok), int(r2_water_ok), int(r2_part_ok), int(r2_hand_ok), int(r2_ped_ok), int(r2_stats_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub
 			]
 
 			var report: Dictionary = {

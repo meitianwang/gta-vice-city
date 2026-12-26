@@ -54,7 +54,6 @@ func _ready() -> void:
 		return
 	_boot_pop_complete = true
 	_spawn_signature_parked_cars()
-	_spawn_marina_vessels_and_helicopters()
 	_sync_package_reward_vehicles()
 	_spawn_vice_city_world_pickups()
 	_spawn_vice_bay_wildlife()
@@ -339,47 +338,6 @@ func _spawn_signature_parked_cars() -> void:
 	]
 	for item: Dictionary in showcase:
 		spawn_vehicle(String(item["type"]), item["pos"], float(item["yaw"]), "PARKED", item["col"], "signature_parked")
-
-
-func _spawn_marina_vessels_and_helicopters() -> void:
-	if GameState.use_real_vc_world:
-		return
-	# 1. 五大游艇码头泊位：科尔特斯上校豪华游艇 (Ocean Bay Marina)、海星岛庄园码头快艇、罪恶港造船厂竞速艇
-	var moored_boats: Array[Dictionary] = [
-		{"type": "luxury_yacht",  "pos": Vector3(114.0, -0.22, 315.0), "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
-		{"type": "jet_speedboat", "pos": Vector3(132.0, -0.28, 308.0), "yaw": PI * 0.5,  "col": Color(1.0, 0.24, 0.68)},
-		{"type": "jet_speedboat", "pos": Vector3(426.0, -0.28, 17.2),  "yaw": -PI * 0.5, "col": Color(0.06, 0.94, 0.88)},
-		{"type": "luxury_yacht",  "pos": Vector3(441.5, -0.22, 24.0),  "yaw": 0.0,       "col": Color(0.06, 0.92, 0.90)},
-		{"type": "jet_speedboat", "pos": Vector3(90.0, -0.28, -54.8),  "yaw": -PI * 0.5, "col": Color(0.18, 0.86, 1.0)},
-		{"type": "luxury_yacht",  "pos": Vector3(105.0, -0.22, -48.0), "yaw": 0.0,       "col": Color(1.0, 0.74, 0.20)},
-		{"type": "jet_speedboat", "pos": Vector3(-104.0, -0.28, 348.2),"yaw": -PI * 0.5, "col": Color(0.16, 0.96, 0.90)},
-		{"type": "swamp_airboat", "pos": Vector3(-104.0, -0.24, 362.0),"yaw": -PI * 0.5, "col": Color(0.96, 0.34, 0.24)},
-		{"type": "jet_speedboat", "pos": Vector3(-104.0, -0.28, -85.2),"yaw": -PI * 0.5, "col": Color(1.0, 0.58, 0.16)},
-	]
-	for b: Dictionary in moored_boats:
-		spawn_vehicle(String(b["type"]), b["pos"], float(b["yaw"]), "PARKED", b["col"], "marina")
-
-	# 2. 海湾主航道与外海动态巡航 AI 快艇/游艇（严格位于开阔深水航道，绝不搁浅在绿叶高尔夫岛）
-	var cruising_boats: Array[Dictionary] = [
-		{"type": "luxury_yacht",  "pos": Vector3(-42.0, -0.22, -168.0), "yaw": PI,  "col": Color(0.08, 0.94, 0.88)},
-		{"type": "jet_speedboat", "pos": Vector3(-76.0, -0.28, 145.0),  "yaw": 0.0, "col": Color(1.0, 0.24, 0.66)},
-		{"type": "luxury_yacht",  "pos": Vector3(468.0, -0.22, -80.0),  "yaw": PI,  "col": Color(1.0, 0.32, 0.72)},
-		{"type": "jet_speedboat", "pos": Vector3(454.0, -0.28, 92.0),   "yaw": 0.0, "col": Color(0.98, 0.78, 0.16)},
-	]
-	for cb: Dictionary in cruising_boats:
-		spawn_vehicle(String(cb["type"]), cb["pos"], float(cb["yaw"]), "MARINE_CRUISE", cb["col"], "marine_ai")
-
-	# 3. 七大停机坪直升机：维尔切蒂庄园屋顶 Maverick、巴克斯特空军基地阿帕奇 Hunter、VCPD警局楼顶警直、VCN新闻大楼与埃斯科巴机场
-	var helis: Array[Dictionary] = [
-		{"type": "maverick_heli", "pos": Vector3(10.0, 18.28, -62.0),    "yaw": 0.0,       "col": Color(0.96, 0.96, 0.98)},
-		{"type": "vcpd_heli",     "pos": Vector3(242.0, 14.28, -65.0),   "yaw": PI * 0.5,  "col": Color(0.14, 0.22, 0.38)},
-		{"type": "maverick_heli", "pos": Vector3(322.0, 0.28, 225.0),    "yaw": PI * 0.5,  "col": Color(1.0, 0.24, 0.68)},
-		{"type": "maverick_heli", "pos": Vector3(-315.0, 96.28, -350.0), "yaw": -PI * 0.5, "col": Color(1.0, 0.30, 0.74)},
-		{"type": "maverick_heli", "pos": Vector3(-315.0, 108.28, -195.0),"yaw": -PI * 0.5, "col": Color(0.08, 0.92, 0.90)},
-		{"type": "maverick_heli", "pos": Vector3(-280.0, 0.30, 680.0),   "yaw": -PI * 0.5, "col": Color(0.96, 0.80, 0.20)},
-	]
-	for h: Dictionary in helis:
-		spawn_vehicle(String(h["type"]), h["pos"], float(h["yaw"]), "PARKED", h["col"], "helipad")
 
 
 func get_unlocked_progression_vehicle_specs() -> Array[Dictionary]:
@@ -984,6 +942,27 @@ func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = 
 			var spawned_p: NpcActor = null
 			if role_override == "civ":
 				var z_spec: Dictionary = PedFactionData.sample_zone_ped_spec(p_cand, GameState.time_of_day, _seed_counter + 1, GameState.is_property_owned("vercetti_estate"))
+				if z_spec.is_empty():
+					var pgrp_rows: Array = PedFactionData.get_pedgrp_rows()
+					if not pgrp_rows.is_empty():
+						var r_idx: int = absi(_seed_counter + 1) % pgrp_rows.size()
+						var row_d: Dictionary = pgrp_rows[r_idx] as Dictionary
+						var r_codes: Array = row_d.get("codes", []) as Array
+						if not r_codes.is_empty():
+							var c_pick: String = String(r_codes[absi(_seed_counter * 7 + 3) % r_codes.size()]).to_upper()
+							var pdef_r: Dictionary = PedFactionData.get_ped_definition(c_pick)
+							if not pdef_r.is_empty():
+								z_spec = {
+									"zone": String(row_d.get("label", "default")),
+									"code": c_pick,
+									"model": "glb:" + String(pdef_r.get("model", "male01.glb")),
+									"faction": String(pdef_r.get("faction", "civ")),
+									"pedtype": String(pdef_r.get("pedtype", "CIVMALE")),
+									"stat": String(pdef_r.get("stat", "STAT_STREET_GUY")),
+									"anim_group": String(pdef_r.get("anim_group", "")),
+									"voice_group": String(pdef_r.get("voice_group", "man")),
+									"female": bool(pdef_r.get("female", false)),
+								}
 				spawned_p = spawn_zone_npc(z_spec, p_cand) if not z_spec.is_empty() else spawn_npc("civ", p_cand)
 			else:
 				spawned_p = spawn_npc(role_override, p_cand)

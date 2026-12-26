@@ -494,6 +494,37 @@ func set_active_interior(int_id: String) -> void:
 			add_child(inode)
 			VCAssetLoader.attach_district_collision(inode, int_id)
 			_interior_chunks[int_id] = inode
+			if int_id == "int_club":
+				var rig := Node3D.new()
+				rig.name = "cl_spots_rig"
+				rig.position = Vector3(479.8838, 14.4381, 63.0178)
+				rig.rotation.y = 2.0 * atan2(-0.5519369841, 0.8338858485)
+				var spot_specs: Array = [
+					[Vector3(-1.4, 0.0, 0.0), Color(0.18, 0.45, 1.0)],
+					[Vector3(0.0, 0.0, 0.0), Color(0.25, 1.0, 0.35)],
+					[Vector3(1.4, 0.0, 0.0), Color(1.0, 0.18, 0.22)],
+				]
+				for ss: Array in spot_specs:
+					var sp := SpotLight3D.new()
+					sp.position = ss[0] as Vector3
+					sp.rotation_degrees = Vector3(-72.0, 0.0, 0.0)
+					sp.light_color = ss[1] as Color
+					sp.light_energy = 2.6
+					sp.spot_range = 14.0
+					sp.spot_angle = 36.0
+					rig.add_child(sp)
+					var bulb := MeshInstance3D.new()
+					var bsm := SphereMesh.new()
+					bsm.radius = 0.16
+					bsm.height = 0.24
+					bulb.mesh = bsm
+					bulb.position = sp.position
+					var bmat := StandardMaterial3D.new()
+					bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+					bmat.albedo_color = sp.light_color
+					bulb.material_override = bmat
+					rig.add_child(bulb)
+				inode.add_child(rig)
 			_register_chunk_timed_nodes("int_" + int_id, inode)
 
 	for k_int: Variant in _interior_chunks.keys():
@@ -1269,6 +1300,7 @@ func _populate_2dfx_bucket(bucket: Node3D, items: Array, is_interior: bool) -> v
 			bucket.add_child(holder)
 			var c_mi := MeshInstance3D.new()
 			c_mi.mesh = _fx_corona_quad
+			c_mi.set_meta("base_sz", sz)
 			c_mi.scale = Vector3(sz, sz, sz)
 			c_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			c_mi.visibility_range_end = dist_end
@@ -1296,25 +1328,60 @@ func _populate_2dfx_bucket(bucket: Node3D, items: Array, is_interior: bool) -> v
 				_fx_night_lights.append(holder)
 		elif ft == 1:
 			var pt_idx: int = int(rec.get("pt", 0))
-			var pnames: Array = ParticleCatalog.get_all_names()
-			var pcfg: Dictionary = ParticleCatalog.get_particle(String(pnames[clampi(pt_idx, 0, maxi(0, pnames.size() - 1))])) if not pnames.is_empty() else {}
+			var pcfg: Dictionary = ParticleCatalog.get_by_index(pt_idx)
 			var cp := CPUParticles3D.new()
 			cp.position = wp
 			cp.amount = 14
-			cp.lifetime = clampf(float(pcfg.get("default_life", 1.2)), 0.45, 2.6)
+			var life_ms: float = float(pcfg.get("default_life_ms", 1200.0))
+			var life_s: float = (life_ms * 0.001) if life_ms > 0.0 else 1.2
+			cp.lifetime = clampf(life_s, 0.25, 3.6)
 			var da: Array = rec.get("d", [0.0, 1.0, 0.0]) as Array
 			var dv := Vector3(float(da[0]), maxf(0.15, float(da[1])), float(da[2]))
 			cp.direction = dv.normalized()
-			cp.spread = 22.0
-			cp.gravity = Vector3(0.0, 0.9, 0.0)
+			var vel_err: float = float(pcfg.get("vel_random_err", 0.0))
+			cp.spread = clampf(16.0 + vel_err * 90.0, 12.0, 58.0)
+			var pos_err: float = float(pcfg.get("pos_random_err", 0.0))
+			if pos_err > 0.02:
+				cp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+				cp.emission_sphere_radius = clampf(pos_err * 0.5, 0.04, 1.4)
+			var grav_cfg: float = float(pcfg.get("grav_acc", 0.0))
+			cp.gravity = Vector3(0.0, clampf(grav_cfg * 24.0, -9.8, 6.5) if absf(grav_cfg) > 0.0005 else 0.9, 0.0)
+			var fric_cfg: float = float(pcfg.get("friction_decel", 0.0))
+			if fric_cfg > 0.0:
+				cp.damping_min = clampf(fric_cfg * 0.04, 0.1, 4.0)
+				cp.damping_max = cp.damping_min * 1.4
+			var rot_spd: float = float(pcfg.get("rot_speed", 0.0))
+			if absf(rot_spd) > 0.001:
+				cp.angular_velocity_min = -absf(rot_spd) * 45.0
+				cp.angular_velocity_max = absf(rot_spd) * 45.0
 			cp.initial_velocity_min = 0.45
-			cp.initial_velocity_max = 1.45
-			var sc_p: float = clampf(float(rec.get("sc", 0.5)), 0.2, 1.8)
+			cp.initial_velocity_max = 1.45 + clampf(vel_err * 2.5, 0.0, 1.8)
+			var p_init_sz: float = maxf(0.05, float(pcfg.get("initial_size", 0.0)))
+			var sc_p: float = clampf(float(rec.get("sc", p_init_sz)), 0.15, 2.2)
+			var exp_r: float = clampf(float(pcfg.get("expansion_rate", 0.0)) * 2.5, -0.5, 2.4)
+			if absf(exp_r) > 0.05:
+				var sc_curve := Curve.new()
+				sc_curve.add_point(Vector2(0.0, 1.0))
+				sc_curve.add_point(Vector2(1.0, clampf(1.0 + exp_r, 0.25, 3.2)))
+				cp.scale_amount_curve = sc_curve
+			var pc_arr: Array = pcfg.get("color", []) as Array
+			var use_rgb: Array = pc_arr if (pc_arr.size() >= 3 and (int(pc_arr[0]) + int(pc_arr[1]) + int(pc_arr[2])) > 0) else col_a
+			var a_init: float = clampf(float(pcfg.get("fade_alpha_initial", 160)) / 255.0, 0.12, 0.92)
+			var a_amt: float = float(pcfg.get("fade_alpha_amt", 0))
+			var a_end: float = clampf(a_init - (a_amt / 255.0 if a_amt > 0.0 else a_init * 0.85), 0.0, a_init)
+			var p_rgb := Color(float(use_rgb[0]) / 255.0, float(use_rgb[1]) / 255.0, float(use_rgb[2]) / 255.0, 1.0)
+			var grad := Gradient.new()
+			grad.set_color(0, Color(p_rgb.r, p_rgb.g, p_rgb.b, a_init * 0.55))
+			grad.set_color(1, Color(p_rgb.r, p_rgb.g, p_rgb.b, a_end * 0.35))
+			cp.color_ramp = grad
 			var pmat := StandardMaterial3D.new()
 			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			var pflags: int = int(pcfg.get("flags", 0))
+			if (pflags & ParticleCatalog.FLAG_DRAW_OPAQUE) == 0:
+				pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pmat.vertex_color_use_as_albedo = true
 			pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			pmat.albedo_color = Color(float(col_a[0]) / 255.0, float(col_a[1]) / 255.0, float(col_a[2]) / 255.0, 0.30)
+			pmat.albedo_color = Color.WHITE
 			var qm := QuadMesh.new()
 			qm.size = Vector2(sc_p, sc_p)
 			qm.material = pmat
@@ -1351,7 +1418,7 @@ func _tick_2dfx_streaming(delta: float) -> void:
 
 	var cur_int: String = GameState.active_interior_id
 	var is_night: bool = _compute_night_emission_factor(GameState.time_of_day) > 0.22
-	var is_sunny_day: bool = (not is_night) and GameState.rain_intensity < 0.15 and GameState.cloud_coverage < 0.55
+	var is_sunny_day: bool = (not is_night) and GameState.rain_intensity < 0.15 and GameState.weather_mode in ["SUNNY", "EXTRASUNNY"]
 
 	if _occluder_root != null and is_instance_valid(_occluder_root):
 		_occluder_root.visible = not _is_standalone_interior_active()
@@ -1405,11 +1472,32 @@ func _tick_2dfx_streaming(delta: float) -> void:
 				old_n.queue_free()
 			_active_2dfx_cells.erase(ks)
 
+	var tc_spr_sz: float = clampf(GameState.timecyc_sprite_size / 1.5, 0.55, 1.85)
+	var tc_spr_br: float = clampf(GameState.timecyc_sprite_brightness, 0.35, 2.0)
+	var tc_lg: float = clampf(GameState.timecyc_light_on_ground, 0.35, 1.8)
+	var tc_pole_sh: float = clampf((GameState.timecyc_light_shadow + GameState.timecyc_pole_shadow) * 0.5, 0.25, 1.3)
+	for cm_v: Variant in _fx_corona_mats.values():
+		var cm: StandardMaterial3D = cm_v as StandardMaterial3D
+		if cm != null:
+			var cc: Color = cm.albedo_color
+			cc.a = clampf(0.68 * tc_spr_br, 0.22, 0.96)
+			cm.albedo_color = cc
+	for pm_v: Variant in _fx_pool_mats.values():
+		var pm: StandardMaterial3D = pm_v as StandardMaterial3D
+		if pm != null:
+			var pc2: Color = pm.albedo_color
+			pc2.a = clampf(0.32 * tc_lg * tc_pole_sh, 0.10, 0.68)
+			pm.albedo_color = pc2
 	var nw: int = 0
 	for i: int in range(_fx_night_lights.size()):
 		var nl: Node3D = _fx_night_lights[i]
 		if nl != null and is_instance_valid(nl):
 			nl.visible = is_night
+			if is_night and nl.get_child_count() > 0:
+				var c0: Node3D = nl.get_child(0) as Node3D
+				if c0 != null and c0.has_meta("base_sz"):
+					var bsz: float = float(c0.get_meta("base_sz")) * tc_spr_sz
+					c0.scale = Vector3(bsz, bsz, bsz)
 			_fx_night_lights[nw] = nl
 			nw += 1
 	if nw < _fx_night_lights.size():
@@ -1420,6 +1508,9 @@ func _tick_2dfx_streaming(delta: float) -> void:
 		var gl_n: Node3D = _fx_day_glares[j]
 		if gl_n != null and is_instance_valid(gl_n):
 			gl_n.visible = is_sunny_day
+			if is_sunny_day:
+				var gsz: float = 1.65 * tc_spr_sz * clampf(0.75 + GameState.timecyc_sun_corona.get_luminance() * 0.6, 0.75, 1.5)
+				gl_n.scale = Vector3(gsz, gsz, gsz)
 			_fx_day_glares[gw] = gl_n
 			gw += 1
 	if gw < _fx_day_glares.size():
