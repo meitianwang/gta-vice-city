@@ -43,7 +43,7 @@ const SAVE_CASSETTE_PICKUPS: Array[Dictionary] = [
 	{"pos": Vector3(0.0, 5.1, -957.9), "int": "", "prop": "interglobal_films", "title": "虾岛电影制片厂"},
 	{"pos": Vector3(428.4, 6.2, -605.9), "int": "", "prop": "el_swanko_casa", "title": "斯万科洋房"},
 	{"pos": Vector3(304.5, 6.7, -376.3), "int": "", "prop": "links_view_apt", "title": "林克斯景公寓"},
-	{"pos": Vector3(-834.8, 5.0, -1306.9), "int": "", "prop": "hyman_condo", "title": "海曼顶层豪宅"},
+	{"pos": Vector3(-829.6, 4.5, -1306.9), "int": "", "prop": "hyman_condo", "title": "海曼顶层豪宅"},
 	{"pos": Vector3(88.5, 5.2, 804.7), "int": "", "prop": "washington_1102", "title": "华盛顿街 1102 号"},
 	{"pos": Vector3(14.0, 6.7, 1500.7), "int": "", "prop": "ocean_heights_apt", "title": "海景高地公寓"},
 	{"pos": Vector3(531.4, 11.6, -1273.7), "int": "", "prop": "vice_point_3321", "title": "北角 3321 号公寓"},

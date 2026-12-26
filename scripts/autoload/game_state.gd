@@ -2404,6 +2404,9 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "closure_suite":
 		_tick_cli_closure_suite(pl)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "r7_portals":
+		_tick_cli_r7_portals(pl)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -4102,10 +4105,78 @@ func _tick_cli_automation() -> void:
 				str(r6_ok), int(r6_drop_ok), int(r6_lm_ok), int(r6_fire_ok), int(r6_fe_ok), int(r6_phys_ok), _cli_perf_win_phys_steps, phys_ms, int(r6_dead_ok)
 			]
 
+			var r7_col_cnt: int = 0
+			var r7_col_degen: int = 0
+			var r7_col_dir: String = ProjectSettings.globalize_path("res://assets/vc/world/col")
+			var r7_dir_h: DirAccess = DirAccess.open(r7_col_dir)
+			if r7_dir_h != null:
+				r7_dir_h.list_dir_begin()
+				var r7_fn: String = r7_dir_h.get_next()
+				while r7_fn != "":
+					if not r7_dir_h.current_is_dir() and r7_fn.ends_with(".colbin"):
+						var r7_raw: PackedByteArray = FileAccess.get_file_as_bytes(r7_col_dir.path_join(r7_fn))
+						if not r7_raw.is_empty() and (r7_raw.size() % 36) == 0:
+							r7_col_cnt += 1
+							var r7_f: PackedFloat32Array = r7_raw.to_float32_array()
+							var r7_nt: int = r7_f.size() / 9
+							for r7_ti: int in range(r7_nt):
+								var r7_b: int = r7_ti * 9
+								var r7_p0 := Vector3(r7_f[r7_b], r7_f[r7_b + 1], r7_f[r7_b + 2])
+								var r7_p1 := Vector3(r7_f[r7_b + 3], r7_f[r7_b + 4], r7_f[r7_b + 5])
+								var r7_p2 := Vector3(r7_f[r7_b + 6], r7_f[r7_b + 7], r7_f[r7_b + 8])
+								if r7_p0 == r7_p1 or r7_p1 == r7_p2 or r7_p0 == r7_p2:
+									r7_col_degen += 1
+						else:
+							r7_col_degen += 1
+					r7_fn = r7_dir_h.get_next()
+				r7_dir_h.list_dir_end()
+			var r7_col_ok: bool = (r7_col_cnt == 41 and r7_col_degen == 0)
+			var r7_prev_int: String = active_interior_id
+			var r7_prev_pos: Vector3 = pl.global_position
+			var r7_prev_vel: Vector3 = pl.velocity
+			var r7_mansion_floor_ok: bool = false
+			var r7_lawyers_floor_ok: bool = false
+			var r7_concerth_floor_ok: bool = false
+			var r7_w3d: World3D = pl.get_world_3d()
+			if r7_w3d != null and r6_vcw_n != null and r6_vcw_n.has_method("set_active_interior"):
+				var r7_sp: PhysicsDirectSpaceState3D = r7_w3d.direct_space_state
+				r6_vcw_n.call("set_active_interior", "int_mansion")
+				await get_tree().physics_frame
+				var r7_m_pos := Vector3(-376.0, 18.85, 592.6)
+				pl.teleport_to_world_pos(r7_m_pos, 0.0, true)
+				for _r7_si: int in range(6):
+					await get_tree().physics_frame
+				var r7_m_hit: Dictionary = r7_sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(-376.0, 20.5, 592.6), Vector3(-376.0, 17.5, 592.6), 1))
+				r7_mansion_floor_ok = (not r7_m_hit.is_empty() and float(r7_m_hit["position"].y) >= 18.2 and float(r7_m_hit["position"].y) <= 19.2 and pl.is_on_floor())
+				r6_vcw_n.call("set_active_interior", "int_lawyers")
+				await get_tree().physics_frame
+				var r7_l_dest := Vector3(141.0, 6.2, 1366.5)
+				for r7_pd: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
+					if String(r7_pd.get("id", "")) == "lawyers_enter":
+						r7_l_dest = r7_pd.get("dest", r7_l_dest) as Vector3
+				var r7_l_hit: Dictionary = r7_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r7_l_dest + Vector3(0.0, 1.5, 0.0), r7_l_dest + Vector3(0.0, -2.0, 0.0), 1))
+				r7_lawyers_floor_ok = (not r7_l_hit.is_empty() and absf(float(r7_l_hit["position"].y) - r7_l_dest.y) < 1.2)
+				r6_vcw_n.call("set_active_interior", "int_concerth")
+				await get_tree().physics_frame
+				var r7_c_dest := Vector3(-924.1, 6.2, -1052.0)
+				for r7_pd2: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
+					if String(r7_pd2.get("id", "")) == "concerth_enter":
+						r7_c_dest = r7_pd2.get("dest", r7_c_dest) as Vector3
+				var r7_c_hit: Dictionary = r7_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r7_c_dest + Vector3(0.0, 1.5, 0.0), r7_c_dest + Vector3(0.0, -2.0, 0.0), 1))
+				r7_concerth_floor_ok = (not r7_c_hit.is_empty() and absf(float(r7_c_hit["position"].y) - r7_c_dest.y) < 1.2)
+				r6_vcw_n.call("set_active_interior", r7_prev_int)
+				await get_tree().physics_frame
+				pl.global_position = r7_prev_pos
+				pl.velocity = r7_prev_vel
+			var r7_ok: bool = (r7_col_ok and r7_mansion_floor_ok and r7_lawyers_floor_ok and r7_concerth_floor_ok)
+			var r7_sub: String = "%s(col=%d/%d,mansion=%d,lawyers=%d,concerth=%d)" % [
+				str(r7_ok), r7_col_cnt, r7_col_degen, int(r7_mansion_floor_ok), int(r7_lawyers_floor_ok), int(r7_concerth_floor_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub
 			]
 
 			var report: Dictionary = {
@@ -7202,9 +7273,10 @@ func _tick_cli_closure_suite(pl: PlayerController) -> void:
 		active_interior_id = "int_mansion"
 		if vcw != null:
 			vcw.set_active_interior("int_mansion")
-		pl.teleport_to_world_pos(Vector3(-376.0, 19.9, 592.6), 0.0, true)
+		pl.teleport_to_world_pos(Vector3(-376.0, 18.85, 592.6), 0.0, true)
 		_pickup_suite_cam.look_at_from_position(Vector3(-379.5, 20.5, 588.8), Vector3(-375.2, 19.6, 594.0), Vector3.UP)
 	elif _cli_frame_counter == 126:
+		print("[closure_5] mansion_trophies pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
 		var im5: Image = get_viewport().get_texture().get_image()
 		if im5 != null:
 			im5.save_png(base_p + "_5_mansion_trophies.png")
@@ -7228,6 +7300,52 @@ func _tick_cli_closure_suite(pl: PlayerController) -> void:
 		var im7: Image = get_viewport().get_texture().get_image()
 		if im7 != null:
 			im7.save_png(base_p + "_7_polhq_locker_cop_outfit.png")
+		VCAssetLoader.clear_cache()
+		get_tree().quit(0)
+
+
+func _tick_cli_r7_portals(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 12:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 62.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_interior_id = "int_lawyers"
+		if vcw != null:
+			vcw.set_active_interior("int_lawyers")
+		pl.teleport_to_world_pos(Vector3(141.0, 6.2, 1366.5), PI, true)
+		_pickup_suite_cam.look_at_from_position(Vector3(138.8, 7.6, 1370.2), Vector3(141.0, 6.9, 1366.5), Vector3.UP)
+	elif _cli_frame_counter == 36:
+		print("[r7_portals] int_lawyers pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+		var im_l: Image = get_viewport().get_texture().get_image()
+		if im_l != null:
+			im_l.save_png(base_p + "_lawyers.png")
+		active_interior_id = "int_concerth"
+		if vcw != null:
+			vcw.set_active_interior("int_concerth")
+		pl.teleport_to_world_pos(Vector3(-924.1, 6.2, -1052.0), 0.0, true)
+		_pickup_suite_cam.look_at_from_position(Vector3(-920.5, 8.2, -1047.5), Vector3(-924.1, 6.9, -1054.5), Vector3.UP)
+	elif _cli_frame_counter == 60:
+		print("[r7_portals] int_concerth pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+		var im_c: Image = get_viewport().get_texture().get_image()
+		if im_c != null:
+			im_c.save_png(base_p + "_concerth.png")
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+		pl.teleport_to_world_pos(Vector3(-878.0, 10.9, -1158.0), PI * 0.5, false)
+		_pickup_suite_cam.look_at_from_position(Vector3(-881.5, 12.6, -1155.2), Vector3(-878.0, 11.4, -1158.0), Vector3.UP)
+	elif _cli_frame_counter == 84:
+		print("[r7_portals] rock_studio pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+		var im_r: Image = get_viewport().get_texture().get_image()
+		if im_r != null:
+			im_r.save_png(base_p + "_rock_studio.png")
 		VCAssetLoader.clear_cache()
 		get_tree().quit(0)
 
