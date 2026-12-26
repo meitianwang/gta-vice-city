@@ -2414,6 +2414,10 @@ func _tick_cli_automation() -> void:
 		_tick_cli_r9_portals(pl)
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_phase_a":
 		_tick_cli_anim_phase_a(pl)
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_b_combat":
+		_tick_cli_anim_b_combat(pl)
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_b_veh_npc":
+		_tick_cli_anim_b_veh_npc(pl)
 		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
@@ -4466,10 +4470,115 @@ func _tick_cli_automation() -> void:
 				anim_pa_glb_total - anim_pa_glb_fail, anim_pa_glb_total, int(anim_pa_cortez_ok), anim_pa_cut_ok
 			]
 
+			# --- AnimPhaseBParity: 176 ext clips wired + real state machine routing + grounding fixes + 0 NaN ---
+			var ab_wired: Array[String] = CharacterVisuals.get_all_wired_clip_names()
+			var ab_ext_missing: int = 0
+			for cn_ab: String in CharacterVisuals._motion_clips.keys():
+				if cn_ab.contains("/") and not ab_wired.has(cn_ab):
+					ab_ext_missing += 1
+			var ab_vis := CharacterVisuals.new()
+			ab_vis.name = "SelfTestAnimB"
+			get_tree().current_scene.add_child(ab_vis)
+			ab_vis.setup_style("tommy", 1)
+			var ab_bad_state: int = 0
+			var ab_nan_cnt: int = 0
+			var ab_check_bones := func() -> bool:
+				var sk_b: Skeleton3D = ab_vis._skel
+				if sk_b == null:
+					return false
+				for bi_b: int in range(24):
+					var bm_b: int = ab_vis._motion_bone_map[bi_b]
+					if bm_b < 0:
+						return false
+					var qb: Quaternion = sk_b.get_bone_pose_rotation(bm_b)
+					var pb: Vector3 = sk_b.get_bone_pose_position(bm_b)
+					if not qb.is_finite() or not pb.is_finite():
+						return false
+				return true
+			# Test firearm upper-body masked moving fire + reload across groups
+			for f_wid: String in ["pistol", "python", "uzi", "tec9", "shotgun", "stubby", "carbine", "m60", "sniper", "flamethrower"]:
+				ab_vis.set_visible_weapon(f_wid)
+				ab_vis.trigger_fire_recoil(f_wid)
+				ab_vis.set_locomotion_state(1.2, 0.0, false, Vector2(0.0, 1.0))
+				ab_vis.animate(0.05, 3.2, true, 0.1, 0.0, 0.0, false, "", false, false, false, 0.0)
+				if ab_vis._fire_clip_id == "" or not CharacterVisuals._motion_clips.has(ab_vis._fire_clip_id):
+					ab_bad_state += 1
+				if not ab_check_bones.call():
+					ab_nan_cnt += 1
+			# Test melee idle/swing/part
+			for m_wid: String in ["baseball_bat", "golf_club", "knife", "katana", "chainsaw"]:
+				ab_vis.set_visible_weapon(m_wid)
+				ab_vis.trigger_melee_swing(0, "")
+				ab_vis.animate(0.05, 0.0, false, 0.0, 0.0, 0.0, false, "")
+				if ab_vis._melee_motion_clip == "" or not CharacterVisuals._motion_clips.has(ab_vis._melee_motion_clip):
+					ab_bad_state += 1
+				if not ab_check_bones.call():
+					ab_nan_cnt += 1
+			# Test grenade charge & overhand/underhand/remote
+			ab_vis.set_visible_weapon("grenade")
+			ab_vis.set_throw_charging(true, 0.8)
+			ab_vis.animate(0.05, 0.0, false, 0.0, 0.0, 0.0, false, "")
+			ab_vis.trigger_melee_swing(0, "throw")
+			if ab_vis._melee_motion_clip != "grenade/weapon_throw":
+				ab_bad_state += 1
+			# Test all 4 bike styles + coach + van
+			for bk_c: String in ["biked", "bikeh", "bikes", "bikev"]:
+				ab_vis.set_vehicle_drive_state(0.75, -0.8, false, 0.0, false, false, false, false, bk_c, false)
+				ab_vis.animate(0.05, 0.0, false, 0.0, -0.8, 0.0, false, "riding_bike")
+				if not ab_check_bones.call():
+					ab_nan_cnt += 1
+			ab_vis.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, false, false, false, "coach", false)
+			ab_vis.set_vehicle_transition("entering_car", 0.5, -1.0, false)
+			ab_vis.animate(0.05, 0.0, false, 0.0, 0.0, 0.0, false, "entering_car")
+			if not ab_check_bones.call():
+				ab_nan_cnt += 1
+			ab_vis.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, false, false, false, "van", false)
+			ab_vis.set_vehicle_transition("entering_car", 0.5, -1.0, false)
+			ab_vis.animate(0.05, 0.0, false, 0.0, 0.0, 0.0, false, "entering_car")
+			if not ab_check_bones.call():
+				ab_nan_cnt += 1
+			# Test NPC extensions
+			ab_vis.set_visible_weapon("fists")
+			ab_vis.set_anim_group("skate")
+			ab_vis.animate(0.05, 2.2, false, 0.0, 0.0, 0.0, false, "")
+			ab_vis.set_anim_group("")
+			for gm_ab: String in ["club_dance", "sunbathe", "medic_cpr", "riot", "playidle", "lance"]:
+				ab_vis.animate(0.05, 0.0, false, 0.0, 0.0, 0.0, false, gm_ab)
+				if not ab_check_bones.call():
+					ab_nan_cnt += 1
+			# Test cower_loop ground fix via skeleton FK (toe should be ~-0.98m, NOT -0.57m)
+			var cw_q: Array[Quaternion] = []
+			var cw_t := PackedVector3Array()
+			cw_q.resize(24)
+			cw_t.resize(24)
+			var cw_tm: int = ab_vis._sample_motion_into("cower_loop", 0.5, cw_q, cw_t)
+			var sk_cw: Skeleton3D = ab_vis._skel
+			var cw_min_y: float = 999.0
+			if sk_cw != null:
+				for bi_c: int in range(24):
+					var bm_c: int = ab_vis._motion_bone_map[bi_c]
+					if bm_c < 0:
+						continue
+					sk_cw.set_bone_pose_rotation(bm_c, cw_q[bi_c])
+					sk_cw.set_bone_pose_position(bm_c, cw_t[bi_c] if (cw_tm & (1 << bi_c)) != 0 else ab_vis._motion_rest_t[bi_c])
+				sk_cw.force_update_all_bone_transforms()
+				for fi_c: int in [18, 19, 22, 23]:
+					var fb_c: int = ab_vis._motion_bone_map[fi_c]
+					if fb_c >= 0:
+						var py_c: float = (sk_cw.get_bone_global_pose(fb_c)).origin.y
+						if py_c < cw_min_y:
+							cw_min_y = py_c
+			ab_vis.free()
+			var ab_cower_ok: bool = (cw_min_y >= -1.08 and cw_min_y <= -0.90)
+			var anim_pb_ok: bool = (ab_ext_missing == 0 and ab_bad_state == 0 and ab_nan_cnt == 0 and ab_cower_ok)
+			var anim_pb_sub: String = "%s(wired=%d,ext_miss=%d,bad_st=%d,nan=%d,cower_y=%.3f)" % [
+				str(anim_pb_ok), ab_wired.size(), ab_ext_missing, ab_bad_state, ab_nan_cnt, cw_min_y
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s AnimPhaseBParity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub, anim_pb_sub
 			]
 
 			var report: Dictionary = {
@@ -7866,6 +7975,150 @@ func _tick_cli_anim_phase_a(pl: PlayerController) -> void:
 			if cz_r3 != null:
 				cz_r3.free()
 			pl.visuals.set_action_clip_state("", 0.0)
+			pl.set_physics_process(true)
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+
+
+func _tick_cli_anim_b_combat(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 50.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(Vector3(96.4, 3.8, 1470.1), 160.0)
+		pl.teleport_to_world_pos(Vector3(98.2, 3.55, 1473.8), PI, false)
+		pl.set_physics_process(false)
+		pl.visuals.rotation = Vector3(0.0, 0.35, 0.0)
+		pl.visuals.set_action_clip_state("", 0.0)
+		_pickup_suite_cam.look_at_from_position(pl.global_position + Vector3(1.1, 1.38, 2.9), pl.global_position + Vector3(0.0, 1.0, 0.0), Vector3.UP)
+	elif _cli_frame_counter >= 10 and _cli_frame_counter < 26:
+		pl.visuals.set_visible_weapon("pistol")
+		if _cli_frame_counter == 10:
+			pl.visuals.trigger_fire_recoil("pistol")
+		pl.visuals.animate(0.016, 0.0, true, 0.0, 0.0, 0.0, false, "")
+		if _cli_frame_counter == 25:
+			var im1: Image = get_viewport().get_texture().get_image()
+			if im1 != null:
+				im1.save_png(base_p + "_01_pistol_fire.png")
+	elif _cli_frame_counter >= 26 and _cli_frame_counter < 42:
+		pl.visuals.set_visible_weapon("carbine")
+		pl.visuals.animate(0.016, 0.0, true, 0.0, 0.0, 0.0, false, "", false, false, true, 0.45)
+		if _cli_frame_counter == 41:
+			var im2: Image = get_viewport().get_texture().get_image()
+			if im2 != null:
+				im2.save_png(base_p + "_02_rifle_reload.png")
+	elif _cli_frame_counter >= 42 and _cli_frame_counter < 58:
+		pl.visuals.set_visible_weapon("shotgun")
+		if _cli_frame_counter == 42:
+			pl.visuals.trigger_fire_recoil("shotgun")
+		pl.visuals.animate(0.016, 0.0, true, 0.0, 0.0, 0.0, false, "", true, false, false, 0.0)
+		if _cli_frame_counter == 57:
+			var im3: Image = get_viewport().get_texture().get_image()
+			if im3 != null:
+				im3.save_png(base_p + "_03_shotgun_crouch.png")
+	elif _cli_frame_counter >= 58 and _cli_frame_counter < 74:
+		pl.visuals.set_visible_weapon("katana")
+		if _cli_frame_counter == 58:
+			pl.visuals.trigger_melee_swing(0, "")
+		pl.visuals.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		if _cli_frame_counter == 73:
+			var im4: Image = get_viewport().get_texture().get_image()
+			if im4 != null:
+				im4.save_png(base_p + "_04_katana_slash.png")
+	elif _cli_frame_counter >= 74 and _cli_frame_counter < 90:
+		pl.visuals.set_visible_weapon("baseball_bat")
+		if _cli_frame_counter == 74:
+			pl.visuals.trigger_melee_swing(1, "")
+		pl.visuals.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		if _cli_frame_counter == 89:
+			var im5: Image = get_viewport().get_texture().get_image()
+			if im5 != null:
+				im5.save_png(base_p + "_05_bat_swing.png")
+			pl.set_physics_process(true)
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+
+
+func _tick_cli_anim_b_veh_npc(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 50.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(Vector3(96.4, 3.8, 1470.1), 160.0)
+		pl.teleport_to_world_pos(Vector3(98.2, 3.55, 1473.8), PI, false)
+		pl.set_physics_process(false)
+		pl.visuals.set_visible_weapon("fists")
+		pl.visuals.rotation = Vector3(0.0, 0.25, 0.0)
+		pl.visuals.set_action_clip_state("", 0.0)
+		var d_root := Node3D.new()
+		d_root.name = "CliPhaseBNpc"
+		get_tree().current_scene.add_child(d_root)
+		d_root.global_position = pl.global_position + Vector3(1.6, 0.0, 0.0)
+		var d_vis := CharacterVisuals.new()
+		d_vis.name = "Visuals"
+		d_root.add_child(d_vis)
+		d_vis.setup_style("female_civ", 2)
+		d_vis.rotation = Vector3(0.0, -0.25, 0.0)
+		_pickup_suite_cam.look_at_from_position(pl.global_position + Vector3(0.8, 1.32, 3.2), pl.global_position + Vector3(0.8, 0.85, 0.0), Vector3.UP)
+	elif _cli_frame_counter >= 10 and _cli_frame_counter < 28:
+		pl.visuals.set_vehicle_drive_state(0.75, -0.85, false, 0.0, false, false, false, false, "car", false)
+		pl.visuals.animate(0.016, 0.0, false, 0.0, -0.85, 0.0, false, "sitting_driver")
+		var d_r1: Node3D = get_tree().current_scene.get_node_or_null("CliPhaseBNpc") as Node3D
+		var dv1: CharacterVisuals = d_r1.get_node_or_null("Visuals") as CharacterVisuals if d_r1 != null else null
+		if dv1 != null:
+			dv1.set_vehicle_drive_state(0.85, -0.9, false, 0.0, false, false, false, false, "bikes", false)
+			dv1.animate(0.016, 0.0, false, 0.0, -0.9, 0.0, false, "riding_bike")
+		if _cli_frame_counter == 27:
+			var im1: Image = get_viewport().get_texture().get_image()
+			if im1 != null:
+				im1.save_png(base_p + "_06_car_and_bike.png")
+	elif _cli_frame_counter >= 28 and _cli_frame_counter < 48:
+		pl.visuals.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, false, false, false, "car", false)
+		pl.visuals.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "cower")
+		pl.visuals._cower_elapsed = 1.0
+		var d_r2: Node3D = get_tree().current_scene.get_node_or_null("CliPhaseBNpc") as Node3D
+		var dv2: CharacterVisuals = d_r2.get_node_or_null("Visuals") as CharacterVisuals if d_r2 != null else null
+		if dv2 != null:
+			dv2.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "club_dance")
+		if _cli_frame_counter == 47:
+			var im2: Image = get_viewport().get_texture().get_image()
+			if im2 != null:
+				im2.save_png(base_p + "_07_cower_and_strip.png")
+	elif _cli_frame_counter >= 48 and _cli_frame_counter < 68:
+		pl.visuals.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "medic_cpr")
+		var d_r3: Node3D = get_tree().current_scene.get_node_or_null("CliPhaseBNpc") as Node3D
+		var dv3: CharacterVisuals = d_r3.get_node_or_null("Visuals") as CharacterVisuals if d_r3 != null else null
+		if dv3 != null:
+			dv3._sunbathe_elapsed = 3.0
+			dv3.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "sunbathe")
+		if _cli_frame_counter == 67:
+			var im3: Image = get_viewport().get_texture().get_image()
+			if im3 != null:
+				im3.save_png(base_p + "_08_cpr_and_sunbathe.png")
+			if d_r3 != null:
+				d_r3.free()
 			pl.set_physics_process(true)
 			VCAssetLoader.clear_cache()
 			get_tree().quit(0)

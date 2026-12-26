@@ -4344,6 +4344,29 @@ func is_motorcycle() -> bool:
 	return bool(VehicleCatalog.get_spec(vehicle_type).get("is_bike", false))
 
 
+func get_anim_vehicle_class() -> String:
+	if domain == "water":
+		return "boat"
+	var vc: String = visual_class
+	if vc == "":
+		vc = String(VehicleCatalog.get_spec(vehicle_type).get("visual_class", ""))
+	if is_motorcycle():
+		if vehicle_type == "sanchez" or vc == "dirt_bike":
+			return "biked"
+		if vehicle_type in ["freeway", "angel"] or vc == "chopper_bike":
+			return "bikeh"
+		if vehicle_type in ["faggio", "pizza_boy"] or vc in ["scooter", "pizza_scooter"]:
+			return "bikev"
+		return "bikes"
+	if vehicle_type in ["bus", "coach"] or vc == "bus":
+		return "coach"
+	if vc in ["van", "truck", "swat_van", "ambulance"] or vehicle_type in ["securicar", "mr_whoopee", "barracks_ol", "enforcer", "ambulance"]:
+		return "van"
+	if vc in ["supercar", "cabrio", "muscle"]:
+		return "low"
+	return "car"
+
+
 func is_tank() -> bool:
 	return vehicle_type == "rhino_tank"
 
@@ -4925,9 +4948,8 @@ func _sync_ai_driver_visual() -> void:
 			_ai_driver_visuals.rotation = Vector3.ZERO
 			_ai_driver_visuals.set_seated_scale(float(seat_info["scale"]))
 			AssetLibrary.apply_visibility_range(_ai_driver_visuals, 115.0)
-			var grips: Dictionary = get_steering_grip_world_targets()
-			_ai_driver_visuals.set_steering_ik_targets(true, grips["left"], grips["right"], float(grips["recline"]))
-			_ai_driver_visuals.animate(1.0, 0.0, false, 0.0, steer_input, 0.0, false, "sitting_driver")
+			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, false, domain == "water", false, get_anim_vehicle_class(), false)
+			_ai_driver_visuals.animate(1.0, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 		_ai_driver_visuals.visible = true
 	if want_passengers and visual_root != null and is_instance_valid(visual_root) and _ai_passenger_visuals.is_empty():
 		var pass_pose: Dictionary = get_seat_local_pose(true)
@@ -4988,9 +5010,8 @@ func _update_ai_driver_visual(delta: float) -> void:
 	if dist_sq > 42.0 * 42.0 and _ai_driver_anim_cd > 0.0:
 		return
 	_ai_driver_anim_cd = 0.065 if dist_sq > 42.0 * 42.0 else 0.0
-	var grips: Dictionary = get_steering_grip_world_targets()
-	_ai_driver_visuals.set_steering_ik_targets(true, grips["left"], grips["right"], float(grips["recline"]))
-	_ai_driver_visuals.animate(delta, 0.0, false, 0.0, steer_input, 0.0, false, "sitting_driver")
+	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, false, domain == "water", false, get_anim_vehicle_class(), false)
+	_ai_driver_visuals.animate(delta, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 
 
 func eject_driver_for_carjack(door_idx: int = 0) -> void:

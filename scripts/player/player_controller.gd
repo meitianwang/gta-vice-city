@@ -72,6 +72,7 @@ var _prev_vert_vel: float = 0.0
 var _loco_move_ratio: float = 0.0
 var _loco_sprint_blend: float = 0.0
 var _sprint_exhausted: bool = false
+var _idle_playidle_timer: float = 0.0
 var _sprint_tap_boost: float = 0.0
 var _loco_transient_clip: String = ""
 var _loco_transient_timer: float = 0.0
@@ -1246,8 +1247,14 @@ func _process_on_foot_state(delta: float) -> void:
 				var obs_i: float = clampf((barrel_reach - wd) / maxf(0.40, barrel_reach - 0.36), 0.0, 1.0)
 				if obs_i > wall_obs:
 					wall_obs = obs_i
+	if horiz_spd < 0.12 and not gun_aiming and not is_crouching and not is_reloading and not _throw_charging and not is_drowning and current_vehicle == null and not GameState.is_ui_blocking_input():
+		_idle_playidle_timer += delta
+	else:
+		_idle_playidle_timer = 0.0
+	var idle_g_mode: String = "playidle" if (_idle_playidle_timer >= 6.0 and String(WeaponSystem.WEAPONS[weapon_index]["id"]) in ["fists", "brass_knuckle"]) else ""
 	visuals.set_wall_obstruct(wall_obs)
-	visuals.animate(delta, horiz_spd, gun_aiming, cam_pitch, _turn_bank, fwd_lean, is_drowning, "", is_crouching, false, is_reloading, r_prog)
+	visuals.set_throw_charging(_throw_charging, clampf(_throw_charge_time / 0.62, 0.0, 1.0))
+	visuals.animate(delta, horiz_spd, gun_aiming, cam_pitch, _turn_bank, fwd_lean, is_drowning, idle_g_mode, is_crouching, false, is_reloading, r_prog)
 
 	# 步行武器开火输入：
 	# - 狙击镜、火箭筒、照相机必须先按住右键进入第一人称瞄具后才允许左键开火/快门
@@ -1326,9 +1333,6 @@ func _process_driving_state(delta: float) -> void:
 		var seat_world: Vector3 = ref_xf * seat_local
 		visuals.global_transform = Transform3D(ref_xf.basis.orthonormalized(), seat_world)
 		visuals.set_seated_scale(seat_scale)
-		if current_vehicle.has_method("get_steering_grip_world_targets"):
-			var grips: Dictionary = current_vehicle.call("get_steering_grip_world_targets")
-			visuals.set_steering_ik_targets(true, grips["left"], grips["right"], float(grips["recline"]))
 		var drive_gesture: String = "riding_bike" if is_bike_now else "sitting_driver"
 		var veh_spd_norm: float = clampf(absf(current_vehicle.current_speed) / maxf(12.0, current_vehicle.max_speed), 0.0, 1.0)
 		var is_rev: bool = current_vehicle.current_speed < -0.65
@@ -1336,10 +1340,10 @@ func _process_driving_state(delta: float) -> void:
 		var is_boat_now: bool = (current_vehicle.domain == "water")
 		var is_low_now: bool = current_vehicle.vehicle_type in ["cheetah", "infernus", "banshee", "comet", "stinger", "phoenix", "deluxo", "hotring", "hotrina", "hotrinb", "sabretur", "supergt"]
 		var is_conv_now: bool = current_vehicle.vehicle_type in ["banshee", "stinger", "comet", "cuban", "voodoo", "esperant", "stallion", "manana", "hermes"]
-		visuals.set_vehicle_drive_state(veh_spd_norm, current_vehicle.steer_input, is_rev, rel_db_yaw, firing_driveby_now, is_low_now, is_boat_now, is_conv_now)
+		var anim_cls_now: String = current_vehicle.get_anim_vehicle_class() if current_vehicle.has_method("get_anim_vehicle_class") else ("biked" if is_bike_now else ("boat" if is_boat_now else ("low" if is_low_now else "car")))
+		visuals.set_vehicle_drive_state(veh_spd_norm, current_vehicle.steer_input, is_rev, rel_db_yaw, firing_driveby_now, is_low_now, is_boat_now, is_conv_now, anim_cls_now, false)
 		visuals.animate(delta, 0.0, firing_driveby_now, 0.0, current_vehicle.steer_input, 0.0, false, drive_gesture)
 	else:
-		visuals.set_steering_ik_targets(false)
 		visuals.position = Vector3.ZERO
 		visuals.set_seated_scale(1.0)
 
@@ -1447,6 +1451,8 @@ func _process_boarding_vehicle(delta: float) -> void:
 	var desired_yaw: float = lerp_angle(face_door_yaw, _boarding_vehicle.rotation.y, slide_t)
 	visuals.rotation.y = lerp_angle(visuals.rotation.y, desired_yaw, delta * 15.0)
 	var mode_str: String = "entering_bike" if _boarding_is_bike else "entering_car"
+	var b_anim_cls: String = _boarding_vehicle.get_anim_vehicle_class() if _boarding_vehicle.has_method("get_anim_vehicle_class") else ("biked" if _boarding_is_bike else "car")
+	visuals.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, b_anim_cls == "low", b_anim_cls == "boat", false, b_anim_cls, velocity.length() > 3.2)
 	visuals.set_vehicle_transition(mode_str, prog, _boarding_side, _boarding_duration > 0.72)
 	visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, mode_str)
 	if _boarding_timer <= 0.0:
@@ -1571,7 +1577,6 @@ func end_rc_remote_session() -> void:
 	collision_layer = 2
 	if visuals != null and is_instance_valid(visuals):
 		visuals.visible = true
-		visuals.set_steering_ik_targets(false)
 		visuals.position = Vector3.ZERO
 		visuals.set_seated_scale(1.0)
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
@@ -1600,6 +1605,7 @@ func exit_current_vehicle() -> void:
 	var high_speed_bailout: bool = (car_spd > 10.5 and current_vehicle.domain == "land")
 	var was_bike: bool = current_vehicle.has_method("is_motorcycle") and bool(current_vehicle.call("is_motorcycle"))
 	var was_low_car: bool = current_vehicle.vehicle_type in ["cheetah", "infernus", "banshee", "comet", "stinger", "phoenix", "deluxo", "hotring", "hotrina", "hotrinb", "sabretur", "supergt"]
+	var was_anim_cls: String = current_vehicle.get_anim_vehicle_class() if current_vehicle.has_method("get_anim_vehicle_class") else ("biked" if was_bike else ("low" if was_low_car else "car"))
 	if not was_bike and current_vehicle.has_method("pulse_door_open"):
 		current_vehicle.call("pulse_door_open", 0, 1.45 if high_speed_bailout else 0.76)
 	var exit_pos: Vector3 = current_vehicle.release_player(high_speed_bailout)
@@ -1610,7 +1616,6 @@ func exit_current_vehicle() -> void:
 	global_position = exit_pos
 	collision_layer = 2
 	visuals.visible = true
-	visuals.set_steering_ik_targets(false)
 	visuals.position = Vector3.ZERO
 	visuals.rotation = Vector3(0.0, cam_yaw, 0.0)
 	visuals.set_seated_scale(1.0)
@@ -1630,7 +1635,7 @@ func exit_current_vehicle() -> void:
 		AudioManager.play_sfx("melee", -6.0, 0.82)
 	else:
 		velocity = car_vel * 0.35
-		visuals.trigger_vehicle_exit(was_bike, -1.0, was_low_car)
+		visuals.trigger_vehicle_exit(was_bike, -1.0, was_low_car, was_anim_cls, high_speed_bailout)
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
 	AudioManager.update_radio_playback(false, "")
 
@@ -1650,7 +1655,6 @@ func knock_off_motorcycle(throw_vel: Vector3, scrape_dmg: float) -> void:
 	global_position = bike_pos + Vector3(0.0, 0.95, 0.0) + offset_dir * 0.55
 	collision_layer = 2
 	visuals.visible = true
-	visuals.set_steering_ik_targets(false)
 	visuals.position = Vector3.ZERO
 	var fall_yaw: float = atan2(-flat_throw.x, -flat_throw.z) if flat_throw.length_squared() > 0.04 else cam_yaw
 	visuals.rotation = Vector3(0.0, fall_yaw, 0.0)
@@ -1663,6 +1667,7 @@ func knock_off_motorcycle(throw_vel: Vector3, scrape_dmg: float) -> void:
 	velocity = throw_vel
 	_player_knockdown_timer = 1.32
 	visuals.start_knockdown(velocity, 1.32, randi(), true, true)
+	visuals.trigger_bike_hit()
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
 	AudioManager.update_radio_playback(false, "")
 	AudioManager.play_sfx("melee", -5.5, 0.84)

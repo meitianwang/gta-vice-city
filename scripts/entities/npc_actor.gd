@@ -268,7 +268,9 @@ func setup_npc(npc_role: String, seed_val: int = 0, tag: String = "") -> void:
 	add_child(visuals)
 	var style_preset: String = _custom_visual_preset if _custom_visual_preset != "" else PedFactionData.faction_to_visual_preset(role, faction)
 	visuals.setup_style(style_preset, seed_val)
-	if anim_group != "" and visuals.has_method("set_anim_group"):
+	if npc_role == "skater" and visuals != null:
+		visuals.set_anim_group("skate")
+	elif anim_group != "" and visuals.has_method("set_anim_group"):
 		visuals.call("set_anim_group", anim_group)
 	AssetLibrary.apply_visibility_range(visuals, 108.0)
 
@@ -1186,7 +1188,7 @@ func _physics_process(delta: float) -> void:
 					desired_vel = dir_pt * 4.15
 				else:
 					desired_vel = Vector3.ZERO
-					gesture_now = "cower"
+					gesture_now = "medic_cpr"
 					_cpr_timer += delta
 					if _cpr_timer >= 3.2:
 						_cpr_timer = 0.0
@@ -1243,7 +1245,7 @@ func _physics_process(delta: float) -> void:
 				if visuals._can_use_motion_bank():
 					visuals.rotation.x = 0.0
 					visuals.position.y = 0.0
-					gesture_now = "bather_down" if _sunbathe_elapsed < 1.2 else "bather_idle"
+					gesture_now = "sunbathe"
 				else:
 					visuals.rotation.x = -1.38
 					visuals.position.y = 0.14
@@ -1260,7 +1262,12 @@ func _physics_process(delta: float) -> void:
 				elif role in ["civ", "gang"] and not _crossing_active and _idle_stop_timer > 0.0:
 					_idle_stop_timer = maxf(0.0, _idle_stop_timer - delta)
 					desired_vel = Vector3.ZERO
-					gesture_now = "idle_time" if (absi(get_instance_id()) % 3 == 0) else ("idle_chat" if (absi(get_instance_id()) % 3 == 1) else "idle_hbhb")
+					if GameState.ped_riot_cheat:
+						gesture_now = "riot"
+					elif _custom_visual_preset == "lance" or mission_tag == "lance":
+						gesture_now = "lance"
+					else:
+						gesture_now = "idle_time" if (absi(get_instance_id()) % 3 == 0) else ("idle_chat" if (absi(get_instance_id()) % 3 == 1) else "idle_hbhb")
 				elif role in ["civ", "gang"] and _crossing_active and desired_vel.length() < 0.25:
 					gesture_now = "roadcross"
 				else:
@@ -2358,6 +2365,7 @@ func _clear_sunbathe_pose() -> void:
 	if visuals != null and is_instance_valid(visuals):
 		visuals.rotation.x = 0.0
 		visuals.position.y = 0.0
+		visuals.trigger_sunbathe_exit()
 
 
 func _scan_medic_cpr_target() -> void:
