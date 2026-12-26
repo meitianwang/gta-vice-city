@@ -327,7 +327,6 @@ static func _clone_default_properties() -> Array[Dictionary]:
 	for p: Dictionary in PickupCatalog.PROPERTIES:
 		arr.append(p.duplicate(true))
 	return arr
-var _asset_income_tick: float = 0.0
 var _cheat_buffer: String = ""
 var _last_cheat_key_usec: int = 0
 var _last_cheat_spawned_vehicle: VehicleActor = null
@@ -1424,6 +1423,11 @@ var _cli_settle_frames: int = 0
 var _cli_perf_win_start_usec: int = 0
 var _cli_perf_win_frames: int = 0
 var _cli_perf_win_phys_start: int = 0
+var _cli_perf_win_phys_ms: float = 0.0
+var _cli_perf_win_phys_steps: int = 0
+var _cli_perf_win_phys_usec_sum: int = 0
+var _cli_phys_step_t0_usec: int = 0
+var _cli_phys_hooked: bool = false
 var _cli_perf_win_fps: float = 0.0
 var _cli_perf_win_frame_ms: float = 0.0
 var _cli_started: bool = false
@@ -1842,8 +1846,8 @@ func _tick_cli_automation() -> void:
 				fe_ch.call("open_pause_menu", "save")
 		elif _cli_frame_counter == 74:
 			var fe_ch2: Node = get_node_or_null("/root/FrontendMenu")
-			if fe_ch2 != null and fe_ch2.has_method("_open_confirmation"):
-				fe_ch2.call("_open_confirmation", "cheat_save_warning", 1)
+			if fe_ch2 != null and fe_ch2.has_method("_open_tab_confirmation"):
+				fe_ch2.call("_open_tab_confirmation", "cheat_save_warning", 1)
 		elif _cli_frame_counter == 82:
 			var chim3: Image = get_viewport().get_texture().get_image()
 			if chim3 != null:
@@ -2409,6 +2413,9 @@ func _tick_cli_automation() -> void:
 		return
 
 	if _cli_self_test_path != "":
+		if not _cli_phys_hooked and get_tree() != null:
+			_cli_phys_hooked = true
+			get_tree().physics_frame.connect(_on_cli_physics_frame)
 		if _cli_frame_counter >= 4 and _cli_frame_counter <= 18:
 			var m_yaw: float = pl.get_facing_yaw()
 			var m_fwd := Vector3(-sin(m_yaw), 0.0, -cos(m_yaw))
@@ -2446,12 +2453,17 @@ func _tick_cli_automation() -> void:
 				_cli_perf_win_start_usec = Time.get_ticks_usec()
 				_cli_perf_win_frames = 0
 				_cli_perf_win_phys_start = Engine.get_physics_frames()
+				_cli_perf_win_phys_usec_sum = 0
+				_cli_perf_win_phys_steps = 0
 			elif _cli_settle_frames > 75 and _cli_settle_frames <= 135:
 				_cli_perf_win_frames += 1
 				if _cli_settle_frames == 135:
 					var win_s: float = maxf(0.001, float(Time.get_ticks_usec() - _cli_perf_win_start_usec) * 0.000001)
 					_cli_perf_win_fps = float(_cli_perf_win_frames) / win_s
 					_cli_perf_win_frame_ms = (win_s * 1000.0) / maxf(1.0, float(_cli_perf_win_frames))
+					var phys_frames_delta: int = maxi(0, Engine.get_physics_frames() - _cli_perf_win_phys_start)
+					var phys_denom: int = maxi(1, _cli_perf_win_phys_steps if _cli_perf_win_phys_steps > 0 else phys_frames_delta)
+					_cli_perf_win_phys_ms = (float(_cli_perf_win_phys_usec_sum) * 0.001) / float(phys_denom)
 		else:
 			_cli_settle_frames = 0
 			_cli_perf_win_frames = 0
@@ -2518,7 +2530,7 @@ func _tick_cli_automation() -> void:
 			var move_ok: bool = moved_dist > 0.35
 			var fps_now: float = snappedf(_cli_perf_win_fps, 0.1) if _cli_perf_win_frames >= 10 else Engine.get_frames_per_second()
 			var proc_ms: float = _cli_perf_win_frame_ms if _cli_perf_win_frames >= 10 else (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
-			var phys_ms: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+			var phys_ms: float = _cli_perf_win_phys_ms if (_cli_perf_win_phys_steps > 0 and _cli_perf_win_frames >= 10) else (Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
 			var dc_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			var prims_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
 			var pre_armor: float = pl.armor
@@ -4047,10 +4059,53 @@ func _tick_cli_automation() -> void:
 				str(r5_ok), int(glb_props_ok and cs_light_ok), int(r5_phys_ok), r5_max_phys, _cli_perf_win_frames, fps_now, int(r5_pt_ok), int(r5_hud_ok), int(r5_aim_ok), int(r5_dead_ok)
 			]
 
+			var r6_drop_ok: bool = false
+			if spawner != null and is_instance_valid(spawner) and spawner.has_method("spawn_dropped_weapon_pickup"):
+				var r6_drop_n: Node3D = spawner.call("spawn_dropped_weapon_pickup", "shotgun", 21, pl.global_position + Vector3(12.0, 0.0, 12.0)) as Node3D
+				if r6_drop_n != null and is_instance_valid(r6_drop_n):
+					r6_drop_ok = true
+					for r6_pi: int in range(spawner._pickups.size() - 1, -1, -1):
+						if spawner._pickups[r6_pi].get("node") == r6_drop_n:
+							spawner._pickups.remove_at(r6_pi)
+					if r6_drop_n.get_parent() != null:
+						r6_drop_n.get_parent().remove_child(r6_drop_n)
+					r6_drop_n.free()
+			var r6_vcw_n: Node = city_root
+			if r6_vcw_n != null and is_instance_valid(r6_vcw_n) and not r6_vcw_n.has_method("_sync_all_dynamic_landmarks"):
+				r6_vcw_n = r6_vcw_n.get_node_or_null("RealViceCityWorld")
+			var r6_lm_ok: bool = (r6_vcw_n != null and is_instance_valid(r6_vcw_n) and r6_vcw_n.has_method("_sync_all_dynamic_landmarks"))
+			if r6_lm_ok:
+				r6_vcw_n.call("_sync_all_dynamic_landmarks", true)
+			var r6_fire_ok: bool = (mission_manager != null and is_instance_valid(mission_manager) and mission_manager.has_method("on_burning_occupant_extinguished"))
+			var r6_fe_n: Node = get_node_or_null("/root/FrontendMenu")
+			var r6_fe_ok: bool = (r6_fe_n != null and is_instance_valid(r6_fe_n) and r6_fe_n.has_method("_open_tab_confirmation"))
+			var r6_phys_ok: bool = (_cli_perf_win_phys_steps >= 10 and phys_ms > 0.0 and phys_ms < 25.0)
+			var r6_npc_p := NpcActor.new()
+			var r6_bp_p := BreakableProp.new()
+			var r6_dead_ok: bool = (
+				not ("_asset_income_tick" in self)
+				and not ("is_sniper_scoped" in pl)
+				and not ("nearest_interior_prompt" in pl)
+				and not ("_boarding_door_pos" in pl)
+				and not ("_cover_normal" in pl)
+				and not ("_tab_hold_timer" in pl)
+				and not ("_driver_vehicle_type" in r6_npc_p)
+				and not ("_walk_axis" in r6_npc_p)
+				and not ("_dodge_is_dive" in r6_npc_p)
+				and not ("raw_kind" in r6_bp_p)
+				and (r6_fe_n == null or (not ("_legal_title_lbl" in r6_fe_n) and not ("_confirm_action_id" in r6_fe_n)))
+			)
+			r6_npc_p.free()
+			r6_bp_p.free()
+			var r6_ok: bool = (r6_drop_ok and r6_lm_ok and r6_fire_ok and r6_fe_ok and r6_phys_ok and r6_dead_ok)
+			var r6_sub: String = "%s(drop=%d,lm=%d,fire=%d,fe=%d,phys=%d[steps=%d,ms=%.2f],dead=%d)" % [
+				str(r6_ok), int(r6_drop_ok), int(r6_lm_ok), int(r6_fire_ok), int(r6_fe_ok), int(r6_phys_ok), _cli_perf_win_phys_steps, phys_ms, int(r6_dead_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub
 			]
 
 			var report: Dictionary = {
@@ -4202,6 +4257,22 @@ func _present_game_window_if_needed() -> void:
 	var fe: Node = get_node_or_null("/root/FrontendMenu")
 	if fe != null and fe.has_method("_on_game_window_presented"):
 		fe.call("_on_game_window_presented")
+
+
+func _on_cli_physics_frame() -> void:
+	if _cli_settle_frames >= 75 and _cli_settle_frames < 135:
+		_cli_phys_step_t0_usec = Time.get_ticks_usec()
+		_finish_cli_physics_step_sample.call_deferred()
+
+
+func _finish_cli_physics_step_sample() -> void:
+	if _cli_phys_step_t0_usec <= 0:
+		return
+	var dt_usec: int = Time.get_ticks_usec() - _cli_phys_step_t0_usec
+	_cli_phys_step_t0_usec = 0
+	if dt_usec >= 0 and _cli_settle_frames >= 75 and _cli_settle_frames <= 135:
+		_cli_perf_win_phys_usec_sum += dt_usec
+		_cli_perf_win_phys_steps += 1
 
 
 func _process(delta: float) -> void:
@@ -7131,7 +7202,7 @@ func _tick_cli_closure_suite(pl: PlayerController) -> void:
 		active_interior_id = "int_mansion"
 		if vcw != null:
 			vcw.set_active_interior("int_mansion")
-		pl.teleport_to_world_pos(Vector3(-378.3, 19.5, 591.5), 0.0, true)
+		pl.teleport_to_world_pos(Vector3(-376.0, 19.9, 592.6), 0.0, true)
 		_pickup_suite_cam.look_at_from_position(Vector3(-379.5, 20.5, 588.8), Vector3(-375.2, 19.6, 594.0), Vector3.UP)
 	elif _cli_frame_counter == 126:
 		var im5: Image = get_viewport().get_texture().get_image()

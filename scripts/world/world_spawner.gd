@@ -2187,6 +2187,46 @@ func spawn_dead_ped_weapons(ped_pos: Vector3, weapon_ammo_map: Dictionary, prese
 		})
 
 
+func spawn_dropped_weapon_pickup(weapon_id: String, ammo: int, world_pos: Vector3, ttl: float = 120.0) -> Node3D:
+	if weapon_id == "" or weapon_id in ["fists", "unarmed", "none", "detonator"]:
+		return null
+	var wcfg: Dictionary = WeaponCatalog.get_by_id(weapon_id)
+	var wid: String = String(wcfg.get("id", "fists"))
+	if wid == "fists":
+		return null
+	var is_melee: bool = int(wcfg.get("clip_size", 0)) <= 0 and String(wcfg.get("category", "melee")) == "melee"
+	var drop_ammo: int = 1 if is_melee else maxi(1, ammo)
+	for ex: Dictionary in _pickups:
+		if String(ex.get("kind", "")) != "weapon" or String(ex.get("weapon_id", "")) != wid:
+			continue
+		var ex_n: Node3D = ex.get("node") as Node3D
+		if ex_n == null or not is_instance_valid(ex_n):
+			continue
+		if ex_n.global_position.distance_squared_to(world_pos) <= 4.0:
+			if not is_melee:
+				ex["ammo"] = mini(9999, maxi(int(ex.get("ammo", 0)), drop_ammo))
+			ex["ttl"] = maxf(float(ex.get("ttl", 0.0)), ttl)
+			ex_n.visible = true
+			return ex_n
+	var gy: float = _sample_node_ground(world_pos, 1.2, 2.5, false)
+	var spawn_p: Vector3 = Vector3(world_pos.x, (gy + 0.65) if gy > -900.0 else (world_pos.y + 0.55), world_pos.z)
+	var node: Node3D = _build_weapon_pickup_visual(wid)
+	node.rotation.y = randf() * TAU
+	add_child(node)
+	node.global_position = spawn_p
+	_pickups.append({
+		"node": node,
+		"kind": "weapon",
+		"cash": 0,
+		"weapon_id": wid,
+		"ammo": drop_ammo,
+		"base_y": spawn_p.y,
+		"phase": randf() * TAU,
+		"ttl": ttl
+	})
+	return node
+
+
 func spawn_loot_drop(pos: Vector3, cash_amount: int, _include_med_or_ammo: bool = false) -> void:
 	if cash_amount <= 0:
 		return

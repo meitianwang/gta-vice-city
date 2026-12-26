@@ -275,8 +275,8 @@ func stop_scene(vcw: ViceCityWorld = null) -> void:
 		_prev_interior_id = ""
 	if vcw != null and is_instance_valid(vcw):
 		vcw.visible = true
-		if vcw.has_method("refresh_dynamic_landmark_states"):
-			vcw.call("refresh_dynamic_landmark_states")
+		if vcw.has_method("_sync_all_dynamic_landmarks"):
+			vcw.call("_sync_all_dynamic_landmarks", true)
 	var pl: Node3D = GameState.player as Node3D
 	if pl != null and is_instance_valid(pl):
 		pl.visible = true

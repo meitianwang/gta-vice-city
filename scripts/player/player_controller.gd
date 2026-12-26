@@ -21,7 +21,6 @@ var is_wasted: bool = false
 var current_vehicle: VehicleActor = null
 var nearest_vehicle: VehicleActor = null
 var nearest_shop: Dictionary = {}
-var nearest_interior_prompt: Dictionary = {}
 var pending_weapon_swap: Dictionary = {}
 var _last_weapon_swap_msec: int = -5000
 var _store_item_cursor: int = 0
@@ -34,7 +33,6 @@ var reserve_ammo: Array[int] = []
 var owned_weapons: Array[bool] = []
 var stamina: float = 100.0
 var infinite_sprint: bool = false
-var is_sniper_scoped: bool = false
 var sniper_zoom_fov: float = 24.0
 var _fp_aim_elapsed: float = 0.0
 var _camera_shutter_flash: float = 0.0
@@ -58,7 +56,6 @@ var _melee_combo: int = 0
 var _melee_combo_reset: float = 0.0
 var _boarding_vehicle: VehicleActor = null
 var _boarding_timer: float = 0.0
-var _boarding_door_pos: Vector3 = Vector3.ZERO
 var _boarding_side: float = -1.0 # -1 左侧驾驶门, +1 右侧副驾门滑入驾驶位
 var _boarding_duration: float = 0.62
 var _boarding_is_bike: bool = false
@@ -70,10 +67,6 @@ var _rc_return_pos: Vector3 = Vector3.ZERO
 var _rc_return_yaw: float = 0.0
 var _was_on_floor: bool = true
 var _prev_vert_vel: float = 0.0
-var _cover_normal: Vector3 = Vector3.ZERO
-var _cover_is_high: bool = false
-var _tab_hold_timer: float = 0.0
-var _tab_was_held: bool = false
 
 ## 地面四档步态包络、耐力与三段式跳跃状态
 var _loco_move_ratio: float = 0.0
@@ -1384,8 +1377,6 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 	velocity = Vector3.ZERO
 	var side_dot: float = (global_position - veh.global_position).dot(veh.global_transform.basis.x)
 	_boarding_side = 1.0 if side_dot > 0.25 else -1.0
-	var door_world: Vector3 = veh.global_position + veh.global_transform.basis.x * (_boarding_side * (veh.get_half_width() + 0.55))
-	_boarding_door_pos = Vector3(door_world.x, global_position.y, door_world.z)
 	if not _boarding_is_bike and not occupied_car and veh.has_method("pulse_door_open"):
 		veh.call("pulse_door_open", 1 if _boarding_side > 0.0 else 0)
 	if _boarding_is_bike and veh.has_ai_driver and veh.has_method("eject_driver_for_carjack"):
@@ -1473,7 +1464,6 @@ func enter_vehicle(veh: VehicleActor) -> void:
 		return
 	_boarding_vehicle = null
 	is_crouching = false
-	is_sniper_scoped = false
 	_fp_aim_elapsed = 0.0
 	_aim_hold_timer = 0.0
 	_throw_charging = false
@@ -2359,15 +2349,6 @@ func _scan_nearby_interactables() -> void:
 					best_score = d
 					nearest_vehicle = v
 
-	nearest_interior_prompt = {}
-	if current_vehicle == null:
-		for ib: Node3D in GameState.interior_buildings:
-			if ib != null and is_instance_valid(ib) and ib.has_method("get_interaction_prompt"):
-				var pr: Dictionary = ib.call("get_interaction_prompt", global_position)
-				if not pr.is_empty():
-					nearest_interior_prompt = pr
-					break
-
 	nearest_shop = {}
 	var check_pos: Vector3 = current_vehicle.global_position if current_vehicle != null else global_position
 	for s: Dictionary in GameState.shop_markers:
@@ -2405,8 +2386,6 @@ func get_primary_b_interaction() -> Dictionary:
 	# Shared priority resolver for contextual B-key actions and top-left pickup help text.
 	if GameState.active_showcase_store_id != "":
 		return {}
-	if not nearest_interior_prompt.is_empty():
-		return {"kind": "interior", "data": nearest_interior_prompt, "text": String(nearest_interior_prompt.get("text", ""))}
 	if has_pending_weapon_swap():
 		var sw_id: String = String(pending_weapon_swap.get("weapon_id", ""))
 		var sw_cfg: Dictionary = WeaponCatalog.get_by_id(sw_id)
@@ -2474,8 +2453,6 @@ func execute_primary_b_interaction() -> void:
 	match String(act.get("kind", "")):
 		"weapon_swap":
 			confirm_pending_weapon_swap()
-		"interior":
-			_trigger_interior_interaction(act["data"] as Dictionary)
 		"property":
 			var prop: Dictionary = act["data"] as Dictionary
 			var pid: String = String(prop.get("id", ""))
@@ -2923,7 +2900,6 @@ func _update_camera(delta: float) -> void:
 	var shoulder_x: float = 0.22
 
 	if current_vehicle != null and is_instance_valid(current_vehicle):
-		is_sniper_scoped = false
 		var vis_vy: float = get_visual_vehicle_yaw()
 		var car_fwd := Vector3(-sin(vis_vy), 0.0, -cos(vis_vy))
 		var v_dom: String = current_vehicle.domain
@@ -3013,11 +2989,9 @@ func _update_camera(delta: float) -> void:
 			cam_pitch = clampf(cam_pitch, -0.58, 0.22)
 		var sight_now_c: String = get_active_sight_mode()
 		var fp_aim_c: bool = sight_now_c in ["ring_fp", "rocket", "sniper", "laserscope", "camera"]
-		is_sniper_scoped = sight_now_c in ["sniper", "laserscope"]
 		if visuals != null:
 			visuals.visible = not fp_aim_c
 		if is_wasted:
-			is_sniper_scoped = false
 			fp_aim_c = false
 			if visuals != null:
 				visuals.visible = true
@@ -3188,7 +3162,6 @@ func _trigger_wasted() -> void:
 	cancel_boarding_vehicle()
 	is_wasted = true
 	is_busted = false
-	is_sniper_scoped = false
 	_fp_aim_elapsed = 0.0
 	_camera_shutter_flash = 0.0
 	_throw_charging = false
@@ -3246,7 +3219,6 @@ func _respawn_at_clinic() -> void:
 	AudioManager.flush_world_audio_for_respawn()
 	is_wasted = false
 	is_busted = false
-	is_sniper_scoped = false
 	is_reloading = false
 	reload_timer = 0.0
 	_delayed_reload_timer = 0.0
@@ -3368,7 +3340,6 @@ func trigger_busted() -> void:
 	_wasted_prior_wanted = maxi(1, GameState.wanted_level)
 	is_wasted = true
 	is_busted = true
-	is_sniper_scoped = false
 	is_reloading = false
 	reload_timer = 0.0
 	_delayed_reload_timer = 0.0
@@ -3404,12 +3375,6 @@ func _check_interior_robbery_aim() -> void:
 	for ib: Node3D in GameState.interior_buildings:
 		if ib != null and is_instance_valid(ib) and ib.has_method("on_player_aim_check"):
 			ib.call("on_player_aim_check", global_position, ray_r["origin"], ray_r["dir"])
-
-
-func _trigger_interior_interaction(prompt_info: Dictionary) -> void:
-	var ib: Object = prompt_info.get("building")
-	if ib != null and is_instance_valid(ib) and ib.has_method("execute_interaction"):
-		ib.call("execute_interaction", String(prompt_info.get("action", "")), self)
 
 
 func cash_deduct_safe(fee: int) -> void:

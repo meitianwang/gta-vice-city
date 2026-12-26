@@ -50,7 +50,6 @@ var _bg_dimmer: ColorRect = null
 var _legal_root: Control = null
 var _legal_logo: TextureRect = null
 var _legal_badge_rects: Array[TextureRect] = []
-var _legal_title_lbl: Label = null
 var _legal_copy_lbl: Label = null
 
 var _menu_root: Control = null
@@ -109,7 +108,6 @@ var _confirm_msg_lbl: Label = null
 var _confirm_btns: Array = []
 var _confirm_choice_ids: Array[String] = []
 var _confirm_focus_idx: int = 0
-var _confirm_action_id: String = ""
 
 # 加载过渡屏与后台流式预热管线
 var _loading_root: Control = null
@@ -2602,7 +2600,6 @@ func _finalize_after_safehouse_save() -> void:
 
 
 func _open_full_confirmation(action_id: String) -> void:
-	_confirm_action_id = action_id
 	_confirm_overlay.visible = true
 	var is_en: bool = (GameState.get_ui_lang() == "en")
 	var f_sz: int = 26 if is_en else 22

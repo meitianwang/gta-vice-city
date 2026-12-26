@@ -17,7 +17,6 @@ const KIND_ALIASES: Dictionary = {
 signal shattered(prop: BreakableProp)
 
 var prop_kind: String = "generic"
-var raw_kind: String = "generic"
 var model_hint: String = ""
 var node_hint: String = ""
 var prop_cell_key: String = ""
@@ -48,7 +47,6 @@ func _ready() -> void:
 
 
 func configure_prop(kind: String) -> void:
-	raw_kind = kind
 	prop_kind = String(KIND_ALIASES.get(kind, kind))
 	if model_hint.find("parkmeter") != -1 or model_hint.find("parkingmeter") != -1:
 		prop_kind = "parking_meter"

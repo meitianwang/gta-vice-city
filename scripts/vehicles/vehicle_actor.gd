@@ -4690,8 +4690,8 @@ func extinguish_fire(amount: float = 1.0) -> void:
 		if _fire_light != null and is_instance_valid(_fire_light):
 			_fire_light.queue_free()
 			_fire_light = null
-		if GameState.mission_manager != null and GameState.mission_manager.has_method("on_fire_extinguished"):
-			GameState.mission_manager.call("on_fire_extinguished", self)
+		if GameState.mission_manager != null and GameState.mission_manager.has_method("on_burning_occupant_extinguished"):
+			GameState.mission_manager.call("on_burning_occupant_extinguished", self)
 
 
 func toggle_mr_whoopee_jingle() -> void:

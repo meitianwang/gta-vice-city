@@ -39,7 +39,6 @@ var _copland_lured_cops: Array[NpcActor] = []
 var _collector_route: Array[Dictionary] = []
 var _collector_idx: int = 0
 var _chaos_prev_kills: int = 0
-var _chaos_prev_veh_dmg: float = 0.0
 var _prev_sub_stage: int = 1
 var _gspot_reveal_timer: float = 0.0
 var _stadium_pa_cd: float = 8.0
@@ -1372,7 +1371,6 @@ func start_bespoke(mid: String, chosen: Dictionary, spawner: WorldSpawner, col: 
 			mm.set("mission_timer", 120.0)
 			custom_meter = 0.0
 			_chaos_prev_kills = GameState.total_kills + (GameState.road_vehicles_destroyed + GameState.boats_destroyed + GameState.aircraft_destroyed) * 4
-			_chaos_prev_veh_dmg = 0.0
 			if pl != null:
 				pl.give_weapon("mp5", true)
 				GameState.ensure_min_wanted_stars(2, 95.0, "飞车党街头暴动挑战", pl.global_position, true)

@@ -25,7 +25,6 @@ var ped_type: String = "CIVMALE"
 var voice_group: String = "man"
 var _shopping_bag_node: Node3D = null
 var _seed_val: int = 0
-var _driver_vehicle_type: String = ""
 var _combat_enemy: Node3D = null
 var _provoked_by_player: bool = false
 var _turf_stare_timer: float = 0.0
@@ -37,14 +36,9 @@ var _strafe_sign: float = 1.0
 var _leg_cripple_timer: float = 0.0
 
 var _ped_route_ready: bool = false
-var _walk_axis: String = "ns"
-var _avenue_coord: float = 280.0
-var _sidewalk_side: float = 1.0
 var _walk_dir: float = 1.0
 var _personal_offset: float = 0.0
 var _crossing_active: bool = false
-var _crossing_junction: float = 0.0
-var _crossing_target_end: float = 0.0
 var _waiting_at_light: bool = false
 var _wait_facing_yaw: float = 0.0
 var _wall_block_timer: float = 0.0
@@ -69,7 +63,6 @@ var _knockdown_timer: float = 0.0
 var _veh_hit_cd: float = 0.0
 var _walk_speed_mult: float = 1.0
 var _dodge_timer: float = 0.0
-var _dodge_is_dive: bool = false
 var _dodge_vel: Vector3 = Vector3.ZERO
 var _evade_stage: String = ""
 var _evade_elapsed: float = 0.0
@@ -446,7 +439,6 @@ func sync_cheat_ped_state() -> void:
 
 
 func configure_driver_profile(vehicle_type: String) -> void:
-	_driver_vehicle_type = vehicle_type
 	var vt: String = vehicle_type.to_lower()
 	if visuals != null and is_instance_valid(visuals):
 		var force_male: bool = (
@@ -691,8 +683,6 @@ func _physics_process(delta: float) -> void:
 		_horn_react_cd = maxf(0.0, _horn_react_cd - delta)
 	if _dodge_timer > 0.0:
 		_dodge_timer = maxf(0.0, _dodge_timer - delta)
-		if _dodge_timer <= 0.0:
-			_dodge_is_dive = false
 	if _evade_cd > 0.0:
 		_evade_cd = maxf(0.0, _evade_cd - delta)
 	if _ped_cower_timer > 0.0:
@@ -1887,7 +1877,6 @@ func _check_street_interactions(player_ref: CharacterBody3D, dist_to_player: flo
 			if push_d.length() > 0.05:
 				_dodge_vel = push_d.normalized() * 2.8
 				_dodge_timer = 0.28
-				_dodge_is_dive = false
 			var is_fem: bool = visuals != null and visuals._is_female_rig
 			var temper: int = int(ped_stat.get("temper", 28))
 			if role == "gang":
@@ -1943,7 +1932,6 @@ func react_to_car_horn(veh_pos: Vector3, veh_fwd: Vector3) -> void:
 		side_n = -side_n
 	_dodge_vel = side_n * 3.6
 	_dodge_timer = 0.58
-	_dodge_is_dive = false
 	if randf() < 0.45:
 		_play_voice("bump")
 
@@ -2102,7 +2090,6 @@ func apply_vehicle_hit(from_pos: Vector3, veh_vel: Vector3, attacker: Node) -> v
 	elif impact_spd < 3.8:
 		_dodge_vel = away * clampf(impact_spd * 1.15, 2.0, 3.8)
 		_dodge_timer = 0.45
-		_dodge_is_dive = false
 		velocity = Vector3(veh_vel.x * 0.42 + away.x * 2.0, 1.1, veh_vel.z * 0.42 + away.z * 2.0)
 		dmg = lerpf(4.0, 11.0, clampf((impact_spd - 1.25) / 2.55, 0.0, 1.0))
 	else:
