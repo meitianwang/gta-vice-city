@@ -3679,11 +3679,12 @@ func _apply_vehicle_seated_pose(
 			_blend_tmp_into_pose(rev_b * 0.90, tm_br)
 		var bikes_spd_fac: float = smoothstep(0.0, 0.28, _veh_speed_norm)
 		var bikes_steer_fac: float = signf(steer_val) * smoothstep(0.02, 0.45, absf(steer_val))
-		if is_driver and absf(steer_val) > 0.08 and bikes_spd_fac > 0.01:
+		var bikes_clip_w: float = absf(bikes_steer_fac) * bikes_spd_fac
+		if is_driver and bikes_clip_w > 0.001:
 			var lean_left: bool = (steer_val > 0.0) if (bk_grp in ["bikeh", "bikes"]) else (steer_val < 0.0)
 			var lr_bk: String = String(bk_map["left"] if lean_left else bk_map["right"])
 			var tm_bl: int = _sample_motion_into(lr_bk, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t, true)
-			_blend_tmp_into_pose(clampf(absf(steer_val), 0.0, 1.0) * 0.90 * bikes_spd_fac, tm_bl)
+			_blend_tmp_into_pose(bikes_clip_w * 0.90, tm_bl)
 		if db_b > 0.05 and has_firearm:
 			var db_bk_key: String = "drivebyft"
 			if db_yaw_deg > 28.0:

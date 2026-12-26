@@ -1033,7 +1033,7 @@ static func _vc_style_materials(
 						dup.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 						mi.set_surface_override_material(i, dup)
 						continue
-					elif mname.begins_with("VC_GLASS") or mname.begins_with("DUMMY_MATERIAL") or mname.contains("GREY64A_FFFFFF66"):
+					elif mname.begins_with("VC_GLASS") or mname.begins_with("DUMMY_MATERIAL") or mname.contains("GREY64A_FFFFFF66") or mname.contains("MOONBM86SPECA_FFFFFF4C"):
 						dup.albedo_texture = null
 						dup.albedo_color = Color(0.05, 0.09, 0.13, 0.56)
 						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

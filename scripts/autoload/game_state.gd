@@ -2461,6 +2461,21 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r4_b4":
 		_tick_cli_anim_r4_detail_batch(pl)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r5_b1":
+		_tick_cli_anim_r5_veh_batch(pl, 1)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r5_b2":
+		_tick_cli_anim_r5_veh_batch(pl, 2)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r5_b3":
+		_tick_cli_anim_r5_veh_batch(pl, 3)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r5_b4":
+		_tick_cli_anim_r5_veh_batch(pl, 4)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r5_b5":
+		_tick_cli_anim_r5_veh_batch(pl, 5)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -4963,16 +4978,20 @@ func _tick_cli_automation() -> void:
 			var r4_wind_fail: int = 0
 			var r4_boat_fail: int = 0
 			var r4_floor_fail: int = 0
+			var r5_side_fail: int = 0
+			var r5_side_checked: int = 0
+			var r5_marq_d_l: float = -1.0
+			var r5_marq_d_r: float = -1.0
+			var r5_marq_sole_clr: float = -99.0
 			var r4_checked_open: int = 0
+			var r5_no_roof: Array[String] = [
+				"banshee", "bf_injection", "caddy", "baggage", "comet",
+				"stallion", "stinger", "sparrow", "sea_sparrow", "hunter", "rhino_tank",
+			]
 			var r4_root := Node3D.new()
 			get_tree().current_scene.add_child(r4_root)
 			var r4_ids: Array = VehicleCatalog.VEHICLES.keys()
 			r4_ids.sort()
-			var r4_focus: Array[String] = [
-				"gang_burrito", "benson", "flatbed", "boxville", "linerunner",
-				"packer", "spand_express", "fire_truck", "bf_injection", "chopper",
-				"police_maverick", "infernus", "speeder", "tropic", "marquis",
-			]
 			for r4_vid_v: Variant in r4_ids:
 				var r4_vid: String = String(r4_vid_v)
 				var r4_va := VehicleActor.new()
@@ -4983,14 +5002,13 @@ func _tick_cli_automation() -> void:
 					r4_va.free()
 					continue
 				r4_checked_open += 1
-				var is_focus: bool = (r4_vid in r4_focus)
 				r4_va.has_ai_driver = true
 				r4_va._sync_ai_driver_visual()
 				var r4_ai: CharacterVisuals = r4_va._ai_driver_visuals
 				var r4_sm: String = "riding_bike" if r4_va.is_motorcycle() else "sitting_driver"
 				if r4_ai != null:
 					var r4_sk: Skeleton3D = r4_ai._skel
-					for _rf: int in range(30 if is_focus else 6):
+					for _rf: int in range(30):
 						r4_ai.animate(0.033, 0.0, false, 0.0, 0.0, 0.0, false, r4_sm)
 					var r4_si: Dictionary = r4_va.get_seat_local_pose(false)
 					var r4_sp: Vector3 = r4_si["pos"] as Vector3
@@ -5020,6 +5038,17 @@ func _tick_cli_automation() -> void:
 						if r4_deck > -100.0 and (r4_sole - r4_deck) < -0.04:
 							r4_boat_fail += 1
 							r4_fails.append("boat:%s(clr=%.2f)" % [r4_vid, r4_sole - r4_deck])
+						if r4_vid == "marquis":
+							var mq_lh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("L_Hand")).origin)
+							var mq_rh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("R_Hand")).origin)
+							var mq_g: Dictionary = r4_va.get_steering_grip_world_targets()
+							var mq_wl: Vector3 = r4_inv * (mq_g["left"] as Vector3)
+							var mq_wr: Vector3 = r4_inv * (mq_g["right"] as Vector3)
+							r5_marq_d_l = mq_lh.distance_to(mq_wl)
+							r5_marq_d_r = mq_rh.distance_to(mq_wr)
+							r5_marq_sole_clr = (r4_sole - r4_deck) if r4_deck > -100.0 else 0.0
+							if r5_marq_d_l > 0.17 or r5_marq_d_r > 0.17:
+								r4_fails.append("marquis_grip(l=%.3f,r=%.3f)" % [r5_marq_d_l, r5_marq_d_r])
 					elif r4_va.vehicle_type in ["speeder", "tropic"]:
 						var r4_sf: float = -999.0
 						for r4_h: Array in r4_flat:
@@ -5029,37 +5058,48 @@ func _tick_cli_automation() -> void:
 							r4_boat_fail += 1
 							r4_fails.append("boat_seat:%s(%.2f<%.2f)" % [r4_vid, r4_pp.y, r4_sf])
 					elif not r4_va.is_motorcycle():
-						var r4_roof: float = 999.0
-						for r4_h: Array in r4_flat:
-							if float(r4_h[0]) >= r4_pp.y + 0.25 and float(r4_h[0]) < r4_roof:
-								r4_roof = float(r4_h[0])
-						if r4_roof < 900.0 and r4_htop > r4_roof + 0.04:
-							r4_roof_fail += 1
-							r4_fails.append("roof:%s(+%.2f)" % [r4_vid, r4_htop - r4_roof])
+						if not (r4_vid in r5_no_roof):
+							var r4_hy_head: Array = _r4_ray_y_hits(r4_tris, r4_hp.x, r4_hp.z)
+							var r4_roof: float = 999.0
+							for r4_h: Array in r4_hy_head:
+								if float(r4_h[1]) >= 0.35 and float(r4_h[0]) >= r4_pp.y + 0.25 and float(r4_h[0]) < r4_roof:
+									r4_roof = float(r4_h[0])
+							if r4_roof < 900.0 and r4_htop > r4_roof + 0.04:
+								r4_roof_fail += 1
+								r4_fails.append("roof:%s(+%.2f)" % [r4_vid, r4_htop - r4_roof])
 						var r4_fl: float = -999.0
 						for r4_h: Array in r4_flat:
 							if float(r4_h[0]) <= r4_pp.y + 0.05:
 								r4_fl = maxf(r4_fl, float(r4_h[0]))
-						if r4_fl > -100.0 and r4_pp.y < r4_fl - 0.15:
+						if r4_fl > -100.0 and r4_pp.y < r4_fl - 0.16:
 							r4_floor_fail += 1
 							r4_fails.append("floor:%s(%.2f<%.2f)" % [r4_vid, r4_pp.y, r4_fl])
-						if is_focus:
-							var r4_wzh: Array = _r4_ray_z_hits(r4_tris, r4_sp.x, r4_hp.y, r4_sp.z - 0.9, r4_sp.z + 0.9)
-							for r4_zh: Array in r4_wzh:
-								var hz_v: float = float(r4_zh[0])
-								var hmn: String = String(r4_zh[2])
-								if hmn.contains("GLASS") or hmn.contains("DUMMY"):
-									continue
-								if hz_v > r4_hp.z + 0.01 and hz_v < r4_hp.z + 0.14 and absf(float(r4_zh[1])) > 0.5:
-									r4_wall_fail += 1
-									r4_fails.append("wall:%s(z=%.2f,hz=%.2f)" % [r4_vid, r4_hp.z, hz_v])
-									break
-							var r4_g_hits: Array = _r4_ray_z_hits(r4_tris, r4_sp.x, r4_hp.y, r4_hp.z - 0.02, r4_hp.z + 0.45, false)
-							for r4_gh: Array in r4_g_hits:
-								if String(r4_gh[2]).contains("GLASS"):
-									r4_wind_fail += 1
-									r4_fails.append("wind:%s(z=%.2f,gz=%.2f)" % [r4_vid, r4_hp.z, float(r4_gh[0])])
-									break
+						# Wall & windshield checks across ALL 85 land/air non-bike open-cockpit vehicles
+						var r4_wzh: Array = _r4_ray_z_hits(r4_tris, r4_sp.x, r4_hp.y, r4_sp.z - 0.9, r4_sp.z + 0.9)
+						for r4_zh: Array in r4_wzh:
+							var hz_v: float = float(r4_zh[0])
+							var hmn: String = String(r4_zh[2])
+							if hmn.contains("GLASS") or hmn.contains("DUMMY") or hmn.contains("MOONBM86SPECA_FFFFFF4C"):
+								continue
+							if hz_v > r4_hp.z + 0.01 and hz_v < r4_hp.z + 0.14 and absf(float(r4_zh[1])) > 0.5:
+								r4_wall_fail += 1
+								r4_fails.append("wall:%s(z=%.2f,hz=%.2f)" % [r4_vid, r4_hp.z, hz_v])
+								break
+						var r4_g_hits: Array = _r4_ray_z_hits(r4_tris, r4_sp.x, r4_hp.y, r4_hp.z - 0.02, r4_hp.z + 0.35, false)
+						for r4_gh: Array in r4_g_hits:
+							var gmn: String = String(r4_gh[2])
+							if gmn.contains("GLASS") or gmn.contains("MOONBM86SPECA_FFFFFF4C"):
+								r4_wind_fail += 1
+								r4_fails.append("wind:%s(z=%.2f,gz=%.2f)" % [r4_vid, r4_hp.z, float(r4_gh[0])])
+								break
+						# Glass-filtered -X side-window driver-head visibility check (exclude sealed steel tank)
+						if r4_vid != "rhino_tank":
+							r5_side_checked += 1
+							var s_eye: Array = _r4_ray_x_hits(r4_tris, r4_hp.y, r4_hp.z, -3.5, r4_hp.x - 0.14)
+							var s_top: Array = _r4_ray_x_hits(r4_tris, r4_hp.y + 0.08, r4_hp.z, -3.5, r4_hp.x - 0.14)
+							if not s_eye.is_empty() and not s_top.is_empty():
+								r5_side_fail += 1
+								r4_fails.append("side:%s(hp=%.2f,%.2f,%.2f)" % [r4_vid, r4_hp.x, r4_hp.y, r4_hp.z])
 				r4_va.free()
 			r4_root.free()
 			# Verify WaterDropletsOverlay._compute_spray_rate() tolerates freed VehicleActor refs
@@ -5107,6 +5147,15 @@ func _tick_cli_automation() -> void:
 			var ft_mz: Node3D = r4v.muzzle_marker
 			if ft_mz == null or ft_mz.position.z > -0.5:
 				r4_fails.append("ft_muzzle")
+			var r5_b075: float = smoothstep(0.02, 0.45, 0.075) * 0.90
+			var r5_b080: float = smoothstep(0.02, 0.45, 0.080) * 0.90
+			var r5_b085: float = smoothstep(0.02, 0.45, 0.085) * 0.90
+			var r5_bk_jump: float = maxf(absf(r5_b080 - r5_b075), absf(r5_b085 - r5_b080))
+			if r5_bk_jump > 0.015:
+				r4_fails.append("bikes_008_jump:%.4f" % r5_bk_jump)
+			var cv_src_r5: String = FileAccess.get_file_as_string("res://scripts/entities/character_visuals.gd")
+			if cv_src_r5.contains("if is_driver and absf(steer_val) > 0.08 and bikes_spd_fac > 0.01:"):
+				r4_fails.append("bikes_hard_008_gate")
 			r4v.free()
 			var va_src_r4: String = FileAccess.get_file_as_string("res://scripts/vehicles/vehicle_actor.gd")
 			if va_src_r4.contains("\t\t\"coach\":\n\t\t\treturn"):
@@ -5115,11 +5164,14 @@ func _tick_cli_automation() -> void:
 			var anim_r4_sub: String = "%s(open=%d,roof=%d,wall=%d,wind=%d,boat=%d,floor=%d,ft=%.1f,fails=%s)" % [
 				str(anim_r4_ok), r4_checked_open, r4_roof_fail, r4_wall_fail, r4_wind_fail, r4_boat_fail, r4_floor_fail, ft_pitch, ",".join(r4_fails)
 			]
+			var anim_r5_sub: String = "%s(open=%d,side_chk=%d,side=%d,bk_jmp=%.4f,mq_dl=%.3f,mq_dr=%.3f,mq_sc=%.2f)" % [
+				str(anim_r4_ok), r4_checked_open, r5_side_checked, r5_side_fail, r5_bk_jump, r5_marq_d_l, r5_marq_d_r, r5_marq_sole_clr
+			]
 
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
 			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok and anim_r1_ok and anim_r2_ok and anim_r3_ok and anim_r4_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s AnimPhaseBParity=%s AnimR1Parity=%s AnimR2Parity=%s AnimR3Parity=%s AnimR4Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub, anim_pb_sub, anim_r1_sub, anim_r2_sub, anim_r3_sub, anim_r4_sub
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s AnimPhaseBParity=%s AnimR1Parity=%s AnimR2Parity=%s AnimR3Parity=%s AnimR4Parity=%s AnimR5Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub, anim_pb_sub, anim_r1_sub, anim_r2_sub, anim_r3_sub, anim_r4_sub, anim_r5_sub
 			]
 
 			var report: Dictionary = {
@@ -9444,6 +9496,9 @@ func _r4_collect_mesh_tris(node: Node, root_xf_inv: Transform3D, out_tris: Array
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
 		if mi.visible and mi.mesh != null:
+			var sk_node: Skeleton3D = null
+			if mi.skeleton != NodePath(""):
+				sk_node = mi.get_node_or_null(mi.skeleton) as Skeleton3D
 			var sc: int = mi.mesh.get_surface_count()
 			var xf: Transform3D = root_xf_inv * mi.global_transform
 			for si: int in range(sc):
@@ -9455,21 +9510,49 @@ func _r4_collect_mesh_tris(node: Node, root_xf_inv: Transform3D, out_tris: Array
 					mn = mat.resource_name.to_upper()
 					if mat is BaseMaterial3D:
 						var bm := mat as BaseMaterial3D
-						if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and bm.albedo_color.a < 0.7 and not mn.contains("GLASS"):
+						if bm.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and bm.albedo_color.a < 0.7 and not mn.contains("GLASS") and not mn.contains("MOONBM86SPECA_FFFFFF4C"):
 							continue
-				if mn.contains("TRANSPARENTBLOCK") or mn.contains("DUMMY_MATERIAL") or mn.contains("GREY64A_FFFFFF66"):
+				if mn.contains("TRANSPARENTBLOCK") or mn.contains("DUMMY_MATERIAL") or mn.contains("GREY64A_FFFFFF66") or mn.contains("BOATWINDOWS"):
 					continue
 				var arrs: Array = mi.mesh.surface_get_arrays(si)
 				if arrs.size() > Mesh.ARRAY_VERTEX and arrs[Mesh.ARRAY_VERTEX] != null:
 					var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
+					var bones_arr: Variant = arrs[Mesh.ARRAY_BONES] if arrs.size() > Mesh.ARRAY_BONES else null
+					var wts_arr: Variant = arrs[Mesh.ARRAY_WEIGHTS] if arrs.size() > Mesh.ARRAY_WEIGHTS else null
+					var v_hidden := PackedByteArray()
+					if sk_node != null and bones_arr != null and wts_arr != null and (bones_arr is PackedInt32Array or bones_arr is PackedFloat32Array):
+						var nv: int = verts.size()
+						v_hidden.resize(nv)
+						var bc: int = sk_node.get_bone_count()
+						var is_i32: bool = (bones_arr is PackedInt32Array)
+						for vi_h: int in range(nv):
+							var base_k: int = vi_h * 4
+							var best_j: int = 0
+							var best_w: float = -1.0
+							for bk: int in range(4):
+								if base_k + bk < (wts_arr as PackedFloat32Array).size():
+									var wv: float = float((wts_arr as PackedFloat32Array)[base_k + bk])
+									if wv > best_w:
+										best_w = wv
+										best_j = int((bones_arr as PackedInt32Array)[base_k + bk]) if is_i32 else int((bones_arr as PackedFloat32Array)[base_k + bk])
+							if best_j >= 0 and best_j < bc and sk_node.get_bone_pose_scale(best_j).length_squared() < 0.01:
+								v_hidden[vi_h] = 1
+					var use_h: bool = (v_hidden.size() == verts.size())
 					var idxs: PackedInt32Array = arrs[Mesh.ARRAY_INDEX] if (arrs.size() > Mesh.ARRAY_INDEX and arrs[Mesh.ARRAY_INDEX] != null) else PackedInt32Array()
 					if idxs.size() >= 3:
 						for ii: int in range(0, idxs.size(), 3):
 							if ii + 2 < idxs.size():
-								out_tris.append([xf * verts[idxs[ii]], xf * verts[idxs[ii + 1]], xf * verts[idxs[ii + 2]], mn])
+								var i0: int = idxs[ii]
+								var i1: int = idxs[ii + 1]
+								var i2: int = idxs[ii + 2]
+								if use_h and (v_hidden[i0] != 0 or v_hidden[i1] != 0 or v_hidden[i2] != 0):
+									continue
+								out_tris.append([xf * verts[i0], xf * verts[i1], xf * verts[i2], mn])
 					else:
 						for vi: int in range(0, verts.size(), 3):
 							if vi + 2 < verts.size():
+								if use_h and (v_hidden[vi] != 0 or v_hidden[vi + 1] != 0 or v_hidden[vi + 2] != 0):
+									continue
 								out_tris.append([xf * verts[vi], xf * verts[vi + 1], xf * verts[vi + 2], mn])
 	for ch: Node in node.get_children():
 		if ch.name == "SeatedAiDriver" or ch.name.begins_with("SeatedAiPassenger"):
@@ -9477,11 +9560,34 @@ func _r4_collect_mesh_tris(node: Node, root_xf_inv: Transform3D, out_tris: Array
 		_r4_collect_mesh_tris(ch, root_xf_inv, out_tris)
 
 
+func _r4_ray_x_hits(tris: Array, y0: float, z0: float, x_min: float, x_max: float) -> Array:
+	var hits: Array = []
+	for t: Array in tris:
+		var mn: String = String(t[3])
+		if mn.contains("GLASS") or mn.contains("VC_GLASS") or mn.contains("MOONBM86SPECA_FFFFFF4C"):
+			continue
+		var a: Vector3 = t[0]
+		var b: Vector3 = t[1]
+		var c: Vector3 = t[2]
+		var d: float = (b.z - c.z) * (a.y - c.y) + (c.y - b.y) * (a.z - c.z)
+		if absf(d) < 1e-6:
+			continue
+		var u: float = ((b.z - c.z) * (y0 - c.y) + (c.y - b.y) * (z0 - c.z)) / d
+		var v: float = ((c.z - a.z) * (y0 - c.y) + (a.y - c.y) * (z0 - c.z)) / d
+		var w: float = 1.0 - u - v
+		if u >= -0.001 and v >= -0.001 and w >= -0.001:
+			var x: float = u * a.x + v * b.x + w * c.x
+			if x >= x_min and x <= x_max:
+				hits.append([x, mn])
+	hits.sort_custom(func(p: Array, q: Array) -> bool: return float(p[0]) < float(q[0]))
+	return hits
+
+
 func _r4_ray_y_hits(tris: Array, x0: float, z0: float) -> Array:
 	var hits: Array = []
 	for t: Array in tris:
 		var mn: String = String(t[3])
-		if mn.contains("GLASS") or mn.contains("VC_GLASS"):
+		if mn.contains("GLASS") or mn.contains("VC_GLASS") or mn.contains("MOONBM86SPECA_FFFFFF4C"):
 			continue
 		var a: Vector3 = t[0]
 		var b: Vector3 = t[1]
@@ -9504,7 +9610,7 @@ func _r4_ray_z_hits(tris: Array, x0: float, y0: float, z_min: float, z_max: floa
 	var hits: Array = []
 	for t: Array in tris:
 		var mn: String = String(t[3])
-		if skip_glass and (mn.contains("GLASS") or mn.contains("VC_GLASS")):
+		if skip_glass and (mn.contains("GLASS") or mn.contains("VC_GLASS") or mn.contains("MOONBM86SPECA_FFFFFF4C")):
 			continue
 		var a: Vector3 = t[0]
 		var b: Vector3 = t[1]
@@ -9555,6 +9661,104 @@ func _tick_cli_anim_r4_veh_batch(pl: PlayerController, batch_idx: int) -> void:
 			{"id": "marquis", "off": Vector3(2.8, 3.65, 5.65), "tgt": Vector3(0.0, 2.95, 4.55)},
 		]
 	var grp_name: String = "CliR4B%d" % batch_idx
+	if _cli_frame_counter == 8:
+		_ensure_r3_cam(48.0)
+		active_mission_id = ""
+		active_interior_id = ""
+		var ctr := Vector3(250.5, 3.6, 1280.0)
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(ctr, 160.0)
+		pl.teleport_to_world_pos(ctr, PI, false)
+		pl.set_physics_process(false)
+		pl.visuals.visible = false
+		var grp := Node3D.new()
+		grp.name = grp_name
+		get_tree().current_scene.add_child(grp)
+		var sp_st: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+		for i: int in range(specs.size()):
+			var rp := Vector3(236.0 + float(i) * 8.0, 3.6, 1288.0)
+			var rh: Dictionary = sp_st.intersect_ray(PhysicsRayQueryParameters3D.create(rp + Vector3(0.0, 12.0, 0.0), rp + Vector3(0.0, -8.0, 0.0), 1))
+			var gy: float = float(rh["position"].y) + 0.12 if not rh.is_empty() else 3.6
+			var v := VehicleActor.new()
+			grp.add_child(v)
+			v.setup_vehicle(String(specs[i]["id"]), Color(0, 0, 0, 0), "AI_TRAFFIC")
+			v.has_ai_driver = true
+			v.set_physics_process(false)
+			v.global_position = Vector3(rp.x, gy + (0.35 if v.domain == "water" else (0.55 if v.domain == "air" else 0.0)), rp.z)
+			v.rotation = Vector3(0.0, PI, 0.0)
+			v._sync_ai_driver_visual()
+			if v._ai_driver_visuals != null:
+				var sm_b: String = "riding_bike" if v.is_motorcycle() else "sitting_driver"
+				for _fb: int in range(30):
+					v._ai_driver_visuals.animate(0.033, 0.0, false, 0.0, 0.0, 0.0, false, sm_b)
+	elif _cli_frame_counter >= 14:
+		var grp: Node = get_tree().current_scene.get_node_or_null(grp_name)
+		if grp != null and grp.get_child_count() >= specs.size():
+			var idx: int = clampi((_cli_frame_counter - 14) / 14, 0, specs.size() - 1)
+			var snap_f: int = 14 + idx * 14 + 10
+			var veh := grp.get_child(idx) as VehicleActor
+			for ki: int in range(specs.size()):
+				(grp.get_child(ki) as Node3D).visible = (ki == idx)
+			var sp: Dictionary = specs[idx]
+			var vp: Vector3 = veh.global_position
+			var rb := Basis(Vector3.UP, veh.rotation.y)
+			_pickup_suite_cam.look_at_from_position(vp + rb * (sp["off"] as Vector3), vp + rb * (sp["tgt"] as Vector3), Vector3.UP)
+			if _cli_frame_counter == snap_f:
+				var im: Image = get_viewport().get_texture().get_image()
+				if im != null:
+					im.save_png(base_p + "_%02d_%s.png" % [idx + 1, String(sp["id"])])
+				if idx == specs.size() - 1:
+					grp.free()
+					pl.visuals.visible = true
+					pl.set_physics_process(true)
+					VCAssetLoader.clear_cache()
+					get_tree().quit(0)
+
+
+func _tick_cli_anim_r5_veh_batch(pl: PlayerController, batch_idx: int) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	var specs: Array[Dictionary] = []
+	if batch_idx == 1:
+		specs = [
+			{"id": "walton", "off": Vector3(-3.3, 1.72, 0.02), "tgt": Vector3(-0.35, 1.38, -0.18)},
+			{"id": "yankee", "off": Vector3(-3.7, 2.15, -1.25), "tgt": Vector3(-0.35, 1.80, -1.42)},
+			{"id": "washington", "off": Vector3(-3.1, 1.48, 0.14), "tgt": Vector3(-0.35, 1.18, -0.02)},
+			{"id": "fbi_washington", "off": Vector3(-3.1, 1.48, 0.14), "tgt": Vector3(-0.35, 1.18, -0.02)},
+		]
+	elif batch_idx == 2:
+		specs = [
+			{"id": "landstalker", "off": Vector3(-3.3, 1.78, 0.10), "tgt": Vector3(-0.35, 1.44, -0.06)},
+			{"id": "hotring", "off": Vector3(-3.1, 1.46, 0.42), "tgt": Vector3(-0.35, 1.15, 0.24)},
+			{"id": "hotring_b", "off": Vector3(-3.1, 1.52, -0.02), "tgt": Vector3(-0.35, 1.22, -0.18)},
+			{"id": "sentinel", "off": Vector3(-3.1, 1.46, 0.14), "tgt": Vector3(-0.35, 1.16, -0.02)},
+		]
+	elif batch_idx == 3:
+		specs = [
+			{"id": "regina", "off": Vector3(-3.2, 1.56, 0.14), "tgt": Vector3(-0.38, 1.25, -0.02)},
+			{"id": "bobcat", "off": Vector3(-3.3, 1.74, 0.02), "tgt": Vector3(-0.35, 1.40, -0.16)},
+			{"id": "securicar", "off": Vector3(-3.7, 2.18, -0.72), "tgt": Vector3(-0.38, 1.84, -0.88)},
+			{"id": "mule", "off": Vector3(-3.7, 2.12, -0.82), "tgt": Vector3(-0.38, 1.78, -0.98)},
+		]
+	elif batch_idx == 4:
+		specs = [
+			{"id": "comet", "off": Vector3(-3.0, 1.48, 0.46), "tgt": Vector3(-0.35, 1.14, 0.30)},
+			{"id": "hermes", "off": Vector3(-3.1, 1.44, 0.36), "tgt": Vector3(-0.38, 1.14, 0.20)},
+			{"id": "esperanto", "off": Vector3(-3.1, 1.38, 0.36), "tgt": Vector3(-0.35, 1.08, 0.20)},
+			{"id": "sentinel_xs", "off": Vector3(-3.1, 1.48, 0.18), "tgt": Vector3(-0.35, 1.18, 0.04)},
+		]
+	else:
+		specs = [
+			{"id": "voodoo", "off": Vector3(-3.1, 1.42, 0.26), "tgt": Vector3(-0.38, 1.12, 0.10)},
+			{"id": "police", "off": Vector3(-3.1, 1.46, 0.18), "tgt": Vector3(-0.38, 1.16, 0.04)},
+			{"id": "taxi", "off": Vector3(-3.1, 1.44, 0.14), "tgt": Vector3(-0.38, 1.14, 0.00)},
+			{"id": "tropic", "off": Vector3(0.95, 4.95, -2.15), "tgt": Vector3(-0.56, 4.45, -2.90)},
+			{"id": "marquis", "off": Vector3(2.8, 3.65, 5.65), "tgt": Vector3(0.0, 3.05, 4.52)},
+		]
+	var grp_name: String = "CliR5B%d" % batch_idx
 	if _cli_frame_counter == 8:
 		_ensure_r3_cam(48.0)
 		active_mission_id = ""

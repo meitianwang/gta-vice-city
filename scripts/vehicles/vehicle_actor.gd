@@ -4901,246 +4901,12 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.26,
 				"wheel_tilt": 8.0,
 			}
-		"stinger", "banshee", "comet":
-			return {
-				"pos": Vector3(side_sign * 0.43, 0.45, 0.42 if is_passenger else 0.34),
-				"scale": 0.86,
-				"recline": 16.0 if is_passenger else 13.0,
-				"wheel_center": Vector3(-0.43, 0.79, -0.15),
-				"wheel_radius": 0.145,
-				"wheel_tilt": 20.0,
-			}
-		"sabre", "sabre_turbo":
-			return {
-				"pos": Vector3(side_sign * 0.36, 0.43, 0.04 if is_passenger else 0.01),
-				"scale": 0.82,
-				"recline": 13.0 if is_passenger else 11.0,
-				"wheel_center": Vector3(-0.36, 0.84, -0.37),
-				"wheel_radius": 0.150,
-				"wheel_tilt": 20.0,
-			}
-		"pony", "rumpo", "burrito", "mule", "yankee", "top_fun", "securicar", "enforcer":
-			return {
-				"pos": Vector3(side_sign * 0.48, 1.18, -0.95),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.48, 1.34, -1.36),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 26.0,
-			}
-		"gang_burrito":
-			return {
-				"pos": Vector3(side_sign * 0.48, 0.96, -0.74),
-				"scale": 0.82,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.48, 1.24, -1.16),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 26.0,
-			}
-		"benson":
-			return {
-				"pos": Vector3(side_sign * 0.44, 1.06, -0.34),
-				"scale": 0.80,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.44, 1.24, -0.72),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 26.0,
-			}
-		"flatbed":
-			return {
-				"pos": Vector3(side_sign * 0.50, 2.12, -1.25),
-				"scale": 0.84,
-				"recline": 8.0,
-				"wheel_center": Vector3(-0.50, 2.22, -1.63),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 28.0,
-			}
-		"boxville":
-			return {
-				"pos": Vector3(side_sign * 0.67, 1.44, -1.52),
-				"scale": 0.84,
-				"recline": 8.0,
-				"wheel_center": Vector3(-0.67, 1.74, -1.97),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 26.0,
-			}
-		"spand_express":
-			return {
-				"pos": Vector3(side_sign * 0.42, 1.38, -1.18),
-				"scale": 0.82,
-				"recline": 8.0,
-				"wheel_center": Vector3(-0.41, 1.57, -1.64),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 26.0,
-			}
-		"ambulance":
-			return {
-				"pos": Vector3(side_sign * 0.48, 1.12, -1.25),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.48, 1.42, -1.66),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 26.0,
-			}
-		"mr_whoopee":
-			return {
-				"pos": Vector3(side_sign * 0.48, 1.06, -1.22),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.48, 1.36, -1.64),
-				"wheel_radius": 0.175,
-				"wheel_tilt": 26.0,
-			}
-		"barracks_ol":
-			return {
-				"pos": Vector3(side_sign * 0.50, 2.02, -1.35),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.50, 2.34, -1.78),
-				"wheel_radius": 0.185,
-				"wheel_tilt": 28.0,
-			}
-		"fire_truck":
-			return {
-				"pos": Vector3(side_sign * 0.60, 1.44, -3.12),
-				"scale": 0.82,
-				"recline": 8.0,
-				"wheel_center": Vector3(-0.60, 1.72, -3.52),
-				"wheel_radius": 0.185,
-				"wheel_tilt": 28.0,
-			}
-		"bus":
-			return {
-				"pos": Vector3(side_sign * 0.54, 1.18, -2.92),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.54, 1.52, -3.34),
-				"wheel_radius": 0.195,
-				"wheel_tilt": 30.0,
-			}
-		"linerunner":
-			return {
-				"pos": Vector3(side_sign * 0.50, 1.94, -1.72),
-				"scale": 0.84,
-				"recline": 8.0,
-				"wheel_center": Vector3(-0.50, 2.26, -2.14),
-				"wheel_radius": 0.185,
-				"wheel_tilt": 28.0,
-			}
-		"packer":
-			return {
-				"pos": Vector3(side_sign * 0.42, 1.96, -3.14),
-				"scale": 0.84,
-				"recline": 8.0,
-				"wheel_center": Vector3(-0.40, 2.24, -3.57),
-				"wheel_radius": 0.185,
-				"wheel_tilt": 28.0,
-			}
-		"trashmaster":
-			return {
-				"pos": Vector3(side_sign * 0.52, 1.38, -2.95),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.52, 1.72, -3.36),
-				"wheel_radius": 0.185,
-				"wheel_tilt": 28.0,
-			}
-		"rhino_tank":
-			return {
-				"pos": Vector3(side_sign * 0.42, 1.05, -1.50),
-				"scale": 0.82,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.42, 1.38, -1.90),
-				"wheel_radius": 0.160,
-				"wheel_tilt": 22.0,
-			}
-		"caddy":
-			return {
-				"pos": Vector3(side_sign * 0.36, 0.78, 0.10),
-				"scale": 0.82,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.36, 1.06, -0.30),
-				"wheel_radius": 0.145,
-				"wheel_tilt": 20.0,
-			}
-		"baggage":
-			return {
-				"pos": Vector3(side_sign * 0.36, 0.82, 0.12),
-				"scale": 0.80,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.36, 1.08, -0.32),
-				"wheel_radius": 0.145,
-				"wheel_tilt": 20.0,
-			}
-		"bf_injection":
-			return {
-				"pos": Vector3(side_sign * 0.40, 0.91, 0.20),
-				"scale": 0.82,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.40, 1.26, -0.22),
-				"wheel_radius": 0.150,
-				"wheel_tilt": 22.0,
-			}
-		"infernus":
-			return {
-				"pos": Vector3(side_sign * 0.44, 0.52, -0.18),
-				"scale": 0.82,
-				"recline": 14.0,
-				"wheel_center": Vector3(-0.44, 0.88, -0.58),
-				"wheel_radius": 0.150,
-				"wheel_tilt": 22.0,
-			}
-		"bobcat", "landstalker", "rancher", "fbi_rancher", "mesa_grande", "patriot", "sandking", "moonbeam", "walton":
-			return {
-				"pos": Vector3(side_sign * 0.42, 0.78, clampf(seat_offset_dist - 0.13, -0.18, 0.30)),
-				"scale": 0.82,
-				"recline": 12.0,
-				"wheel_center": Vector3(-0.42, 1.12, -0.44),
-				"wheel_radius": 0.160,
-				"wheel_tilt": 24.0,
-			}
-		"maverick", "vcn_maverick", "sea_sparrow", "sparrow":
-			return {
-				"pos": Vector3(side_sign * 0.44, 1.24, -1.80),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.44, 1.38, -2.15),
-				"wheel_radius": 0.145,
-				"wheel_tilt": 16.0,
-			}
-		"police_maverick", "chopper":
-			return {
-				"pos": Vector3(side_sign * 0.46, 0.92, -1.58),
-				"scale": 0.82,
-				"recline": 8.0,
-				"wheel_center": Vector3(-0.46, 1.24, -1.96),
-				"wheel_radius": 0.145,
-				"wheel_tilt": 16.0,
-			}
 		"hunter":
 			return {
 				"pos": Vector3(0.0, 1.98, -1.95 if not is_passenger else -1.10),
 				"scale": 0.82,
 				"recline": 10.0,
 				"wheel_center": Vector3(0.0, 2.28, -2.30),
-				"wheel_radius": 0.145,
-				"wheel_tilt": 16.0,
-			}
-		"skimmer":
-			return {
-				"pos": Vector3(side_sign * 0.44, 2.18, -0.35),
-				"scale": 0.82,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.44, 2.48, -0.74),
-				"wheel_radius": 0.145,
-				"wheel_tilt": 16.0,
-			}
-		"deaddodo":
-			return {
-				"pos": Vector3(side_sign * 0.44, 1.54, -0.35),
-				"scale": 0.82,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.44, 1.86, -0.74),
 				"wheel_radius": 0.145,
 				"wheel_tilt": 16.0,
 			}
@@ -5182,8 +4948,8 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"tropic":
 			return {
-				"pos": Vector3(side_sign * 0.56, 4.08, -2.68),
-				"scale": 0.84,
+				"pos": Vector3(side_sign * 0.56, 4.08, -2.60),
+				"scale": 0.80,
 				"recline": 6.0,
 				"wheel_center": Vector3(-0.56, 4.50, -3.09),
 				"wheel_radius": 0.150,
@@ -5209,8 +4975,8 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"marquis":
 			return {
-				"pos": Vector3(0.0 if not is_passenger else 0.56, 2.20, 4.66),
-				"scale": 0.84,
+				"pos": Vector3(0.0 if not is_passenger else 0.56, 2.18, 4.70),
+				"scale": 0.98,
 				"recline": 6.0,
 				"wheel_center": Vector3(0.0, 3.16, 4.38),
 				"wheel_radius": 0.165,
@@ -5234,13 +5000,742 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.140,
 				"wheel_tilt": 22.0,
 			}
-		_:
+		"admiral":
 			return {
-				"pos": Vector3(side_sign * 0.40, 0.44, clampf(seat_offset_dist - 0.13, -0.18, 0.36)),
+				"pos": Vector3(side_sign * 0.478, 0.738, -0.360),
 				"scale": 0.82,
 				"recline": 14.0,
-				"wheel_center": Vector3(-0.40, 0.84, -0.36),
+				"wheel_center": Vector3(-0.478, 1.078, -0.770),
 				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"ambulance":
+			return {
+				"pos": Vector3(side_sign * 0.418, 1.331, -1.002),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.418, 1.671, -1.412),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"baggage":
+			return {
+				"pos": Vector3(side_sign * 0.360, 0.820, 0.120),
+				"scale": 0.80,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.360, 1.080, -0.320),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 20.0,
+			}
+		"banshee":
+			return {
+				"pos": Vector3(side_sign * 0.437, 0.626, 0.491),
+				"scale": 0.86,
+				"recline": 16.0,
+				"wheel_center": Vector3(-0.437, 0.983, 0.061),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 20.0,
+			}
+		"barracks_ol":
+			return {
+				"pos": Vector3(side_sign * 0.500, 2.020, -1.350),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.500, 2.340, -1.780),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"benson":
+			return {
+				"pos": Vector3(side_sign * 0.440, 1.060, -0.340),
+				"scale": 0.80,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.440, 1.240, -0.720),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"bf_injection":
+			return {
+				"pos": Vector3(side_sign * 0.400, 0.910, 0.200),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.400, 1.260, -0.220),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"blista_compact":
+			return {
+				"pos": Vector3(side_sign * 0.451, 0.622, 0.079),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.451, 0.962, -0.331),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"bloodring":
+			return {
+				"pos": Vector3(side_sign * 0.463, 0.625, 0.218),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.463, 0.965, -0.192),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"bloodring_b":
+			return {
+				"pos": Vector3(side_sign * 0.463, 0.595, -0.580),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.463, 0.935, -0.990),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"bobcat":
+			return {
+				"pos": Vector3(side_sign * 0.419, 0.944, -0.255),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.419, 1.284, -0.665),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"boxville":
+			return {
+				"pos": Vector3(side_sign * 0.670, 1.440, -1.520),
+				"scale": 0.84,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.670, 1.740, -1.970),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"burrito", "pony", "rumpo", "top_fun":
+			return {
+				"pos": Vector3(side_sign * 0.480, 1.180, -0.950),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.480, 1.340, -1.360),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"bus":
+			return {
+				"pos": Vector3(side_sign * 0.477, 1.385, -2.742),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.477, 1.725, -3.152),
+				"wheel_radius": 0.195,
+				"wheel_tilt": 30.0,
+			}
+		"cabbie":
+			return {
+				"pos": Vector3(side_sign * 0.514, 0.795, -0.424),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.514, 1.135, -0.834),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"caddy":
+			return {
+				"pos": Vector3(side_sign * 0.360, 0.780, 0.100),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.360, 1.060, -0.300),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 20.0,
+			}
+		"cheetah":
+			return {
+				"pos": Vector3(side_sign * 0.420, 0.505, -0.030),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.420, 0.845, -0.440),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"chopper":
+			return {
+				"pos": Vector3(side_sign * 0.460, 1.000, -1.580),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.460, 1.300, -1.960),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"comet":
+			return {
+				"pos": Vector3(side_sign * 0.412, 0.629, 0.251),
+				"scale": 0.86,
+				"recline": 16.0,
+				"wheel_center": Vector3(-0.412, 0.986, -0.179),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 20.0,
+			}
+		"cuban_hermes":
+			return {
+				"pos": Vector3(side_sign * 0.493, 0.680, 0.150),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.493, 1.020, -0.260),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"deaddodo":
+			return {
+				"pos": Vector3(side_sign * 0.440, 1.540, -0.350),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.440, 1.860, -0.740),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"deluxo":
+			return {
+				"pos": Vector3(side_sign * 0.448, 0.583, 0.161),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.448, 0.923, -0.249),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"enforcer":
+			return {
+				"pos": Vector3(side_sign * 0.398, 1.344, -0.907),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.398, 1.684, -1.317),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"esperanto":
+			return {
+				"pos": Vector3(side_sign * 0.405, 0.575, 0.154),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.405, 0.915, -0.256),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"fbi_rancher":
+			return {
+				"pos": Vector3(side_sign * 0.499, 1.157, -0.569),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.499, 1.497, -0.979),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"fbi_washington":
+			return {
+				"pos": Vector3(side_sign * 0.431, 0.704, -0.088),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.431, 1.044, -0.498),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"fire_truck":
+			return {
+				"pos": Vector3(side_sign * 0.600, 1.440, -3.120),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.600, 1.720, -3.520),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"flatbed":
+			return {
+				"pos": Vector3(side_sign * 0.500, 2.120, -1.250),
+				"scale": 0.84,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.500, 2.220, -1.630),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 28.0,
+			}
+		"gang_burrito":
+			return {
+				"pos": Vector3(side_sign * 0.484, 1.027, -0.660),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.484, 1.367, -1.070),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"glendale":
+			return {
+				"pos": Vector3(side_sign * 0.463, 0.599, -0.230),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.463, 0.939, -0.640),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"greenwood":
+			return {
+				"pos": Vector3(side_sign * 0.463, 0.665, -0.190),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.463, 1.005, -0.600),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"hermes":
+			return {
+				"pos": Vector3(side_sign * 0.493, 0.625, 0.150),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.493, 0.965, -0.260),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"hotring":
+			return {
+				"pos": Vector3(side_sign * 0.431, 0.660, 0.191),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.431, 1.000, -0.219),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"hotring_a":
+			return {
+				"pos": Vector3(side_sign * 0.431, 0.749, -0.227),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.431, 1.089, -0.637),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"hotring_b":
+			return {
+				"pos": Vector3(side_sign * 0.431, 0.734, -0.245),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.431, 1.074, -0.655),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"idaho":
+			return {
+				"pos": Vector3(side_sign * 0.445, 0.577, 0.038),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.445, 0.917, -0.372),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"infernus":
+			return {
+				"pos": Vector3(side_sign * 0.458, 0.588, -0.163),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.458, 0.928, -0.573),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"kaufman_cab":
+			return {
+				"pos": Vector3(side_sign * 0.465, 0.813, -0.424),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.465, 1.153, -0.834),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"landstalker":
+			return {
+				"pos": Vector3(side_sign * 0.436, 0.963, -0.130),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.436, 1.303, -0.540),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"linerunner":
+			return {
+				"pos": Vector3(side_sign * 0.446, 1.958, -1.744),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.446, 2.298, -2.154),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"love_fist":
+			return {
+				"pos": Vector3(side_sign * 0.457, 0.644, -0.764),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.457, 0.984, -1.174),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"manana":
+			return {
+				"pos": Vector3(side_sign * 0.417, 0.632, 0.117),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.417, 0.972, -0.293),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"maverick":
+			return {
+				"pos": Vector3(side_sign * 0.440, 1.240, -1.800),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.440, 1.380, -2.150),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"mesa_grande":
+			return {
+				"pos": Vector3(side_sign * 0.430, 0.994, 0.128),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.430, 1.334, -0.282),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"moonbeam":
+			return {
+				"pos": Vector3(side_sign * 0.506, 1.019, -0.550),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.506, 1.359, -0.960),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"mr_whoopee":
+			return {
+				"pos": Vector3(side_sign * 0.581, 1.187, -0.800),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.581, 1.527, -1.210),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"mule":
+			return {
+				"pos": Vector3(side_sign * 0.418, 1.311, -1.072),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.418, 1.651, -1.482),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"oceanic":
+			return {
+				"pos": Vector3(side_sign * 0.463, 0.630, -0.181),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.463, 0.970, -0.591),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"packer":
+			return {
+				"pos": Vector3(side_sign * 0.420, 1.960, -3.140),
+				"scale": 0.84,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.400, 2.240, -3.570),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"patriot":
+			return {
+				"pos": Vector3(side_sign * 0.504, 1.104, -0.320),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.504, 1.444, -0.730),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"perennial":
+			return {
+				"pos": Vector3(side_sign * 0.469, 0.695, 0.119),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.469, 1.035, -0.291),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"phoenix":
+			return {
+				"pos": Vector3(side_sign * 0.582, 0.637, 0.302),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.582, 0.977, -0.108),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"police":
+			return {
+				"pos": Vector3(side_sign * 0.463, 0.677, -0.036),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.463, 1.017, -0.446),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"police_maverick":
+			return {
+				"pos": Vector3(side_sign * 0.460, 0.920, -1.580),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.460, 1.240, -1.960),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"rancher":
+			return {
+				"pos": Vector3(side_sign * 0.532, 1.239, -0.057),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.532, 1.579, -0.467),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"regina":
+			return {
+				"pos": Vector3(side_sign * 0.482, 0.787, -0.089),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.482, 1.127, -0.499),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"rhino_tank":
+			return {
+				"pos": Vector3(side_sign * 0.511, 1.102, -0.819),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.511, 1.442, -1.229),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 22.0,
+			}
+		"romero":
+			return {
+				"pos": Vector3(side_sign * 0.457, 0.680, -1.380),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.457, 1.020, -1.790),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"sabre":
+			return {
+				"pos": Vector3(side_sign * 0.420, 0.590, 0.056),
+				"scale": 0.82,
+				"recline": 13.0,
+				"wheel_center": Vector3(-0.420, 0.930, -0.354),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 20.0,
+			}
+		"sabre_turbo":
+			return {
+				"pos": Vector3(side_sign * 0.420, 0.620, 0.106),
+				"scale": 0.82,
+				"recline": 13.0,
+				"wheel_center": Vector3(-0.420, 0.960, -0.304),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 20.0,
+			}
+		"sandking":
+			return {
+				"pos": Vector3(side_sign * 0.498, 1.504, -0.050),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.498, 1.844, -0.460),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"sea_sparrow":
+			return {
+				"pos": Vector3(side_sign * 0.417, 0.991, -1.003),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.417, 1.291, -1.383),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"securicar":
+			return {
+				"pos": Vector3(side_sign * 0.485, 1.375, -0.966),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.485, 1.715, -1.376),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"sentinel":
+			return {
+				"pos": Vector3(side_sign * 0.402, 0.673, -0.080),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.402, 1.013, -0.490),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"sentinel_xs":
+			return {
+				"pos": Vector3(side_sign * 0.402, 0.699, -0.030),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.402, 1.039, -0.440),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"skimmer":
+			return {
+				"pos": Vector3(side_sign * 0.440, 2.180, -0.350),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.440, 2.480, -0.740),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"spand_express":
+			return {
+				"pos": Vector3(side_sign * 0.420, 1.380, -1.180),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.410, 1.570, -1.640),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"sparrow":
+			return {
+				"pos": Vector3(side_sign * 0.417, 0.798, -1.003),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.417, 1.098, -1.383),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"stallion":
+			return {
+				"pos": Vector3(side_sign * 0.449, 0.717, 0.310),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.449, 1.057, -0.100),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"stinger":
+			return {
+				"pos": Vector3(side_sign * 0.437, 0.583, 0.376),
+				"scale": 0.86,
+				"recline": 16.0,
+				"wheel_center": Vector3(-0.437, 0.940, -0.054),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 20.0,
+			}
+		"stretch":
+			return {
+				"pos": Vector3(side_sign * 0.457, 0.640, -1.330),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.457, 0.980, -1.740),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"taxi":
+			return {
+				"pos": Vector3(side_sign * 0.463, 0.642, -0.071),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.463, 0.982, -0.481),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"trashmaster":
+			return {
+				"pos": Vector3(side_sign * 0.445, 1.502, -2.905),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.445, 1.842, -3.315),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"vcn_maverick":
+			return {
+				"pos": Vector3(side_sign * 0.407, 1.009, -0.710),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.407, 1.309, -1.090),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"vice_cheetah":
+			return {
+				"pos": Vector3(side_sign * 0.420, 0.515, -0.030),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.420, 0.855, -0.440),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"virgo":
+			return {
+				"pos": Vector3(side_sign * 0.431, 0.652, 0.200),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.431, 0.992, -0.210),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"voodoo":
+			return {
+				"pos": Vector3(side_sign * 0.464, 0.639, 0.044),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.464, 0.979, -0.366),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"walton":
+			return {
+				"pos": Vector3(side_sign * 0.449, 0.933, -0.265),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.449, 1.273, -0.675),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"washington":
+			return {
+				"pos": Vector3(side_sign * 0.431, 0.706, -0.088),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.431, 1.046, -0.498),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"yankee":
+			return {
+				"pos": Vector3(side_sign * 0.352, 1.362, -1.504),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.352, 1.702, -1.914),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"zebra":
+			return {
+				"pos": Vector3(side_sign * 0.465, 0.826, -0.424),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.465, 1.166, -0.834),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		_:
+			return {
+				"pos": Vector3(side_sign * 0.44, 0.65, clampf(seat_offset_dist - 0.13, -0.20, 0.30)),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.44, 0.99, -0.40),
+				"wheel_radius": 0.155,
 				"wheel_tilt": 22.0,
 			}
 
