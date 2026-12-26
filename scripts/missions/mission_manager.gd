@@ -304,7 +304,6 @@ var _cutscene_pending_stream: String = ""
 var _cutscene_sub_idx: int = 0
 var _cutscene_skip_guard: float = 0.0
 var _cutscene_director: Node3D = null
-var _cutscene_active_scene_id: String = ""
 var _cutscene_active_subs: Array = []
 var _cutscene_resume_mission_id: String = ""
 var _cutscene_queued_scenes: Array[String] = []
@@ -315,8 +314,6 @@ var _end_credits_scroll_box: VBoxContainer = null
 var _end_credits_y: float = 0.0
 var _end_credits_total_h: float = 0.0
 var _bespoke_director: Node3D = null
-var hotring_racers: int = HOTRING_TOTAL_RACERS
-var dirtring_checkpoints: int = DIRTRING_TOTAL_CHECKPOINTS
 var max_ambulance_seats: int = MAX_AMBULANCE_SEATS
 var ambulance_passengers: Array[NpcActor] = []
 var _paramedic_waiting_patients: Array[NpcActor] = []
@@ -420,7 +417,6 @@ static func get_mission_corona_gate_message(mid: String) -> String:
 
 
 var _mission_checkpoints: Array[Vector3] = []
-var _icecream_deal_accum: float = 0.0
 var _publicity_bomb_meter: float = 0.0
 var _publicity_defuse_progress: float = 0.0
 
@@ -746,7 +742,6 @@ func _cleanup_intro_ken_actor() -> void:
 
 func _reset_cutscene_runtime_flags() -> void:
 	_cutscene_mode = ""
-	_cutscene_active_scene_id = ""
 	_cutscene_active_subs = []
 	_cutscene_started_audio = false
 	_cutscene_pending_stream = ""
@@ -1240,7 +1235,6 @@ func debug_preview_cutscene(stage_key: String, seek_sec: float = 0.0) -> void:
 	elif CutsceneDirector.has_scene(stage_key):
 		var meta_p: Dictionary = CutsceneDirector.get_scene_meta(stage_key)
 		_cutscene_mode = "scene_clip"
-		_cutscene_active_scene_id = stage_key
 		_cutscene_active_subs = meta_p.get("subtitles", []) as Array
 		_cutscene_resume_mission_id = ""
 		dir.start_scene(stage_key, vcw)
@@ -1262,7 +1256,6 @@ func start_standalone_cutscene(scene_id: String, splash_title: String = "", pend
 	var vcw: ViceCityWorld = _get_vc_world()
 	var dir: Node3D = _ensure_cutscene_director()
 	_cutscene_mode = "scene_clip"
-	_cutscene_active_scene_id = scene_id
 	_cutscene_active_subs = meta.get("subtitles", []) as Array
 	_cutscene_resume_mission_id = pending_mission_to_start
 	_cutscene_act = 1

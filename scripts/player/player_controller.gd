@@ -2098,6 +2098,9 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 		var m_dir_w: Vector3 = m_to_w.normalized() if m_to_w.length() > 0.01 else cam_fwd
 		muzzle_pos = m_wall_hit["position"] - m_dir_w * 0.06
 	var aim_dir_m: Vector3 = (target_point - muzzle_pos).normalized() if target_point.distance_to(muzzle_pos) > 0.35 else cam_fwd
+	# 徒步辅助瞄准（targeting_mode == 0）：对锁定目标施加温和弹道吸附，区别于经典锁敌镜头牵引(1)与自由准星(2)
+	if not from_vehicle and int(GameState.user_settings.get("targeting_mode", 0)) == 0 and aim_mode != "first_person_rifle":
+		aim_dir_m = apply_assisted_ballistic_pull(muzzle_pos, aim_dir_m, max_range)
 
 	# 3D 枪口星芒火焰 + 瞬间照亮周围的火光 + 枪口硝烟 + 右侧旋转抛壳
 	WeaponSystem.spawn_muzzle_flash(world_root, muzzle_pos, aim_dir_m, wid)
@@ -2751,6 +2754,21 @@ func _fire_vehicle_driveby(side_mode: int) -> bool:
 
 func is_reticle_visible() -> bool:
 	return get_active_sight_mode() != ""
+
+
+func apply_assisted_ballistic_pull(muzzle_pos: Vector3, base_dir: Vector3, max_range: float) -> Vector3:
+	if not aim_target_locked or aim_locked_target == null or not is_instance_valid(aim_locked_target):
+		return base_dir
+	var tgt_p: Vector3 = aim_locked_target.global_position + Vector3(0.0, 1.05, 0.0)
+	var to_t: Vector3 = tgt_p - muzzle_pos
+	var d_t: float = to_t.length()
+	if d_t < 0.8 or d_t > max_range:
+		return base_dir
+	var dir_t: Vector3 = to_t / d_t
+	var alignment: float = base_dir.dot(dir_t)
+	if alignment < 0.92:
+		return base_dir
+	return base_dir.slerp(dir_t, 0.55).normalized()
 
 
 func _update_aim_target_lock() -> void:

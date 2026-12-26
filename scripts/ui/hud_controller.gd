@@ -147,7 +147,111 @@ var _banner_timer: float = 0.0
 var _wanted_blink_clock: float = 0.0
 var _reticle_alpha: float = 0.0
 var _hud_lang: String = "zh"
+var _raw_mission_title: String = ""
+var _raw_vehicle_name: String = ""
+var _raw_district_name: String = ""
+var _raw_banner_title: String = ""
+var _raw_banner_sub: String = ""
+var _raw_cutscene_splash: String = ""
+var _raw_radio_id: String = "off"
+var _raw_radio_name: String = "RADIO OFF"
 var _radio_popup_timer: float = 0.0
+
+const _HUD_TAG_ZH: Dictionary = {
+	"TIME": "时间",
+	"MEDIA": "媒体",
+	"CHAOS": "混乱",
+	"SCORE": "分数",
+	"DEALS": "交易",
+	"DETONATION": "引爆",
+	"DAMAGE": "损毁",
+	"PHOTOS": "照片",
+	"SEATS": "座位",
+	"PIZZAS": "披萨",
+	"PANES": "橱窗",
+	"POS": "名次",
+	"CAR": "车况",
+	"GOAL": "目标",
+	"RINGS": "环数",
+	"CONES": "锥桶",
+	"LAP": "圈数",
+	"PACKS": "包裹",
+	"GATES": "关卡",
+	"ALLIES": "友军",
+	"CRATES": "货箱",
+	"LEFT": "剩余",
+	"CABS": "出租",
+	"TAXED": "已收",
+	"JURORS": "陪审员",
+	"TARGETS": "目标",
+	"BOATS": "船只",
+	"FUEL": "燃油",
+	"DROPS": "空投",
+	"DIST": "距离",
+	"CAM": "镜头",
+	"SAFE": "保险",
+	"PHIL": "菲尔",
+	"ZEBRA": "斑马",
+	"CORTEZ": "科特斯",
+	"LANCE": "兰斯",
+	"DIAZ": "迪亚兹",
+	"SONNY": "桑尼",
+}
+
+const _HUD_PHRASE_EN: Array = [
+	["自定义地图标点", "Custom Waypoint"],
+	["任务完成", "MISSION PASSED"],
+	["任务失败", "MISSION FAILED"],
+	["唯一特技奖励", "UNIQUE STUNT BONUS"],
+	["特技飞车奖励", "INSANE STUNT BONUS"],
+	["隐藏包裹", "Hidden Package"],
+	["已获得移动电话与 9mm 手枪！今后可接听各路大佬来电。", "Mobile Phone & 9mm Pistol acquired! You can now answer incoming calls."],
+	["移动电话来电：按 [Tab] 或 [E] 接听", "Incoming call: Press [Tab] or [E] to answer"],
+	["请驾驶考夫曼出租车驶入调度光圈接取车行任务。", "Drive a Kaufman Cab into the dispatch marker to start."],
+	["您的防弹护甲已满。", "Your body armor is already full."],
+	["没有免费午餐！喷漆翻新需要 $100。", "No free rides! A respray costs $100."],
+	["哇哦！这烫手山芋我可不碰！", "Whoa! I don't touch hot rides that are too wrecked!"],
+	["安检门已暂扣违禁武器，离开时可在门外取回。", "Weapons confiscated at security. Retrieve them outside when leaving."],
+	["您没有足够的钱来启动此任务。", "You don't have enough cash to start this mission."],
+	["海景酒店套房已可随时存档。跟随左下角雷达边缘的 [L] 图标前往律师事务所。", "Ocean View suite ready for saving. Head to the [L] marker on radar."],
+	["按 [F] 进入面前的白色轿车，跟随雷达上的粉色标记前往海景酒店。", "Press [F] to enter the white sedan and follow the pink marker to Ocean View."],
+	["按 [F] 下车，步行走进海景酒店正门的粉红光圈。", "Press [F] to exit and walk into the pink marker at Ocean View."],
+	["请先驶入喷漆修车行 (Pay 'n' Spray) 消除通缉星级，再返回卡姆铺子！", "Visit Pay 'n' Spray to lose your wanted level first!"],
+	["警报拉响！您已闯入银行二楼与金库重地（4 星通缉）！", "Alarm triggered! Trespassing in the bank vault (4 stars)!"],
+	["按 [F]", "Press [F]"],
+	["按 [B]", "Press [B]"],
+	["按 [E]", "Press [E]"],
+	["按 [Tab]", "Press [Tab]"],
+	["按 [H / 左Shift]", "Press [H / LShift]"],
+	["[空格 Space]", "[Space]"],
+	["[空格]", "[Space]"],
+	["现金不足", "Not enough cash"],
+	["需要 $", "Requires $"],
+	["通缉星级", "Wanted Level"],
+	["星通缉", "-Star Wanted"],
+	["已换上 ", "Equipped "],
+	["已购入 ", "Purchased "],
+	["距离", "DIST"],
+	["高度", "HT"],
+	["连击", "Streak"],
+	["最高纪录", "Best"],
+]
+
+const _DISTRICT_EN_MAP: Dictionary = {
+	"海洋海滩": "Ocean Beach",
+	"华盛顿海滩": "Washington Beach",
+	"罪恶角": "Vice Point",
+	"海星岛": "Starfish Island",
+	"虾岛": "Prawn Island",
+	"市中心": "Downtown",
+	"小海地": "Little Haiti",
+	"小哈瓦那": "Little Havana",
+	"罪恶港": "Viceport",
+	"埃斯科巴国际机场": "Escobar International",
+	"巴克斯特堡空军基地": "Fort Baxter Air Base",
+	"叶影岛": "Leaf Links",
+	"北角商场": "North Point Mall",
+}
 var screen_fade_rect: ColorRect = null
 var blood_splatter_overlay: BloodSplatterOverlay = null
 var water_droplets_overlay: WaterDropletsOverlay = null
@@ -1002,6 +1106,7 @@ func _update_top_right(_delta: float) -> void:
 		var m_sec: float = GameState.active_mission_timer
 		mission_timer_row.visible = (m_sec >= 0.0)
 		if m_sec >= 0.0:
+			mission_timer_title_label.text = _localize_hud_tag("TIME")
 			var tot_s: int = maxi(0, int(ceilf(m_sec)))
 			var mm_i: int = tot_s / 60
 			var ss_i: int = tot_s % 60
@@ -1014,6 +1119,7 @@ func _update_top_right(_delta: float) -> void:
 		var show_media: bool = GameState.show_chase_stat_cheat and stars >= 2 and GameState.active_mission_meter_ratio < 0.0
 		media_level_row.visible = show_media
 		if show_media:
+			media_level_title_label.text = _localize_hud_tag("MEDIA")
 			var media_pts: int = int(roundf(GameState.wanted_heat * 2.4))
 			media_level_val_label.text = str(media_pts)
 
@@ -1023,7 +1129,7 @@ func _update_top_right(_delta: float) -> void:
 		if show_meter:
 			var m_col: Color = GameState.active_mission_meter_color
 			var m_rat: float = clampf(GameState.active_mission_meter_ratio, 0.0, 1.0)
-			mission_meter_title_label.text = GameState.active_mission_meter_label
+			mission_meter_title_label.text = _localize_hud_tag(GameState.active_mission_meter_label)
 			mission_meter_title_label.add_theme_color_override("font_color", m_col)
 			mission_meter_bar_bg.color = Color(m_col.r * 0.28, m_col.g * 0.28, m_col.b * 0.28, 0.92)
 			mission_meter_bar_fill.color = m_col
@@ -1034,7 +1140,7 @@ func _update_top_right(_delta: float) -> void:
 		mission_counter_row.visible = show_cnt
 		if show_cnt:
 			mission_counter_row.position.y = 206.0 if (mission_meter_row != null and mission_meter_row.visible) else 174.0
-			mission_counter_title_label.text = GameState.active_mission_counter_label
+			mission_counter_title_label.text = _localize_hud_tag(GameState.active_mission_counter_label)
 			mission_counter_val_label.text = GameState.active_mission_counter_text
 
 	if sunshine_race_panel != null:
@@ -1044,13 +1150,21 @@ func _update_top_right(_delta: float) -> void:
 				"sunshine_race_1", "sunshine_race_2", "sunshine_race_3",
 				"sunshine_race_4", "sunshine_race_5", "sunshine_street_race",
 			]
-			var sr_titles: Array[String] = [
+			var sr_titles_zh: Array[String] = [
 				"1/6 · 极限终端 (TERMINAL VELOCITY)",
 				"2/6 · 海洋大道 (OCEAN DRIVE)",
 				"3/6 · 边界狂飙 (BORDER RUN)",
 				"4/6 · 首府巡游 (CAPITAL CRUISE)",
 				"5/6 · 全岛巡回 (TOUR!)",
 				"6/6 · 罪城耐力赛 (V.C. ENDURANCE)",
+			]
+			var sr_titles_en: Array[String] = [
+				"1/6 · TERMINAL VELOCITY",
+				"2/6 · OCEAN DRIVE",
+				"3/6 · BORDER RUN",
+				"4/6 · CAPITAL CRUISE",
+				"5/6 · TOUR!",
+				"6/6 · V.C. ENDURANCE",
 			]
 			var sr_meta: Array[Dictionary] = [
 				{"km": "1.748", "mi": "1.100", "fee": 100, "reward": 400, "cps": 24},
@@ -1063,12 +1177,20 @@ func _update_top_right(_delta: float) -> void:
 			var s_idx: int = clampi(GameState.sunshine_race_selector_idx, 0, 5)
 			var m_d: Dictionary = sr_meta[s_idx]
 			var best_s: int = int(GameState.street_race_best_sec.get(sr_ids[s_idx], 0))
-			var best_txt: String = ("%02d:%02d" % [best_s / 60, best_s % 60]) if best_s > 0 else "暂无纪录"
-			sunshine_race_title_label.text = "SUNSHINE AUTOS 地下赛事路线板\n" + sr_titles[s_idx]
-			sunshine_race_body_label.text = (
-				"赛道里程：%s km (%s mi) · 检查点：%d 处\n报名费：$%d　　冠军奖金：$%d　　个人最快：%s\n\n[A / D] 或 [← / →] 切换赛道地图\n[Enter / 空格] 缴纳报名费立即发车　　[F / Backspace] 离开展板"
-				% [String(m_d["km"]), String(m_d["mi"]), int(m_d["cps"]), int(m_d["fee"]), int(m_d["reward"]), best_txt]
-			)
+			if _hud_lang == "en":
+				var best_en: String = ("%02d:%02d" % [best_s / 60, best_s % 60]) if best_s > 0 else "No Record"
+				sunshine_race_title_label.text = "SUNSHINE AUTOS STREET RACES\n" + sr_titles_en[s_idx]
+				sunshine_race_body_label.text = (
+					"Distance: %s km (%s mi) · Checkpoints: %d\nEntry Fee: $%d    Prize: $%d    Best Time: %s\n\n[A / D] or [← / →] Switch Track\n[Enter / Space] Pay Entry & Start    [F / Backspace] Exit"
+					% [String(m_d["km"]), String(m_d["mi"]), int(m_d["cps"]), int(m_d["fee"]), int(m_d["reward"]), best_en]
+				)
+			else:
+				var best_txt: String = ("%02d:%02d" % [best_s / 60, best_s % 60]) if best_s > 0 else "暂无纪录"
+				sunshine_race_title_label.text = "SUNSHINE AUTOS 地下赛事路线板\n" + sr_titles_zh[s_idx]
+				sunshine_race_body_label.text = (
+					"赛道里程：%s km (%s mi) · 检查点：%d 处\n报名费：$%d　　冠军奖金：$%d　　个人最快：%s\n\n[A / D] 或 [← / →] 切换赛道地图\n[Enter / 空格] 缴纳报名费立即发车　　[F / Backspace] 离开展板"
+					% [String(m_d["km"]), String(m_d["mi"]), int(m_d["cps"]), int(m_d["fee"]), int(m_d["reward"]), best_txt]
+				)
 
 	if GameState.player != null and is_instance_valid(GameState.player):
 		var pl: PlayerController = GameState.player as PlayerController
@@ -1095,7 +1217,7 @@ func _update_top_right(_delta: float) -> void:
 		if w_cat in ["melee", "utility"] or wid in ["fists", "detonator"]:
 			weapon_ammo_label.text = ""
 		elif pl.is_reloading:
-			weapon_ammo_label.text = ""
+			weapon_ammo_label.text = "RELOAD" if _hud_lang == "en" else "装填"
 		elif clip_sz <= 1:
 			weapon_ammo_label.text = "%d" % (pl.clip_ammo[pl.weapon_index] + pl.reserve_ammo[pl.weapon_index])
 		else:
@@ -1137,14 +1259,78 @@ func _on_subtitle_message_pushed(text: String, duration: float) -> void:
 	_timed_subtitle_timer = maxf(0.0, duration) if text != "" else 0.0
 
 
+func _localize_hud_tag(raw_tag: String) -> String:
+	var key: String = raw_tag.strip_edges().to_upper()
+	if _hud_lang == "en":
+		return raw_tag
+	if _HUD_TAG_ZH.has(key):
+		return String(_HUD_TAG_ZH[key])
+	return raw_tag
+
+
+func _localize_hud_text(raw_text: String) -> String:
+	if _hud_lang != "en" or raw_text == "":
+		return raw_text
+	var out: String = raw_text
+	for pair: Variant in _HUD_PHRASE_EN:
+		var arr: Array = pair as Array
+		if arr.size() >= 2:
+			var src_s: String = String(arr[0])
+			if out.contains(src_s):
+				out = out.replace(src_s, String(arr[1]))
+	return out
+
+
+func _localize_district_name(raw_name: String) -> String:
+	if _hud_lang != "en":
+		return raw_name
+	var k: String = raw_name.strip_edges()
+	if _DISTRICT_EN_MAP.has(k):
+		return String(_DISTRICT_EN_MAP[k])
+	return _extract_vehicle_script_title(raw_name)
+
+
+func _refresh_localized_labels() -> void:
+	if mission_timer_title_label != null:
+		mission_timer_title_label.text = _localize_hud_tag("TIME")
+	if media_level_title_label != null:
+		media_level_title_label.text = _localize_hud_tag("MEDIA")
+	if mission_meter_title_label != null and GameState.active_mission_meter_label != "":
+		mission_meter_title_label.text = _localize_hud_tag(GameState.active_mission_meter_label)
+	if mission_counter_title_label != null and GameState.active_mission_counter_label != "":
+		mission_counter_title_label.text = _localize_hud_tag(GameState.active_mission_counter_label)
+	if mission_title_label != null and _raw_mission_title != "":
+		mission_title_label.text = _localize_hud_text(_raw_mission_title)
+	if vehicle_title_label != null and _raw_vehicle_name != "":
+		vehicle_title_label.text = _extract_vehicle_script_title(_raw_vehicle_name) if _hud_lang == "en" else _raw_vehicle_name.strip_edges()
+	if district_title_label != null and _raw_district_name != "":
+		district_title_label.text = _localize_district_name(_raw_district_name)
+	if banner_title_label != null and _raw_banner_title != "":
+		banner_title_label.text = _localize_hud_text(_raw_banner_title)
+	if banner_sub_label != null and _raw_banner_sub != "":
+		banner_sub_label.text = _localize_hud_text(_raw_banner_sub)
+	if cutscene_splash_label != null and _raw_cutscene_splash != "":
+		cutscene_splash_label.text = _localize_hud_text(_raw_cutscene_splash)
+	if radio_title_label != null:
+		radio_title_label.text = ("RADIO OFF" if _hud_lang == "en" else "电台关闭") if _raw_radio_id == "off" else _raw_radio_name
+	if wasted_status_label != null and GameState.player != null and is_instance_valid(GameState.player):
+		var pl_loc: PlayerController = GameState.player as PlayerController
+		if pl_loc.is_wasted:
+			if _hud_lang == "en":
+				wasted_status_label.text = "Busted" if pl_loc.is_busted else "Wasted"
+			else:
+				wasted_status_label.text = "被逮捕" if pl_loc.is_busted else "已阵亡"
+
+
 func _on_mission_title_pushed(title_text: String) -> void:
 	if mission_title_label == null:
 		return
+	_raw_mission_title = title_text
 	if title_text == "":
 		mission_title_label.visible = false
 		_mission_title_timer = 0.0
 		return
-	mission_title_label.text = title_text
+	mission_title_label.text = _localize_hud_text(title_text)
 	mission_title_label.visible = true
 	mission_title_label.modulate.a = 1.0
 	_mission_title_timer = 3.8
@@ -1152,6 +1338,8 @@ func _on_mission_title_pushed(title_text: String) -> void:
 
 func _on_settings_changed() -> void:
 	_hud_lang = GameState.get_ui_lang()
+	_displayed_help_bbcode = ""
+	_refresh_localized_labels()
 	if world_map_overlay != null and world_map_overlay.visible:
 		world_map_overlay.queue_redraw()
 	if crosshair_node != null:
@@ -1162,7 +1350,8 @@ func _on_settings_changed() -> void:
 func _on_vehicle_title_pushed(vehicle_name: String) -> void:
 	if vehicle_title_label == null:
 		return
-	var title_str: String = _extract_vehicle_script_title(vehicle_name)
+	_raw_vehicle_name = vehicle_name
+	var title_str: String = _extract_vehicle_script_title(vehicle_name) if _hud_lang == "en" else vehicle_name.strip_edges()
 	if title_str == "":
 		return
 	vehicle_title_label.text = title_str
@@ -1205,7 +1394,7 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 			if show_cut_sub:
 				subtitle_label.offset_top = -142.0
 				subtitle_label.offset_bottom = -76.0
-				subtitle_label.text = _timed_subtitle_text
+				subtitle_label.text = _localize_hud_text(_timed_subtitle_text)
 				subtitle_label.add_theme_color_override("font_color", Color(0.97, 0.97, 0.95, 1.0))
 		return
 
@@ -1224,14 +1413,14 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 
 	var b_act: Dictionary = pl.get_primary_b_interaction()
 	if _timed_help_timer > 0.0 and _timed_help_text != "":
-		help_txt = _format_help_bbcode(_timed_help_text)
+		help_txt = _format_help_bbcode(_localize_hud_text(_timed_help_text))
 	elif not b_act.is_empty() and String(b_act.get("text", "")) != "":
-		help_txt = _format_help_bbcode(String(b_act.get("text", "")))
+		help_txt = _format_help_bbcode(_localize_hud_text(String(b_act.get("text", ""))))
 	elif GameState.wanted_level > 0 and GameState.active_police_warning_text != "":
-		help_txt = _format_help_bbcode(GameState.active_police_warning_text)
+		help_txt = _format_help_bbcode(_localize_hud_text(GameState.active_police_warning_text))
 
 	if _timed_subtitle_timer > 0.0 and _timed_subtitle_text != "":
-		sub_txt = _timed_subtitle_text
+		sub_txt = _localize_hud_text(_timed_subtitle_text)
 		sub_col = Color(0.96, 0.96, 0.96, 1.0)
 	elif GameState.stunt_cam_active and GameState.stunt_ramp_name != "":
 		if _hud_lang == "en":
@@ -1242,7 +1431,7 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 	elif GameState.mission_manager != null and GameState.mission_manager.has_method("get_side_job_hud_hint"):
 		var sj_hint: String = String(GameState.mission_manager.call("get_side_job_hud_hint"))
 		if sj_hint != "":
-			sub_txt = sj_hint
+			sub_txt = _localize_hud_text(sj_hint)
 
 	if prompt_panel != null and prompt_rich_label != null:
 		prompt_panel.position = Vector2(34.0, 28.0)
@@ -1318,7 +1507,10 @@ func _update_toasts_and_banners(delta: float) -> void:
 		var pl_hud: PlayerController = GameState.player as PlayerController
 		if wasted_status_label != null:
 			if pl_hud.is_wasted:
-				wasted_status_label.text = "Busted" if pl_hud.is_busted else "Wasted"
+				if _hud_lang == "en":
+					wasted_status_label.text = "Busted" if pl_hud.is_busted else "Wasted"
+				else:
+					wasted_status_label.text = "被逮捕" if pl_hud.is_busted else "已阵亡"
 				var elapsed_w: float = maxf(0.0, pl_hud._wasted_duration - pl_hud._wasted_timer)
 				wasted_status_label.modulate.a = clampf(elapsed_w / 0.35, 0.0, 1.0)
 				wasted_status_label.visible = true
@@ -1347,7 +1539,8 @@ func _update_stunt_letterbox(real_dt: float) -> void:
 		if cutscene_splash_rect.visible:
 			cutscene_splash_rect.modulate.a = sp_a
 			if cutscene_splash_label != null:
-				cutscene_splash_label.text = GameState.cutscene_splash_title
+				_raw_cutscene_splash = GameState.cutscene_splash_title
+				cutscene_splash_label.text = _localize_hud_text(_raw_cutscene_splash)
 				cutscene_splash_label.visible = GameState.cutscene_splash_title != ""
 	if show_bars:
 		var vp_sz: Vector2 = get_viewport_rect().size
@@ -1360,16 +1553,19 @@ func _update_stunt_letterbox(real_dt: float) -> void:
 
 
 func _on_district_changed(d_name: String, _subtitle: String) -> void:
-	district_title_label.text = d_name
+	_raw_district_name = d_name
+	district_title_label.text = _localize_district_name(d_name)
 	district_box.visible = true
 	district_box.modulate.a = 1.0
 	_district_timer = 3.6
 
 
 func _on_banner_triggered(title: String, subtitle: String, accent: Color) -> void:
-	banner_title_label.text = title
+	_raw_banner_title = title
+	_raw_banner_sub = subtitle
+	banner_title_label.text = _localize_hud_text(title)
 	banner_title_label.add_theme_color_override("font_color", accent)
-	banner_sub_label.text = subtitle
+	banner_sub_label.text = _localize_hud_text(subtitle)
 	banner_sub_label.visible = (subtitle.strip_edges() != "")
 	banner_box.visible = true
 	banner_box.modulate.a = 1.0
@@ -1406,7 +1602,9 @@ func _on_radio_changed(_station_idx: int, station_info: Dictionary) -> void:
 			radio_logo_shadow_rect.texture = ltex
 			radio_logo_shadow_rect.visible = (ltex != null)
 	var raw_nm: String = String(station_info.get("name", "RADIO OFF")).split("·")[0].strip_edges()
-	radio_title_label.text = "RADIO OFF" if sid == "off" else raw_nm
+	_raw_radio_id = sid
+	_raw_radio_name = raw_nm
+	radio_title_label.text = ("RADIO OFF" if _hud_lang == "en" else "电台关闭") if sid == "off" else raw_nm
 	radio_title_label.add_theme_color_override("font_color", Color(0.62, 0.66, 0.72) if sid == "off" else Color(0.94, 0.72, 0.24))
 	radio_panel.visible = true
 	radio_panel.modulate.a = 1.0
@@ -1617,7 +1815,7 @@ class WorldMapOverlay extends Control:
 						queue_redraw()
 						return
 				var snap_pos: Vector3 = _screen_to_world(mb.position)
-				var snap_label: String = "自定义地图标点"
+				var snap_label: String = "Custom Waypoint" if (hud_owner != null and hud_owner._hud_lang == "en") else "自定义地图标点"
 				var snap_col: Color = Color(1.0, 0.0, 0.90)
 				var best_px: float = 16.0
 				for m: Dictionary in MissionManager.MISSION_CATALOG:
@@ -1766,7 +1964,8 @@ class WorldMapOverlay extends Control:
 
 		var f_scr: Font = hud_owner._font_script if (hud_owner != null and hud_owner._font_script != null) else f_lbl
 		draw_string(f_scr, Vector2(_map_rect.position.x, 44.0), "Map", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, Color(0.96, 0.56, 0.86))
-		draw_string(f_sub, Vector2(_map_rect.position.x, _map_rect.end.y + 28.0), "滚轮缩放 · 中键拖拽平移 · 左键设导航/再点清除 · 右键/[M]/[ESC] 返回", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.88, 0.92, 0.98))
+		var map_hint: String = "Scroll Zoom · Mid-Drag Pan · Left-Click Waypoint / Clear · Right-Click / [M] / [ESC] Back" if (hud_owner != null and hud_owner._hud_lang == "en") else "滚轮缩放 · 中键拖拽平移 · 左键设导航/再点清除 · 右键/[M]/[ESC] 返回"
+		draw_string(f_sub, Vector2(_map_rect.position.x, _map_rect.end.y + 28.0), map_hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.88, 0.92, 0.98))
 
 
 class WaterDropletsOverlay extends Control:

@@ -1421,6 +1421,11 @@ var _motion_suite_step: int = 0
 var _motion_suite_wait: float = 0.0
 var _cli_frame_counter: int = 0
 var _cli_settle_frames: int = 0
+var _cli_perf_win_start_usec: int = 0
+var _cli_perf_win_frames: int = 0
+var _cli_perf_win_phys_start: int = 0
+var _cli_perf_win_fps: float = 0.0
+var _cli_perf_win_frame_ms: float = 0.0
 var _cli_started: bool = false
 var _cli_start_pos: Vector3 = Vector3.ZERO
 
@@ -2437,8 +2442,19 @@ func _tick_cli_automation() -> void:
 			stream_idle = stream_idle and bool(spawner.call("is_streaming_boot_complete"))
 		if _cli_frame_counter >= 120 and stream_idle:
 			_cli_settle_frames += 1
+			if _cli_settle_frames == 75:
+				_cli_perf_win_start_usec = Time.get_ticks_usec()
+				_cli_perf_win_frames = 0
+				_cli_perf_win_phys_start = Engine.get_physics_frames()
+			elif _cli_settle_frames > 75 and _cli_settle_frames <= 135:
+				_cli_perf_win_frames += 1
+				if _cli_settle_frames == 135:
+					var win_s: float = maxf(0.001, float(Time.get_ticks_usec() - _cli_perf_win_start_usec) * 0.000001)
+					_cli_perf_win_fps = float(_cli_perf_win_frames) / win_s
+					_cli_perf_win_frame_ms = (win_s * 1000.0) / maxf(1.0, float(_cli_perf_win_frames))
 		else:
 			_cli_settle_frames = 0
+			_cli_perf_win_frames = 0
 		if _cli_settle_frames == 135 or _cli_frame_counter == 1800:
 			var moved_dist: float = pl.global_position.distance_to(_cli_start_pos)
 			var veh_nodes: Array[Node] = get_tree().get_nodes_in_group("vehicles")
@@ -2500,8 +2516,8 @@ func _tick_cli_automation() -> void:
 				bump_survived_ok = (not c2.is_dead and c2._knockdown_timer > 0.0 and c2.hp > 60.0)
 			var combat_hp_ok: bool = (veh_1000_ok and punch_after_hp > 0.0 and punch_after_hp <= 97.0 and combo_kd_ok and bump_survived_ok)
 			var move_ok: bool = moved_dist > 0.35
-			var fps_now: float = Engine.get_frames_per_second()
-			var proc_ms: float = Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+			var fps_now: float = snappedf(_cli_perf_win_fps, 0.1) if _cli_perf_win_frames >= 10 else Engine.get_frames_per_second()
+			var proc_ms: float = _cli_perf_win_frame_ms if _cli_perf_win_frames >= 10 else (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0)
 			var phys_ms: float = Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 			var dc_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
 			var prims_now: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
@@ -2995,12 +3011,19 @@ func _tick_cli_automation() -> void:
 				and WeaponCatalog.can_decapitate_head("sniper")
 				and not WeaponCatalog.can_decapitate_head("pistol")
 			)
-			var glb_props_ok: bool = (
-				VCAssetLoader.load_gltf_node("res://assets/vc/props/trafficcone.glb") != null
-				and VCAssetLoader.load_gltf_node("res://assets/vc/props/tar_frame.glb") != null
-				and VCAssetLoader.load_gltf_node("res://assets/vc/props/waterjump1.glb") != null
-				and VCAssetLoader.load_gltf_node("res://assets/vc/props/landjump.glb") != null
-			)
+			var glb_prop_paths: Array[String] = [
+				"res://assets/vc/props/trafficcone.glb",
+				"res://assets/vc/props/tar_frame.glb",
+				"res://assets/vc/props/waterjump1.glb",
+				"res://assets/vc/props/landjump.glb",
+			]
+			var glb_props_ok: bool = true
+			for gp_path: String in glb_prop_paths:
+				var gp_nd: Node3D = VCAssetLoader.load_gltf_node(gp_path)
+				if gp_nd == null:
+					glb_props_ok = false
+				else:
+					gp_nd.free()
 			var cheat_58_ok: bool = (CHEAT_CODE_LIST.size() == 58 and MissionDialogueCatalog.CLIP_SUBTITLES.size() >= 554)
 			var prev_m3: bool = AudioManager.muted
 			AudioManager.muted = true
@@ -3216,10 +3239,14 @@ func _tick_cli_automation() -> void:
 			cd_sock_test.stop_scene(null)
 			cd_sock_test.free()
 			cutscene_cam_active = saved_cs_cam_fl
+			var cs_light_nd: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/cutscenes/models/cs_ceil_light.glb")
+			var cs_light_ok: bool = (cs_light_nd != null)
+			if cs_light_nd != null:
+				cs_light_nd.free()
 			var cs_rig_props_ok: bool = (
 				dg_sk != null and dg_sk.get_bone_count() >= 45 and dg_sk.find_bone("jaw1") >= 0
 				and ass2_sock_cnt == 1 and ice1_sock_cnt == 1 and law2c_sock_cnt == 4
-				and VCAssetLoader.load_gltf_node("res://assets/vc/cutscenes/models/cs_ceil_light.glb") != null
+				and cs_light_ok
 			)
 			if dg_nd != null:
 				dg_nd.free()
@@ -3954,10 +3981,76 @@ func _tick_cli_automation() -> void:
 				str(r4_ok), int(r4_bv_ok), ",".join(r4_bv_counts), int(r4_fx_ok), int(r4_pedgrp_ok), int(r4_door_phone_ok), int(r4_dead_ok)
 			]
 
+			var r5_max_phys: int = int(ProjectSettings.get_setting("physics/common/max_physics_steps_per_frame", 8))
+			var r5_phys_ok: bool = (r5_max_phys == 2 and _cli_perf_win_frames >= 10)
+			var r5_pt_ok: bool = false
+			var r5_all_pt: Dictionary = ParticleCatalog.get_all()
+			var r5_no_legacy_cvar: bool = (r5_all_pt.size() == 83)
+			for pt_k: Variant in r5_all_pt.keys():
+				var pt_d: Dictionary = r5_all_pt[pt_k] as Dictionary
+				if pt_d.has("color_var"):
+					r5_no_legacy_cvar = false
+			var r5_cp_eng := CPUParticles3D.new()
+			ParticleCatalog.apply_to_cpu_particles(r5_cp_eng, ParticleCatalog.get_spec("ENGINE_SMOKE"), [20, 20, 20])
+			var r5_cp_stm := CPUParticles3D.new()
+			ParticleCatalog.apply_to_cpu_particles(r5_cp_stm, ParticleCatalog.get_spec("STEAM2"), [255, 255, 255])
+			r5_pt_ok = (
+				r5_no_legacy_cvar
+				and r5_cp_eng.color_initial_ramp != null
+				and r5_cp_eng.angle_max > 0.0
+				and r5_cp_eng.angular_velocity_max > 0.0
+				and r5_cp_stm.emission_sphere_radius > 0.2
+				and r5_cp_stm.radial_accel_max > 0.0
+			)
+			r5_cp_eng.free()
+			r5_cp_stm.free()
+			var r5_hud_ok: bool = false
+			if hud_node != null and is_instance_valid(hud_node):
+				var saved_lang5: String = String(hud_node.get("_hud_lang"))
+				hud_node.set("_hud_lang", "en")
+				var t_en: String = String(hud_node.call("_localize_hud_tag", "TIME"))
+				var d_en: String = String(hud_node.call("_localize_district_name", "海洋海滩"))
+				var p_en: String = String(hud_node.call("_localize_hud_text", "自定义地图标点"))
+				hud_node.set("_hud_lang", "zh")
+				var t_zh: String = String(hud_node.call("_localize_hud_tag", "TIME"))
+				hud_node.set("_hud_lang", saved_lang5)
+				r5_hud_ok = (t_en == "TIME" and t_zh == "时间" and d_en == "Ocean Beach" and p_en == "Custom Waypoint")
+			var r5_aim_ok: bool = false
+			var r5_tgt_nd := Node3D.new()
+			add_child(r5_tgt_nd)
+			r5_tgt_nd.global_position = pl.global_position + Vector3(0.8, 0.0, -8.0)
+			var saved_lock5: bool = pl.aim_target_locked
+			var saved_tgt5: Node3D = pl.aim_locked_target
+			pl.aim_target_locked = true
+			pl.aim_locked_target = r5_tgt_nd
+			var r5_base_dir := Vector3(0.0, 0.0, -1.0)
+			var r5_pulled: Vector3 = pl.apply_assisted_ballistic_pull(pl.global_position + Vector3(0.0, 1.05, 0.0), r5_base_dir, 30.0)
+			r5_aim_ok = (r5_pulled.x > 0.02 and r5_pulled.dot(r5_base_dir) < 0.9999)
+			pl.aim_target_locked = saved_lock5
+			pl.aim_locked_target = saved_tgt5
+			remove_child(r5_tgt_nd)
+			r5_tgt_nd.free()
+			var r5_dead_ok: bool = (
+				(mission_manager == null or (not ("_cutscene_active_scene_id" in mission_manager) and not ("hotring_racers" in mission_manager) and not ("dirtring_checkpoints" in mission_manager) and not ("_icecream_deal_accum" in mission_manager)))
+				and (pl.visuals == null or (not ("left_arm" in pl.visuals) and not ("_motion_tmp_t_mask" in pl.visuals) and not ("resolved_glb_file" in pl.visuals) and not ("_air_blend" in pl.visuals) and not ("_veh_trans_mode" in pl.visuals)))
+			)
+			var r5_veh_p := VehicleActor.new()
+			if ("_bumper_sag_mat" in r5_veh_p) or ("_jingle_note_cd" in r5_veh_p) or ("_jingle_step" in r5_veh_p) or ("searchlight_locked_on_player" in r5_veh_p) or ("_last_turned_junction" in r5_veh_p) or ("_flip_timer" in r5_veh_p) or ("_turn_target_yaw" in r5_veh_p) or ("_turning_active" in r5_veh_p) or ("_turn_target_axis" in r5_veh_p) or ("_turn_target_coord" in r5_veh_p):
+				r5_dead_ok = false
+			r5_veh_p.free()
+			var r5_radar_p := MinimapRadar.new()
+			if ("_pulse" in r5_radar_p):
+				r5_dead_ok = false
+			r5_radar_p.free()
+			var r5_ok: bool = (glb_props_ok and cs_light_ok and r5_phys_ok and r5_pt_ok and r5_hud_ok and r5_aim_ok and r5_dead_ok)
+			var r5_sub: String = "%s(glb=%d,phys=%d[max=%d,win=%d,fps=%.1f],pt=%d,hud=%d,aim=%d,dead=%d)" % [
+				str(r5_ok), int(glb_props_ok and cs_light_ok), int(r5_phys_ok), r5_max_phys, _cli_perf_win_frames, fps_now, int(r5_pt_ok), int(r5_hud_ok), int(r5_aim_ok), int(r5_dead_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub
 			]
 
 			var report: Dictionary = {

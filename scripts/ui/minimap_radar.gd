@@ -16,7 +16,6 @@ const ANCHOR_OFFSET_FRAC: float = 0.48
 static func get_active_tilt_y() -> float:
 	return 1.0 if bool(GameState.user_settings.get("classic_radar", true)) else TILT_Y
 
-var _pulse: float = 0.0
 var _cur_scale: float = 0.84
 var _redraw_accum: float = 0.0
 var _last_radar_pos: Vector3 = Vector3(99999.0, 0.0, 99999.0)
@@ -119,7 +118,6 @@ func _load_radar_assets() -> void:
 
 
 func _process(delta: float) -> void:
-	_pulse += delta * 5.0
 	_redraw_accum += delta
 	var need_redraw: bool = false
 	if GameState.player != null and is_instance_valid(GameState.player):

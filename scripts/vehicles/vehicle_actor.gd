@@ -95,7 +95,6 @@ var _windshield_crack_mat: StandardMaterial3D = null
 var _hood_scorch_mi: MeshInstance3D = null
 var _hood_scorch_mat: StandardMaterial3D = null
 var _bumper_sag_mi: MeshInstance3D = null
-var _bumper_sag_mat: StandardMaterial3D = null
 var _last_applied_dmg_tier: float = -1.0
 var _body_paint_base_rough: float = 0.13
 var _body_paint_base_metal: float = 0.78
@@ -124,8 +123,6 @@ var _fw_bank: float = 0.0
 var _fw_speed: float = 0.0
 var _bailout_coast_timer: float = 0.0
 var mr_whoopee_jingle_active: bool = false
-var _jingle_note_cd: float = 0.0
-var _jingle_step: int = 0
 var _deal_customer_cd: float = 0.0
 var _ai_obs_dist: float = 999.0
 var _ai_wall_close: bool = false
@@ -213,7 +210,6 @@ var searchlight_beam_pivot: Node3D = null
 var searchlight_beam_mat: StandardMaterial3D = null
 var searchlight_ground_disc: MeshInstance3D = null
 var searchlight_disc_mat: StandardMaterial3D = null
-var searchlight_locked_on_player: bool = false
 var _searchlight_aim_world: Vector3 = Vector3.ZERO
 var _heli_orbit_angle: float = 0.0
 var _heli_orbit_dir: float = 1.0
@@ -243,7 +239,6 @@ var _heli_rocket_cd: float = 0.0
 var _gun_side_toggle: float = 1.0
 var is_submerged: bool = false
 var cop_crew: int = 0
-var _last_turned_junction: Vector2 = Vector2(99999.0, 99999.0)
 
 # 撞车刮擦事故响应与双闪警示灯状态
 var _collision_fx_cd: float = 0.0
@@ -329,7 +324,6 @@ var is_on_fire: bool = false
 var _fire_countdown: float = 0.0
 var _extinguish_accum: float = 0.0
 var _fire_fx_cd: float = 0.0
-var _flip_timer: float = 0.0
 var _fire_light: OmniLight3D = null
 var _fire_attacker: Node = null
 var _ped_thud_cd: float = 0.0
@@ -339,10 +333,6 @@ var _blocked_horn_cd: float = 0.0
 var _grip_hop_cd: float = 0.0
 var _cheat_wheel_scaled: bool = false
 var _cheat_invisible_chassis: bool = false
-var _turn_target_yaw: float = 0.0
-var _turning_active: bool = false
-var _turn_target_axis: String = ""
-var _turn_target_coord: float = 0.0
 var _cop_reverse_timer: float = 0.0
 var _cop_reverse_steer: float = 0.0
 var _cop_siren_yield_cd: float = 0.0
@@ -828,7 +818,6 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	_hood_scorch_mi = null
 	_hood_scorch_mat = null
 	_bumper_sag_mi = null
-	_bumper_sag_mat = null
 	_last_applied_dmg_tier = -1.0
 	cockpit_root = built.get("cockpit_root", null)
 	steering_wheel_pivot = built.get("steering_wheel_pivot", null)
@@ -2762,7 +2751,6 @@ func _disable_all_dynamic_lights() -> void:
 		searchlight_beam_pivot.visible = false
 	if searchlight_ground_disc != null and is_instance_valid(searchlight_ground_disc):
 		searchlight_ground_disc.visible = false
-	searchlight_locked_on_player = false
 
 
 func _update_vehicle_lights() -> void:
@@ -4708,7 +4696,6 @@ func extinguish_fire(amount: float = 1.0) -> void:
 
 func toggle_mr_whoopee_jingle() -> void:
 	mr_whoopee_jingle_active = not mr_whoopee_jingle_active
-	_jingle_note_cd = 0.0
 	_deal_customer_cd = 1.1
 	AudioManager.update_icecream_jingle(mr_whoopee_jingle_active)
 	if mr_whoopee_jingle_active:
@@ -5586,7 +5573,6 @@ func _ensure_damage_fx_nodes() -> void:
 	_hood_scorch_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_damage_fx_root.add_child(_hood_scorch_mi)
 	_bumper_sag_mi = null
-	_bumper_sag_mat = null
 
 
 func _sync_damage_visuals() -> void:
@@ -5637,7 +5623,6 @@ func _update_vehicle_fire_state(delta: float) -> void:
 	var eff_up_y: float = visual_root.global_transform.basis.y.y if (visual_root != null and is_instance_valid(visual_root)) else global_transform.basis.y.y
 	if domain == "land" and not is_motorcycle() and (eff_up_y < 0.20 or absf(_rollover_angle) > 2.22) and absf(current_speed) < 3.5:
 		_upside_down_timer += delta
-		_flip_timer = _upside_down_timer
 		if has_ai_driver:
 			eject_driver_for_carjack(0)
 			_eject_ai_passengers()
@@ -5645,7 +5630,6 @@ func _update_vehicle_fire_state(delta: float) -> void:
 			_ignite_fire(driver_player)
 	else:
 		_upside_down_timer = maxf(0.0, _upside_down_timer - delta * 2.0)
-		_flip_timer = _upside_down_timer
 
 	if not is_on_fire:
 		return
@@ -6062,7 +6046,6 @@ func _update_police_heli_searchlight(delta: float) -> void:
 		searchlight_beam_pivot.visible = false
 		if searchlight_ground_disc != null:
 			searchlight_ground_disc.visible = false
-		searchlight_locked_on_player = false
 		return
 
 	var desired_aim: Vector3 = global_position + Vector3(-sin(rotation.y), -0.85, -cos(rotation.y)) * 32.0
@@ -6136,10 +6119,8 @@ func _update_police_heli_searchlight(delta: float) -> void:
 				searchlight_disc_mat.albedo_color = Color(0.92, 0.98, 1.0, lerpf(0.48, 0.92, night_boost))
 
 	# 探照灯光斑照中玩家周围搜索圈（且未被桥底/车库屋顶遮挡）时，持续锁定警方视野冷却计时！
-	searchlight_locked_on_player = false
 	if ai_mode == "POLICE_HELI" and p_node != null and is_instance_valid(p_node):
 		if hit_pt.distance_to(p_node.global_position) < 20.0:
-			searchlight_locked_on_player = true
 			GameState.wanted_cooldown_timer = maxf(GameState.wanted_cooldown_timer, 5.5)
 
 

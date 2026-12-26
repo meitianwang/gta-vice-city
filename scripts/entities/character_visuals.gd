@@ -164,14 +164,6 @@ var _melee_motion_clip: String = ""
 var pelvis_root: Node3D = null
 var torso_pivot: Node3D = null
 var head_node: Node3D = null
-var left_arm: Node3D = null
-var right_arm: Node3D = null
-var left_elbow: Node3D = null
-var right_elbow: Node3D = null
-var left_leg: Node3D = null
-var right_leg: Node3D = null
-var left_knee: Node3D = null
-var right_knee: Node3D = null
 var weapon_mount: Node3D = null
 var muzzle_marker: Marker3D = null
 var breech_marker: Marker3D = null
@@ -191,7 +183,6 @@ var _motion_pose_t: PackedVector3Array = PackedVector3Array()
 var _motion_pose_t_mask: int = 0
 var _motion_tmp_q: Array[Quaternion] = []
 var _motion_tmp_t: PackedVector3Array = PackedVector3Array()
-var _motion_tmp_t_mask: int = 0
 var _motion_tmp_rmask: int = 0xFFFFFF
 var _motion_smooth_q: Array[Quaternion] = []
 var _motion_smooth_t: PackedVector3Array = PackedVector3Array()
@@ -251,7 +242,6 @@ var _melee_swing: float = 0.0
 var _melee_combo_idx: int = 0
 var _melee_style: String = "jab"
 var _floor_hit_timer: float = 0.0
-var resolved_glb_file: String = ""
 var _active_weapon_id: String = "fists"
 
 var _ragdoll_active: bool = false
@@ -285,13 +275,11 @@ var _is_airborne: bool = false
 var _air_vert_vel: float = 0.0
 var _is_parachuting: bool = false
 var _air_time: float = 0.0
-var _air_blend: float = 0.0
 var _landing_timer: float = 0.0
 var _landing_dur: float = 0.28
 var _landing_strength: float = 0.0
 
 # 上下车过渡动画状态
-var _veh_trans_mode: String = ""
 var _veh_trans_progress: float = 0.0
 var _veh_trans_side: float = -1.0
 var _exit_trans_timer: float = 0.0
@@ -400,10 +388,8 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	_air_vert_vel = 0.0
 	_is_parachuting = false
 	_air_time = 0.0
-	_air_blend = 0.0
 	_landing_timer = 0.0
 	_landing_strength = 0.0
-	_veh_trans_mode = ""
 	_veh_trans_progress = 0.0
 	_exit_trans_timer = 0.0
 	_knockdown_active = false
@@ -655,7 +641,6 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	torso_pivot.add_child(head_node)
 
 	var vc_char_file: String = _resolve_vc_character_file(actual_preset, outfit_idx, seed_val)
-	resolved_glb_file = vc_char_file
 	var vc_node: Node3D = VCAssetLoader.load_gltf_node(VC_CHAR_DIR + vc_char_file, true) if vc_char_file != "" else null
 	if vc_node != null:
 		_is_vc_rig = true
@@ -1837,15 +1822,13 @@ func trigger_landing(impact_speed: float) -> void:
 	_landing_timer = _landing_dur
 
 
-func set_vehicle_transition(mode: String, progress: float, side: float = -1.0, is_jack: bool = false) -> void:
-	_veh_trans_mode = mode
+func set_vehicle_transition(_mode: String, progress: float, side: float = -1.0, is_jack: bool = false) -> void:
 	_veh_trans_progress = clampf(progress, 0.0, 1.0)
 	_veh_trans_side = 1.0 if side > 0.0 else -1.0
 	_veh_trans_is_jack = is_jack
 
 
 func trigger_vehicle_exit(is_bike: bool = false, side: float = -1.0) -> void:
-	_veh_trans_mode = ""
 	_exit_is_bike = is_bike
 	_exit_side = 1.0 if side > 0.0 else -1.0
 	_exit_trans_dur = 0.36 if is_bike else 0.42
@@ -2297,10 +2280,8 @@ func stop_ragdoll_and_knockdown() -> void:
 	_ragdoll_air_spin = 0.0
 	_knockdown_active = false
 	_knockdown_time = 0.0
-	_veh_trans_mode = ""
 	_exit_trans_timer = 0.0
 	_is_airborne = false
-	_air_blend = 0.0
 	_landing_timer = 0.0
 	_hit_flinch_timer = 0.0
 	_recoil_kick = 0.0
@@ -3186,7 +3167,6 @@ func start_knockdown(impulse_vel: Vector3, duration: float = 1.85, seed_val: int
 	var min_kd_dur: float = 1.24 if is_bailout else (2.15 if _can_use_motion_bank() else 1.15)
 	_knockdown_duration = maxf(min_kd_dur, duration)
 	_melee_swing = 0.0
-	_veh_trans_mode = ""
 	_clear_hand_ik_if_needed()
 	if not _can_use_motion_bank():
 		_clear_motion_pose_if_needed()

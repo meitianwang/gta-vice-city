@@ -231,9 +231,16 @@ static func apply_to_cpu_particles(
 	var vel_err: float = float(pcfg.get("vel_random_err", 0.0))
 	cp.spread = clampf(16.0 + vel_err * 90.0, 12.0, 58.0)
 	var pos_err: float = float(pcfg.get("pos_random_err", 0.0))
-	if pos_err > 0.02:
+	var z_rad_init: float = maxf(0.0, float(pcfg.get("z_rad_initial", 0.0)))
+	var z_rad_time_ms: float = maxf(0.0, float(pcfg.get("z_rad_time", 0.0)))
+	var z_rad_amt: float = float(pcfg.get("z_rad_amt", 0.0))
+	if pos_err > 0.02 or z_rad_init > 0.01:
 		cp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-		cp.emission_sphere_radius = clampf(pos_err * 0.5, 0.04, 1.4)
+		cp.emission_sphere_radius = clampf(pos_err * 0.5 + z_rad_init * 0.65, 0.04, 1.8)
+	if absf(z_rad_amt) > 0.0005:
+		var rad_rate: float = z_rad_amt / maxf(0.2, z_rad_time_ms * 0.001 if z_rad_time_ms > 0.0 else 0.6)
+		cp.radial_accel_min = clampf(rad_rate * 0.6, -4.0, 4.0)
+		cp.radial_accel_max = clampf(rad_rate * 1.4, -4.0, 4.0)
 	var grav_cfg: float = float(pcfg.get("grav_acc", 0.0))
 	var wind_f: float = float(pcfg.get("wind_factor", 0.0))
 	var wind_accel: float = wind_f * (0.45 + clampf(wind_strength, 0.0, 1.0) * 2.2)
@@ -244,9 +251,17 @@ static func apply_to_cpu_particles(
 		cp.damping_max = cp.damping_min * 1.4
 	var rot_spd: float = float(pcfg.get("rot_speed", 0.0))
 	var rot_err: float = absf(float(pcfg.get("rot_rate_err", 0.0)))
-	if absf(rot_spd) > 0.001 or rot_err > 0.001:
-		var r_base: float = absf(rot_spd) * 45.0
-		var r_var: float = rot_err * 45.0
+	var z_rot_init: float = float(pcfg.get("z_rot_initial", 0.0))
+	var z_rot_time_ms: float = maxf(0.0, float(pcfg.get("z_rot_time", 0.0)))
+	var z_rot_amt: float = float(pcfg.get("z_rot_amt", 0.0))
+	if absf(z_rot_init) > 0.001:
+		var init_deg: float = clampf(absf(z_rot_init) * 3.6, 0.0, 180.0)
+		cp.angle_min = -init_deg
+		cp.angle_max = init_deg
+	if absf(rot_spd) > 0.001 or rot_err > 0.001 or absf(z_rot_amt) > 0.001:
+		var z_rot_step: float = absf(z_rot_amt) * (1.2 if z_rot_time_ms <= 0.0 else clampf(1000.0 / maxf(1.0, z_rot_time_ms * 100.0), 0.6, 4.0))
+		var r_base: float = absf(rot_spd) * 45.0 + z_rot_step * 0.65
+		var r_var: float = rot_err * 45.0 + z_rot_step * 0.35
 		cp.angular_velocity_min = -(r_base + r_var)
 		cp.angular_velocity_max = r_base + r_var
 	cp.initial_velocity_min = 0.45
@@ -255,23 +270,23 @@ static func apply_to_cpu_particles(
 	var sc_p: float = clampf(scale_override if scale_override > 0.0 else p_init_sz, 0.15, 2.2)
 	var exp_r: float = clampf(float(pcfg.get("expansion_rate", 0.0)) * 2.5, -0.5, 2.4)
 	var exp_err: float = clampf(absf(float(pcfg.get("expansion_rate_err", 0.0))) * 2.5, 0.0, 0.65)
-	if absf(exp_r) > 0.05 or exp_err > 0.01:
+	if absf(exp_r) > 0.05 or exp_err > 0.01 or absf(z_rad_amt) > 0.0005:
 		var sc_curve := Curve.new()
 		sc_curve.add_point(Vector2(0.0, 1.0))
-		sc_curve.add_point(Vector2(1.0, clampf(1.0 + exp_r, 0.25, 3.2)))
+		sc_curve.add_point(Vector2(1.0, clampf(1.0 + exp_r + z_rad_amt * 8.0, 0.25, 3.2)))
 		cp.scale_amount_curve = sc_curve
 		if exp_err > 0.01:
 			cp.scale_amount_min = clampf(1.0 - exp_err * 0.4, 0.55, 1.0)
 			cp.scale_amount_max = clampf(1.0 + exp_err * 0.5, 1.0, 1.65)
 	var pc_arr: Array = pcfg.get("color", []) as Array
 	var use_rgb: Array = pc_arr if (pc_arr.size() >= 3 and (int(pc_arr[0]) + int(pc_arr[1]) + int(pc_arr[2])) > 0) else fallback_color
-	var cvar_a: Array = pcfg.get("color_var", [0, 0, 0]) as Array
-	var vr: float = float(cvar_a[0]) / 255.0 if cvar_a.size() > 0 else 0.0
-	var vg: float = float(cvar_a[1]) / 255.0 if cvar_a.size() > 1 else 0.0
-	var vb: float = float(cvar_a[2]) / 255.0 if cvar_a.size() > 2 else 0.0
 	var base_r: float = float(use_rgb[0]) / 255.0
 	var base_g: float = float(use_rgb[1]) / 255.0
 	var base_b: float = float(use_rgb[2]) / 255.0
+	var cvar_pct: float = clampf(float(pcfg.get("color_var_pct", 0.0)), 0.0, 200.0) * 0.01
+	var vr: float = base_r * cvar_pct
+	var vg: float = base_g * cvar_pct
+	var vb: float = base_b * cvar_pct
 	if vr > 0.005 or vg > 0.005 or vb > 0.005:
 		var init_ramp := Gradient.new()
 		init_ramp.set_color(0, Color(clampf(base_r - vr, 0.0, 1.0), clampf(base_g - vg, 0.0, 1.0), clampf(base_b - vb, 0.0, 1.0), 1.0))
@@ -287,9 +302,23 @@ static func apply_to_cpu_particles(
 	var b_time_ms: float = maxf(0.0, float(pcfg.get("fade_to_black_time", 0)))
 	var b_t: float = clampf((b_time_ms * 0.001) / maxf(0.25, base_life_s), 0.10, 0.90) if b_time_ms > 0.0 else 0.5
 	var b_end: float = clampf(b_init - b_amt, 0.0, 1.0)
+	var dest_rgb_arr: Array = pcfg.get("fade_dest_color", [0, 0, 0]) as Array
+	var dest_time_ms: float = maxf(0.0, float(pcfg.get("fade_dest_time", 0.0)))
+	var dest_sum: int = 0
+	if dest_rgb_arr.size() >= 3:
+		dest_sum = int(dest_rgb_arr[0]) + int(dest_rgb_arr[1]) + int(dest_rgb_arr[2])
 	var grad := Gradient.new()
 	grad.set_color(0, Color(base_r * b_init, base_g * b_init, base_b * b_init, a_init * 0.55))
-	grad.set_color(1, Color(base_r * b_end, base_g * b_end, base_b * b_end, a_end * 0.35))
+	if dest_time_ms > 0.0 or dest_sum > 0:
+		var dr: float = float(dest_rgb_arr[0]) / 255.0 if dest_rgb_arr.size() > 0 else base_r * b_end
+		var dg: float = float(dest_rgb_arr[1]) / 255.0 if dest_rgb_arr.size() > 1 else base_g * b_end
+		var db: float = float(dest_rgb_arr[2]) / 255.0 if dest_rgb_arr.size() > 2 else base_b * b_end
+		var dest_t: float = clampf((dest_time_ms * 0.001) / maxf(0.25, base_life_s), 0.10, 0.95) if dest_time_ms > 0.0 else 0.85
+		grad.set_color(1, Color(dr, dg, db, a_end * 0.35))
+		if dest_t > 0.12 and dest_t < 0.92:
+			grad.add_point(dest_t, Color(dr, dg, db, lerpf(a_init * 0.55, a_end * 0.35, dest_t)))
+	else:
+		grad.set_color(1, Color(base_r * b_end, base_g * b_end, base_b * b_end, a_end * 0.35))
 	if a_start_t > 0.06 and a_start_t < 0.90:
 		var mid_b: float = lerpf(b_init, b_end, clampf(a_start_t / maxf(0.05, b_t), 0.0, 1.0))
 		grad.add_point(a_start_t, Color(base_r * mid_b, base_g * mid_b, base_b * mid_b, a_init * 0.52))
