@@ -30,26 +30,6 @@ const OUTFIT_PICKUPS: Array[Dictionary] = [
 	{"pos": Vector3(-382.6, 19.3, 585.9), "int": "int_mansion", "outfit_idx": 10, "req_100": true},
 ]
 
-const SAVE_CASSETTE_PICKUPS: Array[Dictionary] = [
-	{"pos": Vector3(219.3, 5.5, 1273.5), "int": "int_hotel", "prop": "", "title": "海景酒店大堂"},
-	{"pos": Vector3(-378.3, 19.8, 597.2), "int": "int_mansion", "prop": "vercetti_estate", "title": "海星岛庄园书房"},
-	{"pos": Vector3(499.5, 5.4, 66.9), "int": "int_club", "prop": "malibu_club", "title": "马里布俱乐部"},
-	{"pos": Vector3(91.6, 3.55, 1465.4), "int": "int_stripclb", "prop": "pole_position", "title": "极点俱乐部办公室"},
-	{"pos": Vector3(-1033.8, 7.0, 846.9), "int": "", "prop": "sunshine_autos", "title": "阳光车行展厅"},
-	{"pos": Vector3(-998.6, 4.45, -192.6), "int": "int_kaufman", "prop": "kaufman_cabs", "title": "考夫曼出租车调度室"},
-	{"pos": Vector3(-664.1, 7.8, 1476.3), "int": "", "prop": "boatyard", "title": "罪恶港船厂"},
-	{"pos": Vector3(-878.5, 5.2, 575.1), "int": "", "prop": "cherry_popper", "title": "樱桃波普雪糕厂"},
-	{"pos": Vector3(-1066.4, 5.08, 277.5), "int": "int_printworks", "prop": "print_works", "title": "小海地印钞厂办公室"},
-	{"pos": Vector3(0.0, 5.1, -957.9), "int": "", "prop": "interglobal_films", "title": "虾岛电影制片厂"},
-	{"pos": Vector3(428.4, 6.2, -605.9), "int": "", "prop": "el_swanko_casa", "title": "斯万科洋房"},
-	{"pos": Vector3(304.5, 6.7, -376.3), "int": "", "prop": "links_view_apt", "title": "林克斯景公寓"},
-	{"pos": Vector3(-829.6, 4.5, -1306.9), "int": "", "prop": "hyman_condo", "title": "海曼顶层豪宅"},
-	{"pos": Vector3(88.5, 5.2, 804.7), "int": "", "prop": "washington_1102", "title": "华盛顿街 1102 号"},
-	{"pos": Vector3(14.0, 6.7, 1500.7), "int": "", "prop": "ocean_heights_apt", "title": "海景高地公寓"},
-	{"pos": Vector3(531.4, 11.6, -1273.7), "int": "", "prop": "vice_point_3321", "title": "北角 3321 号公寓"},
-	{"pos": Vector3(-562.8, 14.6, -699.7), "int": "", "prop": "skumole_shack", "title": "市中心天台小屋"},
-]
-
 var _world: Node3D = null
 var _portal_markers: Array[Dictionary] = []
 var _counter_markers: Array[Dictionary] = []

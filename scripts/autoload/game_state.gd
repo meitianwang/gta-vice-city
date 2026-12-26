@@ -2407,6 +2407,9 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "r7_portals":
 		_tick_cli_r7_portals(pl)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode.begins_with("r8_"):
+		_tick_cli_r8_shots(pl, _cli_shot_mode)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -4107,6 +4110,7 @@ func _tick_cli_automation() -> void:
 
 			var r7_col_cnt: int = 0
 			var r7_col_degen: int = 0
+			var r8_col_collinear: int = 0
 			var r7_col_dir: String = ProjectSettings.globalize_path("res://assets/vc/world/col")
 			var r7_dir_h: DirAccess = DirAccess.open(r7_col_dir)
 			if r7_dir_h != null:
@@ -4126,6 +4130,8 @@ func _tick_cli_automation() -> void:
 								var r7_p2 := Vector3(r7_f[r7_b + 6], r7_f[r7_b + 7], r7_f[r7_b + 8])
 								if r7_p0 == r7_p1 or r7_p1 == r7_p2 or r7_p0 == r7_p2:
 									r7_col_degen += 1
+								elif (r7_p1 - r7_p0).cross(r7_p2 - r7_p0).length_squared() == 0.0:
+									r8_col_collinear += 1
 						else:
 							r7_col_degen += 1
 					r7_fn = r7_dir_h.get_next()
@@ -4173,10 +4179,131 @@ func _tick_cli_automation() -> void:
 				str(r7_ok), r7_col_cnt, r7_col_degen, int(r7_mansion_floor_ok), int(r7_lawyers_floor_ok), int(r7_concerth_floor_ok)
 			]
 
+			var r8_hyman_ok: bool = false
+			var r8_malibu_ok: bool = false
+			var r8_pole_ok: bool = false
+			var r8_poulet_ok: bool = false
+			var r8_mall_doors_ok: bool = false
+			var r8_int_wp_ok: bool = false
+			var r8_col_ok: bool = (r7_col_cnt == 41 and r7_col_degen == 0 and r8_col_collinear == 0)
+			var r8_dead_wgd := WorldGameplayDirector.new()
+			var r8_dead_ok: bool = not ("SAVE_CASSETTE_PICKUPS" in r8_dead_wgd)
+			r8_dead_wgd.free()
+			if r7_w3d != null and r6_vcw_n != null and r6_vcw_n.has_method("set_active_interior"):
+				var r8_sp: PhysicsDirectSpaceState3D = r7_w3d.direct_space_state
+				var r8_prev_int: String = active_interior_id
+				var r8_prev_mis: String = active_mission_id
+				var r8_prev_cm: Array[String] = completed_missions.duplicate()
+				var r8_hyman_d: Dictionary = get_property_by_id("hyman_condo")
+				var r8_malibu_d: Dictionary = get_property_by_id("malibu_club")
+				var r8_pole_d: Dictionary = get_property_by_id("pole_position")
+				var r8_malibu_prev_owned: bool = bool(r8_malibu_d.get("owned", false))
+				var r8_h_exp := Vector3(-829.6, 5.0, -1306.9)
+				var r8_h_data_ok: bool = (
+					(r8_hyman_d.get("pos", Vector3.ZERO) as Vector3).is_equal_approx(r8_h_exp)
+					and (r8_hyman_d.get("save_pos", Vector3.ZERO) as Vector3).is_equal_approx(r8_h_exp)
+					and (r8_hyman_d.get("revenue_pos", Vector3.ZERO) as Vector3).is_equal_approx(r8_h_exp)
+				)
+				r6_vcw_n.call("set_active_interior", "")
+				if r6_vcw_n.has_method("force_load_around"):
+					r6_vcw_n.call("force_load_around", Vector3(-829.6, 5.0, -1306.9), 200.0)
+					r6_vcw_n.call("force_load_around", Vector3(499.5, 5.4, 66.9), 200.0)
+					r6_vcw_n.call("force_load_around", Vector3(415.0, 11.5, -1125.0), 250.0)
+					r6_vcw_n.call("force_load_around", Vector3(-955.0, 2.3, -148.8), 200.0)
+				await get_tree().physics_frame
+				await get_tree().physics_frame
+				var r8_h_hit: Dictionary = r8_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r8_h_exp + Vector3(0.0, 1.5, 0.0), r8_h_exp + Vector3(0.0, -2.5, 0.0), 1))
+				r8_hyman_ok = (r8_h_data_ok and not r8_h_hit.is_empty() and absf(float(r8_h_hit["position"].y) - 4.52) < 0.35)
+				var r8_m_pos: Vector3 = r8_malibu_d.get("save_pos", Vector3.ZERO) as Vector3
+				var r8_m_hit: Dictionary = r8_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r8_m_pos + Vector3(0.0, 1.5, 0.0), r8_m_pos + Vector3(0.0, -2.5, 0.0), 1))
+				var r8_m_save_unlock: bool = false
+				active_interior_id = ""
+				active_mission_id = ""
+				for r8_pi: int in range(properties.size()):
+					if String(properties[r8_pi]["id"]) == "malibu_club":
+						properties[r8_pi]["owned"] = true
+				if spawner != null and is_instance_valid(spawner):
+					for r8_wp: Dictionary in spawner._world_pickups:
+						if String(r8_wp.get("save_prop_id", "")) == "malibu_club":
+							r8_m_save_unlock = spawner._is_world_pickup_unlocked(r8_wp)
+				for r8_pi2: int in range(properties.size()):
+					if String(properties[r8_pi2]["id"]) == "malibu_club":
+						properties[r8_pi2]["owned"] = r8_malibu_prev_owned
+				r8_malibu_ok = (String(r8_malibu_d.get("save_int", "bad")) == "" and not r8_m_hit.is_empty() and absf(float(r8_m_hit["position"].y) - 4.44) < 0.35 and r8_m_save_unlock)
+				var r8_mall_ok_cnt: int = 0
+				var r8_mall_ids: Array[String] = ["mall_se", "mall_sw", "mall_ne", "mall_nw", "mall_w", "mall_e"]
+				for r8_md: String in r8_mall_ids:
+					var r8_in_t := Vector3.ZERO
+					var r8_out_d := Vector3.ZERO
+					for r8_pd: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
+						if String(r8_pd.get("id", "")) == r8_md + "_in":
+							r8_in_t = r8_pd.get("trigger", Vector3.ZERO) as Vector3
+						elif String(r8_pd.get("id", "")) == r8_md + "_out":
+							r8_out_d = r8_pd.get("dest", Vector3.ZERO) as Vector3
+					var r8_all_hit: bool = true
+					for r8_si: int in range(11):
+						var r8_pt: Vector3 = r8_out_d.lerp(r8_in_t, float(r8_si) / 10.0)
+						var r8_mh: Dictionary = r8_sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(r8_pt.x, r8_in_t.y + 1.5, r8_pt.z), Vector3(r8_pt.x, r8_in_t.y - 3.5, r8_pt.z), 1))
+						if r8_mh.is_empty():
+							r8_all_hit = false
+							break
+					if r8_all_hit:
+						r8_mall_ok_cnt += 1
+				r8_mall_doors_ok = (r8_mall_ok_cnt == 6)
+				var r8_pe_t := Vector3.ZERO
+				var r8_px_d := Vector3.ZERO
+				for r8_pd3: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
+					if String(r8_pd3.get("id", "")) == "poulet_enter":
+						r8_pe_t = r8_pd3.get("trigger", Vector3.ZERO) as Vector3
+					elif String(r8_pd3.get("id", "")) == "poulet_exit":
+						r8_px_d = r8_pd3.get("dest", Vector3.ZERO) as Vector3
+				var r8_pe_hit: Dictionary = r8_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r8_pe_t + Vector3(0.0, 1.5, 0.0), r8_pe_t + Vector3(0.0, -2.0, 0.0), 1))
+				var r8_px_hit: Dictionary = r8_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r8_px_d + Vector3(0.0, 1.5, 0.0), r8_px_d + Vector3(0.0, -2.0, 0.0), 1))
+				r8_poulet_ok = (not r8_pe_hit.is_empty() and absf(float(r8_pe_hit["position"].y) - r8_pe_t.y) < 0.35 and not r8_px_hit.is_empty() and absf(float(r8_px_hit["position"].y) - r8_px_d.y) < 0.35)
+				r6_vcw_n.call("set_active_interior", "int_stripclb")
+				await get_tree().physics_frame
+				var r8_pp_pos: Vector3 = r8_pole_d.get("save_pos", Vector3.ZERO) as Vector3
+				var r8_pp_hit: Dictionary = r8_sp.intersect_ray(PhysicsRayQueryParameters3D.create(r8_pp_pos + Vector3(0.0, 1.5, 0.0), r8_pp_pos + Vector3(0.0, -2.0, 0.0), 1))
+				r8_pole_ok = (String(r8_pole_d.get("save_int", "")) == "int_stripclb" and not r8_pp_hit.is_empty() and absf(float(r8_pp_hit["position"].y) - 3.526) < 0.25)
+				var r8_wp_targets: Array[Dictionary] = [
+					{"pos": Vector3(476.9, 13.2, -1014.9), "int": "int_mall"},
+					{"pos": Vector3(385.3, 13.4, -1210.9), "int": "int_mall"},
+					{"pos": Vector3(-330.702, 5.6, 573.366), "int": "int_mansion"},
+					{"pos": Vector3(-336.0, 5.6, 573.7), "int": "int_mansion"},
+					{"pos": Vector3(-330.9, 5.6, 569.7), "int": "int_mansion"},
+					{"pos": Vector3(-335.9, 5.6, 569.5), "int": "int_mansion"},
+				]
+				var r8_wp_match: int = 0
+				if not completed_missions.has("rub_out"):
+					completed_missions.append("rub_out")
+				if spawner != null and is_instance_valid(spawner):
+					for r8_tg: Dictionary in r8_wp_targets:
+						var r8_tpos: Vector3 = r8_tg["pos"] as Vector3
+						var r8_tint: String = String(r8_tg["int"])
+						for r8_wp2: Dictionary in spawner._world_pickups:
+							if (r8_wp2.get("pos", Vector3.ZERO) as Vector3).distance_to(r8_tpos) < 0.15 and String(r8_wp2.get("int", "")) == r8_tint:
+								active_interior_id = ""
+								var r8_vis_out: bool = spawner._is_world_pickup_unlocked(r8_wp2)
+								active_interior_id = r8_tint
+								var r8_vis_in: bool = spawner._is_world_pickup_unlocked(r8_wp2)
+								if not r8_vis_out and r8_vis_in:
+									r8_wp_match += 1
+								break
+				r8_int_wp_ok = (r8_wp_match == 6)
+				completed_missions = r8_prev_cm
+				active_mission_id = r8_prev_mis
+				active_interior_id = r8_prev_int
+				r6_vcw_n.call("set_active_interior", r8_prev_int)
+				await get_tree().physics_frame
+			var r8_ok: bool = (r8_hyman_ok and r8_malibu_ok and r8_int_wp_ok and r8_mall_doors_ok and r8_pole_ok and r8_poulet_ok and r8_col_ok and r8_dead_ok)
+			var r8_sub: String = "%s(hyman=%d,malibu=%d,wp6=%d,mall6=%d,pole=%d,poulet=%d,col0=%d/%d,dead=%d)" % [
+				str(r8_ok), int(r8_hyman_ok), int(r8_malibu_ok), int(r8_int_wp_ok), int(r8_mall_doors_ok), int(r8_pole_ok), int(r8_poulet_ok), r7_col_degen, r8_col_collinear, int(r8_dead_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub
 			]
 
 			var report: Dictionary = {
@@ -7348,4 +7475,111 @@ func _tick_cli_r7_portals(pl: PlayerController) -> void:
 			im_r.save_png(base_p + "_rock_studio.png")
 		VCAssetLoader.clear_cache()
 		get_tree().quit(0)
+
+
+func _tick_cli_r8_shots(pl: PlayerController, mode: String) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	var ws_n: WorldSpawner = spawner
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 62.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		if not completed_missions.has("rub_out"):
+			completed_missions.append("rub_out")
+		for pi: int in range(properties.size()):
+			var pid: String = String(properties[pi]["id"])
+			if pid in ["malibu_club", "hyman_condo", "pole_position"]:
+				properties[pi]["owned"] = true
+	if mode == "r8_ext":
+		if _cli_frame_counter == 12:
+			active_interior_id = ""
+			if vcw != null:
+				vcw.set_active_interior("")
+				vcw.force_load_around(Vector3(499.5, 5.4, 66.9), 200.0)
+			if ws_n != null:
+				ws_n.force_materialize_world_pickups_near(Vector3(499.5, 5.4, 66.9), 60.0)
+			pl.teleport_to_world_pos(Vector3(497.4, 4.6, 68.4), PI * 0.75, false)
+			_pickup_suite_cam.look_at_from_position(Vector3(503.2, 6.2, 71.2), Vector3(499.5, 5.2, 66.9), Vector3.UP)
+		elif _cli_frame_counter == 36:
+			print("[r8_ext] malibu_save pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+			var im1: Image = get_viewport().get_texture().get_image()
+			if im1 != null:
+				im1.save_png(base_p + "_malibu_save.png")
+			if vcw != null:
+				vcw.force_load_around(Vector3(-829.6, 5.0, -1306.9), 200.0)
+			if ws_n != null:
+				ws_n.force_materialize_world_pickups_near(Vector3(-829.6, 5.0, -1306.9), 60.0)
+			pl.teleport_to_world_pos(Vector3(-827.5, 4.7, -1305.5), PI * 0.3, false)
+			_pickup_suite_cam.look_at_from_position(Vector3(-824.8, 6.3, -1303.0), Vector3(-829.6, 5.0, -1306.9), Vector3.UP)
+		elif _cli_frame_counter == 60:
+			print("[r8_ext] hyman_save pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+			var im2: Image = get_viewport().get_texture().get_image()
+			if im2 != null:
+				im2.save_png(base_p + "_hyman_save.png")
+			if vcw != null:
+				vcw.force_load_around(Vector3(449.2, 11.4, -996.4), 200.0)
+			pl.teleport_to_world_pos(Vector3(449.2, 11.6, -996.4), 0.0, false)
+			_pickup_suite_cam.look_at_from_position(Vector3(454.0, 14.0, -990.5), Vector3(448.8, 11.6, -999.0), Vector3.UP)
+		elif _cli_frame_counter == 84:
+			print("[r8_ext] mall_se_apron pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+			var im3: Image = get_viewport().get_texture().get_image()
+			if im3 != null:
+				im3.save_png(base_p + "_mall_se_apron.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+	elif mode == "r8_mansion":
+		if _cli_frame_counter == 12:
+			active_interior_id = "int_mansion"
+			if vcw != null:
+				vcw.set_active_interior("int_mansion")
+			if ws_n != null:
+				ws_n.force_materialize_world_pickups_near(Vector3(-333.4, 5.6, 571.6), 60.0)
+			pl.teleport_to_world_pos(Vector3(-333.4, 4.9, 574.5), 0.0, true)
+			_pickup_suite_cam.look_at_from_position(Vector3(-333.4, 7.2, 576.8), Vector3(-333.4, 5.2, 570.5), Vector3.UP)
+		elif _cli_frame_counter == 40:
+			print("[r8_mansion] rubout_pickups pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+			var im_m: Image = get_viewport().get_texture().get_image()
+			if im_m != null:
+				im_m.save_png(base_p + "_mansion_pickups.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+	elif mode == "r8_mall":
+		if _cli_frame_counter == 12:
+			active_interior_id = "int_mall"
+			if vcw != null:
+				vcw.set_active_interior("int_mall")
+			if ws_n != null:
+				ws_n.force_materialize_world_pickups_near(Vector3(476.9, 13.2, -1014.9), 80.0)
+			pl.teleport_to_world_pos(Vector3(474.6, 12.4, -1014.9), -PI * 0.5, true)
+			_pickup_suite_cam.look_at_from_position(Vector3(476.4, 13.6, -1012.2), Vector3(476.9, 13.0, -1014.9), Vector3.UP)
+		elif _cli_frame_counter == 40:
+			print("[r8_mall] katana pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+			var im_k: Image = get_viewport().get_texture().get_image()
+			if im_k != null:
+				im_k.save_png(base_p + "_mall_katana.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+	elif mode == "r8_strip":
+		if _cli_frame_counter == 12:
+			active_interior_id = "int_stripclb"
+			if vcw != null:
+				vcw.set_active_interior("int_stripclb")
+			if ws_n != null:
+				ws_n.force_materialize_world_pickups_near(Vector3(92.2, 4.05, 1465.0), 60.0)
+			pl.teleport_to_world_pos(Vector3(93.6, 3.8, 1465.0), -PI * 0.5, true)
+			_pickup_suite_cam.look_at_from_position(Vector3(94.6, 5.0, 1463.8), Vector3(92.2, 4.0, 1465.0), Vector3.UP)
+		elif _cli_frame_counter == 40:
+			print("[r8_strip] pole_save pos=%s on_floor=%s" % [str(pl.global_position), str(pl.is_on_floor())])
+			var im_s: Image = get_viewport().get_texture().get_image()
+			if im_s != null:
+				im_s.save_png(base_p + "_pole_save.png")
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
 
