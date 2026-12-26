@@ -4930,12 +4930,12 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"jetmax":
 			return {
-				"pos": Vector3(side_sign * 0.48, 1.19, -0.12),
-				"scale": 0.84,
-				"recline": 6.0,
-				"wheel_center": Vector3(-0.48, 1.88, -0.56),
-				"wheel_radius": 0.150,
-				"wheel_tilt": 24.0,
+				"pos": Vector3(side_sign * 0.674, 1.560, -0.680),
+				"scale": 0.86,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.674, 1.932, -0.998),
+				"wheel_radius": 0.143,
+				"wheel_tilt": -18.7,
 			}
 		"predator":
 			return {
@@ -5795,7 +5795,7 @@ func _sync_ai_driver_visual() -> void:
 			_ai_driver_visuals.rotation = Vector3.ZERO
 			_ai_driver_visuals.set_seated_scale(float(seat_info["scale"]))
 			AssetLibrary.apply_visibility_range(_ai_driver_visuals, 115.0)
-			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic", "squalo"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not is_sit_in_boat(), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			_ai_driver_visuals.animate(1.0, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 		_ai_driver_visuals.visible = true
 	if want_passengers and visual_root != null and is_instance_valid(visual_root) and _ai_passenger_visuals.is_empty():
@@ -5816,7 +5816,7 @@ func _sync_ai_driver_visual() -> void:
 			pvis.rotation = Vector3.ZERO
 			pvis.set_seated_scale(p_scale)
 			AssetLibrary.apply_visibility_range(pvis, 95.0)
-			pvis.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), 0.0, false, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic", "squalo"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+			pvis.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), 0.0, false, 0.0, false, is_low_chassis(), domain == "water" and not is_sit_in_boat(), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			pvis.animate(1.0, 0.0, false, 0.0, 0.0, 0.0, false, "sitting_passenger")
 			_ai_passenger_visuals.append(pvis)
 
@@ -5858,7 +5858,7 @@ func _update_ai_driver_visual(delta: float) -> void:
 	if dist_sq > 42.0 * 42.0 and _ai_driver_anim_cd > 0.0:
 		return
 	_ai_driver_anim_cd = 0.065 if dist_sq > 42.0 * 42.0 else 0.0
-	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic", "squalo"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not is_sit_in_boat(), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 	_ai_driver_visuals.animate(delta, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 
 

@@ -1342,7 +1342,7 @@ func _process_driving_state(delta: float) -> void:
 		var veh_spd_norm: float = clampf(absf(current_vehicle.current_speed) / maxf(12.0, current_vehicle.max_speed), 0.0, 1.0)
 		var is_rev: bool = current_vehicle.current_speed < -0.65
 		var rel_db_yaw: float = float(_vehicle_look_side) * (-PI * 0.5) if (_vehicle_look_side == -1 or _vehicle_look_side == 1) else 0.0
-		var is_boat_now: bool = (current_vehicle.domain == "water" and not (current_vehicle.vehicle_type in ["speeder", "tropic", "squalo"]))
+		var is_boat_now: bool = (current_vehicle.domain == "water" and not current_vehicle.is_sit_in_boat())
 		var is_low_now: bool = current_vehicle.is_low_chassis() if current_vehicle.has_method("is_low_chassis") else false
 		var is_conv_now: bool = current_vehicle.is_convertible_open_top() if current_vehicle.has_method("is_convertible_open_top") else false
 		var anim_cls_now: String = current_vehicle.get_anim_vehicle_class() if current_vehicle.has_method("get_anim_vehicle_class") else ("biked" if is_bike_now else ("boat" if is_boat_now else ("low" if is_low_now else "car")))
@@ -1485,7 +1485,7 @@ func _process_boarding_vehicle(delta: float) -> void:
 			trans_mode = "rolldoor"
 		elif not is_jack_now and _boarding_side > 0.0 and b_anim_cls in ["car", "low"] and prog >= 0.62:
 			trans_mode = "shuffle_alt" if (b_is_low and (absi(_boarding_vehicle.get_instance_id()) % 2 == 1)) else "shuffle"
-	visuals.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, b_is_low, b_anim_cls == "boat" and not (_boarding_vehicle.vehicle_type in ["speeder", "tropic", "squalo"]), b_is_conv, b_anim_cls, velocity.length() > 3.2, b_bike_fallen)
+	visuals.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, b_is_low, b_anim_cls == "boat" and not _boarding_vehicle.is_sit_in_boat(), b_is_conv, b_anim_cls, velocity.length() > 3.2, b_bike_fallen)
 	visuals.set_vehicle_transition(trans_mode, prog, _boarding_side, is_jack_now)
 	visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, mode_str)
 	if _boarding_timer <= 0.0:

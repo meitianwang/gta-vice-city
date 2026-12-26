@@ -4985,12 +4985,13 @@ func _tick_cli_automation() -> void:
 			var r5_marq_sole_clr: float = -99.0
 			var r6_squalo_d_l: float = -1.0
 			var r6_squalo_d_r: float = -1.0
+			var r7_jetmax_d_l: float = -1.0
+			var r7_jetmax_d_r: float = -1.0
 			var r4_checked_open: int = 0
 			var r5_no_roof: Array[String] = [
 				"banshee", "bf_injection", "caddy", "baggage", "comet",
 				"stallion", "stinger", "sparrow", "sea_sparrow", "hunter", "rhino_tank",
 			]
-			var r4_seated_boats: Array[String] = ["speeder", "tropic", "squalo"]
 			# Deterministic 3-rig span: shortest civ#03 (0.408m), player#42, tallest civ#04 (0.668m)
 			var r4_rigs: Array = [
 				["short", "civ", 3],
@@ -5017,8 +5018,8 @@ func _tick_cli_automation() -> void:
 				var r4_tris: Array = []
 				_r4_collect_mesh_tris(r4_va.visual_root, r4_inv, r4_tris)
 				var r4_sm: String = "riding_bike" if r4_va.is_motorcycle() else "sitting_driver"
-				var r4_is_stand_boat: bool = (r4_va.domain == "water" and not (r4_vid in r4_seated_boats))
-				var r4_is_seat_boat: bool = (r4_vid in r4_seated_boats)
+				var r4_is_seat_boat: bool = r4_va.is_sit_in_boat()
+				var r4_is_stand_boat: bool = (r4_va.domain == "water" and not r4_is_seat_boat)
 				var r4_hy_seat: Array = _r4_ray_y_hits(r4_tris, r4_sp.x, r4_sp.z)
 				var r4_flat: Array = []
 				for r4_h: Array in r4_hy_seat:
@@ -5078,18 +5079,22 @@ func _tick_cli_automation() -> void:
 						if r4_sf > -100.0 and r4_pp.y < r4_sf - 0.15:
 							r4_boat_fail += 1
 							r4_fails.append("boat_seat:%s[%s](%.2f<%.2f)" % [r4_vid, r4_rlbl, r4_pp.y, r4_sf])
-						if r4_vid == "squalo":
-							var sq_lh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("L_Hand")).origin)
-							var sq_rh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("R_Hand")).origin)
-							var sq_g: Dictionary = r4_va.get_steering_grip_world_targets()
-							var sq_wl: Vector3 = r4_inv * (sq_g["left"] as Vector3)
-							var sq_wr: Vector3 = r4_inv * (sq_g["right"] as Vector3)
-							var sq_dl_i: float = sq_lh.distance_to(sq_wl)
-							var sq_dr_i: float = sq_rh.distance_to(sq_wr)
-							r6_squalo_d_l = maxf(r6_squalo_d_l, sq_dl_i)
-							r6_squalo_d_r = maxf(r6_squalo_d_r, sq_dr_i)
-							if sq_dl_i > 0.14 or sq_dr_i > 0.14:
-								r4_fails.append("squalo_grip[%s](l=%.3f,r=%.3f)" % [r4_rlbl, sq_dl_i, sq_dr_i])
+						if r4_vid == "squalo" or r4_vid == "jetmax":
+							var sb_lh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("L_Hand")).origin)
+							var sb_rh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("R_Hand")).origin)
+							var sb_g: Dictionary = r4_va.get_steering_grip_world_targets()
+							var sb_wl: Vector3 = r4_inv * (sb_g["left"] as Vector3)
+							var sb_wr: Vector3 = r4_inv * (sb_g["right"] as Vector3)
+							var sb_dl_i: float = sb_lh.distance_to(sb_wl)
+							var sb_dr_i: float = sb_rh.distance_to(sb_wr)
+							if r4_vid == "squalo":
+								r6_squalo_d_l = maxf(r6_squalo_d_l, sb_dl_i)
+								r6_squalo_d_r = maxf(r6_squalo_d_r, sb_dr_i)
+							else:
+								r7_jetmax_d_l = maxf(r7_jetmax_d_l, sb_dl_i)
+								r7_jetmax_d_r = maxf(r7_jetmax_d_r, sb_dr_i)
+							if sb_dl_i > 0.14 or sb_dr_i > 0.14:
+								r4_fails.append("%s_grip[%s](l=%.3f,r=%.3f)" % [r4_vid, r4_rlbl, sb_dl_i, sb_dr_i])
 					elif not r4_va.is_motorcycle():
 						if not (r4_vid in r5_no_roof):
 							var r4_hy_head: Array = _r4_ray_y_hits(r4_tris, r4_hp.x, r4_hp.z)
@@ -5178,6 +5183,9 @@ func _tick_cli_automation() -> void:
 			var r5_prev_sp_q := Quaternion.IDENTITY
 			var r5_has_prev: bool = false
 			for r5_st_k: float in [0.070, 0.075, 0.080, 0.085]:
+				r4v._gesture_clock = 1.0
+				r4v._anim_phase = 0.0
+				r4v._loco_cycle_phase = 0.0
 				r4v.set_vehicle_drive_state(0.50, r5_st_k, false, 0.0, false, false, false, false, "bikes", false, false)
 				r4v._motion_smooth_ready = false
 				for _f_bk: int in range(10):
@@ -5213,8 +5221,8 @@ func _tick_cli_automation() -> void:
 			var anim_r4_sub: String = "%s(open=%d,rigs=3,roof=%d,wall=%d,wind=%d,boat=%d,floor=%d,ft=%.1f,fails=%s)" % [
 				str(anim_r4_ok), r4_checked_open, r4_roof_fail, r4_wall_fail, r4_wind_fail, r4_boat_fail, r4_floor_fail, ft_pitch, ",".join(r4_fails)
 			]
-			var anim_r5_sub: String = "%s(open=%d,rigs=3,side_chk=%d,side=%d,bk_r=%.3f,bk_sp=%.3f,mq_dl=%.3f,mq_dr=%.3f,mq_sc=%.2f,sq_dl=%.3f,sq_dr=%.3f)" % [
-				str(anim_r4_ok), r4_checked_open, r5_side_checked, r5_side_fail, r5_bk_jump, r5_bk_spine_jump, r5_marq_d_l, r5_marq_d_r, r5_marq_sole_clr, r6_squalo_d_l, r6_squalo_d_r
+			var anim_r5_sub: String = "%s(open=%d,rigs=3,side_chk=%d,side=%d,bk_r=%.3f,bk_sp=%.3f,mq_dl=%.3f,mq_dr=%.3f,mq_sc=%.2f,sq_dl=%.3f,sq_dr=%.3f,jm_dl=%.3f,jm_dr=%.3f)" % [
+				str(anim_r4_ok), r4_checked_open, r5_side_checked, r5_side_fail, r5_bk_jump, r5_bk_spine_jump, r5_marq_d_l, r5_marq_d_r, r5_marq_sole_clr, r6_squalo_d_l, r6_squalo_d_r, r7_jetmax_d_l, r7_jetmax_d_r
 			]
 
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
