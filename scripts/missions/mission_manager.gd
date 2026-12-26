@@ -160,6 +160,7 @@ const MISSION_OUTRO_SCENES: Dictionary = {
 	"spilling_the_beans": "cnt_1b",
 	"all_hands_on_deck": "col_5b",
 	"rub_out": "ass_2",
+	"supply_and_demand": "cok_4b",
 	"g_spotlight": "gspot",
 	"publicity_tour": "fist",
 	"keep_your_friends_close": "finale",

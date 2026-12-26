@@ -4344,9 +4344,35 @@ func is_motorcycle() -> bool:
 	return bool(VehicleCatalog.get_spec(vehicle_type).get("is_bike", false))
 
 
+func is_low_chassis() -> bool:
+	return domain == "land" and not is_motorcycle() and VehicleCatalog.has_handling_flag(vehicle_type, VehicleCatalog.FLAG_IS_LOW)
+
+
+func is_convertible_open_top() -> bool:
+	if domain != "land" or is_motorcycle():
+		return false
+	if VehicleCatalog.has_handling_flag(vehicle_type, VehicleCatalog.FLAG_IS_VAN | VehicleCatalog.FLAG_IS_BUS):
+		return false
+	return VehicleCatalog.has_handling_flag(vehicle_type, VehicleCatalog.FLAG_HAS_NO_ROOF)
+
+
+func is_bike_fallen() -> bool:
+	if not is_motorcycle():
+		return false
+	if absf(_rollover_angle) > 0.72:
+		return true
+	return (not has_ai_driver and driver_player == null and visual_root != null and is_instance_valid(visual_root) and absf(visual_root.rotation.z) > 0.58)
+
+
+func get_rollover_abs_angle() -> float:
+	return absf(_rollover_angle)
+
+
 func get_anim_vehicle_class() -> String:
 	if domain == "water":
 		return "boat"
+	if domain == "air":
+		return "heli" if VehicleCatalog.has_handling_flag(vehicle_type, VehicleCatalog.FLAG_IS_HELI) else "plane"
 	var vc: String = visual_class
 	if vc == "":
 		vc = String(VehicleCatalog.get_spec(vehicle_type).get("visual_class", ""))
@@ -4358,11 +4384,11 @@ func get_anim_vehicle_class() -> String:
 		if vehicle_type in ["faggio", "pizza_boy"] or vc in ["scooter", "pizza_scooter"]:
 			return "bikev"
 		return "bikes"
-	if vehicle_type in ["bus", "coach"] or vc == "bus":
+	if VehicleCatalog.has_handling_flag(vehicle_type, VehicleCatalog.FLAG_IS_BUS) or vehicle_type in ["bus", "coach"]:
 		return "coach"
-	if vc in ["van", "truck", "swat_van", "ambulance"] or vehicle_type in ["securicar", "mr_whoopee", "barracks_ol", "enforcer", "ambulance"]:
+	if VehicleCatalog.has_handling_flag(vehicle_type, VehicleCatalog.FLAG_IS_VAN):
 		return "van"
-	if vc in ["supercar", "cabrio", "muscle"]:
+	if VehicleCatalog.has_handling_flag(vehicle_type, VehicleCatalog.FLAG_IS_LOW):
 		return "low"
 	return "car"
 
@@ -4948,7 +4974,7 @@ func _sync_ai_driver_visual() -> void:
 			_ai_driver_visuals.rotation = Vector3.ZERO
 			_ai_driver_visuals.set_seated_scale(float(seat_info["scale"]))
 			AssetLibrary.apply_visibility_range(_ai_driver_visuals, 115.0)
-			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, false, domain == "water", false, get_anim_vehicle_class(), false)
+			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water", is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			_ai_driver_visuals.animate(1.0, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 		_ai_driver_visuals.visible = true
 	if want_passengers and visual_root != null and is_instance_valid(visual_root) and _ai_passenger_visuals.is_empty():
@@ -4969,6 +4995,7 @@ func _sync_ai_driver_visual() -> void:
 			pvis.rotation = Vector3.ZERO
 			pvis.set_seated_scale(p_scale)
 			AssetLibrary.apply_visibility_range(pvis, 95.0)
+			pvis.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), 0.0, false, 0.0, false, is_low_chassis(), domain == "water", is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			pvis.animate(1.0, 0.0, false, 0.0, 0.0, 0.0, false, "sitting_passenger")
 			_ai_passenger_visuals.append(pvis)
 
@@ -5010,11 +5037,11 @@ func _update_ai_driver_visual(delta: float) -> void:
 	if dist_sq > 42.0 * 42.0 and _ai_driver_anim_cd > 0.0:
 		return
 	_ai_driver_anim_cd = 0.065 if dist_sq > 42.0 * 42.0 else 0.0
-	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, false, domain == "water", false, get_anim_vehicle_class(), false)
+	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water", is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 	_ai_driver_visuals.animate(delta, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 
 
-func eject_driver_for_carjack(door_idx: int = 0) -> void:
+func eject_driver_for_carjack(door_idx: int = 0, is_quick: bool = false) -> void:
 	if not has_ai_driver or _carjack_ejected or domain != "land":
 		return
 	var was_police_veh: bool = is_police
@@ -5042,7 +5069,7 @@ func eject_driver_for_carjack(door_idx: int = 0) -> void:
 				if eject_dir.length_squared() < 0.01:
 					eject_dir = -global_transform.basis.x
 				if (npc_out as NpcActor).has_method("configure_driver_profile"):
-					(npc_out as NpcActor).call("start_carjacked_reaction", eject_dir.normalized(), vehicle_type)
+					(npc_out as NpcActor).call("start_carjacked_reaction", eject_dir.normalized(), vehicle_type, door_idx == 1, is_low_chassis(), is_quick)
 				else:
 					(npc_out as NpcActor).call("start_carjacked_reaction", eject_dir.normalized())
 	if was_police_veh:
@@ -6018,6 +6045,8 @@ func _tick_heli_swat_rappel(delta: float, p_pos: Vector3) -> Vector4:
 		var cur_y: float = lerpf(top_p.y, _heli_rappel_ground_y + 0.12, pr)
 		sn.global_position = Vector3(top_p.x, cur_y, top_p.z)
 		sn.velocity = Vector3.ZERO
+		if sn.visuals != null and is_instance_valid(sn.visuals):
+			sn.visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, "abseil")
 		if pr >= 1.0:
 			entry["landed"] = true
 			sn.collision_layer = 8
@@ -6528,6 +6557,10 @@ func _check_motorcycle_rider_knockoff(impact_speed: float, hit_normal: Vector3, 
 
 	if driver_player != null and is_instance_valid(driver_player):
 		if eff_impact < 15.2:
+			if eff_impact >= 6.5:
+				var rv: CharacterVisuals = driver_player.get("visuals") as CharacterVisuals
+				if rv != null and is_instance_valid(rv):
+					rv.trigger_bike_hit()
 			return
 		var rider: CharacterBody3D = driver_player
 		var throw_dir: Vector3 = pre_vel

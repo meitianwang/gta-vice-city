@@ -1160,6 +1160,8 @@ func _tick_bomb_shop_sequence(delta: float, pl: PlayerController) -> void:
 	if _bomb_shop_target_veh != null and is_instance_valid(_bomb_shop_target_veh):
 		_bomb_shop_target_veh.set_meta("car_bomb_armed", true)
 		_bomb_shop_target_veh.arm_ignition_bomb()
+		if pl != null and is_instance_valid(pl) and pl.has_method("trigger_bomber_gesture"):
+			pl.trigger_bomber_gesture(1.1)
 		AudioManager.play_sfx("cash", -4.0, 1.05)
 		GameState.show_help_message("已加装点火引爆炸弹（-$500）：车内按【开火键】上膛后下车，下次有人发动即刻引爆。", 4.5)
 	_bomb_shop_target_veh = null

@@ -105,6 +105,9 @@ var _combat_los_ok: bool = false
 var _combat_los_cd: float = 0.0
 var _idle_stop_timer: float = 0.0
 var _idle_pause_cd: float = 12.0
+var _idle_gesture_kind: String = "idle_time"
+var _seat_phase: String = ""
+var _seat_phase_timer: float = 0.0
 var _roadblock_post: bool = false
 var _roadblock_anchor: Vector3 = Vector3.ZERO
 var _vc_ped_cur: int = -1
@@ -1250,7 +1253,7 @@ func _physics_process(delta: float) -> void:
 					visuals.rotation.x = -1.38
 					visuals.position.y = 0.14
 			if dist_to_player < 2.2 or GameState.rain_intensity > 0.35:
-				_clear_sunbathe_pose()
+				_clear_sunbathe_pose(dist_to_player < 2.2)
 				ai_state = "wander"
 
 		_:
@@ -1266,8 +1269,25 @@ func _physics_process(delta: float) -> void:
 						gesture_now = "riot"
 					elif _custom_visual_preset == "lance" or mission_tag == "lance":
 						gesture_now = "lance"
+					elif _seat_phase != "":
+						_seat_phase_timer += delta
+						if _seat_phase == "down":
+							gesture_now = "seat_down"
+							if _seat_phase_timer >= 0.90:
+								_seat_phase = "idle"
+								_seat_phase_timer = 0.0
+						elif _seat_phase == "idle":
+							gesture_now = "seat_rvrs" if (player_ref != null and dist_to_player < 5.5) else "seat_idle"
+							if _idle_stop_timer <= 0.95:
+								_seat_phase = "up"
+								_seat_phase_timer = 0.0
+						else:
+							gesture_now = "seat_up"
+							if _idle_stop_timer <= 0.05:
+								_seat_phase = ""
+								_seat_phase_timer = 0.0
 					else:
-						gesture_now = "idle_time" if (absi(get_instance_id()) % 3 == 0) else ("idle_chat" if (absi(get_instance_id()) % 3 == 1) else "idle_hbhb")
+						gesture_now = _idle_gesture_kind
 				elif role in ["civ", "gang"] and _crossing_active and desired_vel.length() < 0.25:
 					gesture_now = "roadcross"
 				else:
@@ -1310,9 +1330,30 @@ func _physics_process(delta: float) -> void:
 											if visuals != null:
 												visuals.rotation.y = _wander_yaw
 											_idle_stop_timer = randf_range(3.5, 7.5)
+											var at_k: int = int(at_d.get("kind", 4))
+											if at_k == 0:
+												_idle_gesture_kind = "atm"
+												_seat_phase = ""
+											elif at_k == 1:
+												_idle_stop_timer = randf_range(6.0, 10.5)
+												_seat_phase = "down"
+												_seat_phase_timer = 0.0
+												_idle_gesture_kind = "seat_idle"
+											elif at_k == 2:
+												_idle_gesture_kind = "idle_taxi"
+												_seat_phase = ""
+											elif at_k == 3:
+												_idle_gesture_kind = "scratch"
+												_seat_phase = ""
+											else:
+												_idle_gesture_kind = "idle_cam"
+												_seat_phase = ""
 											snapped_at = true
 								if not snapped_at and randf() < 0.25:
 									_idle_stop_timer = randf_range(1.8, 4.0)
+									_seat_phase = ""
+									var id_pool: Array[String] = ["idle_time", "idle_chat", "idle_hbhb", "idle_cam", "scratch", "idle_taxi"]
+									_idle_gesture_kind = id_pool[absi(get_instance_id() + int(Engine.get_physics_frames())) % id_pool.size()]
 						desired_vel = _compute_city_pedestrian_velocity()
 			else:
 				if _state_timer <= 0.0:
@@ -1636,7 +1677,7 @@ func _update_patrol_police_observation(player_ref: CharacterBody3D, dist_to_play
 			GameState.evaluate_crime("aim_at_police", player_ref.global_position)
 
 
-func start_carjacked_reaction(eject_dir: Vector3, vehicle_type: String = "") -> void:
+func start_carjacked_reaction(eject_dir: Vector3, vehicle_type: String = "", right_door: bool = false, is_low: bool = false, is_quick: bool = false) -> void:
 	if is_dead:
 		return
 	if vehicle_type != "":
@@ -1647,7 +1688,7 @@ func start_carjacked_reaction(eject_dir: Vector3, vehicle_type: String = "") -> 
 	if visuals != null and is_instance_valid(visuals):
 		if Vector2(eject_dir.x, eject_dir.z).length() > 0.1:
 			visuals.rotation.y = atan2(eject_dir.x, eject_dir.z)
-		visuals.start_carjacked_knockdown(velocity, _knockdown_timer, int(get_instance_id()), false)
+		visuals.start_carjacked_knockdown(velocity, _knockdown_timer, int(get_instance_id()), right_door, is_low, is_quick)
 	_play_voice("jacked", true)
 
 	var player_ref: CharacterBody3D = GameState.player
@@ -2073,7 +2114,7 @@ func panic_nearby(origin: Vector3) -> void:
 	if is_dead or role == "clerk":
 		return
 	if ai_state == "sunbathe" and global_position.distance_to(origin) < 32.0:
-		_clear_sunbathe_pose()
+		_clear_sunbathe_pose(true)
 	if faction == "security" and global_position.distance_to(origin) < 28.0 and GameState.player != null and is_instance_valid(GameState.player):
 		_alert_security_pack(GameState.player, 34.0)
 		return
@@ -2361,11 +2402,11 @@ func start_sunbathing(towel_color: Color = Color(0.96, 0.34, 0.56)) -> void:
 		add_child(_sunbathe_towel)
 
 
-func _clear_sunbathe_pose() -> void:
+func _clear_sunbathe_pose(is_escape: bool = false) -> void:
 	if visuals != null and is_instance_valid(visuals):
 		visuals.rotation.x = 0.0
 		visuals.position.y = 0.0
-		visuals.trigger_sunbathe_exit()
+		visuals.trigger_sunbathe_exit(is_escape)
 
 
 func _scan_medic_cpr_target() -> void:

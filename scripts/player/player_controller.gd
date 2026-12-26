@@ -60,6 +60,9 @@ var _boarding_side: float = -1.0 # -1 左侧驾驶门, +1 右侧副驾门滑入�
 var _boarding_duration: float = 0.62
 var _boarding_is_bike: bool = false
 var _boarding_pullout_pending: bool = false
+var _boarding_quick_jack: bool = false
+var _boarding_align_mode: String = ""
+var _bomber_anim_timer: float = 0.0
 var _player_knockdown_timer: float = 0.0
 var _cough_slow_timer: float = 0.0
 var _cough_sfx_cd: float = 0.0
@@ -635,6 +638,8 @@ func _physics_process(delta: float) -> void:
 		_cough_slow_timer = maxf(0.0, _cough_slow_timer - delta)
 	if _cough_sfx_cd > 0.0:
 		_cough_sfx_cd = maxf(0.0, _cough_sfx_cd - delta)
+	if _bomber_anim_timer > 0.0:
+		_bomber_anim_timer = maxf(0.0, _bomber_anim_timer - delta)
 
 	if is_wasted:
 		_wasted_timer -= delta
@@ -1251,7 +1256,7 @@ func _process_on_foot_state(delta: float) -> void:
 		_idle_playidle_timer += delta
 	else:
 		_idle_playidle_timer = 0.0
-	var idle_g_mode: String = "playidle" if (_idle_playidle_timer >= 6.0 and String(WeaponSystem.WEAPONS[weapon_index]["id"]) in ["fists", "brass_knuckle"]) else ""
+	var idle_g_mode: String = "bomber" if _bomber_anim_timer > 0.0 else ("playidle" if (_idle_playidle_timer >= 6.0 and String(WeaponSystem.WEAPONS[weapon_index]["id"]) in ["fists", "brass_knuckle"]) else "")
 	visuals.set_wall_obstruct(wall_obs)
 	visuals.set_throw_charging(_throw_charging, clampf(_throw_charge_time / 0.62, 0.0, 1.0))
 	visuals.animate(delta, horiz_spd, gun_aiming, cam_pitch, _turn_bank, fwd_lean, is_drowning, idle_g_mode, is_crouching, false, is_reloading, r_prog)
@@ -1338,10 +1343,11 @@ func _process_driving_state(delta: float) -> void:
 		var is_rev: bool = current_vehicle.current_speed < -0.65
 		var rel_db_yaw: float = float(_vehicle_look_side) * (-PI * 0.5) if (_vehicle_look_side == -1 or _vehicle_look_side == 1) else 0.0
 		var is_boat_now: bool = (current_vehicle.domain == "water")
-		var is_low_now: bool = current_vehicle.vehicle_type in ["cheetah", "infernus", "banshee", "comet", "stinger", "phoenix", "deluxo", "hotring", "hotrina", "hotrinb", "sabretur", "supergt"]
-		var is_conv_now: bool = current_vehicle.vehicle_type in ["banshee", "stinger", "comet", "cuban", "voodoo", "esperant", "stallion", "manana", "hermes"]
+		var is_low_now: bool = current_vehicle.is_low_chassis() if current_vehicle.has_method("is_low_chassis") else false
+		var is_conv_now: bool = current_vehicle.is_convertible_open_top() if current_vehicle.has_method("is_convertible_open_top") else false
 		var anim_cls_now: String = current_vehicle.get_anim_vehicle_class() if current_vehicle.has_method("get_anim_vehicle_class") else ("biked" if is_bike_now else ("boat" if is_boat_now else ("low" if is_low_now else "car")))
-		visuals.set_vehicle_drive_state(veh_spd_norm, current_vehicle.steer_input, is_rev, rel_db_yaw, firing_driveby_now, is_low_now, is_boat_now, is_conv_now, anim_cls_now, false)
+		var bike_fallen_now: bool = current_vehicle.is_bike_fallen() if current_vehicle.has_method("is_bike_fallen") else false
+		visuals.set_vehicle_drive_state(veh_spd_norm, current_vehicle.steer_input, is_rev, rel_db_yaw, firing_driveby_now, is_low_now, is_boat_now, is_conv_now, anim_cls_now, false, bike_fallen_now)
 		visuals.animate(delta, 0.0, firing_driveby_now, 0.0, current_vehicle.steer_input, 0.0, false, drive_gesture)
 	else:
 		visuals.position = Vector3.ZERO
@@ -1361,6 +1367,11 @@ func _process_driving_state(delta: float) -> void:
 				current_vehicle.call("fire_tank_cannon", get_parent())
 		elif firing_driveby_now:
 			_fire_vehicle_driveby(_vehicle_look_side)
+		elif is_bike_now and not has_driveby_gun and Input.is_action_just_pressed("fire"):
+			var elbow_s: float = float(_vehicle_look_side) if _vehicle_look_side != 0 else 1.0
+			if visuals != null and is_instance_valid(visuals):
+				visuals.trigger_bike_elbow(elbow_s)
+			AudioManager.play_sfx("melee", -5.5, 1.08)
 
 
 func start_boarding_vehicle(veh: VehicleActor) -> void:
@@ -1368,8 +1379,10 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 		return
 	if veh.doors_locked and not veh.is_destroyed and not veh.has_ai_driver and veh.domain == "land" and not veh.is_motorcycle():
 		AudioManager.play_sfx("reload", -5.0, 1.38)
+		var lock_side_dot: float = (global_position - veh.global_position).dot(veh.global_transform.basis.x)
+		var lock_side: float = 1.0 if lock_side_dot > 0.25 else -1.0
 		if visuals != null and is_instance_valid(visuals):
-			visuals.set_vehicle_transition("locked_door", 0.35, -1.0, false)
+			visuals.set_vehicle_transition("locked_door", 0.35, lock_side, false)
 		GameState.show_help_message("车门已上锁！", 1.8)
 		return
 	is_crouching = false
@@ -1384,6 +1397,10 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 	_boarding_duration = 0.48 if _boarding_is_bike else (0.84 if occupied_car else 0.62)
 	_boarding_timer = _boarding_duration
 	_boarding_pullout_pending = occupied_car
+	_boarding_quick_jack = occupied_car and Input.is_action_pressed("sprint")
+	var fwd_dot: float = absf((global_position - veh.global_position).dot(veh.global_transform.basis.z))
+	var b_low_start: bool = veh.is_low_chassis() if veh.has_method("is_low_chassis") else false
+	_boarding_align_mode = ("align_low" if b_low_start else "align_high") if (not _boarding_is_bike and fwd_dot > 0.95) else ""
 	# 上车过渡期间立即关闭玩家碰撞层，避免胶囊体顶推车身导致“一上车就横向漂移”
 	collision_layer = 0
 	velocity = Vector3.ZERO
@@ -1392,7 +1409,7 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 	if not _boarding_is_bike and not occupied_car and veh.has_method("pulse_door_open"):
 		veh.call("pulse_door_open", 1 if _boarding_side > 0.0 else 0)
 	if _boarding_is_bike and veh.has_ai_driver and veh.has_method("eject_driver_for_carjack"):
-		veh.call("eject_driver_for_carjack", 1 if _boarding_side > 0.0 else 0)
+		veh.call("eject_driver_for_carjack", 1 if _boarding_side > 0.0 else 0, _boarding_quick_jack)
 		AudioManager.play_tommy_voice("jacking", false, 0.88)
 	if not _boarding_is_bike and not occupied_car:
 		AudioManager.play_vehicle_door(veh.vehicle_type, true)
@@ -1433,7 +1450,7 @@ func _process_boarding_vehicle(delta: float) -> void:
 			_boarding_vehicle.call("pulse_door_open", door_idx_p, 0.92)
 		AudioManager.play_vehicle_door(_boarding_vehicle.vehicle_type, true)
 		if _boarding_vehicle.has_ai_driver and _boarding_vehicle.has_method("eject_driver_for_carjack"):
-			_boarding_vehicle.call("eject_driver_for_carjack", door_idx_p)
+			_boarding_vehicle.call("eject_driver_for_carjack", door_idx_p, _boarding_quick_jack)
 			AudioManager.play_tommy_voice("jacking", false, 0.88)
 	var door_off: float = _boarding_vehicle.get_half_width() + (0.34 if _boarding_is_bike else 0.46)
 	var door_world: Vector3 = _boarding_vehicle.global_position + _boarding_vehicle.global_transform.basis.x * (_boarding_side * door_off)
@@ -1452,8 +1469,22 @@ func _process_boarding_vehicle(delta: float) -> void:
 	visuals.rotation.y = lerp_angle(visuals.rotation.y, desired_yaw, delta * 15.0)
 	var mode_str: String = "entering_bike" if _boarding_is_bike else "entering_car"
 	var b_anim_cls: String = _boarding_vehicle.get_anim_vehicle_class() if _boarding_vehicle.has_method("get_anim_vehicle_class") else ("biked" if _boarding_is_bike else "car")
-	visuals.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, b_anim_cls == "low", b_anim_cls == "boat", false, b_anim_cls, velocity.length() > 3.2)
-	visuals.set_vehicle_transition(mode_str, prog, _boarding_side, _boarding_duration > 0.72)
+	var b_is_low: bool = _boarding_vehicle.is_low_chassis() if _boarding_vehicle.has_method("is_low_chassis") else false
+	var b_is_conv: bool = _boarding_vehicle.is_convertible_open_top() if _boarding_vehicle.has_method("is_convertible_open_top") else false
+	var b_bike_fallen: bool = _boarding_vehicle.is_bike_fallen() if _boarding_vehicle.has_method("is_bike_fallen") else false
+	var trans_mode: String = mode_str
+	var is_jack_now: bool = _boarding_duration > 0.72
+	if not _boarding_is_bike:
+		if _boarding_align_mode != "" and prog < 0.24:
+			trans_mode = _boarding_align_mode
+		elif _boarding_quick_jack and prog >= 0.20:
+			trans_mode = "qjack"
+		elif is_jack_now and absf(_boarding_vehicle.current_speed) > 2.2 and prog >= 0.24:
+			trans_mode = "rolldoor"
+		elif not is_jack_now and _boarding_side > 0.0 and b_anim_cls in ["car", "low"] and prog >= 0.62:
+			trans_mode = "shuffle_alt" if (b_is_low and (absi(_boarding_vehicle.get_instance_id()) % 2 == 1)) else "shuffle"
+	visuals.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, b_is_low, b_anim_cls == "boat", b_is_conv, b_anim_cls, velocity.length() > 3.2, b_bike_fallen)
+	visuals.set_vehicle_transition(trans_mode, prog, _boarding_side, is_jack_now)
 	visuals.animate(delta, 0.0, false, 0.0, 0.0, 0.0, false, mode_str)
 	if _boarding_timer <= 0.0:
 		var target_v: VehicleActor = _boarding_vehicle
@@ -1585,6 +1616,10 @@ func end_rc_remote_session() -> void:
 		teleport_to_world_pos(_rc_return_pos, _rc_return_yaw)
 
 
+func trigger_bomber_gesture(dur: float = 1.1) -> void:
+	_bomber_anim_timer = maxf(_bomber_anim_timer, dur)
+
+
 func apply_teargas_cough(gas_center: Vector3) -> void:
 	if is_wasted or current_vehicle != null:
 		return
@@ -1604,11 +1639,15 @@ func exit_current_vehicle() -> void:
 	var car_spd: float = car_vel.length()
 	var high_speed_bailout: bool = (car_spd > 10.5 and current_vehicle.domain == "land")
 	var was_bike: bool = current_vehicle.has_method("is_motorcycle") and bool(current_vehicle.call("is_motorcycle"))
-	var was_low_car: bool = current_vehicle.vehicle_type in ["cheetah", "infernus", "banshee", "comet", "stinger", "phoenix", "deluxo", "hotring", "hotrina", "hotrinb", "sabretur", "supergt"]
+	var was_low_car: bool = current_vehicle.is_low_chassis() if current_vehicle.has_method("is_low_chassis") else false
 	var was_anim_cls: String = current_vehicle.get_anim_vehicle_class() if current_vehicle.has_method("get_anim_vehicle_class") else ("biked" if was_bike else ("low" if was_low_car else "car"))
+	var veh_origin_ex: Vector3 = current_vehicle.global_position
+	var veh_right_ex: Vector3 = current_vehicle.global_transform.basis.x
+	var was_rolled: bool = (not was_bike and current_vehicle.has_method("get_rollover_abs_angle") and float(current_vehicle.call("get_rollover_abs_angle")) > 1.05)
 	if not was_bike and current_vehicle.has_method("pulse_door_open"):
 		current_vehicle.call("pulse_door_open", 0, 1.45 if high_speed_bailout else 0.76)
 	var exit_pos: Vector3 = current_vehicle.release_player(high_speed_bailout)
+	var exit_side_s: float = -1.0 if was_anim_cls == "coach" else (1.0 if (exit_pos - veh_origin_ex).dot(veh_right_ex) > 0.15 else -1.0)
 	current_vehicle = null
 	_vehicle_look_side = 0
 	_was_vehicle_side_looking = false
@@ -1629,13 +1668,19 @@ func exit_current_vehicle() -> void:
 		velocity = Vector3(car_vel.x * 0.65, 3.2, car_vel.z * 0.65)
 		if Vector2(car_vel.x, car_vel.z).length() > 0.5:
 			visuals.rotation.y = atan2(-car_vel.x, -car_vel.z)
+		if was_bike:
+			visuals.trigger_vehicle_exit(true, exit_side_s, false, was_anim_cls, true)
 		_player_knockdown_timer = 1.28
 		visuals.start_knockdown(velocity, 1.28, randi(), true, was_bike)
 		apply_damage(clampf((car_spd - 9.0) * 0.85, 6.0, 22.0), global_position, null, true)
 		AudioManager.play_sfx("melee", -6.0, 0.82)
 	else:
 		velocity = car_vel * 0.35
-		visuals.trigger_vehicle_exit(was_bike, -1.0, was_low_car, was_anim_cls, high_speed_bailout)
+		if was_rolled:
+			visuals.set_vehicle_transition("crawlout", 0.35, 1.0, false)
+			visuals.trigger_vehicle_exit(false, 1.0, was_low_car, was_anim_cls, false)
+		else:
+			visuals.trigger_vehicle_exit(was_bike, exit_side_s, was_low_car, was_anim_cls, false)
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
 	AudioManager.update_radio_playback(false, "")
 
@@ -1667,7 +1712,6 @@ func knock_off_motorcycle(throw_vel: Vector3, scrape_dmg: float) -> void:
 	velocity = throw_vel
 	_player_knockdown_timer = 1.32
 	visuals.start_knockdown(velocity, 1.32, randi(), true, true)
-	visuals.trigger_bike_hit()
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
 	AudioManager.update_radio_playback(false, "")
 	AudioManager.play_sfx("melee", -5.5, 0.84)

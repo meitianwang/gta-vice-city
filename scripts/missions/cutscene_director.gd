@@ -20,7 +20,7 @@ const TOMMY_CUTSCENE_OUTFIT_GLBS: Array[String] = [
 	"cs_tommy10.glb", # 11: Black Tracksuit
 ]
 
-const INTRO_LOCKED_OUTFIT_SCENES: Array[String] = ["int_a", "int_m", "int_d", "int_b", "hotel"]
+const INTRO_LOCKED_OUTFIT_SCENES: Array[String] = ["int_a", "int_m", "int_m2", "int_d", "int_b", "hotel"]
 
 const CUTSCENE_BONE_ALIASES: Dictionary = {
 	"Bip01_L_Clavicle": "L_Clavicle",
