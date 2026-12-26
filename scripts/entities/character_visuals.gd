@@ -361,11 +361,11 @@ const PED_IFP_GESTURE_CLIPS: Dictionary = {
 }
 
 const FIREARM_AIM_IDLE_PHASE: Dictionary = {
-	"colt45/colt45_fire": 0.45,
+	"colt45/colt45_fire": 0.59,
 	"colt45/colt45_cop": 0.68,
-	"python/python_fire": 0.68,
-	"uzi/uzi_fire": 0.72,
-	"tec/tec_fire": 0.75,
+	"python/python_fire": 0.58,
+	"uzi/uzi_fire": 0.50,
+	"tec/tec_fire": 0.74,
 	"shotgun/shotgun_fire": 0.65,
 	"buddy/buddy_fire": 0.40,
 	"rifle/rifle_fire": 0.60,
@@ -2639,7 +2639,7 @@ static func _quat_slerp_hemi(qa: Quaternion, qb: Quaternion, w: float) -> Quater
 	return qa.slerp(qb_aligned, w)
 
 
-func _sample_motion_into(clip_id: String, phase_01: float, out_q: Array[Quaternion], out_t: PackedVector3Array) -> int:
+func _sample_motion_into(clip_id: String, phase_01: float, out_q: Array[Quaternion], out_t: PackedVector3Array, force_clamp: bool = false) -> int:
 	if not _motion_clips.has(clip_id):
 		_motion_tmp_rmask = 0
 		for i: int in range(24):
@@ -2653,7 +2653,7 @@ func _sample_motion_into(clip_id: String, phase_01: float, out_q: Array[Quaterni
 	_motion_tmp_rmask = rmask
 	var quats: Array[Quaternion] = clip["quats"]
 	var trans: PackedVector3Array = clip["trans"]
-	var u: float = fposmod(phase_01, 1.0) if bool(clip["loop"]) else clampf(phase_01, 0.0, 1.0)
+	var u: float = clampf(phase_01, 0.0, 1.0) if (force_clamp or not bool(clip["loop"])) else fposmod(phase_01, 1.0)
 	var fpos: float = u * float(fcnt - 1)
 	var i0: int = clampi(int(floor(fpos)), 0, fcnt - 1)
 	var i1: int = mini(i0 + 1, fcnt - 1)
@@ -2830,6 +2830,8 @@ func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
 				mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
 			_last_two_hand_basis = mount_basis
 			_has_last_two_hand_basis = true
+			if wid in ["carbine", "ruger"]:
+				mount_basis = (mount_basis * Basis(Vector3.RIGHT, deg_to_rad(-6.0))).orthonormalized()
 			grip_offset = Vector3(0.0, -0.02, 0.03)
 	elif w_group == "chainsaw" and l_idx >= 0:
 		var l_xf_c: Transform3D = skel_to_pelvis * _skel.get_bone_global_pose(l_idx)
@@ -2848,7 +2850,10 @@ func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
 		grip_offset = Vector3(buzz_x, -0.02 + buzz_y, -0.08)
 	elif w_group == "heavy":
 		mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
-		if wid == "rpg":
+		if wid == "flamethrower":
+			mount_basis = (mount_basis * Basis(Vector3.RIGHT, deg_to_rad(41.0))).orthonormalized()
+			grip_offset = Vector3(0.0, -0.02, 0.01)
+		elif wid == "rpg":
 			grip_offset = Vector3(0.0, -0.02, 0.07)
 		elif wid == "minigun":
 			grip_offset = Vector3(0.0, -0.10, 0.04)
@@ -3675,7 +3680,7 @@ func _apply_vehicle_seated_pose(
 		if is_driver and absf(steer_val) > 0.08:
 			var lean_left: bool = (steer_val > 0.0) if (bk_grp in ["bikeh", "bikes"]) else (steer_val < 0.0)
 			var lr_bk: String = String(bk_map["left"] if lean_left else bk_map["right"])
-			var tm_bl: int = _sample_motion_into(lr_bk, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t)
+			var tm_bl: int = _sample_motion_into(lr_bk, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t, true)
 			_blend_tmp_into_pose(clampf(absf(steer_val), 0.0, 1.0) * 0.90, tm_bl)
 		if db_b > 0.05 and has_firearm:
 			var db_bk_key: String = "drivebyft"
@@ -3683,18 +3688,19 @@ func _apply_vehicle_seated_pose(
 				db_bk_key = "drivebylhs"
 			elif db_yaw_deg < -28.0:
 				db_bk_key = "drivebyrhs"
-			var tm_bdb: int = _sample_motion_into(String(bk_map[db_bk_key]), clampf(db_b, 0.0, 1.0), _motion_tmp_q, _motion_tmp_t)
+			var tm_bdb: int = _sample_motion_into(String(bk_map[db_bk_key]), clampf(db_b, 0.0, 1.0), _motion_tmp_q, _motion_tmp_t, true)
 			_blend_tmp_into_pose_masked(db_b * 0.95, tm_bdb, UPPER_BODY_MASK, false)
 		if _bike_elbow_timer > 0.0 and _bike_elbow_clip != "" and _motion_clips.has(_bike_elbow_clip):
 			var be_p: float = clampf(1.0 - (_bike_elbow_timer / 0.44), 0.0, 1.0)
-			var tm_be: int = _sample_motion_into(_bike_elbow_clip, be_p, _motion_tmp_q, _motion_tmp_t)
+			var tm_be: int = _sample_motion_into(_bike_elbow_clip, be_p, _motion_tmp_q, _motion_tmp_t, true)
 			_blend_tmp_into_pose_masked(1.0 - be_p * be_p * 0.5, tm_be, UPPER_BODY_MASK, false)
 		if _bike_hit_timer > 0.0:
 			var bh_p: float = clampf(1.0 - (_bike_hit_timer / 0.42), 0.0, 1.0)
-			var tm_bh: int = _sample_motion_into(String(bk_map["hit"]), bh_p, _motion_tmp_q, _motion_tmp_t)
+			var tm_bh: int = _sample_motion_into(String(bk_map["hit"]), bh_p, _motion_tmp_q, _motion_tmp_t, true)
 			_blend_tmp_into_pose(1.0 - bh_p * bh_p, tm_bh)
 		pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -_hips_rest_y + 0.20, 0.0), clampf(delta * 12.0, 0.0, 1.0))
-		pelvis_root.rotation_degrees = Vector3.ZERO
+		var bikes_lean_z: float = (steer_val * 12.0 * clampf(_veh_speed_norm * 2.5, 0.35, 1.0)) if (bk_grp == "bikes" and is_driver and absf(steer_val) > 0.08) else 0.0
+		pelvis_root.rotation_degrees = Vector3(0.0, 0.0, bikes_lean_z)
 		_apply_motion_pose_to_skeleton(delta)
 		if db_b > 0.15 and has_firearm:
 			_align_firearm_aim_pitch(db_b, aim_pitch, clampf(delta * 14.0, 0.0, 1.0), resolve_weapon_motion_group(_active_weapon_id), delta)
@@ -3712,35 +3718,35 @@ func _apply_vehicle_seated_pose(
 		if is_driver and absf(steer_val) > 0.08:
 			var st_key: String = ""
 			if _veh_is_boat:
-				st_key = "boat_l" if steer_val < 0.0 else "boat_r"
+				st_key = "boat_l" if steer_val > 0.0 else "boat_r"
 			elif _veh_is_low:
-				st_key = "drive_low_l" if steer_val < 0.0 else "drive_low_r"
+				st_key = "drive_low_l" if steer_val > 0.0 else "drive_low_r"
 			else:
-				st_key = "drive_std_l" if steer_val < 0.0 else "drive_std_r"
+				st_key = "drive_std_l" if steer_val > 0.0 else "drive_std_r"
 			var st_clip: String = String(PED_IFP_VEHICLE_CLIPS[st_key])
 			if _motion_clips.has(st_clip):
-				var tm_st: int = _sample_motion_into(st_clip, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t)
+				var tm_st: int = _sample_motion_into(st_clip, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t, true)
 				_blend_tmp_into_pose(clampf(absf(steer_val), 0.0, 1.0) * 0.85, tm_st)
 		if rev_b > 0.04 and is_driver:
 			var rev_clip: String = String(PED_IFP_VEHICLE_CLIPS["boat_back" if _veh_is_boat else "drive_rev"])
 			if _motion_clips.has(rev_clip):
-				var tm_rv: int = _sample_motion_into(rev_clip, rev_b, _motion_tmp_q, _motion_tmp_t)
+				var tm_rv: int = _sample_motion_into(rev_clip, rev_b, _motion_tmp_q, _motion_tmp_t, true)
 				_blend_tmp_into_pose(rev_b * 0.90, tm_rv)
 		if db_b > 0.05 and has_firearm:
 			var db_side_r: bool = (is_pass_db or db_yaw_deg < -10.0)
 			var db_key: String = ("db_low_r" if db_side_r else "db_low_l") if _veh_is_low else ("db_std_r" if db_side_r else "db_std_l")
 			var db_clip: String = String(PED_IFP_VEHICLE_CLIPS[db_key])
 			if _motion_clips.has(db_clip):
-				var tm_db: int = _sample_motion_into(db_clip, clampf(db_b, 0.0, 1.0), _motion_tmp_q, _motion_tmp_t)
+				var tm_db: int = _sample_motion_into(db_clip, clampf(db_b, 0.0, 1.0), _motion_tmp_q, _motion_tmp_t, true)
 				_blend_tmp_into_pose_masked(db_b * 0.94, tm_db, UPPER_BODY_MASK, false)
 			var fire_db_clip: String = _resolve_firearm_motion_clip(_active_weapon_id, false, is_reloading, _fire_clip_timer > 0.0)
 			if fire_db_clip != "" and _motion_clips.has(fire_db_clip) and (_fire_clip_timer > 0.0 or is_reloading):
 				var fdb_ph: float = clampf(1.0 - _fire_clip_timer / maxf(0.05, _fire_clip_dur), 0.0, 1.0) if _fire_clip_timer > 0.0 else reload_progress
-				var tm_fdb: int = _sample_motion_into(fire_db_clip, fdb_ph, _motion_tmp_q, _motion_tmp_t)
+				var tm_fdb: int = _sample_motion_into(fire_db_clip, fdb_ph, _motion_tmp_q, _motion_tmp_t, true)
 				_blend_tmp_into_pose_masked(db_b * 0.72, tm_fdb, 0x00F800, false)
 		if _door_close_timer > 0.0 and _door_close_clip != "" and _motion_clips.has(_door_close_clip):
 			var dc_p: float = clampf(1.0 - (_door_close_timer / 0.34), 0.0, 1.0)
-			var tm_dc: int = _sample_motion_into(_door_close_clip, dc_p, _motion_tmp_q, _motion_tmp_t)
+			var tm_dc: int = _sample_motion_into(_door_close_clip, dc_p, _motion_tmp_q, _motion_tmp_t, true)
 			_blend_tmp_into_pose_masked(1.0 - dc_p * dc_p, tm_dc, UPPER_BODY_MASK, false)
 		var seated_pelvis_y: float = 0.0 if _veh_is_boat else (-_hips_rest_y + 0.16)
 		pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, seated_pelvis_y, 0.0), clampf(delta * 12.0, 0.0, 1.0))

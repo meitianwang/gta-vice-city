@@ -1024,7 +1024,16 @@ static func _vc_style_materials(
 						dup.clearcoat = 0.85
 						dup.clearcoat_roughness = 0.08
 						out_paint2_mats.append(dup)
-					elif mname.begins_with("VC_GLASS") or mname.begins_with("DUMMY_MATERIAL"):
+					elif mname.contains("TRANSPARENTBLOCK"):
+						dup.albedo_texture = null
+						dup.albedo_color = Color(0.0, 0.0, 0.0, 0.0)
+						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+						dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+						dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+						dup.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+						mi.set_surface_override_material(i, dup)
+						continue
+					elif mname.begins_with("VC_GLASS") or mname.begins_with("DUMMY_MATERIAL") or mname.contains("GREY64A_FFFFFF66"):
 						dup.albedo_texture = null
 						dup.albedo_color = Color(0.05, 0.09, 0.13, 0.56)
 						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

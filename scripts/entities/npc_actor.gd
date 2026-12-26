@@ -1267,7 +1267,7 @@ func _physics_process(delta: float) -> void:
 					desired_vel = Vector3.ZERO
 					if GameState.ped_riot_cheat:
 						gesture_now = "riot"
-					elif (_custom_visual_preset == "lance" or mission_tag == "lance") and (hp < 55.0 or mission_tag == "lance_wounded"):
+					elif (_custom_visual_preset == "lance" or mission_tag == "lance") and hp < 55.0:
 						gesture_now = "lance"
 					elif _seat_phase != "":
 						_seat_phase_timer += delta

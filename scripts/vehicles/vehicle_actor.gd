@@ -4867,9 +4867,9 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 	match vehicle_type:
 		"pcj_600":
 			return {
-				"pos": Vector3(0.0, 0.78, 0.34 if not is_passenger else 0.64),
+				"pos": Vector3(0.0, 0.78, 0.46 if not is_passenger else 0.72),
 				"scale": 0.92,
-				"recline": -10.0,
+				"recline": -8.0,
 				"wheel_center": Vector3(0.0, 0.96, -0.64),
 				"wheel_radius": 0.30,
 				"wheel_tilt": 10.0,
@@ -4894,7 +4894,7 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"faggio", "pizza_boy":
 			return {
-				"pos": Vector3(0.0, 0.62, 0.30 if not is_passenger else 0.56),
+				"pos": Vector3(0.0, 0.64, 0.25 if not is_passenger else 0.56),
 				"scale": 0.90,
 				"recline": 2.0,
 				"wheel_center": Vector3(0.0, 0.98, -0.56),
@@ -4919,7 +4919,7 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.150,
 				"wheel_tilt": 20.0,
 			}
-		"pony", "rumpo", "burrito", "boxville", "mule", "yankee", "benson", "top_fun", "securicar", "enforcer", "swat_van", "barrack_ol", "flatbed":
+		"pony", "rumpo", "burrito", "gang_burrito", "boxville", "mule", "yankee", "benson", "top_fun", "securicar", "enforcer", "flatbed":
 			return {
 				"pos": Vector3(side_sign * 0.48, 1.18, -0.95),
 				"scale": 0.84,
@@ -4928,7 +4928,142 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.175,
 				"wheel_tilt": 26.0,
 			}
-		"maverick", "police_maverick", "vcn_maverick", "sea_sparrow", "sparrow", "hunter", "skimmer":
+		"spand_express":
+			return {
+				"pos": Vector3(side_sign * 0.48, 1.08, -1.25),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.48, 1.38, -1.66),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"ambulance":
+			return {
+				"pos": Vector3(side_sign * 0.48, 1.12, -1.25),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.48, 1.42, -1.66),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"mr_whoopee":
+			return {
+				"pos": Vector3(side_sign * 0.48, 1.06, -1.22),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.48, 1.36, -1.64),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"barracks_ol":
+			return {
+				"pos": Vector3(side_sign * 0.50, 2.02, -1.35),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.50, 2.34, -1.78),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"fire_truck":
+			return {
+				"pos": Vector3(side_sign * 0.52, 1.24, -2.85),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.52, 1.58, -3.26),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"bus":
+			return {
+				"pos": Vector3(side_sign * 0.54, 1.18, -2.92),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.54, 1.52, -3.34),
+				"wheel_radius": 0.195,
+				"wheel_tilt": 30.0,
+			}
+		"coach":
+			return {
+				"pos": Vector3(side_sign * 0.54, 1.30, -3.85),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.54, 1.64, -4.26),
+				"wheel_radius": 0.195,
+				"wheel_tilt": 30.0,
+			}
+		"linerunner":
+			return {
+				"pos": Vector3(side_sign * 0.54, 1.56, -2.10),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.54, 1.88, -2.52),
+				"wheel_radius": 0.190,
+				"wheel_tilt": 28.0,
+			}
+		"packer":
+			return {
+				"pos": Vector3(side_sign * 0.54, 1.56, -3.20),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.54, 1.88, -3.62),
+				"wheel_radius": 0.190,
+				"wheel_tilt": 28.0,
+			}
+		"trashmaster":
+			return {
+				"pos": Vector3(side_sign * 0.52, 1.38, -2.95),
+				"scale": 0.84,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.52, 1.72, -3.36),
+				"wheel_radius": 0.185,
+				"wheel_tilt": 28.0,
+			}
+		"rhino_tank":
+			return {
+				"pos": Vector3(side_sign * 0.42, 1.05, -1.50),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.42, 1.38, -1.90),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 22.0,
+			}
+		"caddy":
+			return {
+				"pos": Vector3(side_sign * 0.36, 0.78, 0.10),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.36, 1.06, -0.30),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 20.0,
+			}
+		"baggage":
+			return {
+				"pos": Vector3(side_sign * 0.36, 0.82, 0.12),
+				"scale": 0.80,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.36, 1.08, -0.32),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 20.0,
+			}
+		"bf_injection":
+			return {
+				"pos": Vector3(side_sign * 0.40, 0.42, 0.02),
+				"scale": 0.80,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.40, 0.82, -0.36),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"bobcat", "landstalker", "rancher", "fbi_rancher", "mesa_grande", "patriot", "sandking", "moonbeam", "walton":
+			return {
+				"pos": Vector3(side_sign * 0.42, 0.78, clampf(seat_offset_dist - 0.13, -0.18, 0.30)),
+				"scale": 0.82,
+				"recline": 12.0,
+				"wheel_center": Vector3(-0.42, 1.12, -0.44),
+				"wheel_radius": 0.160,
+				"wheel_tilt": 24.0,
+			}
+		"maverick", "police_maverick", "vcn_maverick", "chopper", "sea_sparrow", "sparrow":
 			return {
 				"pos": Vector3(side_sign * 0.44, 1.24, -1.80),
 				"scale": 0.84,
@@ -4937,39 +5072,120 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.145,
 				"wheel_tilt": 16.0,
 			}
+		"hunter":
+			return {
+				"pos": Vector3(0.0, 1.98, -1.95 if not is_passenger else -1.10),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(0.0, 2.28, -2.30),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"skimmer":
+			return {
+				"pos": Vector3(side_sign * 0.44, 2.18, -0.35),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.44, 2.48, -0.74),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"deaddodo":
+			return {
+				"pos": Vector3(side_sign * 0.44, 1.54, -0.35),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.44, 1.86, -0.74),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
 		"squalo":
 			return {
-				"pos": Vector3(-side_sign * 0.68, 1.70, -0.10),
+				"pos": Vector3(-side_sign * 0.68, 1.88, -0.10),
 				"scale": 0.86,
 				"recline": 6.0,
-				"wheel_center": Vector3(0.68, 2.48, -0.62),
-				"wheel_radius": 0.16,
+				"wheel_center": Vector3(0.68, 2.52, -0.60),
+				"wheel_radius": 0.160,
 				"wheel_tilt": 24.0,
 			}
-		"jetmax", "speeder", "predator":
+		"speeder":
 			return {
-				"pos": Vector3(side_sign * 0.48, 1.05, 0.24),
+				"pos": Vector3(-side_sign * 0.48, 0.68, -2.10),
 				"scale": 0.84,
 				"recline": 6.0,
-				"wheel_center": Vector3(-0.48, 1.60, -0.18),
+				"wheel_center": Vector3(0.48, 1.48, -2.62),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 24.0,
 			}
-		"tropic", "rio", "marquis", "reefer", "coastg":
+		"jetmax":
 			return {
-				"pos": Vector3(side_sign * 0.46, 0.65, 0.25),
+				"pos": Vector3(side_sign * 0.48, 1.19, -0.12),
 				"scale": 0.84,
 				"recline": 6.0,
-				"wheel_center": Vector3(-0.46, 1.18, -0.22),
+				"wheel_center": Vector3(-0.48, 1.88, -0.56),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 24.0,
+			}
+		"predator":
+			return {
+				"pos": Vector3(side_sign * 0.48, 0.88, 0.24),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.48, 1.66, -0.20),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 24.0,
+			}
+		"tropic":
+			return {
+				"pos": Vector3(side_sign * 0.46, 1.21, 1.25),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.46, 1.98, 0.80),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 24.0,
+			}
+		"reefer":
+			return {
+				"pos": Vector3(-side_sign * 0.41, 1.24, -1.68),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(0.41, 2.18, -2.22),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 24.0,
+			}
+		"rio":
+			return {
+				"pos": Vector3(side_sign * 0.46, 1.76, 1.35),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.46, 2.52, 0.90),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 24.0,
+			}
+		"marquis":
+			return {
+				"pos": Vector3(side_sign * 0.46, 2.20, 1.65),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.46, 2.98, 1.20),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 24.0,
+			}
+		"coastguard":
+			return {
+				"pos": Vector3(side_sign * 0.42, 0.74, 0.10),
+				"scale": 0.84,
+				"recline": 6.0,
+				"wheel_center": Vector3(-0.42, 1.52, -0.35),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 24.0,
 			}
 		"dinghy":
 			return {
-				"pos": Vector3(side_sign * 0.38, 0.40, 0.45),
+				"pos": Vector3(side_sign * 0.38, 0.29, 0.45),
 				"scale": 0.82,
 				"recline": 6.0,
-				"wheel_center": Vector3(-0.38, 0.96, 0.05),
+				"wheel_center": Vector3(-0.38, 1.04, 0.05),
 				"wheel_radius": 0.140,
 				"wheel_tilt": 22.0,
 			}
