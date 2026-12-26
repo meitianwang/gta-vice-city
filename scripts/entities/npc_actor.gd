@@ -57,6 +57,8 @@ static var _s_foot_spike_cd_msec: int = 0
 var _argue_elapsed: float = 0.0
 var _police_arrest_timer: float = 0.0
 var _last_hit_from_vehicle: bool = false
+var _last_hit_zone: String = ""
+var _sunbathe_elapsed: float = 0.0
 var _in_melee_hit: bool = false
 var _force_melee_knockdown: bool = false
 var _knockdown_timer: float = 0.0
@@ -1207,6 +1209,7 @@ func _physics_process(delta: float) -> void:
 					visuals.rotation.y = lerp_angle(visuals.rotation.y, atan2(-dir_dp.x, -dir_dp.z), delta * 9.0)
 					desired_vel = dir_dp * 2.15
 				else:
+					gesture_now = "hookertalk"
 					_prostitute_car.pulse_door_open(1, 0.85)
 					AudioManager.play_vehicle_door_3d(_prostitute_car.vehicle_type, door_p, false, 20.0)
 					in_vehicle = true
@@ -1235,9 +1238,15 @@ func _physics_process(delta: float) -> void:
 
 		"sunbathe":
 			desired_vel = Vector3.ZERO
+			_sunbathe_elapsed += delta
 			if visuals != null and is_instance_valid(visuals):
-				visuals.rotation.x = -1.38
-				visuals.position.y = 0.14
+				if visuals._can_use_motion_bank():
+					visuals.rotation.x = 0.0
+					visuals.position.y = 0.0
+					gesture_now = "bather_down" if _sunbathe_elapsed < 1.2 else "bather_idle"
+				else:
+					visuals.rotation.x = -1.38
+					visuals.position.y = 0.14
 			if dist_to_player < 2.2 or GameState.rain_intensity > 0.35:
 				_clear_sunbathe_pose()
 				ai_state = "wander"
@@ -1251,6 +1260,9 @@ func _physics_process(delta: float) -> void:
 				elif role in ["civ", "gang"] and not _crossing_active and _idle_stop_timer > 0.0:
 					_idle_stop_timer = maxf(0.0, _idle_stop_timer - delta)
 					desired_vel = Vector3.ZERO
+					gesture_now = "idle_time" if (absi(get_instance_id()) % 3 == 0) else ("idle_chat" if (absi(get_instance_id()) % 3 == 1) else "idle_hbhb")
+				elif role in ["civ", "gang"] and _crossing_active and desired_vel.length() < 0.25:
+					gesture_now = "roadcross"
 				else:
 					var followed_magnet: bool = false
 					if GameState.fanny_magnet_cheat and role == "civ" and visuals._is_female_rig and not GameState.ped_riot_cheat and not GameState.peds_attack_player_cheat:
@@ -2166,6 +2178,13 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 			var local_hit: Vector3 = visuals.global_transform.basis.orthonormalized().transposed() * (hit_pos - global_position)
 			if absf(local_hit.x) > 0.16:
 				hit_zone = "left" if local_hit.x < 0.0 else "right"
+		_last_hit_zone = hit_zone
+		if not _in_melee_hit and not is_headshot:
+			var lh_rag: Vector3 = visuals.global_transform.basis.orthonormalized().transposed() * (hit_pos - global_position)
+			if rel_y < 0.78:
+				_last_hit_zone = "leg_l" if lh_rag.x < 0.0 else "leg_r"
+			elif absf(lh_rag.x) > 0.18:
+				_last_hit_zone = "arm_l" if lh_rag.x < 0.0 else "arm_r"
 		var flinch_origin: Vector3 = (attacker as Node3D).global_position if (attacker is Node3D) else hit_pos
 		visuals.trigger_hit_flinch(flinch_origin, 1.45 if is_headshot else clampf(0.85 + amount * 0.012, 0.85, 1.35), hit_zone)
 		var one_hit_kd: bool = bool(ped_stat.get("one_hit_knockdown", false)) and (_in_melee_hit or amount >= 8.0)
@@ -2320,6 +2339,7 @@ func configure_indoor_stroll(pt_a: Vector3, pt_b: Vector3) -> void:
 
 func start_sunbathing(towel_color: Color = Color(0.96, 0.34, 0.56)) -> void:
 	ai_state = "sunbathe"
+	_sunbathe_elapsed = 0.0
 	if _sunbathe_towel == null:
 		_sunbathe_towel = MeshInstance3D.new()
 		var qm := QuadMesh.new()
@@ -2678,7 +2698,7 @@ func _die(decapitated: bool = false) -> void:
 			visuals.sever_head()
 			if get_parent() != null:
 				WeaponSystem.spawn_neck_blood_fountain(get_parent(), self)
-		visuals.start_ragdoll(velocity, get_instance_id())
+		visuals.start_ragdoll(velocity, get_instance_id(), _last_hit_zone)
 	_play_voice("death", true)
 
 	if not in_vehicle:

@@ -35,6 +35,7 @@ const CUTSCENE_BONE_ALIASES: Dictionary = {
 	"Root_R_Finger01": "R_Index_A01",
 	"Bip01_L_Finger0Nub": "L_Thumb_E02",
 	"Bip01_R_Finger0Nub": "R_Thumb_E02",
+	"wing_lf_dummy": "wnlfdum",
 }
 
 const SCENE_SOCKET_ATTACHMENTS: Dictionary = {
@@ -374,8 +375,15 @@ func _load_cutbin_and_spawn_actors(res_path: String) -> void:
 			var s_idx: int = -1
 			if skel != null:
 				s_idx = skel.find_bone(bname)
+				if s_idx < 0 and not bname.begins_with("Root_"):
+					s_idx = skel.find_bone("Root_" + bname)
+				if s_idx < 0 and bname.begins_with("Root_"):
+					s_idx = skel.find_bone(bname.substr(5))
 				if s_idx < 0 and CUTSCENE_BONE_ALIASES.has(bname):
-					s_idx = skel.find_bone(String(CUTSCENE_BONE_ALIASES[bname]))
+					var cs_alias: String = String(CUTSCENE_BONE_ALIASES[bname])
+					s_idx = skel.find_bone(cs_alias)
+					if s_idx < 0 and not cs_alias.begins_with("Root_"):
+						s_idx = skel.find_bone("Root_" + cs_alias)
 			var base: int = bi * 5
 			bone_table[base] = s_idx
 			bone_table[base + 1] = tk
@@ -414,8 +422,15 @@ func _load_cutbin_and_spawn_actors(res_path: String) -> void:
 			var tgt_skel: Skeleton3D = skel_by_actor[tgt_aid] as Skeleton3D
 			var want_bone: String = String(att_d.get("bone", ""))
 			var b_idx: int = tgt_skel.find_bone(want_bone)
+			if b_idx < 0 and not want_bone.begins_with("Root_"):
+				b_idx = tgt_skel.find_bone("Root_" + want_bone)
+			if b_idx < 0 and want_bone.begins_with("Root_"):
+				b_idx = tgt_skel.find_bone(want_bone.substr(5))
 			if b_idx < 0 and CUTSCENE_BONE_ALIASES.has(want_bone):
-				b_idx = tgt_skel.find_bone(String(CUTSCENE_BONE_ALIASES[want_bone]))
+				var want_alias: String = String(CUTSCENE_BONE_ALIASES[want_bone])
+				b_idx = tgt_skel.find_bone(want_alias)
+				if b_idx < 0 and not want_alias.begins_with("Root_"):
+					b_idx = tgt_skel.find_bone("Root_" + want_alias)
 			if b_idx < 0:
 				continue
 			var prop_node: Node3D = VCAssetLoader.load_gltf_node(String(att_d.get("glb", "")), true)

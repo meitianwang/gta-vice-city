@@ -108,6 +108,124 @@ const VC_BONE_ALIASES: Dictionary = {
 	"RightFoot": "R_Foot",
 }
 
+const MOTION_BONE_ALIASES: Dictionary = {
+	"Bip01_L_Clavicle": ["Root_Bip01_L_Clavicle", "Root_L_Clavicle", "L_Clavicle"],
+	"Bip01_R_Clavicle": ["Root_Bip01_R_Clavicle", "Root_R_Clavicle", "R_Clavicle"],
+	"L_Finger": ["Root_L_Finger", "Root_L_Finger0", "L_Finger0", "L_Fingers"],
+	"R_Finger": ["Root_R_Finger", "Root_R_Finger0", "R_Finger0", "R_Fingers"],
+}
+
+const PED_IFP_GESTURE_CLIPS: Dictionary = {
+	"cower_enter": "cower_hands",
+	"cower_hold": "cower_loop",
+	"hands_up": "hands_up_pose",
+	"idle_chat": "idle_chat",
+	"idle_taxi": "idle_taxi",
+	"idle_time": "idle_time",
+	"idle_cam": "idle_cam",
+	"idle_hbhb": "idle_hbhb",
+	"phone_out": "phone_out",
+	"atm": "atm",
+	"roadcross": "roadcross",
+	"hookertalk": "car_hookertalk",
+	"fucku": "fucku",
+	"slaps_a": "slaps_a",
+	"slaps_b": "slaps_b",
+	"pounds_a": "pounds_a",
+	"pounds_b": "pounds_b",
+	"scratch": "xpressscratch",
+	"bomber": "bomber",
+	"abseil": "abseil",
+	"seat_down": "seat_down",
+	"seat_idle": "seat_idle",
+	"seat_rvrs": "seat_rvrs",
+	"seat_up": "seat_up",
+	"bather_down": "batherdown",
+	"bather_idle": "batherscape",
+	"bather_up": "batherup",
+}
+
+const PED_IFP_VEHICLE_CLIPS: Dictionary = {
+	"sit_std": "car_sit",
+	"sit_low": "car_lsit",
+	"sit_pass_std": "car_sitp",
+	"sit_pass_low": "car_sitplo",
+	"drive_std_l": "drive_l",
+	"drive_std_r": "drive_r",
+	"drive_low_l": "drive_lo_l",
+	"drive_low_r": "drive_lo_r",
+	"drive_rev": "car_lb",
+	"boat_idle": "drive_boat",
+	"boat_l": "drive_boat_l",
+	"boat_r": "drive_boat_r",
+	"boat_back": "drive_boat_back",
+	"db_std_l": "driveby_l",
+	"db_std_r": "driveby_r",
+	"db_low_l": "drivebyl_l",
+	"db_low_r": "drivebyl_r",
+	"open_lhs": "car_open_lhs",
+	"open_rhs": "car_open_rhs",
+	"close_std_lhs": "car_close_lhs",
+	"close_std_rhs": "car_close_rhs",
+	"closedoor_std_lhs": "car_closedoor_lhs",
+	"closedoor_std_rhs": "car_closedoor_rhs",
+	"closedoor_low_lhs": "car_closedoorl_lhs",
+	"closedoor_low_rhs": "car_closedoorl_rhs",
+	"locked_lhs": "car_doorlocked_lhs",
+	"locked_rhs": "car_doorlocked_rhs",
+	"align_lhs": "car_align_lhs",
+	"align_rhs": "car_align_rhs",
+	"alignhi_lhs": "car_alignhi_lhs",
+	"alignhi_rhs": "car_alignhi_rhs",
+	"getin_std_lhs": "car_getin_lhs",
+	"getin_std_rhs": "car_getin_rhs",
+	"getin_low_lhs": "car_getinl_lhs",
+	"getin_low_rhs": "car_getinl_rhs",
+	"getout_std_lhs": "car_getout_lhs",
+	"getout_std_rhs": "car_getout_rhs",
+	"getout_low_lhs": "car_getoutl_lhs",
+	"getout_low_rhs": "car_getoutl_rhs",
+	"jumpin_lhs": "car_jumpin_lhs",
+	"pullout_std_lhs": "car_pullout_lhs",
+	"pullout_std_rhs": "car_pullout_rhs",
+	"pullout_low_lhs": "car_pulloutl_lhs",
+	"pullout_low_rhs": "car_pulloutl_rhs",
+	"jacked_std_lhs": "car_jacked_lhs",
+	"jacked_std_rhs": "car_jacked_rhs",
+	"jacked_low_lhs": "car_ljackedlhs",
+	"jacked_low_rhs": "car_ljackedrhs",
+	"qjack": "car_qjack",
+	"qjacked": "car_qjacked",
+	"rolldoor_std": "car_rolldoor",
+	"rolldoor_low": "car_rolldoorlo",
+	"shuffle_std": "car_shuffle_rhs",
+	"shuffle_low": "car_lshuffle_rhs",
+	"shuffle_lo_alt": "car_shufflelo",
+	"crawlout_rhs": "car_crawloutrhs",
+	"bike_elbow_l": "bike_elbow_l",
+	"bike_elbow_r": "bike_elbow_r",
+	"bike_fall_r": "bike_fall_r",
+}
+
+static func find_motion_bone_index(sk: Skeleton3D, target_name: String) -> int:
+	var idx: int = sk.find_bone(target_name)
+	if idx >= 0:
+		return idx
+	if not target_name.begins_with("Root_"):
+		idx = sk.find_bone("Root_" + target_name)
+		if idx >= 0:
+			return idx
+	elif target_name.length() > 5:
+		idx = sk.find_bone(target_name.substr(5))
+		if idx >= 0:
+			return idx
+	if MOTION_BONE_ALIASES.has(target_name):
+		for alt_name: String in MOTION_BONE_ALIASES[target_name]:
+			idx = sk.find_bone(alt_name)
+			if idx >= 0:
+				return idx
+	return -1
+
 const VC_WEAPON_FILE_MAP: Dictionary = {
 	"pistol": "pistol.glb",
 	"python": "python.glb",
@@ -309,6 +427,23 @@ var _veh_driveby_yaw: float = 0.0
 var _veh_driveby_active: bool = false
 var _veh_driveby_blend: float = 0.0
 var _veh_reverse_blend: float = 0.0
+var _veh_is_low: bool = false
+var _veh_is_boat: bool = false
+var _veh_is_convertible: bool = false
+var _veh_trans_clip_override: String = ""
+var _door_close_clip: String = ""
+var _door_close_timer: float = 0.0
+var _bike_elbow_clip: String = ""
+var _bike_elbow_timer: float = 0.0
+var _was_phone_talk: bool = false
+var _phone_out_timer: float = 0.0
+var _cower_elapsed: float = 0.0
+var _duck_elapsed: float = 0.0
+var _shot_partial_clip: String = ""
+var _shot_partial_timer: float = 0.0
+var _shot_partial_dur: float = 0.34
+var _exit_trans_clip: String = ""
+var _last_gesture_mode: String = ""
 var _bike_foot_down_blend: float = 0.0
 var _wall_obstruct: float = 0.0
 var _wall_obstruct_target: float = 0.0
@@ -936,7 +1071,9 @@ func _index_skeleton_bones(sk: Skeleton3D) -> void:
 	for cname: String in canonical_names:
 		var idx: int = sk.find_bone(cname)
 		if idx == -1 and VC_BONE_ALIASES.has(cname):
-			idx = sk.find_bone(String(VC_BONE_ALIASES[cname]))
+			idx = find_motion_bone_index(sk, String(VC_BONE_ALIASES[cname]))
+		if idx == -1:
+			idx = find_motion_bone_index(sk, cname)
 		if idx == -1:
 			idx = sk.find_bone("mixamorig_" + cname)
 		if idx == -1:
@@ -1789,7 +1926,9 @@ func trigger_hit_flinch(hit_from_world: Vector3, strength: float = 1.0, hit_zone
 	_hit_flinch_strength = clampf(strength, 0.45, 1.85)
 	_hit_flinch_local = lnorm * _hit_flinch_strength
 	_hit_flinch_zone = hit_zone if hit_zone != "" else "torso"
-	if _hit_flinch_zone == "head":
+	if _hit_flinch_zone == "wall":
+		_hit_flinch_clip = "hit_wall"
+	elif _hit_flinch_zone == "head":
 		_hit_flinch_clip = "hit_head"
 	elif _hit_flinch_zone == "gut":
 		_hit_flinch_clip = "hit_bodyblow"
@@ -1801,7 +1940,11 @@ func trigger_hit_flinch(hit_from_world: Vector3, strength: float = 1.0, hit_zone
 		_hit_flinch_clip = "hit_r"
 	else:
 		_hit_flinch_clip = "hit_chest" if _hit_flinch_zone == "melee" else "hit_front"
-	_hit_flinch_dur = 0.44 if _hit_flinch_zone in ["head", "legs", "melee", "gut"] else 0.36
+	if _hit_flinch_zone in ["torso", "left", "right", "legs"]:
+		_shot_partial_clip = "shot_left_p" if _hit_flinch_zone == "left" else ("shot_right_p" if _hit_flinch_zone == "right" else "shot_partial")
+		_shot_partial_dur = 0.34
+		_shot_partial_timer = _shot_partial_dur
+	_hit_flinch_dur = 0.44 if _hit_flinch_zone in ["head", "legs", "melee", "gut", "wall"] else 0.36
 	_hit_flinch_timer = _hit_flinch_dur
 
 
@@ -1822,17 +1965,43 @@ func trigger_landing(impact_speed: float) -> void:
 	_landing_timer = _landing_dur
 
 
-func set_vehicle_transition(_mode: String, progress: float, side: float = -1.0, is_jack: bool = false) -> void:
+func set_vehicle_transition(mode: String, progress: float, side: float = -1.0, is_jack: bool = false, clip_override: String = "") -> void:
 	_veh_trans_progress = clampf(progress, 0.0, 1.0)
 	_veh_trans_side = 1.0 if side > 0.0 else -1.0
 	_veh_trans_is_jack = is_jack
+	if clip_override != "":
+		_veh_trans_clip_override = clip_override
+	elif mode == "locked_door":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["locked_rhs" if _veh_trans_side > 0.0 else "locked_lhs"])
+	elif mode == "align_low":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["align_rhs" if _veh_trans_side > 0.0 else "align_lhs"])
+	elif mode == "align_high":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["alignhi_rhs" if _veh_trans_side > 0.0 else "alignhi_lhs"])
+	elif mode == "shuffle":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["shuffle_low" if _veh_is_low else "shuffle_std"])
+	elif mode == "shuffle_alt":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["shuffle_lo_alt"])
+	elif mode == "qjack":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["qjack"])
+	elif mode == "rolldoor":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["rolldoor_low" if _veh_is_low else "rolldoor_std"])
+	elif mode == "crawlout":
+		_veh_trans_clip_override = String(PED_IFP_VEHICLE_CLIPS["crawlout_rhs"])
+	elif mode == "":
+		_veh_trans_clip_override = ""
 
 
-func trigger_vehicle_exit(is_bike: bool = false, side: float = -1.0) -> void:
+func trigger_vehicle_exit(is_bike: bool = false, side: float = -1.0, is_low: bool = false) -> void:
 	_exit_is_bike = is_bike
 	_exit_side = 1.0 if side > 0.0 else -1.0
 	_exit_trans_dur = 0.36 if is_bike else 0.42
 	_exit_trans_timer = _exit_trans_dur
+	if is_bike:
+		_exit_trans_clip = ""
+	elif is_low or _veh_is_low:
+		_exit_trans_clip = String(PED_IFP_VEHICLE_CLIPS["getout_low_rhs" if _exit_side > 0.0 else "getout_low_lhs"])
+	else:
+		_exit_trans_clip = String(PED_IFP_VEHICLE_CLIPS["getout_std_rhs" if _exit_side > 0.0 else "getout_std_lhs"])
 
 
 func set_limp_factor(factor: float) -> void:
@@ -2018,7 +2187,7 @@ func _init_motion_rig_mapping(sk: Skeleton3D) -> void:
 	_motion_smooth_q.resize(n)
 	_motion_smooth_t.resize(n)
 	for i: int in range(n):
-		var bidx: int = sk.find_bone(_motion_bone_names[i])
+		var bidx: int = find_motion_bone_index(sk, _motion_bone_names[i])
 		_motion_bone_map[i] = bidx
 		if bidx >= 0:
 			var rxf: Transform3D = sk.get_bone_rest(bidx)
@@ -2262,12 +2431,20 @@ func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
 	weapon_mount.transform = Transform3D(mount_basis, r_xf.origin + mount_basis * grip_offset)
 
 
-func set_vehicle_drive_state(speed_norm: float, steer: float, reversing: bool = false, driveby_yaw: float = 0.0, driveby_active: bool = false) -> void:
+func set_vehicle_drive_state(speed_norm: float, steer: float, reversing: bool = false, driveby_yaw: float = 0.0, driveby_active: bool = false, is_low: bool = false, is_boat: bool = false, is_convertible: bool = false) -> void:
 	_veh_speed_norm = clampf(speed_norm, 0.0, 1.0)
 	_veh_steer = clampf(steer, -1.0, 1.0)
 	_veh_reversing = reversing
 	_veh_driveby_yaw = clampf(driveby_yaw, -2.35, 2.35)
 	_veh_driveby_active = driveby_active
+	_veh_is_low = is_low
+	_veh_is_boat = is_boat
+	_veh_is_convertible = is_convertible
+
+
+func trigger_bike_elbow(side: float = 1.0) -> void:
+	_bike_elbow_clip = String(PED_IFP_VEHICLE_CLIPS["bike_elbow_r" if side >= 0.0 else "bike_elbow_l"])
+	_bike_elbow_timer = 0.44
 
 
 func is_knocked_down() -> bool:
@@ -2955,6 +3132,14 @@ func trigger_melee_swing(combo_idx: int = 0, move_style: String = "", explicit_c
 		_melee_duration = 0.44
 		if unarmed_or_knuckle:
 			_melee_motion_clip = "fight_knee"
+	elif move_style in ["power_punch", "ppunch", "fight_ppunch"]:
+		_melee_duration = 0.48
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_ppunch"
+	elif move_style in ["step_back", "fight_sh_back"]:
+		_melee_duration = 0.36
+		if unarmed_or_knuckle:
+			_melee_motion_clip = "fight_sh_back"
 	elif move_style in ["fwd_left", "fight_kick"]:
 		_melee_duration = 0.48
 		if unarmed_or_knuckle:
@@ -3008,7 +3193,7 @@ func trigger_melee_swing(combo_idx: int = 0, move_style: String = "", explicit_c
 	_melee_guard_timer = 1.45
 
 
-func start_ragdoll(impulse_vel: Vector3, seed_val: int = 0) -> void:
+func start_ragdoll(impulse_vel: Vector3, seed_val: int = 0, hit_zone: String = "") -> void:
 	_ragdoll_active = true
 	_knockdown_active = false
 	_action_clip_id = ""
@@ -3016,8 +3201,21 @@ func start_ragdoll(impulse_vel: Vector3, seed_val: int = 0) -> void:
 	_ragdoll_pose_seed = absi(seed_val)
 	_ragdoll_ang_vel = clampf(impulse_vel.length() * 0.52, 3.2, 10.5)
 	_ragdoll_air_spin = 0.0
-	var ko_pool: Array[String] = ["ko_skid_back", "ko_skid_front", "ko_spin_left", "ko_spin_right", "ko_shot_front", "ko_shot_stomach", "ko_shot_face"]
-	_ragdoll_clip_id = ko_pool[_ragdoll_pose_seed % ko_pool.size()]
+	if hit_zone == "arm_l":
+		_ragdoll_clip_id = "ko_shot_arml"
+	elif hit_zone == "arm_r":
+		_ragdoll_clip_id = "ko_shot_armr"
+	elif hit_zone == "leg_l":
+		_ragdoll_clip_id = "ko_shot_legl"
+	elif hit_zone == "leg_r":
+		_ragdoll_clip_id = "ko_shot_legr"
+	elif hit_zone == "head":
+		_ragdoll_clip_id = "ko_shot_face"
+	elif hit_zone == "gut":
+		_ragdoll_clip_id = "ko_shot_stomach"
+	else:
+		var ko_pool: Array[String] = ["ko_skid_back", "ko_skid_front", "ko_spin_left", "ko_spin_right", "ko_shot_front", "ko_shot_stomach", "ko_shot_face", "ko_shot_arml", "ko_shot_armr", "ko_shot_legl", "ko_shot_legr"]
+		_ragdoll_clip_id = ko_pool[_ragdoll_pose_seed % ko_pool.size()]
 	_clear_hand_ik_if_needed()
 	if not _can_use_motion_bank():
 		_clear_motion_pose_if_needed()
@@ -3133,9 +3331,14 @@ func update_ragdoll(delta: float, lin_vel: Vector3, on_ground: bool) -> void:
 	_apply_grip_fingers(true, true, 0.20)
 
 
-func start_carjacked_knockdown(impulse_vel: Vector3, duration: float = 1.35, seed_val: int = 0, right_door: bool = false) -> void:
+func start_carjacked_knockdown(impulse_vel: Vector3, duration: float = 1.35, seed_val: int = 0, right_door: bool = false, is_low: bool = false, is_quick: bool = false) -> void:
 	start_knockdown(impulse_vel, duration, seed_val, false, false)
-	_knockdown_fall_clip = "car_jacked_rhs" if right_door else "car_jacked_lhs"
+	if is_quick:
+		_knockdown_fall_clip = String(PED_IFP_VEHICLE_CLIPS["qjacked"])
+	elif is_low:
+		_knockdown_fall_clip = String(PED_IFP_VEHICLE_CLIPS["jacked_low_rhs" if right_door else "jacked_low_lhs"])
+	else:
+		_knockdown_fall_clip = String(PED_IFP_VEHICLE_CLIPS["jacked_std_rhs" if right_door else "jacked_std_lhs"])
 	_knockdown_getup_clip = "getup_front"
 
 
@@ -3148,7 +3351,10 @@ func start_knockdown(impulse_vel: Vector3, duration: float = 1.85, seed_val: int
 	_knockdown_seed = absi(seed_val)
 	_knockdown_is_bailout = is_bailout
 	if is_bailout:
-		_knockdown_fall_clip = "bike_fall_off" if from_bike else ("car_rollout_rhs" if (_knockdown_seed % 2 == 1) else "car_rollout_lhs")
+		if from_bike:
+			_knockdown_fall_clip = String(PED_IFP_VEHICLE_CLIPS["bike_fall_r"]) if (_knockdown_seed % 2 == 1) else "bike_fall_off"
+		else:
+			_knockdown_fall_clip = "car_rollout_rhs" if (_knockdown_seed % 2 == 1) else "car_rollout_lhs"
 		_knockdown_getup_clip = "getup_front"
 	else:
 		var kd_variant: int = _knockdown_seed % 4
@@ -3201,6 +3407,12 @@ func update_knockdown(delta: float, lin_vel: Vector3, on_ground: bool) -> bool:
 		else:
 			var kd_phase: float = clampf(_knockdown_time / fall_dur, 0.0, 1.0)
 			_motion_pose_t_mask = _sample_motion_into(_knockdown_fall_clip, kd_phase, _motion_pose_q, _motion_pose_t)
+		if _floor_hit_timer > 0.0:
+			var fl_clip: String = "floor_hit_f" if _knockdown_fall_clip in ["ko_skid_front", "car_rollout_lhs", "car_rollout_rhs", "bike_fall_r"] else "floor_hit"
+			if _motion_clips.has(fl_clip):
+				var fh_ph: float = clampf(1.0 - (_floor_hit_timer / 0.24), 0.0, 1.0)
+				var tm_fh: int = _sample_motion_into(fl_clip, fh_ph, _motion_tmp_q, _motion_tmp_t)
+				_blend_tmp_into_pose(clampf(_floor_hit_timer / 0.24, 0.0, 1.0), tm_fh)
 		_apply_motion_pose_to_skeleton(delta)
 		return true
 
@@ -3478,6 +3690,15 @@ func _apply_vehicle_seated_pose(
 	if not _seated_in_vehicle:
 		_seated_in_vehicle = true
 		_refresh_holster_and_sling_visibility()
+		if _can_use_motion_bank() and gesture_mode != "riding_bike" and not _veh_is_boat:
+			var is_rhs_d: bool = (_veh_trans_side > 0.0)
+			var cl_key: String = ("closedoor_low_rhs" if is_rhs_d else "closedoor_low_lhs") if _veh_is_low else ("closedoor_std_rhs" if is_rhs_d else "closedoor_std_lhs")
+			_door_close_clip = String(PED_IFP_VEHICLE_CLIPS[cl_key])
+			_door_close_timer = 0.34
+	if _door_close_timer > 0.0:
+		_door_close_timer = maxf(0.0, _door_close_timer - delta)
+	if _bike_elbow_timer > 0.0:
+		_bike_elbow_timer = maxf(0.0, _bike_elbow_timer - delta)
 	if _use_native_anim and _anim_player != null:
 		_anim_player.stop()
 		_cur_native_anim = ""
@@ -3494,6 +3715,56 @@ func _apply_vehicle_seated_pose(
 	var db_yaw_deg: float = clampf(rad_to_deg(_veh_driveby_yaw), -118.0, 118.0)
 	var db_b: float = _veh_driveby_blend
 	var rev_b: float = _veh_reverse_blend
+
+	if _can_use_motion_bank() and not is_bike:
+		var base_veh_clip: String = ""
+		if _veh_is_boat:
+			base_veh_clip = String(PED_IFP_VEHICLE_CLIPS["boat_idle"])
+		elif is_driver:
+			base_veh_clip = String(PED_IFP_VEHICLE_CLIPS["sit_low" if _veh_is_low else "sit_std"])
+		else:
+			base_veh_clip = String(PED_IFP_VEHICLE_CLIPS["sit_pass_low" if _veh_is_low else "sit_pass_std"])
+		if base_veh_clip != "" and _motion_clips.has(base_veh_clip):
+			_motion_pose_t_mask = _sample_motion_into(base_veh_clip, 0.5, _motion_pose_q, _motion_pose_t)
+			if is_driver and absf(steer_val) > 0.08:
+				var st_key: String = ""
+				if _veh_is_boat:
+					st_key = "boat_l" if steer_val < 0.0 else "boat_r"
+				elif _veh_is_low:
+					st_key = "drive_low_l" if steer_val < 0.0 else "drive_low_r"
+				else:
+					st_key = "drive_std_l" if steer_val < 0.0 else "drive_std_r"
+				var st_clip: String = String(PED_IFP_VEHICLE_CLIPS[st_key])
+				if _motion_clips.has(st_clip):
+					var tm_st: int = _sample_motion_into(st_clip, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t)
+					_blend_tmp_into_pose(clampf(absf(steer_val), 0.0, 1.0) * 0.85, tm_st)
+			if rev_b > 0.04 and is_driver:
+				var rev_clip: String = String(PED_IFP_VEHICLE_CLIPS["boat_back" if _veh_is_boat else "drive_rev"])
+				if _motion_clips.has(rev_clip):
+					var tm_rv: int = _sample_motion_into(rev_clip, rev_b, _motion_tmp_q, _motion_tmp_t)
+					_blend_tmp_into_pose(rev_b * 0.90, tm_rv)
+			if db_b > 0.05 and has_firearm:
+				var db_side_r: bool = (is_pass_db or db_yaw_deg < -10.0)
+				var db_key: String = ("db_low_r" if db_side_r else "db_low_l") if _veh_is_low else ("db_std_r" if db_side_r else "db_std_l")
+				var db_clip: String = String(PED_IFP_VEHICLE_CLIPS[db_key])
+				if _motion_clips.has(db_clip):
+					var tm_db: int = _sample_motion_into(db_clip, clampf(db_b, 0.0, 1.0), _motion_tmp_q, _motion_tmp_t)
+					_blend_tmp_into_pose(db_b * 0.92, tm_db)
+			if _door_close_timer > 0.0 and _door_close_clip != "" and _motion_clips.has(_door_close_clip):
+				var dc_p: float = clampf(1.0 - (_door_close_timer / 0.34), 0.0, 1.0)
+				var tm_dc: int = _sample_motion_into(_door_close_clip, dc_p, _motion_tmp_q, _motion_tmp_t)
+				_blend_tmp_into_pose(1.0 - dc_p * dc_p, tm_dc)
+			pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -_hips_rest_y + 0.16, 0.0), clampf(delta * 12.0, 0.0, 1.0))
+			pelvis_root.rotation_degrees = Vector3.ZERO
+			_apply_motion_pose_to_skeleton(delta)
+			if db_b > 0.15 and has_firearm:
+				_apply_firearm_ik(delta, db_b, aim_pitch, 0.0, is_reloading, reload_progress, true, false)
+			return
+	if is_bike and _bike_elbow_timer > 0.0 and _can_use_motion_bank() and _motion_clips.has(_bike_elbow_clip):
+		var be_p: float = clampf(1.0 - (_bike_elbow_timer / 0.44), 0.0, 1.0)
+		_motion_pose_t_mask = _sample_motion_into(_bike_elbow_clip, be_p, _motion_pose_q, _motion_pose_t)
+		_apply_motion_pose_to_skeleton(delta)
+		return
 
 	# 车内探窗横移与探高：司机向左窗探身射击 / 副驾（兰斯）向右窗探出肩头扫射
 	var seat_x: float = 0.0
@@ -3789,6 +4060,25 @@ func animate(
 		_landing_timer = maxf(0.0, _landing_timer - delta)
 	if _exit_trans_timer > 0.0:
 		_exit_trans_timer = maxf(0.0, _exit_trans_timer - delta)
+	if _phone_out_timer > 0.0:
+		_phone_out_timer = maxf(0.0, _phone_out_timer - delta)
+	if _shot_partial_timer > 0.0:
+		_shot_partial_timer = maxf(0.0, _shot_partial_timer - delta)
+	if _last_gesture_mode == "phone_talk" and gesture_mode != "phone_talk":
+		_phone_out_timer = 0.42
+	if gesture_mode == "phone_talk":
+		_was_phone_talk = true
+	elif _was_phone_talk and _phone_out_timer <= 0.0:
+		_was_phone_talk = false
+	_last_gesture_mode = gesture_mode
+	if gesture_mode == "cower":
+		_cower_elapsed += delta
+	else:
+		_cower_elapsed = 0.0
+	if is_crouching:
+		_duck_elapsed += delta
+	else:
+		_duck_elapsed = 0.0
 	if _minigun_barrels != null and is_instance_valid(_minigun_barrels):
 		if _minigun_spin_speed > 0.05:
 			_minigun_barrels.rotation.z += _minigun_spin_speed * delta
@@ -3888,22 +4178,31 @@ func animate(
 				else:
 					v_clip = "bike_pullup_r" if is_rhs else "bike_pullup_l"
 					v_ph = clampf((_veh_trans_progress - 0.45) / 0.55, 0.0, 1.0)
+			elif _veh_trans_clip_override != "" and _motion_clips.has(_veh_trans_clip_override):
+				v_clip = _veh_trans_clip_override
+				v_ph = _veh_trans_progress
 			elif _veh_trans_is_jack:
 				if _veh_trans_progress < 0.24:
-					v_clip = "car_open_rhs" if is_rhs else "car_open_lhs"
+					v_clip = String(PED_IFP_VEHICLE_CLIPS["open_rhs" if is_rhs else "open_lhs"])
 					v_ph = clampf(_veh_trans_progress / 0.24, 0.0, 1.0)
 				elif _veh_trans_progress < 0.68:
-					v_clip = "car_pullout_rhs" if is_rhs else "car_pullout_lhs"
+					var po_key: String = ("pullout_low_rhs" if is_rhs else "pullout_low_lhs") if _veh_is_low else ("pullout_std_rhs" if is_rhs else "pullout_std_lhs")
+					v_clip = String(PED_IFP_VEHICLE_CLIPS[po_key])
 					v_ph = clampf((_veh_trans_progress - 0.24) / 0.44, 0.0, 1.0)
 				else:
-					v_clip = "car_getin_rhs" if is_rhs else "car_getin_lhs"
+					var gi_key: String = ("getin_low_rhs" if is_rhs else "getin_low_lhs") if _veh_is_low else ("getin_std_rhs" if is_rhs else "getin_std_lhs")
+					v_clip = String(PED_IFP_VEHICLE_CLIPS[gi_key])
 					v_ph = clampf((_veh_trans_progress - 0.68) / 0.32, 0.0, 1.0)
+			elif _veh_is_convertible and not is_rhs:
+				v_clip = String(PED_IFP_VEHICLE_CLIPS["jumpin_lhs"])
+				v_ph = _veh_trans_progress
 			else:
 				if _veh_trans_progress < 0.38:
-					v_clip = "car_open_rhs" if is_rhs else "car_open_lhs"
+					v_clip = String(PED_IFP_VEHICLE_CLIPS["open_rhs" if is_rhs else "open_lhs"])
 					v_ph = clampf(_veh_trans_progress / 0.38, 0.0, 1.0)
 				else:
-					v_clip = "car_getin_rhs" if is_rhs else "car_getin_lhs"
+					var gi_key2: String = ("getin_low_rhs" if is_rhs else "getin_low_lhs") if _veh_is_low else ("getin_std_rhs" if is_rhs else "getin_std_lhs")
+					v_clip = String(PED_IFP_VEHICLE_CLIPS[gi_key2])
 					v_ph = clampf((_veh_trans_progress - 0.38) / 0.62, 0.0, 1.0)
 			if _motion_clips.has(v_clip):
 				_motion_pose_t_mask = _sample_motion_into(v_clip, v_ph, _motion_pose_q, _motion_pose_t)
@@ -4438,7 +4737,11 @@ func _apply_keyframe_locomotion_and_jump(
 	elif w_group == "chainsaw":
 		idle_clip = "idle_saw"
 	elif brawler_guard and move_speed < 0.25:
-		idle_clip = "fight_idle" if _motion_clips.has("fight_idle") else "idle_fight"
+		idle_clip = "fight_idle"
+	elif gesture_mode in ["idle_time", "idle_cam", "idle_hbhb", "idle_chat", "idle_taxi"]:
+		var g_idle: String = String(PED_IFP_GESTURE_CLIPS.get(gesture_mode, "idle_stance"))
+		if _motion_clips.has(g_idle):
+			idle_clip = g_idle
 	elif not is_player_ctrl and _is_female_rig:
 		idle_clip = "idle_female"
 
@@ -4471,15 +4774,24 @@ func _apply_keyframe_locomotion_and_jump(
 			"fatman", "fatwoman":
 				if _motion_clips.has("walk_fat"):
 					walk_clip = "walk_fat"
-			"oldman", "oldwoman", "oldfatman":
+			"oldfatman":
+				if _motion_clips.has("walk_fatold"):
+					walk_clip = "walk_fatold"
+			"oldman":
 				if _motion_clips.has("walk_old"):
 					walk_clip = "walk_old"
+			"oldwoman":
+				if _motion_clips.has("woman_walkold"):
+					walk_clip = "woman_walkold"
 			"shuffle":
 				if _motion_clips.has("walk_shuffle"):
 					walk_clip = "walk_shuffle"
-			"jogger", "jogwoman":
+			"jogger":
 				if _motion_clips.has("jog_male_a"):
 					walk_clip = "jog_male_a"
+			"jogwoman":
+				if _motion_clips.has("jog_maleb"):
+					walk_clip = "jog_maleb"
 
 	var run_clip: String = "run_player" if is_player_ctrl else ("run_female" if _is_female_rig else "run_civ")
 	if is_player_ctrl and w_group == "one_armed":
@@ -4492,6 +4804,8 @@ func _apply_keyframe_locomotion_and_jump(
 		run_clip = "run_saw"
 	elif not is_player_ctrl and _anim_group in ["gang1", "gang2"] and _motion_clips.has("run_gang1"):
 		run_clip = "run_gang1"
+	elif not is_player_ctrl and _anim_group in ["fatman", "oldfatman", "fatwoman"] and _motion_clips.has("run_fatold"):
+		run_clip = "run_fatold"
 
 	var sprint_clip: String = "sprint_fast"
 	if not is_player_ctrl and gesture_mode == "panic_flee":
@@ -4524,9 +4838,9 @@ func _apply_keyframe_locomotion_and_jump(
 			left_c = "heavy_run_left" if fast_strafe else "heavy_walk_left"
 			right_c = "heavy_run_right" if fast_strafe else "heavy_walk_right"
 		elif w_group == "chainsaw":
-			back_c = "saw_walk_back"
-			left_c = "saw_walk_left"
-			right_c = "saw_walk_right"
+			back_c = "run_csaw_back" if fast_strafe else "saw_walk_back"
+			left_c = "run_csaw_left" if fast_strafe else "saw_walk_left"
+			right_c = "run_csaw_right" if fast_strafe else "saw_walk_right"
 		var fb_clip: String = fwd_c if sv.y >= 0.0 else back_c
 		var lr_clip: String = right_c if sv.x >= 0.0 else left_c
 		var ax_x: float = absf(sv.x)
@@ -4558,22 +4872,48 @@ func _apply_keyframe_locomotion_and_jump(
 			var tm_s: int = _sample_motion_into(sprint_clip, _loco_cycle_phase, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(sw, tm_s)
 
-	# 2. 起步迈步 (walk_start) 与快跑急停 (run_stop) 过渡叠加
+	# 2. 起步迈步 (walk_start / 9 向起步)、快跑急停 (run_stop) 与 180 度转身 (turn_180)
 	if trans_clip != "" and _motion_clips.has(trans_clip) and j_stage == "":
 		var tw: float = 1.0 - clampf((trans_prog - 0.52) / 0.48, 0.0, 1.0)
-		if trans_clip.begins_with("walk_start"):
+		var eff_tr: String = trans_clip
+		if trans_clip.begins_with("walk_start") or trans_clip.begins_with("walkst_"):
 			tw = (1.0 - trans_prog) * 0.85
+			if strafe_v.length_squared() > 0.08:
+				var st_dir_n: Vector2 = strafe_v.normalized()
+				var cand_tr: String = trans_clip
+				if st_dir_n.y < -0.45:
+					cand_tr = "walkst_csaw_back" if w_group == "chainsaw" else ("walkst_rocket_back" if w_group == "heavy" else "walk_start_back")
+				elif st_dir_n.x < -0.45:
+					cand_tr = "walkst_csaw_left" if w_group == "chainsaw" else ("walkst_rocket_left" if w_group == "heavy" else "walk_start_left")
+				elif st_dir_n.x > 0.45:
+					cand_tr = "walkst_csaw_right" if w_group == "chainsaw" else ("walkst_rocket_right" if w_group == "heavy" else "walk_start_right")
+				if _motion_clips.has(cand_tr):
+					eff_tr = cand_tr
+		elif trans_clip == "turn_180":
+			tw = clampf(1.0 - trans_prog * trans_prog, 0.0, 1.0)
 		if tw > 0.01:
-			var tm_tr: int = _sample_motion_into(trans_clip, trans_prog, _motion_tmp_q, _motion_tmp_t)
+			var tm_tr: int = _sample_motion_into(eff_tr, trans_prog, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(tw, tm_tr)
 
-	# 3. 蹲伏姿态平滑过渡
-	var crouch_want: float = 1.0 if (is_crouching or gesture_mode == "cower") and j_stage == "" else 0.0
+	# 3. 蹲伏姿态平滑过渡 (duck_down -> duck_low / crouch_pose / rblock_cshoot)
+	var crouch_want: float = 1.0 if is_crouching and j_stage == "" else 0.0
 	_crouch_pose_blend = move_toward(_crouch_pose_blend, crouch_want, delta * 4.5)
-	if _crouch_pose_blend > 0.01 and _motion_clips.has("crouch_pose"):
-		var crouch_w: float = _crouch_pose_blend * (0.62 if move_speed > 0.35 else 1.0)
-		var tm_cr: int = _sample_motion_into("crouch_pose", _crouch_pose_blend, _motion_tmp_q, _motion_tmp_t)
-		_blend_tmp_into_pose(crouch_w, tm_cr)
+	if _crouch_pose_blend > 0.01:
+		var cr_clip: String = "crouch_pose"
+		var cr_ph: float = _crouch_pose_blend
+		if is_crouching and (is_aiming or _aim_blend > 0.35) and has_firearm and _motion_clips.has("rblock_cshoot"):
+			cr_clip = "rblock_cshoot"
+			cr_ph = clampf(_aim_blend, 0.0, 1.0)
+		elif is_crouching and _duck_elapsed < 0.34 and _motion_clips.has("duck_down"):
+			cr_clip = "duck_down"
+			cr_ph = clampf(_duck_elapsed / 0.34, 0.0, 1.0)
+		elif is_crouching and move_speed < 0.25 and _motion_clips.has("duck_low"):
+			cr_clip = "duck_low"
+			cr_ph = fposmod(_duck_elapsed * 0.5, 1.0)
+		if _motion_clips.has(cr_clip):
+			var crouch_w: float = _crouch_pose_blend * (0.62 if move_speed > 0.35 else 1.0)
+			var tm_cr: int = _sample_motion_into(cr_clip, cr_ph, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(crouch_w, tm_cr)
 
 	# 4. 三段式跳跃 (蓄力蹬地 -> 腾空跨步/高空坠落 -> 着地缓冲)
 	if j_stage == "launch":
@@ -4581,15 +4921,18 @@ func _apply_keyframe_locomotion_and_jump(
 		var jlw: float = clampf(j_prog * 4.0 + 0.45, 0.0, 1.0)
 		_blend_tmp_into_pose(jlw, tm_jl)
 	elif j_stage == "glide":
-		_motion_pose_t_mask = _sample_motion_into("jump_glide", j_prog, _motion_pose_q, _motion_pose_t)
+		var g_clip: String = "fall_glide" if (_air_time > 0.25 and _air_vert_vel < -2.0 and _motion_clips.has("fall_glide")) else "jump_glide"
+		_motion_pose_t_mask = _sample_motion_into(g_clip, j_prog, _motion_pose_q, _motion_pose_t)
 		if _air_time > 0.56 and _air_vert_vel < -5.0:
 			var fall_w: float = clampf((_air_time - 0.56) / 0.26, 0.0, 1.0)
 			var fall_ph: float = fposmod(_air_time / 0.80, 1.0)
-			var tm_fl: int = _sample_motion_into("fall_loop", fall_ph, _motion_tmp_q, _motion_tmp_t)
+			var fall_c: String = "fall_front" if strafe_v.y > 0.25 else ("fall_back" if strafe_v.y < -0.25 else "fall_loop")
+			var tm_fl: int = _sample_motion_into(fall_c, fall_ph, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(fall_w, tm_fl)
 	elif j_stage == "fall":
 		var fall_ph2: float = fposmod(_air_time / 0.80, 1.0)
-		_motion_pose_t_mask = _sample_motion_into("fall_loop", fall_ph2, _motion_pose_q, _motion_pose_t)
+		var fall_c2: String = "fall_front" if strafe_v.y > 0.25 else ("fall_back" if strafe_v.y < -0.25 else "fall_loop")
+		_motion_pose_t_mask = _sample_motion_into(fall_c2, fall_ph2, _motion_pose_q, _motion_pose_t)
 	elif j_stage == "land":
 		var land_fade: float = clampf((j_prog - 0.60) / 0.40, 0.0, 1.0)
 		var land_w: float = 1.0 - land_fade * land_fade * (3.0 - 2.0 * land_fade)
@@ -4603,12 +4946,18 @@ func _apply_keyframe_locomotion_and_jump(
 		_blend_tmp_into_pose(fl_w, tm_fld)
 
 	if _exit_trans_timer > 0.0 and _exit_trans_dur > 0.05 and not _exit_is_bike and j_stage == "":
-		var ex_clip: String = "car_getout_rhs" if _exit_side > 0.0 else "car_getout_lhs"
+		var ex_clip: String = _exit_trans_clip if (_exit_trans_clip != "" and _motion_clips.has(_exit_trans_clip)) else ("car_getout_rhs" if _exit_side > 0.0 else "car_getout_lhs")
 		if _motion_clips.has(ex_clip):
 			var ex_prog: float = clampf(1.0 - (_exit_trans_timer / _exit_trans_dur), 0.0, 1.0)
 			var ex_w: float = 1.0 - ex_prog * ex_prog
 			var tm_ex: int = _sample_motion_into(ex_clip, ex_prog, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(ex_w, tm_ex)
+			if ex_prog > 0.65:
+				var cl_std: String = String(PED_IFP_VEHICLE_CLIPS["close_std_rhs" if _exit_side > 0.0 else "close_std_lhs"])
+				if _motion_clips.has(cl_std):
+					var cl_ph: float = clampf((ex_prog - 0.65) / 0.35, 0.0, 1.0)
+					var tm_cls: int = _sample_motion_into(cl_std, cl_ph, _motion_tmp_q, _motion_tmp_t)
+					_blend_tmp_into_pose(cl_ph * 0.82, tm_cls)
 
 	if _melee_swing > 0.0:
 		_melee_swing = maxf(0.0, _melee_swing - delta / maxf(0.24, _melee_duration))
@@ -4616,13 +4965,33 @@ func _apply_keyframe_locomotion_and_jump(
 	var use_aim_ik: bool = has_firearm and (_aim_blend > 0.04 or is_aiming or is_reloading) and gesture_mode == "" and _melee_swing <= 0.0
 	var use_melee_swing: bool = (_melee_swing > 0.0)
 	var use_motion_melee: bool = (use_melee_swing and _melee_motion_clip != "" and _motion_clips.has(_melee_motion_clip))
-	var use_upper_gesture: bool = gesture_mode in ["cower", "hands_up", "call_police", "argue", "club_dance"]
+	var use_upper_gesture: bool = gesture_mode in ["call_police", "club_dance"]
 
 	if use_motion_melee:
 		var m_ph: float = clampf(1.0 - _melee_swing, 0.0, 1.0)
 		var m_env: float = clampf(m_ph / 0.12, 0.0, 1.0) if m_ph < 0.12 else (1.0 if m_ph < 0.80 else clampf((1.0 - m_ph) / 0.20, 0.0, 1.0))
 		var tm_ml: int = _sample_motion_into(_melee_motion_clip, m_ph, _motion_tmp_q, _motion_tmp_t)
 		_blend_tmp_into_pose(m_env, tm_ml)
+	elif gesture_mode == "cower":
+		var cw_clip: String = String(PED_IFP_GESTURE_CLIPS["cower_enter" if _cower_elapsed < 0.45 else "cower_hold"])
+		if _motion_clips.has(cw_clip):
+			var cw_dur: float = maxf(0.35, float(_motion_clips[cw_clip]["dur"]))
+			var cw_ph: float = clampf(_cower_elapsed / 0.45, 0.0, 1.0) if _cower_elapsed < 0.45 else fposmod((_cower_elapsed - 0.45) / cw_dur, 1.0)
+			var tm_cw: int = _sample_motion_into(cw_clip, cw_ph, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(0.95, tm_cw)
+	elif gesture_mode == "hands_up":
+		var hu_clip: String = String(PED_IFP_GESTURE_CLIPS["hands_up"])
+		if _motion_clips.has(hu_clip):
+			var hu_dur: float = maxf(0.45, float(_motion_clips[hu_clip]["dur"]))
+			var tm_hu: int = _sample_motion_into(hu_clip, fposmod(_gesture_clock / hu_dur, 1.0), _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(0.95, tm_hu)
+	elif gesture_mode == "argue" and move_speed < 0.85:
+		var arg_keys: Array[String] = ["idle_chat", "fucku", "slaps_a", "slaps_b", "pounds_a", "pounds_b"]
+		var arg_clip: String = String(PED_IFP_GESTURE_CLIPS[arg_keys[int(_gesture_clock * 0.45) % arg_keys.size()]])
+		if _motion_clips.has(arg_clip):
+			var ar_dur: float = maxf(0.5, float(_motion_clips[arg_clip]["dur"]))
+			var tm_ar: int = _sample_motion_into(arg_clip, fposmod(_gesture_clock / ar_dur, 1.0), _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(0.92, tm_ar)
 	elif gesture_mode == "phone_talk" and _motion_clips.has("phone_talk"):
 		if _gesture_clock < 0.42 and _motion_clips.has("phone_in"):
 			var in_p: float = clampf(_gesture_clock / 0.42, 0.0, 1.0)
@@ -4633,6 +5002,22 @@ func _apply_keyframe_locomotion_and_jump(
 			var ph_p: float = fposmod(maxf(0.0, _gesture_clock - 0.42) / ph_dur, 1.0)
 			var tm_ph: int = _sample_motion_into("phone_talk", ph_p, _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(0.88 if move_speed > 0.35 else 0.96, tm_ph)
+	elif _phone_out_timer > 0.0 and _motion_clips.has(String(PED_IFP_GESTURE_CLIPS["phone_out"])):
+		var po_p: float = clampf(1.0 - (_phone_out_timer / 0.42), 0.0, 1.0)
+		var tm_po: int = _sample_motion_into(String(PED_IFP_GESTURE_CLIPS["phone_out"]), po_p, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(1.0 - po_p * po_p, tm_po)
+	elif PED_IFP_GESTURE_CLIPS.has(gesture_mode):
+		var g_clip: String = String(PED_IFP_GESTURE_CLIPS[gesture_mode])
+		if _motion_clips.has(g_clip):
+			var g_dur: float = maxf(0.4, float(_motion_clips[g_clip]["dur"]))
+			var g_ph: float = fposmod(_gesture_clock / g_dur, 1.0)
+			var tm_g: int = _sample_motion_into(g_clip, g_ph, _motion_tmp_q, _motion_tmp_t)
+			_blend_tmp_into_pose(0.95, tm_g)
+	elif _shot_partial_timer > 0.0 and not use_aim_ik and not use_melee_swing and _shot_partial_clip != "" and _motion_clips.has(_shot_partial_clip):
+		var sp_ph: float = clampf(1.0 - (_shot_partial_timer / maxf(0.05, _shot_partial_dur)), 0.0, 1.0)
+		var sp_w: float = (1.0 - sp_ph * sp_ph) * (0.65 if move_speed > 0.6 else 0.90)
+		var tm_sp: int = _sample_motion_into(_shot_partial_clip, sp_ph, _motion_tmp_q, _motion_tmp_t)
+		_blend_tmp_into_pose(sp_w, tm_sp)
 	elif _hit_flinch_timer > 0.0 and _hit_flinch_dur > 0.01 and not use_aim_ik and not use_melee_swing and _hit_flinch_clip != "" and _motion_clips.has(_hit_flinch_clip):
 		var h_ph: float = clampf(1.0 - (_hit_flinch_timer / _hit_flinch_dur), 0.0, 1.0)
 		var h_w: float = (1.0 - h_ph * h_ph) * (0.48 if move_speed > 0.6 else 0.88)
@@ -4680,24 +5065,6 @@ func _apply_keyframe_locomotion_and_jump(
 		if _skel != null and _active_weapon_id != "" and _active_weapon_id != "fists":
 			_skel.force_update_all_bone_transforms()
 			_sync_weapon_mount_to_hand_bones(w_group)
-	elif gesture_mode == "cower":
-		_clear_hand_ik_if_needed()
-		var cw: float = sin(_gesture_clock * 11.0) * 2.5
-		_set_bone_model_euler("Spine", Vector3(26.0, 0.0, 0.0), b)
-		_set_bone_model_euler("Spine1", Vector3(20.0, 0.0, 0.0), b)
-		_set_bone_model_euler("LeftArm", Vector3(-118.0 - cw, 20.0, -_arm_relax_deg + 24.0), b)
-		_set_bone_model_euler("RightArm", Vector3(-118.0 + cw, -20.0, _arm_relax_deg - 24.0), b)
-		_set_elbow_bend("Left", 112.0, b, 12.0)
-		_set_elbow_bend("Right", 112.0, b, 12.0)
-		_set_bone_model_euler("Head", Vector3(24.0, cw * 1.4, 0.0), b)
-	elif gesture_mode == "hands_up":
-		_clear_hand_ik_if_needed()
-		var tr: float = sin(_gesture_clock * 14.0) * 3.0
-		_set_bone_model_euler("LeftArm", Vector3(-136.0 - tr, -14.0, -_arm_relax_deg + 26.0), b)
-		_set_bone_model_euler("RightArm", Vector3(-136.0 + tr, 14.0, _arm_relax_deg - 26.0), b)
-		_set_elbow_bend("Left", 48.0, b, 0.0)
-		_set_elbow_bend("Right", 48.0, b, 0.0)
-		_set_bone_model_euler("Head", Vector3(8.0, 0.0, 0.0), b)
 	elif gesture_mode == "club_dance":
 		_clear_hand_ik_if_needed()
 		var beat_a: float = sin(_gesture_clock * 6.2)
@@ -4717,15 +5084,6 @@ func _apply_keyframe_locomotion_and_jump(
 		_set_bone_model_euler("LeftArm", Vector3(-42.0 - pw, -8.0, -_arm_relax_deg + 10.0), b)
 		_set_elbow_bend("Left", 40.0, b, 8.0)
 		_set_bone_model_euler("Head", Vector3(sin(_gesture_clock * 3.4) * 4.0, -8.0, 0.0), b)
-	elif gesture_mode == "argue" and move_speed < 0.85:
-		_clear_hand_ik_if_needed()
-		var ba: float = sin(_gesture_clock * 6.8)
-		var bb: float = cos(_gesture_clock * 5.4)
-		_set_bone_model_euler("LeftArm", Vector3(-54.0 - ba * 20.0, -10.0, -_arm_relax_deg + 14.0), b)
-		_set_bone_model_euler("RightArm", Vector3(-56.0 + ba * 22.0, 10.0, _arm_relax_deg - 14.0), b)
-		_set_elbow_bend("Left", 62.0 + maxf(0.0, -ba) * 24.0, b, 14.0)
-		_set_elbow_bend("Right", 62.0 + maxf(0.0, ba) * 24.0, b, 14.0)
-		_set_bone_model_euler("Head", Vector3(4.0, bb * 8.0, 0.0), b)
 	else:
 		if _skel != null and _active_weapon_id != "" and _active_weapon_id != "fists" and _active_weapon_id != "brass_knuckle" and _active_weapon_id != "brass_knuckles":
 			_skel.force_update_all_bone_transforms()

@@ -981,7 +981,10 @@ func _process_on_foot_state(delta: float) -> void:
 		_pivot_brake_timer = maxf(0.0, _pivot_brake_timer - delta)
 	elif is_on_floor() and not is_drowning and _jump_stage == "" and cur_spd > 3.6 and has_move_input and not gun_aiming:
 		if cur_horiz.normalized().dot(move_dir) < -0.48:
-			_pivot_brake_timer = 0.13
+			_pivot_brake_timer = 0.24
+			_loco_transient_clip = "turn_180"
+			_loco_transient_dur = 0.34
+			_loco_transient_timer = _loco_transient_dur
 
 	# 三段式跳跃起跳蓄力与地面着地计时推进
 	var launched_this_frame: bool = false
@@ -1330,7 +1333,10 @@ func _process_driving_state(delta: float) -> void:
 		var veh_spd_norm: float = clampf(absf(current_vehicle.current_speed) / maxf(12.0, current_vehicle.max_speed), 0.0, 1.0)
 		var is_rev: bool = current_vehicle.current_speed < -0.65
 		var rel_db_yaw: float = float(_vehicle_look_side) * (-PI * 0.5) if (_vehicle_look_side == -1 or _vehicle_look_side == 1) else 0.0
-		visuals.set_vehicle_drive_state(veh_spd_norm, current_vehicle.steer_input, is_rev, rel_db_yaw, firing_driveby_now)
+		var is_boat_now: bool = (current_vehicle.domain == "water")
+		var is_low_now: bool = current_vehicle.vehicle_type in ["cheetah", "infernus", "banshee", "comet", "stinger", "phoenix", "deluxo", "hotring", "hotrina", "hotrinb", "sabretur", "supergt"]
+		var is_conv_now: bool = current_vehicle.vehicle_type in ["banshee", "stinger", "comet", "cuban", "voodoo", "esperant", "stallion", "manana", "hermes"]
+		visuals.set_vehicle_drive_state(veh_spd_norm, current_vehicle.steer_input, is_rev, rel_db_yaw, firing_driveby_now, is_low_now, is_boat_now, is_conv_now)
 		visuals.animate(delta, 0.0, firing_driveby_now, 0.0, current_vehicle.steer_input, 0.0, false, drive_gesture)
 	else:
 		visuals.set_steering_ik_targets(false)
@@ -1358,6 +1364,8 @@ func start_boarding_vehicle(veh: VehicleActor) -> void:
 		return
 	if veh.doors_locked and not veh.is_destroyed and not veh.has_ai_driver and veh.domain == "land" and not veh.is_motorcycle():
 		AudioManager.play_sfx("reload", -5.0, 1.38)
+		if visuals != null and is_instance_valid(visuals):
+			visuals.set_vehicle_transition("locked_door", 0.35, -1.0, false)
 		GameState.show_help_message("车门已上锁！", 1.8)
 		return
 	is_crouching = false
@@ -1591,6 +1599,7 @@ func exit_current_vehicle() -> void:
 	var car_spd: float = car_vel.length()
 	var high_speed_bailout: bool = (car_spd > 10.5 and current_vehicle.domain == "land")
 	var was_bike: bool = current_vehicle.has_method("is_motorcycle") and bool(current_vehicle.call("is_motorcycle"))
+	var was_low_car: bool = current_vehicle.vehicle_type in ["cheetah", "infernus", "banshee", "comet", "stinger", "phoenix", "deluxo", "hotring", "hotrina", "hotrinb", "sabretur", "supergt"]
 	if not was_bike and current_vehicle.has_method("pulse_door_open"):
 		current_vehicle.call("pulse_door_open", 0, 1.45 if high_speed_bailout else 0.76)
 	var exit_pos: Vector3 = current_vehicle.release_player(high_speed_bailout)
@@ -1621,7 +1630,7 @@ func exit_current_vehicle() -> void:
 		AudioManager.play_sfx("melee", -6.0, 0.82)
 	else:
 		velocity = car_vel * 0.35
-		visuals.trigger_vehicle_exit(was_bike, -1.0)
+		visuals.trigger_vehicle_exit(was_bike, -1.0, was_low_car)
 	AudioManager.update_vehicle_engine(false, 0.0, 0.0)
 	AudioManager.update_radio_playback(false, "")
 

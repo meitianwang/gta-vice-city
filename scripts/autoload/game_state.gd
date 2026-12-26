@@ -2412,6 +2412,8 @@ func _tick_cli_automation() -> void:
 		return
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "r9_portals":
 		_tick_cli_r9_portals(pl)
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_phase_a":
+		_tick_cli_anim_phase_a(pl)
 		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
@@ -4387,10 +4389,87 @@ func _tick_cli_automation() -> void:
 				int(r9_strip_trig_ok), r9_strip_miss, r9_strip_lat_miss, int(r9_strip_floor_ok)
 			]
 
+			var anim_pa_clips: Dictionary = CharacterVisuals._motion_clips
+			var anim_pa_clip_cnt: int = anim_pa_clips.size()
+			var anim_pa_bad_clips: int = 0
+			for ck_pa: String in anim_pa_clips.keys():
+				var cd_pa: Dictionary = anim_pa_clips[ck_pa]
+				if int(cd_pa.get("frames", 0)) < 2 or float(cd_pa.get("dur", 0.0)) <= 0.0:
+					anim_pa_bad_clips += 1
+			var anim_pa_dead31: Array[String] = [
+				"abseil", "bike_elbow_l", "bike_elbow_r", "bike_fall_r", "bomber",
+				"car_closedoor_lhs", "car_closedoor_rhs", "car_doorlocked_lhs", "car_lsit",
+				"car_sit", "car_sitp", "cower_hands", "cower_loop", "drive_boat", "drive_l",
+				"drive_r", "drive_lo_l", "drive_lo_r", "driveby_l", "driveby_r", "fall_glide",
+				"fight_ppunch", "fight_sh_back", "floor_hit_f", "hands_up_pose", "hit_wall",
+				"idle_chat", "idle_taxi", "phone_out", "shot_left_p", "shot_partial", "shot_right_p",
+				"turn_180", "duck_down", "duck_low", "fall_back", "fall_front", "ko_shot_arml",
+				"ko_shot_armr", "ko_shot_legl", "ko_shot_legr", "car_jumpin_lhs", "car_qjack",
+				"car_getinl_lhs", "drive_boat_l", "seat_idle", "atm", "roadcross", "car_hookertalk",
+				"fucku", "slaps_a", "pounds_a", "xpressscratch", "batherdown", "batherscape", "batherup",
+			]
+			var anim_pa_miss_core: int = 0
+			var anim_pa_nan: int = 0
+			var anim_pa_tmp_q: Array[Quaternion] = []
+			var anim_pa_tmp_t := PackedVector3Array()
+			anim_pa_tmp_q.resize(24)
+			anim_pa_tmp_t.resize(24)
+			for cn_pa: String in anim_pa_dead31:
+				if not anim_pa_clips.has(cn_pa):
+					anim_pa_miss_core += 1
+				elif pl.visuals != null and is_instance_valid(pl.visuals):
+					pl.visuals._sample_motion_into(cn_pa, 0.5, anim_pa_tmp_q, anim_pa_tmp_t)
+					for bi_pa: int in range(24):
+						if not anim_pa_tmp_q[bi_pa].is_finite() or not anim_pa_tmp_t[bi_pa].is_finite():
+							anim_pa_nan += 1
+			var anim_pa_glb_total: int = 0
+			var anim_pa_glb_fail: int = 0
+			var anim_pa_cortez_ok: bool = false
+			var anim_pa_dir := DirAccess.open("res://assets/vc/characters")
+			if anim_pa_dir != null:
+				anim_pa_dir.list_dir_begin()
+				var anim_pa_fn: String = anim_pa_dir.get_next()
+				while anim_pa_fn != "":
+					if not anim_pa_dir.current_is_dir() and anim_pa_fn.ends_with(".glb"):
+						anim_pa_glb_total += 1
+						var glb_nd: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/characters/" + anim_pa_fn)
+						var glb_sk: Skeleton3D = null
+						if glb_nd != null:
+							var sk_arr: Array[Node] = glb_nd.find_children("*", "Skeleton3D", true, false)
+							if not sk_arr.is_empty():
+								glb_sk = sk_arr[0] as Skeleton3D
+						var bound_n: int = 0
+						if glb_sk != null:
+							for bnm_pa: String in CharacterVisuals._motion_bone_names:
+								if CharacterVisuals.find_motion_bone_index(glb_sk, bnm_pa) >= 0:
+									bound_n += 1
+						if anim_pa_fn == "cortez.glb" and bound_n == 24:
+							anim_pa_cortez_ok = true
+						if bound_n < 24:
+							anim_pa_glb_fail += 1
+						if glb_nd != null:
+							glb_nd.free()
+					anim_pa_fn = anim_pa_dir.get_next()
+				anim_pa_dir.list_dir_end()
+			var anim_pa_cut_ok: int = 0
+			for cut_id_pa: String in ["cok_4b", "int_m2", "rok_4a"]:
+				var cf_pa := FileAccess.open("res://assets/vc/cutscenes/" + cut_id_pa + ".cutbin", FileAccess.READ)
+				if cf_pa != null and cf_pa.get_length() > 64:
+					var cmag_pa: String = cf_pa.get_buffer(4).get_string_from_ascii()
+					var cver_pa: int = cf_pa.get_32()
+					if cmag_pa == "VCUT" and cver_pa == 1:
+						anim_pa_cut_ok += 1
+					cf_pa.close()
+			var anim_pa_ok: bool = (anim_pa_clip_cnt == 410 and anim_pa_bad_clips == 0 and anim_pa_miss_core == 0 and anim_pa_nan == 0 and anim_pa_glb_total == 119 and anim_pa_glb_fail == 0 and anim_pa_cortez_ok and anim_pa_cut_ok == 3)
+			var anim_pa_sub: String = "%s(clips=%d,bad=%d,miss=%d,nan=%d,rigs=%d/%d,cortez=%d,cuts=%d/3)" % [
+				str(anim_pa_ok), anim_pa_clip_cnt, anim_pa_bad_clips, anim_pa_miss_core, anim_pa_nan,
+				anim_pa_glb_total - anim_pa_glb_fail, anim_pa_glb_total, int(anim_pa_cortez_ok), anim_pa_cut_ok
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub
 			]
 
 			var report: Dictionary = {
@@ -7714,4 +7793,80 @@ func _tick_cli_r9_portals(pl: PlayerController) -> void:
 			im2.save_png(base_p + "_strip_enter.png")
 		VCAssetLoader.clear_cache()
 		get_tree().quit(0)
+
+
+func _tick_cli_anim_phase_a(pl: PlayerController) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if _cli_frame_counter == 8:
+		if _pickup_suite_cam == null:
+			_pickup_suite_cam = Camera3D.new()
+			_pickup_suite_cam.fov = 52.0
+			_pickup_suite_cam.far = 2600.0
+			get_tree().current_scene.add_child(_pickup_suite_cam)
+			_pickup_suite_cam.current = true
+		active_mission_id = ""
+		active_interior_id = ""
+		if vcw != null:
+			vcw.set_active_interior("")
+			vcw.force_load_around(Vector3(96.4, 3.8, 1470.1), 200.0)
+		pl.teleport_to_world_pos(Vector3(98.2, 3.55, 1473.8), PI, false)
+		pl.set_physics_process(false)
+		pl.visuals.rotation = Vector3(0.0, 0.15, 0.0)
+		pl.visuals.set_action_clip_state("", 0.0)
+		var cz_root := Node3D.new()
+		cz_root.name = "CliCortezCheck"
+		get_tree().current_scene.add_child(cz_root)
+		cz_root.global_position = pl.global_position + Vector3(1.55, 0.0, 0.0)
+		var cz_vis := CharacterVisuals.new()
+		cz_vis.name = "Visuals"
+		cz_root.add_child(cz_vis)
+		cz_vis.setup_style("cortez", 1)
+		cz_vis.rotation = Vector3(0.0, -0.20, 0.0)
+		_pickup_suite_cam.look_at_from_position(pl.global_position + Vector3(0.8, 1.45, 3.9), pl.global_position + Vector3(0.8, 0.95, 0.0), Vector3.UP)
+	elif _cli_frame_counter >= 10 and _cli_frame_counter < 32:
+		var cz_r1: Node3D = get_tree().current_scene.get_node_or_null("CliCortezCheck") as Node3D
+		var cz1: CharacterVisuals = cz_r1.get_node_or_null("Visuals") as CharacterVisuals if cz_r1 != null else null
+		if cz1 != null:
+			cz1.set_action_clip_state("fight_ppunch", 0.42)
+			cz1.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		pl.visuals.set_action_clip_state("run_player", 0.35)
+		pl.visuals.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		if _cli_frame_counter == 31:
+			print("[anim_phase_a] shot1 cortez+run bones_ok=%s" % [str(cz1 != null and cz1._motion_bone_map.find(-1) == -1)])
+			var im_a1: Image = get_viewport().get_texture().get_image()
+			if im_a1 != null:
+				im_a1.save_png(base_p + "_cortez_run.png")
+	elif _cli_frame_counter >= 32 and _cli_frame_counter < 52:
+		var cz_r2: Node3D = get_tree().current_scene.get_node_or_null("CliCortezCheck") as Node3D
+		var cz2: CharacterVisuals = cz_r2.get_node_or_null("Visuals") as CharacterVisuals if cz_r2 != null else null
+		if cz2 != null:
+			cz2.set_action_clip_state("hands_up_pose", 0.50)
+			cz2.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		pl.visuals.set_action_clip_state("cower_loop", 0.45)
+		pl.visuals.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		if _cli_frame_counter == 51:
+			var im_a2: Image = get_viewport().get_texture().get_image()
+			if im_a2 != null:
+				im_a2.save_png(base_p + "_handsup_cower.png")
+	elif _cli_frame_counter >= 52 and _cli_frame_counter < 72:
+		var cz_r3: Node3D = get_tree().current_scene.get_node_or_null("CliCortezCheck") as Node3D
+		var cz3: CharacterVisuals = cz_r3.get_node_or_null("Visuals") as CharacterVisuals if cz_r3 != null else null
+		if cz3 != null:
+			cz3.set_action_clip_state("duck_low", 0.50)
+			cz3.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		pl.visuals.set_action_clip_state("car_getin_lhs", 0.55)
+		pl.visuals.animate(0.016, 0.0, false, 0.0, 0.0, 0.0, false, "")
+		if _cli_frame_counter == 71:
+			var im_a3: Image = get_viewport().get_texture().get_image()
+			if im_a3 != null:
+				im_a3.save_png(base_p + "_duck_getin.png")
+			if cz_r3 != null:
+				cz_r3.free()
+			pl.visuals.set_action_clip_state("", 0.0)
+			pl.set_physics_process(true)
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
 
