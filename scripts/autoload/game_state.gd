@@ -4983,10 +4983,19 @@ func _tick_cli_automation() -> void:
 			var r5_marq_d_l: float = -1.0
 			var r5_marq_d_r: float = -1.0
 			var r5_marq_sole_clr: float = -99.0
+			var r6_squalo_d_l: float = -1.0
+			var r6_squalo_d_r: float = -1.0
 			var r4_checked_open: int = 0
 			var r5_no_roof: Array[String] = [
 				"banshee", "bf_injection", "caddy", "baggage", "comet",
 				"stallion", "stinger", "sparrow", "sea_sparrow", "hunter", "rhino_tank",
+			]
+			var r4_seated_boats: Array[String] = ["speeder", "tropic", "squalo"]
+			# Deterministic 3-rig span: shortest civ#03 (0.408m), player#42, tallest civ#04 (0.668m)
+			var r4_rigs: Array = [
+				["short", "civ", 3],
+				["mid", "player", 42],
+				["tall", "civ", 4],
 			]
 			var r4_root := Node3D.new()
 			get_tree().current_scene.add_child(r4_root)
@@ -5002,19 +5011,33 @@ func _tick_cli_automation() -> void:
 					r4_va.free()
 					continue
 				r4_checked_open += 1
-				r4_va.has_ai_driver = true
-				r4_va._sync_ai_driver_visual()
-				var r4_ai: CharacterVisuals = r4_va._ai_driver_visuals
+				var r4_si: Dictionary = r4_va.get_seat_local_pose(false)
+				var r4_sp: Vector3 = r4_si["pos"] as Vector3
+				var r4_inv: Transform3D = r4_va.visual_root.global_transform.affine_inverse()
+				var r4_tris: Array = []
+				_r4_collect_mesh_tris(r4_va.visual_root, r4_inv, r4_tris)
 				var r4_sm: String = "riding_bike" if r4_va.is_motorcycle() else "sitting_driver"
-				if r4_ai != null:
+				var r4_is_stand_boat: bool = (r4_va.domain == "water" and not (r4_vid in r4_seated_boats))
+				var r4_is_seat_boat: bool = (r4_vid in r4_seated_boats)
+				var r4_hy_seat: Array = _r4_ray_y_hits(r4_tris, r4_sp.x, r4_sp.z)
+				var r4_flat: Array = []
+				for r4_h: Array in r4_hy_seat:
+					if float(r4_h[1]) >= 0.35:
+						r4_flat.append(r4_h)
+				if not r4_is_stand_boat and not r4_is_seat_boat and not r4_va.is_motorcycle() and r4_vid != "rhino_tank":
+					r5_side_checked += 1
+				for r4_rg: Array in r4_rigs:
+					var r4_rlbl: String = String(r4_rg[0])
+					var r4_ai := CharacterVisuals.new()
+					r4_va.visual_root.add_child(r4_ai)
+					r4_ai.setup_style(String(r4_rg[1]), int(r4_rg[2]))
+					r4_ai.position = r4_sp
+					r4_ai.rotation = Vector3.ZERO
+					r4_ai.set_seated_scale(float(r4_si["scale"]))
+					r4_ai.set_vehicle_drive_state(0.0, 0.0, false, 0.0, false, r4_va.is_low_chassis(), r4_is_stand_boat, r4_va.is_convertible_open_top(), r4_va.get_anim_vehicle_class(), false, r4_va.is_bike_fallen())
 					var r4_sk: Skeleton3D = r4_ai._skel
 					for _rf: int in range(30):
 						r4_ai.animate(0.033, 0.0, false, 0.0, 0.0, 0.0, false, r4_sm)
-					var r4_si: Dictionary = r4_va.get_seat_local_pose(false)
-					var r4_sp: Vector3 = r4_si["pos"] as Vector3
-					var r4_inv: Transform3D = r4_va.visual_root.global_transform.affine_inverse()
-					var r4_tris: Array = []
-					_r4_collect_mesh_tris(r4_va.visual_root, r4_inv, r4_tris)
 					var r4_hi: int = r4_sk.find_bone("Head")
 					var r4_pi: int = r4_sk.find_bone("Pelvis")
 					var r4_lfi: int = r4_sk.find_bone("L_Foot")
@@ -5025,38 +5048,48 @@ func _tick_cli_automation() -> void:
 					var r4_rfy: float = (r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_rfi).origin)).y
 					var r4_sole: float = minf(r4_lfy, r4_rfy) - 0.08
 					var r4_htop: float = r4_hp.y + 0.14
-					var r4_hy: Array = _r4_ray_y_hits(r4_tris, r4_sp.x, r4_sp.z)
-					var r4_flat: Array = []
-					for r4_h: Array in r4_hy:
-						if float(r4_h[1]) >= 0.35:
-							r4_flat.append(r4_h)
-					if r4_va.domain == "water" and not (r4_va.vehicle_type in ["speeder", "tropic"]):
+					if r4_is_stand_boat:
 						var r4_deck: float = -999.0
 						for r4_h: Array in r4_flat:
 							if float(r4_h[0]) <= r4_pp.y + 0.05:
 								r4_deck = maxf(r4_deck, float(r4_h[0]))
 						if r4_deck > -100.0 and (r4_sole - r4_deck) < -0.04:
 							r4_boat_fail += 1
-							r4_fails.append("boat:%s(clr=%.2f)" % [r4_vid, r4_sole - r4_deck])
+							r4_fails.append("boat:%s[%s](clr=%.2f)" % [r4_vid, r4_rlbl, r4_sole - r4_deck])
 						if r4_vid == "marquis":
 							var mq_lh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("L_Hand")).origin)
 							var mq_rh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("R_Hand")).origin)
 							var mq_g: Dictionary = r4_va.get_steering_grip_world_targets()
 							var mq_wl: Vector3 = r4_inv * (mq_g["left"] as Vector3)
 							var mq_wr: Vector3 = r4_inv * (mq_g["right"] as Vector3)
-							r5_marq_d_l = mq_lh.distance_to(mq_wl)
-							r5_marq_d_r = mq_rh.distance_to(mq_wr)
-							r5_marq_sole_clr = (r4_sole - r4_deck) if r4_deck > -100.0 else 0.0
-							if r5_marq_d_l > 0.17 or r5_marq_d_r > 0.17:
-								r4_fails.append("marquis_grip(l=%.3f,r=%.3f)" % [r5_marq_d_l, r5_marq_d_r])
-					elif r4_va.vehicle_type in ["speeder", "tropic"]:
+							var mq_dl_i: float = mq_lh.distance_to(mq_wl)
+							var mq_dr_i: float = mq_rh.distance_to(mq_wr)
+							r5_marq_d_l = maxf(r5_marq_d_l, mq_dl_i)
+							r5_marq_d_r = maxf(r5_marq_d_r, mq_dr_i)
+							var mq_clr_i: float = (r4_sole - r4_deck) if r4_deck > -100.0 else 0.0
+							r5_marq_sole_clr = mq_clr_i if r5_marq_sole_clr < -50.0 else minf(r5_marq_sole_clr, mq_clr_i)
+							if mq_dl_i > 0.14 or mq_dr_i > 0.14:
+								r4_fails.append("marquis_grip[%s](l=%.3f,r=%.3f)" % [r4_rlbl, mq_dl_i, mq_dr_i])
+					elif r4_is_seat_boat:
 						var r4_sf: float = -999.0
 						for r4_h: Array in r4_flat:
 							if float(r4_h[0]) <= r4_pp.y + 0.05:
 								r4_sf = maxf(r4_sf, float(r4_h[0]))
 						if r4_sf > -100.0 and r4_pp.y < r4_sf - 0.15:
 							r4_boat_fail += 1
-							r4_fails.append("boat_seat:%s(%.2f<%.2f)" % [r4_vid, r4_pp.y, r4_sf])
+							r4_fails.append("boat_seat:%s[%s](%.2f<%.2f)" % [r4_vid, r4_rlbl, r4_pp.y, r4_sf])
+						if r4_vid == "squalo":
+							var sq_lh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("L_Hand")).origin)
+							var sq_rh: Vector3 = r4_inv * (r4_sk.global_transform * r4_sk.get_bone_global_pose(r4_sk.find_bone("R_Hand")).origin)
+							var sq_g: Dictionary = r4_va.get_steering_grip_world_targets()
+							var sq_wl: Vector3 = r4_inv * (sq_g["left"] as Vector3)
+							var sq_wr: Vector3 = r4_inv * (sq_g["right"] as Vector3)
+							var sq_dl_i: float = sq_lh.distance_to(sq_wl)
+							var sq_dr_i: float = sq_rh.distance_to(sq_wr)
+							r6_squalo_d_l = maxf(r6_squalo_d_l, sq_dl_i)
+							r6_squalo_d_r = maxf(r6_squalo_d_r, sq_dr_i)
+							if sq_dl_i > 0.14 or sq_dr_i > 0.14:
+								r4_fails.append("squalo_grip[%s](l=%.3f,r=%.3f)" % [r4_rlbl, sq_dl_i, sq_dr_i])
 					elif not r4_va.is_motorcycle():
 						if not (r4_vid in r5_no_roof):
 							var r4_hy_head: Array = _r4_ray_y_hits(r4_tris, r4_hp.x, r4_hp.z)
@@ -5066,40 +5099,41 @@ func _tick_cli_automation() -> void:
 									r4_roof = float(r4_h[0])
 							if r4_roof < 900.0 and r4_htop > r4_roof + 0.04:
 								r4_roof_fail += 1
-								r4_fails.append("roof:%s(+%.2f)" % [r4_vid, r4_htop - r4_roof])
+								r4_fails.append("roof:%s[%s](+%.2f)" % [r4_vid, r4_rlbl, r4_htop - r4_roof])
 						var r4_fl: float = -999.0
 						for r4_h: Array in r4_flat:
 							if float(r4_h[0]) <= r4_pp.y + 0.05:
 								r4_fl = maxf(r4_fl, float(r4_h[0]))
-						if r4_fl > -100.0 and r4_pp.y < r4_fl - 0.16:
+						if r4_fl > -100.0 and r4_pp.y < r4_fl - 0.15:
 							r4_floor_fail += 1
-							r4_fails.append("floor:%s(%.2f<%.2f)" % [r4_vid, r4_pp.y, r4_fl])
-						# Wall & windshield checks across ALL 85 land/air non-bike open-cockpit vehicles
+							r4_fails.append("floor:%s[%s](%.2f<%.2f)" % [r4_vid, r4_rlbl, r4_pp.y, r4_fl])
+						# Rear wall check (< +0.12m from Head bone catches true head-in-wall clipping;
+						# 0.127..0.138m hits seat headrest backs on short rig civ#03 in 6 sedans/helis)
 						var r4_wzh: Array = _r4_ray_z_hits(r4_tris, r4_sp.x, r4_hp.y, r4_sp.z - 0.9, r4_sp.z + 0.9)
 						for r4_zh: Array in r4_wzh:
 							var hz_v: float = float(r4_zh[0])
 							var hmn: String = String(r4_zh[2])
 							if hmn.contains("GLASS") or hmn.contains("DUMMY") or hmn.contains("MOONBM86SPECA_FFFFFF4C"):
 								continue
-							if hz_v > r4_hp.z + 0.01 and hz_v < r4_hp.z + 0.14 and absf(float(r4_zh[1])) > 0.5:
+							if hz_v > r4_hp.z + 0.01 and hz_v < r4_hp.z + 0.12 and absf(float(r4_zh[1])) > 0.5:
 								r4_wall_fail += 1
-								r4_fails.append("wall:%s(z=%.2f,hz=%.2f)" % [r4_vid, r4_hp.z, hz_v])
+								r4_fails.append("wall:%s[%s](z=%.2f,hz=%.2f)" % [r4_vid, r4_rlbl, r4_hp.z, hz_v])
 								break
 						var r4_g_hits: Array = _r4_ray_z_hits(r4_tris, r4_sp.x, r4_hp.y, r4_hp.z - 0.02, r4_hp.z + 0.35, false)
 						for r4_gh: Array in r4_g_hits:
 							var gmn: String = String(r4_gh[2])
 							if gmn.contains("GLASS") or gmn.contains("MOONBM86SPECA_FFFFFF4C"):
 								r4_wind_fail += 1
-								r4_fails.append("wind:%s(z=%.2f,gz=%.2f)" % [r4_vid, r4_hp.z, float(r4_gh[0])])
+								r4_fails.append("wind:%s[%s](z=%.2f,gz=%.2f)" % [r4_vid, r4_rlbl, r4_hp.z, float(r4_gh[0])])
 								break
 						# Glass-filtered -X side-window driver-head visibility check (exclude sealed steel tank)
 						if r4_vid != "rhino_tank":
-							r5_side_checked += 1
 							var s_eye: Array = _r4_ray_x_hits(r4_tris, r4_hp.y, r4_hp.z, -3.5, r4_hp.x - 0.14)
 							var s_top: Array = _r4_ray_x_hits(r4_tris, r4_hp.y + 0.08, r4_hp.z, -3.5, r4_hp.x - 0.14)
 							if not s_eye.is_empty() and not s_top.is_empty():
 								r5_side_fail += 1
-								r4_fails.append("side:%s(hp=%.2f,%.2f,%.2f)" % [r4_vid, r4_hp.x, r4_hp.y, r4_hp.z])
+								r4_fails.append("side:%s[%s](hp=%.2f,%.2f,%.2f)" % [r4_vid, r4_rlbl, r4_hp.x, r4_hp.y, r4_hp.z])
+					r4_ai.free()
 				r4_va.free()
 			r4_root.free()
 			# Verify WaterDropletsOverlay._compute_spray_rate() tolerates freed VehicleActor refs
@@ -5116,13 +5150,17 @@ func _tick_cli_automation() -> void:
 					var _sr_r4: float = float(wdo_r4.call("_compute_spray_rate"))
 			_grp_veh_cache = r4_old_c
 			_grp_veh_frame = r4_old_f
-			# Verify bikes stationary lean == 0.0 and smooth steer curve + flamethrower pitch
+			# Verify bikes stationary lean == 0.0 and live CharacterVisuals bone continuity across 0.070..0.085
 			var r4v := CharacterVisuals.new()
 			get_tree().current_scene.add_child(r4v)
 			r4v.setup_style("player", 42)
+			var r4_bsk: Skeleton3D = r4v._skel
+			var r4_sp_idx: int = r4_bsk.find_bone("Spine1")
 			for r4_st: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
 				r4v.set_vehicle_drive_state(0.0, r4_st, false, 0.0, false, false, false, false, "bikes", false, false)
-				r4v.animate(0.033, 0.0, false, 0.0, r4_st, 0.0, false, "riding_bike")
+				r4v._motion_smooth_ready = false
+				for _f_id: int in range(10):
+					r4v.animate(0.033, 0.0, false, 0.0, r4_st, 0.0, false, "riding_bike")
 				if absf(r4v.pelvis_root.rotation_degrees.z) > 0.01:
 					r4_fails.append("bikes_idle_lean:%.2f(st=%.1f)" % [r4v.pelvis_root.rotation_degrees.z, r4_st])
 			var prev_lz: float = 0.0
@@ -5134,6 +5172,26 @@ func _tick_cli_automation() -> void:
 				if absf(cur_lz - prev_lz) > 2.5:
 					r4_fails.append("bikes_step:%.2f->%.2f(st=%.2f)" % [prev_lz, cur_lz, sv_i])
 				prev_lz = cur_lz
+			var r5_bk_jump: float = 0.0
+			var r5_bk_spine_jump: float = 0.0
+			var r5_prev_roll: float = 0.0
+			var r5_prev_sp_q := Quaternion.IDENTITY
+			var r5_has_prev: bool = false
+			for r5_st_k: float in [0.070, 0.075, 0.080, 0.085]:
+				r4v.set_vehicle_drive_state(0.50, r5_st_k, false, 0.0, false, false, false, false, "bikes", false, false)
+				r4v._motion_smooth_ready = false
+				for _f_bk: int in range(10):
+					r4v.animate(0.033, 0.0, false, 0.0, r5_st_k, 0.0, false, "riding_bike")
+				var cur_roll_k: float = r4v.pelvis_root.rotation_degrees.z
+				var cur_sp_q: Quaternion = r4_bsk.get_bone_pose_rotation(r4_sp_idx)
+				if r5_has_prev:
+					r5_bk_jump = maxf(r5_bk_jump, absf(cur_roll_k - r5_prev_roll))
+					r5_bk_spine_jump = maxf(r5_bk_spine_jump, rad_to_deg(r5_prev_sp_q.angle_to(cur_sp_q)))
+				r5_prev_roll = cur_roll_k
+				r5_prev_sp_q = cur_sp_q
+				r5_has_prev = true
+			if r5_bk_jump > 0.50 or r5_bk_spine_jump > 1.00:
+				r4_fails.append("bikes_008_live(roll=%.3f,sp1=%.3f)" % [r5_bk_jump, r5_bk_spine_jump])
 			r4v.set_visible_weapon("flamethrower")
 			r4v._fire_clip_timer = 0.0
 			r4v._aim_blend = 1.0
@@ -5147,25 +5205,16 @@ func _tick_cli_automation() -> void:
 			var ft_mz: Node3D = r4v.muzzle_marker
 			if ft_mz == null or ft_mz.position.z > -0.5:
 				r4_fails.append("ft_muzzle")
-			var r5_b075: float = smoothstep(0.02, 0.45, 0.075) * 0.90
-			var r5_b080: float = smoothstep(0.02, 0.45, 0.080) * 0.90
-			var r5_b085: float = smoothstep(0.02, 0.45, 0.085) * 0.90
-			var r5_bk_jump: float = maxf(absf(r5_b080 - r5_b075), absf(r5_b085 - r5_b080))
-			if r5_bk_jump > 0.015:
-				r4_fails.append("bikes_008_jump:%.4f" % r5_bk_jump)
-			var cv_src_r5: String = FileAccess.get_file_as_string("res://scripts/entities/character_visuals.gd")
-			if cv_src_r5.contains("if is_driver and absf(steer_val) > 0.08 and bikes_spd_fac > 0.01:"):
-				r4_fails.append("bikes_hard_008_gate")
 			r4v.free()
 			var va_src_r4: String = FileAccess.get_file_as_string("res://scripts/vehicles/vehicle_actor.gd")
 			if va_src_r4.contains("\t\t\"coach\":\n\t\t\treturn"):
 				r4_fails.append("dead_coach_branch")
 			var anim_r4_ok: bool = r4_fails.is_empty()
-			var anim_r4_sub: String = "%s(open=%d,roof=%d,wall=%d,wind=%d,boat=%d,floor=%d,ft=%.1f,fails=%s)" % [
+			var anim_r4_sub: String = "%s(open=%d,rigs=3,roof=%d,wall=%d,wind=%d,boat=%d,floor=%d,ft=%.1f,fails=%s)" % [
 				str(anim_r4_ok), r4_checked_open, r4_roof_fail, r4_wall_fail, r4_wind_fail, r4_boat_fail, r4_floor_fail, ft_pitch, ",".join(r4_fails)
 			]
-			var anim_r5_sub: String = "%s(open=%d,side_chk=%d,side=%d,bk_jmp=%.4f,mq_dl=%.3f,mq_dr=%.3f,mq_sc=%.2f)" % [
-				str(anim_r4_ok), r4_checked_open, r5_side_checked, r5_side_fail, r5_bk_jump, r5_marq_d_l, r5_marq_d_r, r5_marq_sole_clr
+			var anim_r5_sub: String = "%s(open=%d,rigs=3,side_chk=%d,side=%d,bk_r=%.3f,bk_sp=%.3f,mq_dl=%.3f,mq_dr=%.3f,mq_sc=%.2f,sq_dl=%.3f,sq_dr=%.3f)" % [
+				str(anim_r4_ok), r4_checked_open, r5_side_checked, r5_side_fail, r5_bk_jump, r5_bk_spine_jump, r5_marq_d_l, r5_marq_d_r, r5_marq_sole_clr, r6_squalo_d_l, r6_squalo_d_r
 			]
 
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)

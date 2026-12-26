@@ -4912,12 +4912,12 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"squalo":
 			return {
-				"pos": Vector3(-side_sign * 0.68, 1.88, -0.10),
+				"pos": Vector3(-side_sign * 0.691, 2.180, -0.390),
 				"scale": 0.86,
-				"recline": 6.0,
-				"wheel_center": Vector3(0.68, 2.52, -0.60),
-				"wheel_radius": 0.160,
-				"wheel_tilt": 24.0,
+				"recline": 10.0,
+				"wheel_center": Vector3(0.691, 2.587, -0.716),
+				"wheel_radius": 0.180,
+				"wheel_tilt": 22.7,
 			}
 		"speeder":
 			return {
@@ -5074,10 +5074,10 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"bloodring":
 			return {
-				"pos": Vector3(side_sign * 0.463, 0.625, 0.218),
+				"pos": Vector3(side_sign * 0.463, 0.700, -0.120),
 				"scale": 0.82,
 				"recline": 14.0,
-				"wheel_center": Vector3(-0.463, 0.965, -0.192),
+				"wheel_center": Vector3(-0.463, 1.040, -0.530),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 22.0,
 			}
@@ -5146,10 +5146,10 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"cheetah":
 			return {
-				"pos": Vector3(side_sign * 0.420, 0.505, -0.030),
+				"pos": Vector3(side_sign * 0.420, 0.575, -0.030),
 				"scale": 0.82,
 				"recline": 14.0,
-				"wheel_center": Vector3(-0.420, 0.845, -0.440),
+				"wheel_center": Vector3(-0.420, 0.915, -0.440),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 22.0,
 			}
@@ -5173,10 +5173,10 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"cuban_hermes":
 			return {
-				"pos": Vector3(side_sign * 0.493, 0.680, 0.150),
-				"scale": 0.82,
+				"pos": Vector3(side_sign * 0.493, 0.755, 0.150),
+				"scale": 0.74,
 				"recline": 14.0,
-				"wheel_center": Vector3(-0.493, 1.020, -0.260),
+				"wheel_center": Vector3(-0.493, 1.095, -0.260),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 22.0,
 			}
@@ -5281,10 +5281,10 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"hermes":
 			return {
-				"pos": Vector3(side_sign * 0.493, 0.625, 0.150),
-				"scale": 0.82,
+				"pos": Vector3(side_sign * 0.493, 0.735, 0.150),
+				"scale": 0.72,
 				"recline": 14.0,
-				"wheel_center": Vector3(-0.493, 0.965, -0.260),
+				"wheel_center": Vector3(-0.493, 1.075, -0.260),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 22.0,
 			}
@@ -5443,10 +5443,10 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"patriot":
 			return {
-				"pos": Vector3(side_sign * 0.504, 1.104, -0.320),
+				"pos": Vector3(side_sign * 0.504, 1.095, -0.440),
 				"scale": 0.82,
 				"recline": 12.0,
-				"wheel_center": Vector3(-0.504, 1.444, -0.730),
+				"wheel_center": Vector3(-0.504, 1.435, -0.850),
 				"wheel_radius": 0.160,
 				"wheel_tilt": 24.0,
 			}
@@ -5668,10 +5668,10 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"vice_cheetah":
 			return {
-				"pos": Vector3(side_sign * 0.420, 0.515, -0.030),
+				"pos": Vector3(side_sign * 0.420, 0.575, -0.030),
 				"scale": 0.82,
 				"recline": 14.0,
-				"wheel_center": Vector3(-0.420, 0.855, -0.440),
+				"wheel_center": Vector3(-0.420, 0.915, -0.440),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 22.0,
 			}
@@ -5795,7 +5795,7 @@ func _sync_ai_driver_visual() -> void:
 			_ai_driver_visuals.rotation = Vector3.ZERO
 			_ai_driver_visuals.set_seated_scale(float(seat_info["scale"]))
 			AssetLibrary.apply_visibility_range(_ai_driver_visuals, 115.0)
-			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic", "squalo"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			_ai_driver_visuals.animate(1.0, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 		_ai_driver_visuals.visible = true
 	if want_passengers and visual_root != null and is_instance_valid(visual_root) and _ai_passenger_visuals.is_empty():
@@ -5816,7 +5816,7 @@ func _sync_ai_driver_visual() -> void:
 			pvis.rotation = Vector3.ZERO
 			pvis.set_seated_scale(p_scale)
 			AssetLibrary.apply_visibility_range(pvis, 95.0)
-			pvis.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), 0.0, false, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+			pvis.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), 0.0, false, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic", "squalo"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			pvis.animate(1.0, 0.0, false, 0.0, 0.0, 0.0, false, "sitting_passenger")
 			_ai_passenger_visuals.append(pvis)
 
@@ -5858,7 +5858,7 @@ func _update_ai_driver_visual(delta: float) -> void:
 	if dist_sq > 42.0 * 42.0 and _ai_driver_anim_cd > 0.0:
 		return
 	_ai_driver_anim_cd = 0.065 if dist_sq > 42.0 * 42.0 else 0.0
-	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic", "squalo"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 	_ai_driver_visuals.animate(delta, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 
 
