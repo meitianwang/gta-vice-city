@@ -587,7 +587,6 @@ var spawner: Node3D = null
 var mission_manager: Node = null
 
 ## 雷达与道路网络数据（由 CityBuilder 注册）
-var road_segments: Array[Dictionary] = []
 var building_footprints: Array[Dictionary] = []
 var shop_markers: Array[Dictionary] = []
 var helipad_markers: Array[Dictionary] = []
@@ -666,9 +665,6 @@ var cutscene_cam_roll: float = 0.0
 var cutscene_stream_focus: Vector3 = Vector3.ZERO
 var cutscene_splash_title: String = ""
 var cutscene_splash_alpha: float = 0.0
-var cutscene_card_title: String = ""
-var cutscene_bistro_backdrop: bool = false
-var cutscene_skip_hint: String = ""
 
 
 func show_subtitle(text: String, duration: float = 3.5, _col: Color = Color(0.96, 0.96, 0.96, 1.0)) -> void:
@@ -3837,10 +3833,64 @@ func _tick_cli_automation() -> void:
 				str(r2_ok), int(r2_cull_ok), int(r2_doors_ok), int(r2_water_ok), int(r2_part_ok), int(r2_hand_ok), int(r2_ped_ok), int(r2_stats_ok)
 			]
 
+			# ── Round3Parity: Round-3 14-item alignment runtime assertions ──
+			var r3_scm_cnt: int = 0
+			if vcw_test != null and vcw_test._gameplay_director != null and is_instance_valid(vcw_test._gameplay_director):
+				var gdir_r3: Object = vcw_test._gameplay_director as Object
+				if gdir_r3.get("_scm_door_entries") is Array:
+					r3_scm_cnt = (gdir_r3.get("_scm_door_entries") as Array).size()
+			var r3_scm_mounted: bool = r3_scm_cnt >= 39
+			var r3_door_cfg: bool = false
+			if raw_dr != "":
+				var p_dr3: Variant = JSON.parse_string(raw_dr)
+				if p_dr3 is Dictionary:
+					var dlist3: Array = (p_dr3 as Dictionary).get("scm_doors", []) as Array
+					var polhq_ok: bool = false
+					var off_ok_cnt: int = 0
+					for de_v: Variant in dlist3:
+						var de: Dictionary = de_v as Dictionary
+						if String(de.get("id", "")) == "polhq_front":
+							polhq_ok = (String(de.get("model", "")) == "cop_dr_closed")
+						if de.has("open_offset"):
+							off_ok_cnt += 1
+					r3_door_cfg = polhq_ok and off_ok_cnt >= 12
+			var r3_palm_tot: int = 0
+			var r3_palm_phys: int = 0
+			for bp_v: Node in get_tree().get_nodes_in_group("breakable_props"):
+				var pk_s: String = String(bp_v.get("prop_kind"))
+				if pk_s in ["palm", "buoy"]:
+					r3_palm_tot += 1
+					if bp_v.is_physics_processing():
+						r3_palm_phys += 1
+			var r3_props_ok: bool = (r3_palm_tot > 0 and r3_palm_phys == r3_palm_tot)
+			var r3_glbs: Array[String] = ["cl_spots", "club_exterior08", "club_exterior09", "club_exterior11", "club_exterior12", "man_f_chandelier", "kick_start_banner01", "destruct04"]
+			var r3_mesh_ok: bool = true
+			for gn: String in r3_glbs:
+				if not FileAccess.file_exists(ProjectSettings.globalize_path("res://assets/vc/props/%s.glb" % gn)):
+					r3_mesh_ok = false
+			var r3_phone_ok: bool = false
+			var raw_ph: String = FileAccess.get_file_as_string("res://scripts/data/vc_phone_calls.json")
+			if raw_ph != "":
+				var p_ph: Variant = JSON.parse_string(raw_ph)
+				if p_ph is Dictionary and (p_ph as Dictionary).has("mob_71"):
+					var m71_lines: Array = ((p_ph as Dictionary)["mob_71"] as Dictionary).get("lines", []) as Array
+					var non_empty: int = 0
+					for ml_v: Variant in m71_lines:
+						if String((ml_v as Dictionary).get("text", "")) != "":
+							non_empty += 1
+					r3_phone_ok = (non_empty == 14)
+			var r3_dead_ok: bool = (not ("road_segments" in self)) and (not ("cutscene_card_title" in self)) and (not ("cutscene_bistro_backdrop" in self)) and (not ("cutscene_skip_hint" in self))
+			var r3_settings_ok: bool = user_settings.has("control_scheme") and user_settings.has("steer_sens") and user_settings.has("targeting_mode") and user_settings.has("subtitle_size") and user_settings.has("help_text_size") and user_settings.has("screen_shake")
+			var r3_pedgrp_ok: bool = not PedFactionData.pick_zone_pedgrp_row(Vector3(350.0, 4.0, 1200.0), 12.0).is_empty()
+			var r3_ok: bool = (r3_scm_mounted and r3_door_cfg and r3_props_ok and r3_mesh_ok and r3_phone_ok and r3_dead_ok and r3_settings_ok and r3_pedgrp_ok)
+			var r3_sub: String = "%s(scm=%d,cfg=%d,phys=%d/%d,glb=%d,ph=%d,dead=%d,set=%d,ped=%d)" % [
+				str(r3_ok), r3_scm_cnt, int(r3_door_cfg), r3_palm_phys, r3_palm_tot, int(r3_mesh_ok), int(r3_phone_ok), int(r3_dead_ok), int(r3_settings_ok), int(r3_pedgrp_ok)
+			]
+
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub
 			]
 
 			var report: Dictionary = {
@@ -3943,7 +3993,7 @@ func _advance_game_clock(delta: float) -> void:
 	if clock_locked or is_ui_blocking_input():
 		return
 	var step_ms: float = FAST_CLOCK_MS_PER_GAME_MINUTE if fast_clock_cheat else maxf(ms_per_game_minute, 1.0)
-	_clock_ms_accum += delta * 1000.0
+	_clock_ms_accum += delta * 1000.0 * (1.0 if fast_clock_cheat else maxf(0.05, day_cycle_speed * 60.0))
 	while _clock_ms_accum >= step_ms:
 		_clock_ms_accum -= step_ms
 		clock_minutes += 1
@@ -4389,6 +4439,8 @@ func ensure_min_wanted_stars(min_stars: int, extra_heat: float, reason: String, 
 
 func evaluate_crime(crime_type: String, crime_pos: Vector3, opts: Dictionary = {}) -> String:
 	## 治安与通缉判定：执勤警员视野/听觉直击与连续恶性犯罪热度累积
+	if (active_cull_zone_flags & 16) != 0 and crime_type != "kill_police":
+		return "no_police_zone"
 	match crime_type:
 		"kill_police":
 			_cops_killed_this_chase += 1
@@ -5862,9 +5914,6 @@ func reset_for_main_menu() -> void:
 	cutscene_cam_roll = 0.0
 	cutscene_splash_title = ""
 	cutscene_splash_alpha = 0.0
-	cutscene_card_title = ""
-	cutscene_bistro_backdrop = false
-	cutscene_skip_hint = ""
 	stunt_cam_active = false
 	adrenaline_timer = 0.0
 	streaming_boot_in_progress = false
@@ -6017,9 +6066,6 @@ func prepare_new_game_state() -> void:
 	cutscene_stream_focus = Vector3.ZERO
 	cutscene_splash_title = ""
 	cutscene_splash_alpha = 0.0
-	cutscene_card_title = ""
-	cutscene_bistro_backdrop = false
-	cutscene_skip_hint = ""
 	clear_gps_target()
 	world_map_open = false
 	stunt_cam_active = false

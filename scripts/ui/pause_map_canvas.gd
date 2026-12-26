@@ -269,6 +269,13 @@ func _place_waypoint_at_uv(uv: Vector2) -> void:
 			best_d = d_s
 			wpos = sp
 			snap_label = String(s.get("name", snap_label))
+	for hp: Dictionary in GameState.helipad_markers:
+		var hpp: Vector3 = hp.get("pos", Vector3.ZERO)
+		var d_h: float = Vector2(hpp.x - wpos.x, hpp.z - wpos.z).length()
+		if d_h < best_d:
+			best_d = d_h
+			wpos = hpp
+			snap_label = String(hp.get("name", "停机坪"))
 	GameState.set_gps_target(wpos, snap_label, Color(1.0, 0.24, 0.62))
 	AudioManager.play_sfx("ui_select", -5.5, 1.06)
 
@@ -386,6 +393,13 @@ func _draw() -> void:
 		if gkind_m == "pay_n_spray":
 			var gp_m: Vector3 = gar_m["center"] as Vector3
 			_draw_blip_icon("spray", _uv_to_screen(_world_to_uv(gp_m.x, gp_m.z)), 21.0, Color(0.30, 0.92, 0.98))
+
+	for hp_m: Dictionary in GameState.helipad_markers:
+		var hpos_m: Vector3 = hp_m.get("pos", Vector3.ZERO)
+		var hpt: Vector2 = _uv_to_screen(_world_to_uv(hpos_m.x, hpos_m.z))
+		draw_circle(hpt, 8.5, Color(0.08, 0.22, 0.28, 0.90))
+		draw_arc(hpt, 8.5, 0.0, TAU, 18, Color(0.45, 0.94, 1.0, 0.95), 1.6)
+		draw_string(ThemeDB.fallback_font, hpt + Vector2(-4.5, 4.5), "H", HORIZONTAL_ALIGNMENT_CENTER, 9.0, 11, Color(0.95, 1.0, 1.0))
 
 	for od_m: Dictionary in WorldGameplayDirector.OUTFIT_PICKUPS:
 		if String(od_m.get("int", "")) != "":

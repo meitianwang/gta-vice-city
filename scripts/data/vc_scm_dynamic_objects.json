@@ -514,7 +514,7 @@
       "yaw_deg": 0.0,
       "rule": "polhq_open",
       "interior_id": "",
-      "model": "od_clbdr_close"
+      "model": "cop_dr_closed"
     },
     {
       "id": "polhq_cell",
@@ -641,7 +641,12 @@
       "open_yaw_deg": 0.0,
       "rule": "haitian_gate",
       "interior_id": "",
-      "model": "electricgate"
+      "model": "electricgate",
+      "open_offset": [
+        0.0,
+        0.0,
+        7.6
+      ]
     },
     {
       "id": "elec_gate_2",
@@ -711,7 +716,12 @@
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
       "interior_id": "",
-      "model": "dts_gs_liftdoorl"
+      "model": "dts_gs_liftdoorl",
+      "open_offset": [
+        0.0,
+        0.0,
+        -1.7
+      ]
     },
     {
       "id": "gs_lift_bot_r",
@@ -725,7 +735,12 @@
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
       "interior_id": "",
-      "model": "dts_gs_liftdoorr"
+      "model": "dts_gs_liftdoorr",
+      "open_offset": [
+        0.0,
+        0.0,
+        1.7
+      ]
     },
     {
       "id": "gs_lift_top_l",
@@ -739,7 +754,12 @@
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
       "interior_id": "",
-      "model": "dts_gs_liftdoorl"
+      "model": "dts_gs_liftdoorl",
+      "open_offset": [
+        0.0,
+        0.0,
+        -1.7
+      ]
     },
     {
       "id": "gs_lift_top_r",
@@ -753,7 +773,12 @@
       "yaw_deg": 0.0,
       "rule": "gspot_lift",
       "interior_id": "",
-      "model": "dts_gs_liftdoorr"
+      "model": "dts_gs_liftdoorr",
+      "open_offset": [
+        0.0,
+        0.0,
+        1.7
+      ]
     },
     {
       "id": "gs_spotlight",
@@ -949,7 +974,12 @@
       "yaw_deg": 0.0,
       "rule": "before_print_works",
       "interior_id": "",
-      "model": "printdooor"
+      "model": "printdooor",
+      "open_offset": [
+        0.0,
+        3.6,
+        0.0
+      ]
     },
     {
       "id": "phil_blast_win",
@@ -977,7 +1007,12 @@
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
       "interior_id": "int_bank",
-      "model": "bnk_grill01"
+      "model": "bnk_grill01",
+      "open_offset": [
+        2.2,
+        0.0,
+        0.0
+      ]
     },
     {
       "id": "bank_grill_2",
@@ -991,7 +1026,12 @@
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
       "interior_id": "int_bank",
-      "model": "bnk_grill01"
+      "model": "bnk_grill01",
+      "open_offset": [
+        2.2,
+        0.0,
+        0.0
+      ]
     },
     {
       "id": "bank_grill_3",
@@ -1005,7 +1045,12 @@
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
       "interior_id": "int_bank",
-      "model": "bnk_grill01"
+      "model": "bnk_grill01",
+      "open_offset": [
+        2.2,
+        0.0,
+        0.0
+      ]
     },
     {
       "id": "bank_grill_4",
@@ -1019,7 +1064,12 @@
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
       "interior_id": "int_bank",
-      "model": "bnk_grill01"
+      "model": "bnk_grill01",
+      "open_offset": [
+        2.2,
+        0.0,
+        0.0
+      ]
     },
     {
       "id": "bank_grill_5",
@@ -1033,7 +1083,12 @@
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
       "interior_id": "int_bank",
-      "model": "bnk_grill01"
+      "model": "bnk_grill01",
+      "open_offset": [
+        2.2,
+        0.0,
+        0.0
+      ]
     },
     {
       "id": "bank_grill_6",
@@ -1047,7 +1102,12 @@
       "yaw_deg": 0.0,
       "rule": "bank_security_grille",
       "interior_id": "int_bank",
-      "model": "bnk_grill01"
+      "model": "bnk_grill01",
+      "open_offset": [
+        2.2,
+        0.0,
+        0.0
+      ]
     }
   ]
 }

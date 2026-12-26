@@ -701,9 +701,7 @@ func _tick_security_metal_detectors(pl: PlayerController) -> void:
 		if not stripped.is_empty():
 			_security_gate_cd = 2.5
 			if pl.weapon_index >= pl.owned_weapons.size() or not pl.owned_weapons[pl.weapon_index]:
-				pl.weapon_index = 0
-				if pl.has_method("_refresh_equipped_weapon_visual"):
-					pl.call("_refresh_equipped_weapon_visual")
+				pl._equip_weapon(0)
 			if GameState.spawner != null and GameState.spawner.has_method("spawn_dead_ped_weapons"):
 				GameState.spawner.call("spawn_dead_ped_weapons", gate["return_pos"] as Vector3, stripped, true)
 			AudioManager.play_sfx("ui_select", -2.5, 1.45)
@@ -1875,7 +1873,7 @@ func _setup_scm_dynamic_objects() -> void:
 		_scm_dyn_root.add_child(wh)
 		_scm_shop_wall_nodes.append({"node": wh, "int": String(wd.get("interior_id", ""))})
 
-	var doors_arr: Array = data.get("doors", []) as Array
+	var doors_arr: Array = data.get("scm_doors", []) as Array
 	for d_raw: Variant in doors_arr:
 		if not (d_raw is Dictionary):
 			continue

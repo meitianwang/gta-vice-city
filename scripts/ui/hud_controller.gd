@@ -1216,10 +1216,15 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 		help_txt = _format_help_bbcode(_timed_help_text)
 	elif not b_act.is_empty() and String(b_act.get("text", "")) != "":
 		help_txt = _format_help_bbcode(String(b_act.get("text", "")))
+	elif GameState.wanted_level > 0 and GameState.active_police_warning_text != "":
+		help_txt = _format_help_bbcode(GameState.active_police_warning_text)
 
 	if _timed_subtitle_timer > 0.0 and _timed_subtitle_text != "":
 		sub_txt = _timed_subtitle_text
 		sub_col = Color(0.96, 0.96, 0.96, 1.0)
+	elif GameState.stunt_cam_active and GameState.stunt_ramp_name != "":
+		sub_txt = "%s  距离 %.1fm  高度 %.1fm" % [GameState.stunt_ramp_name, GameState.stunt_air_dist, GameState.stunt_air_height]
+		sub_col = Color(0.98, 0.88, 0.36, 1.0)
 	elif GameState.mission_manager != null and GameState.mission_manager.has_method("get_side_job_hud_hint"):
 		var sj_hint: String = String(GameState.mission_manager.call("get_side_job_hud_hint"))
 		if sj_hint != "":
@@ -1227,6 +1232,9 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 
 	if prompt_panel != null and prompt_rich_label != null:
 		prompt_panel.position = Vector2(34.0, 28.0)
+		var help_sz_idx: int = clampi(int(GameState.user_settings.get("help_text_size", 1)), 0, 1)
+		prompt_rich_label.add_theme_font_size_override("normal_font_size", 16 if help_sz_idx == 0 else 20)
+		prompt_rich_label.add_theme_font_size_override("bold_font_size", 16 if help_sz_idx == 0 else 20)
 		if help_txt != "":
 			if _displayed_help_bbcode != help_txt:
 				_displayed_help_bbcode = help_txt
@@ -1239,6 +1247,9 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 
 	if subtitle_label != null:
 		var subs_enabled: bool = bool(GameState.user_settings.get("subtitles", true))
+		var sub_sz_idx: int = clampi(int(GameState.user_settings.get("subtitle_size", 1)), 0, 2)
+		var sub_px: int = [16, 20, 25][sub_sz_idx]
+		subtitle_label.add_theme_font_size_override("font_size", sub_px)
 		subtitle_label.visible = (subs_enabled and sub_txt != "")
 		if subtitle_label.visible:
 			subtitle_label.text = sub_txt

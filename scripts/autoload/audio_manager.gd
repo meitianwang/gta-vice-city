@@ -893,7 +893,17 @@ func _get_station_clock_offset(station_id: String, st: AudioStream) -> float:
 
 func _resolve_station_clock_entry(station_id: String) -> Dictionary:
 	if _radio_playlists.has(station_id):
-		var plist: Array = _radio_playlists[station_id] as Array
+		var raw_plist: Array = _radio_playlists[station_id] as Array
+		var bridges_open: bool = GameState.are_bridges_open()
+		var plist: Array = []
+		for seg_v: Variant in raw_plist:
+			var sd: Dictionary = seg_v as Dictionary
+			var sf: String = String(sd.get("file", "")).to_lower()
+			if (not bridges_open) and (sf.contains("_updated") or sf.contains("bopen")):
+				continue
+			plist.append(sd)
+		if plist.is_empty():
+			plist = raw_plist
 		var total_dur: float = 0.0
 		for seg_v: Variant in plist:
 			total_dur += float((seg_v as Dictionary)["len"])

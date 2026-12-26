@@ -2751,6 +2751,9 @@ func is_reticle_visible() -> bool:
 
 func _update_aim_target_lock() -> void:
 	aim_target_locked = false
+	var target_mode: int = int(GameState.user_settings.get("targeting_mode", 0))
+	if target_mode == 2:
+		return
 	var sight_m: String = get_active_sight_mode()
 	if sight_m == "" or sight_m == "camera" or camera == null:
 		return
@@ -2898,7 +2901,8 @@ func _update_camera(delta: float) -> void:
 				cam_pitch = lerpf(cam_pitch, -0.18, clampf(delta * 2.6, 0.0, 1.0))
 		elif v_dom == "water":
 			var is_yacht: bool = (current_vehicle.visual_class == "yacht" or current_vehicle.vehicle_type in ["marquis", "rio", "reefer"])
-			anchor = vis_pos + (Vector3.ZERO if side_glance_active else car_fwd * 1.4) + Vector3(0.0, 2.55 if is_yacht else 1.65, 0.0)
+			var boat_look_h: float = float(current_vehicle.get_meta("look_lr_behind_cam_h", 0.0)) if side_glance_active else 0.0
+			anchor = vis_pos + (Vector3.ZERO if side_glance_active else car_fwd * 1.4) + Vector3(0.0, (2.55 if is_yacht else 1.65) + boat_look_h * 0.25, 0.0)
 			var lengths_yacht: Array[float] = [11.8, 8.8, 8.8, 15.6]
 			var lengths_spd: Array[float] = [7.8, 5.8, 5.8, 10.8]
 			desired_len = lengths_yacht[cam_mode] if is_yacht else lengths_spd[cam_mode]
@@ -2914,28 +2918,43 @@ func _update_camera(delta: float) -> void:
 			anchor = vis_pos + (car_fwd * 0.20 if side_glance_active else car_fwd * 1.35) + Vector3(0.0, base_car_y, 0.0)
 			var lengths_car: Array[float] = [6.8, 5.1, 9.6, 15.6]
 			var g_pullback: float = clampf(current_vehicle.longitudinal_g * 0.42, -0.35, 0.68)
-			var cull_car_scale: float = 0.72 if ((GameState.active_cull_zone_flags & 5) != 0) else 1.0
+			var cflags_car: int = GameState.active_cull_zone_flags
+			var cull_car_scale: float = 0.72 if ((cflags_car & 1) != 0) else (0.76 if ((cflags_car & 4) != 0) else 1.0)
 			desired_len = 5.6 if (_vehicle_look_side == -1 or _vehicle_look_side == 1) else ((lengths_car[cam_mode] + g_pullback) * cull_car_scale)
+			if (cflags_car & 256) != 0:
+				desired_len = minf(desired_len, 5.2)
+			if (cflags_car & 1024) != 0:
+				desired_len = minf(desired_len, lengths_car[0])
+			if (cflags_car & 4) != 0:
+				cam_pitch = clampf(cam_pitch, -0.58, 0.22)
 			shoulder_x = 0.0
 			var spd_norm: float = clampf(absf(current_vehicle.current_speed) / current_vehicle.max_speed, 0.0, 1.0)
 			desired_fov = 65.0 if side_glance_active else (65.0 + spd_norm * 13.5)
 			if not side_glance_active and cam_mode == 3:
 				cam_pitch = lerpf(cam_pitch, -0.78, clampf(delta * 4.5, 0.0, 1.0))
-			if not side_glance_active and _mouse_look_idle > 0.95 and absf(current_vehicle.current_speed) > 1.5:
+			var classic_ctrl: bool = (int(GameState.user_settings.get("control_scheme", 0)) == 1)
+			if not side_glance_active and _mouse_look_idle > (0.45 if classic_ctrl else 0.95) and absf(current_vehicle.current_speed) > 1.5:
 				var vel_horiz := Vector2(current_vehicle.velocity.x, current_vehicle.velocity.z)
 				var target_yaw: float = vis_vy + (PI if current_vehicle.current_speed < -1.5 else 0.0)
 				if vel_horiz.length() > 4.5 and current_vehicle.current_speed > 1.0:
 					var vel_yaw: float = atan2(-vel_horiz.x, -vel_horiz.y)
 					target_yaw = lerp_angle(vis_vy, vel_yaw, 0.62)
-				var align_rate: float = lerpf(2.8, 4.6, spd_norm)
+				var align_rate: float = lerpf(2.8, 4.6, spd_norm) * (1.45 if classic_ctrl else 1.0)
 				cam_yaw = lerp_angle(cam_yaw, target_yaw, clampf(delta * align_rate, 0.0, 1.0))
 				cam_pitch = lerpf(cam_pitch, -0.78 if cam_mode == 3 else -0.12, clampf(delta * 3.2, 0.0, 1.0))
 	else:
 		var lengths_foot: Array[float] = [4.6, 3.2, 6.4, 11.5]
-		var cull_foot_scale: float = 0.62 if ((GameState.active_cull_zone_flags & 5) != 0) else (0.78 if ((GameState.active_cull_zone_flags & 2) != 0) else 1.0)
+		var cflags_foot: int = GameState.active_cull_zone_flags
+		var cull_foot_scale: float = 0.62 if ((cflags_foot & 1) != 0) else (0.68 if ((cflags_foot & 4) != 0) else (0.78 if ((cflags_foot & 2) != 0) else 1.0))
 		desired_len = lengths_foot[cam_mode] * cull_foot_scale
-		if (GameState.active_cull_zone_flags & 2) != 0 and _mouse_look_idle > 0.85:
+		if (cflags_foot & 256) != 0:
+			desired_len = minf(desired_len, 4.0)
+		if (cflags_foot & 1024) != 0:
+			desired_len = minf(desired_len, lengths_foot[0])
+		if (cflags_foot & 2) != 0 and _mouse_look_idle > 0.85:
 			cam_pitch = lerpf(cam_pitch, -0.26, clampf(delta * 2.5, 0.0, 1.0))
+		if (cflags_foot & 4) != 0:
+			cam_pitch = clampf(cam_pitch, -0.58, 0.22)
 		var sight_now_c: String = get_active_sight_mode()
 		var fp_aim_c: bool = sight_now_c in ["ring_fp", "rocket", "sniper", "laserscope", "camera"]
 		is_sniper_scoped = sight_now_c in ["sniper", "laserscope"]
@@ -3054,6 +3073,8 @@ func _push_prone_from_wall(delta: float) -> void:
 
 
 func add_camera_shake(amount: float) -> void:
+	if not bool(GameState.user_settings.get("screen_shake", true)):
+		return
 	_shake_strength = clampf(_shake_strength + amount, 0.0, 1.2)
 
 

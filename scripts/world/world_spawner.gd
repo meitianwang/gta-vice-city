@@ -610,7 +610,7 @@ func _maintain_world_population() -> void:
 
 func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> VehicleActor:
 	var stars: int = GameState.wanted_level
-	if stars < 3 or GameState.player == null or not is_instance_valid(GameState.player) or (GameState.active_cull_zone_flags & 16) != 0:
+	if stars < 3 or GameState.player == null or not is_instance_valid(GameState.player) or (GameState.active_cull_zone_flags & (16 | 256)) != 0:
 		return null
 
 	var active_pol_helis: int = 0
@@ -629,7 +629,7 @@ func dispatch_police_helicopter_if_needed(immediate_close: bool = false) -> Vehi
 		return existing_heli
 	var active_helis: int = active_pol_helis + active_news_helis
 
-	var p_pos: Vector3 = GameState.player.global_position
+	var p_pos: Vector3 = GameState.player.global_position + GameState.last_seen_player_vel * 0.45
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var back_dir := Vector3(0.0, 0.0, 1.0)
 	if cam != null:
@@ -943,26 +943,23 @@ func _spawn_random_pedestrian(is_initial: bool = false, role_override: String = 
 			if role_override == "civ":
 				var z_spec: Dictionary = PedFactionData.sample_zone_ped_spec(p_cand, GameState.time_of_day, _seed_counter + 1, GameState.is_property_owned("vercetti_estate"))
 				if z_spec.is_empty():
-					var pgrp_rows: Array = PedFactionData.get_pedgrp_rows()
-					if not pgrp_rows.is_empty():
-						var r_idx: int = absi(_seed_counter + 1) % pgrp_rows.size()
-						var row_d: Dictionary = pgrp_rows[r_idx] as Dictionary
-						var r_codes: Array = row_d.get("codes", []) as Array
-						if not r_codes.is_empty():
-							var c_pick: String = String(r_codes[absi(_seed_counter * 7 + 3) % r_codes.size()]).to_upper()
-							var pdef_r: Dictionary = PedFactionData.get_ped_definition(c_pick)
-							if not pdef_r.is_empty():
-								z_spec = {
-									"zone": String(row_d.get("label", "default")),
-									"code": c_pick,
-									"model": "glb:" + String(pdef_r.get("model", "male01.glb")),
-									"faction": String(pdef_r.get("faction", "civ")),
-									"pedtype": String(pdef_r.get("pedtype", "CIVMALE")),
-									"stat": String(pdef_r.get("stat", "STAT_STREET_GUY")),
-									"anim_group": String(pdef_r.get("anim_group", "")),
-									"voice_group": String(pdef_r.get("voice_group", "man")),
-									"female": bool(pdef_r.get("female", false)),
-								}
+					var row_d: Dictionary = PedFactionData.pick_zone_pedgrp_row(p_cand, GameState.time_of_day)
+					var r_codes: Array = row_d.get("codes", []) as Array
+					if not r_codes.is_empty():
+						var c_pick: String = String(r_codes[absi(_seed_counter * 7 + 3) % r_codes.size()]).to_upper()
+						var pdef_r: Dictionary = PedFactionData.get_ped_definition(c_pick)
+						if not pdef_r.is_empty():
+							z_spec = {
+								"zone": String(row_d.get("label", "default")),
+								"code": c_pick,
+								"model": "glb:" + String(pdef_r.get("model", "male01.glb")),
+								"faction": String(pdef_r.get("faction", "civ")),
+								"pedtype": String(pdef_r.get("pedtype", "CIVMALE")),
+								"stat": String(pdef_r.get("stat", "STAT_STREET_GUY")),
+								"anim_group": String(pdef_r.get("anim_group", "")),
+								"voice_group": String(pdef_r.get("voice_group", "man")),
+								"female": bool(pdef_r.get("female", false)),
+							}
 				spawned_p = spawn_zone_npc(z_spec, p_cand) if not z_spec.is_empty() else spawn_npc("civ", p_cand)
 			else:
 				spawned_p = spawn_npc(role_override, p_cand)

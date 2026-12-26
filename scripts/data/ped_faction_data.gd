@@ -485,6 +485,45 @@ static func get_pedgrp_rows() -> Array:
 	return _pedgrp_rows
 
 
+static func pick_zone_pedgrp_row(pos: Vector3, hour: float) -> Dictionary:
+	_ensure_zone_peds_loaded()
+	if _pedgrp_rows.is_empty():
+		return {}
+	var zkey: String = "default"
+	var best_area: float = 1e20
+	for b_var: Variant in _zone_ped_boxes:
+		var b: Dictionary = b_var as Dictionary
+		if pos.x >= float(b["min_x"]) and pos.x <= float(b["max_x"]) and pos.z >= float(b["min_z"]) and pos.z <= float(b["max_z"]):
+			var area: float = (float(b["max_x"]) - float(b["min_x"])) * (float(b["max_z"]) - float(b["min_z"]))
+			if area < best_area:
+				best_area = area
+				zkey = String(b["zone"])
+	var is_day: bool = (hour >= 6.0 and hour < 20.0)
+	var time_tok: String = "day" if is_day else "night"
+	var z_low: String = zkey.to_lower()
+	for r_var: Variant in _pedgrp_rows:
+		if r_var is Dictionary:
+			var rd: Dictionary = r_var as Dictionary
+			var lbl: String = String(rd.get("label", "")).to_lower()
+			if lbl.contains(z_low) and (lbl.contains(time_tok) or not (lbl.contains("day") or lbl.contains("night"))):
+				return rd
+	for r_var2: Variant in _pedgrp_rows:
+		if r_var2 is Dictionary:
+			var rd2: Dictionary = r_var2 as Dictionary
+			var lbl2: String = String(rd2.get("label", "")).to_lower()
+			if lbl2.contains(z_low):
+				return rd2
+	return _pedgrp_rows[0] as Dictionary
+
+
+static func is_pedtype_threat(ped_type: String, other_ped_type: String) -> bool:
+	var pt: String = ped_type.to_upper()
+	var ot: String = other_ped_type.to_upper()
+	if pt == "" or ot == "" or pt == ot:
+		return false
+	return pedtype_has_threat(pt, ot)
+
+
 static func resolve_ped_type(explicit_pedtype: String, role: String, faction_id: String, is_female: bool, is_criminal: bool = false) -> String:
 	var pt: String = explicit_pedtype.to_upper()
 	if pt != "" and PED_TYPES.has(pt):

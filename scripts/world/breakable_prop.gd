@@ -65,6 +65,7 @@ func configure_prop(kind: String) -> void:
 	_hp = float(prof.get("hp", 25.0))
 	if causes_explosion_override and _hp > 35.0:
 		_hp = 35.0
+	set_physics_process(prop_kind in ["buoy", "palm"])
 
 
 func setup_prop(kind: String, yaw_rad: float = 0.0, hint: String = "") -> void:

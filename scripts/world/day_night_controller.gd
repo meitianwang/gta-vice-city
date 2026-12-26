@@ -41,6 +41,9 @@ var _cull_zones: Array = []
 var _cull_cells: Dictionary = {}
 var _roof_check_timer: float = 0.0
 var _cached_roof_sheltered: bool = false
+var _trails_layer: CanvasLayer = null
+var _trails_rect: ColorRect = null
+var _trails_mat: ShaderMaterial = null
 
 
 func _ready() -> void:
@@ -267,6 +270,31 @@ func _setup_environment() -> void:
 	world_env.name = "ViceCityEnvironment"
 	world_env.environment = env
 	add_child(world_env)
+
+	_trails_layer = CanvasLayer.new()
+	_trails_layer.name = "TimecycTrailsLayer"
+	_trails_layer.layer = 1
+	add_child(_trails_layer)
+	_trails_rect = ColorRect.new()
+	_trails_rect.name = "TrailsTintOverlay"
+	_trails_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_trails_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr_sh := Shader.new()
+	tr_sh.code = """
+shader_type canvas_item;
+uniform vec3 blur_rgb = vec3(0.0);
+uniform float blur_strength = 0.0;
+void fragment() {
+	vec2 uv_c = UV - vec2(0.5);
+	float edge = clamp(dot(uv_c, uv_c) * 1.6, 0.0, 1.0);
+	float a = blur_strength * (0.35 + 0.65 * edge);
+	COLOR = vec4(blur_rgb, a);
+}
+"""
+	_trails_mat = ShaderMaterial.new()
+	_trails_mat.shader = tr_sh
+	_trails_rect.material = _trails_mat
+	_trails_layer.add_child(_trails_rect)
 
 	sun_light = DirectionalLight3D.new()
 	sun_light.name = "ViceCitySun"
@@ -912,6 +940,8 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		env.volumetric_fog_density = 0.0
 		env.tonemap_exposure = 1.04
 		env.glow_intensity = 0.44
+		if _trails_layer != null:
+			_trails_layer.visible = false
 	else:
 		sun_light.visible = true
 		var tunnel_boost: float = 1.18 if ((GameState.active_cull_zone_flags & 32) != 0 and night_weight < 0.45) else 1.0
@@ -919,10 +949,17 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		env.ambient_light_color = amb_col
 		env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15) * tunnel_boost
 		env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
-		var blur_lum: float = clampf(GameState.timecyc_blur.get_luminance(), 0.0, 0.85)
-		env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45)) + blur_lum * 0.14
-		env.glow_bloom = clampf(0.06 + blur_lum * 0.18 + night_weight * 0.08, 0.04, 0.28)
+		env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
+		env.glow_bloom = clampf(0.06 + night_weight * 0.08, 0.04, 0.24)
+		var blur_rgb: Color = GameState.timecyc_blur
+		var blur_lum: float = clampf(blur_rgb.get_luminance(), 0.0, 0.85)
+		if _trails_mat != null:
+			_trails_mat.set_shader_parameter("blur_rgb", Vector3(blur_rgb.r, blur_rgb.g, blur_rgb.b))
+			_trails_mat.set_shader_parameter("blur_strength", clampf(blur_lum * 0.14, 0.0, 0.11))
+		if _trails_layer != null:
+			_trails_layer.visible = (blur_lum > 0.02 and GameState.active_interior_id == "")
 		sun_light.shadow_opacity = clampf(lerpf(0.38, 0.96, GameState.timecyc_shadow_strength), 0.25, 0.98)
+		sun_light.shadow_blur = clampf(lerpf(1.8, 0.75, clampf(GameState.timecyc_pole_shadow, 0.0, 1.0)), 0.65, 2.2)
 
 	var active_cam: Camera3D = get_viewport().get_camera_3d() if get_viewport() != null else null
 	if active_cam != null:

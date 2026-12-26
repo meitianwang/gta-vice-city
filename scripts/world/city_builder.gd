@@ -5,7 +5,6 @@ class_name CityBuilder
 
 func _ready() -> void:
 	GameState.city_root = self
-	GameState.road_segments.clear()
 	GameState.building_footprints.clear()
 	GameState.shop_markers.clear()
 	GameState.helipad_markers.clear()

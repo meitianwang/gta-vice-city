@@ -760,9 +760,6 @@ func _reset_cutscene_runtime_flags() -> void:
 	GameState.cutscene_stream_focus = Vector3.ZERO
 	GameState.cutscene_splash_title = ""
 	GameState.cutscene_splash_alpha = 0.0
-	GameState.cutscene_bistro_backdrop = false
-	GameState.cutscene_card_title = ""
-	GameState.cutscene_skip_hint = ""
 
 
 func _ensure_intro_alley_vehicles() -> void:
@@ -784,9 +781,6 @@ func _start_opening_sequence() -> void:
 	_cutscene_mode = "opening"
 	_cutscene_skip_guard = 0.35
 	GameState.cutscene_active = true
-	GameState.cutscene_bistro_backdrop = false
-	GameState.cutscene_card_title = ""
-	GameState.cutscene_skip_hint = ""
 	_enter_opening_act(1)
 
 
@@ -799,9 +793,6 @@ func _enter_opening_act(act_idx: int) -> void:
 	_cutscene_sub_idx = 0
 	_cutscene_started_audio = false
 	GameState.clear_subtitle()
-	GameState.cutscene_bistro_backdrop = false
-	GameState.cutscene_card_title = ""
-	GameState.cutscene_skip_hint = ""
 
 	var vcw: ViceCityWorld = _get_vc_world()
 	var dir: Node3D = _ensure_cutscene_director()
@@ -1144,9 +1135,6 @@ func _start_hotel_call_sequence() -> void:
 	_cutscene_fade_in_dur = 1.45
 	_cutscene_pending_stream = "hotel_call"
 	GameState.cutscene_active = true
-	GameState.cutscene_bistro_backdrop = false
-	GameState.cutscene_card_title = ""
-	GameState.cutscene_skip_hint = ""
 	GameState.cutscene_splash_title = "老朋友"
 	GameState.cutscene_splash_alpha = 1.0
 	var dir: Node3D = _ensure_cutscene_director()
@@ -1201,9 +1189,6 @@ func debug_preview_cutscene(stage_key: String, seek_sec: float = 0.0) -> void:
 	var vcw: ViceCityWorld = _get_vc_world()
 	var dir: Node3D = _ensure_cutscene_director()
 	GameState.cutscene_active = true
-	GameState.cutscene_bistro_backdrop = false
-	GameState.cutscene_card_title = ""
-	GameState.cutscene_skip_hint = ""
 	_cutscene_pending_stream = ""
 	_cutscene_started_audio = true
 
@@ -1292,9 +1277,6 @@ func start_standalone_cutscene(scene_id: String, splash_title: String = "", pend
 	_cutscene_pending_stream = String(meta.get("audio", ""))
 	GameState.clear_subtitle()
 	GameState.cutscene_active = true
-	GameState.cutscene_bistro_backdrop = false
-	GameState.cutscene_card_title = ""
-	GameState.cutscene_skip_hint = "按 [空格 / 回车] 跳过剧情过场"
 	GameState.cutscene_splash_title = splash_title
 	GameState.cutscene_splash_alpha = 1.0
 	refresh_corona_visibility()
@@ -1484,7 +1466,6 @@ func debug_enter_story_shot(shot_idx: int) -> void:
 		_cutscene_mode = ""
 		GameState.cutscene_active = false
 		GameState.cutscene_cam_active = false
-		GameState.cutscene_bistro_backdrop = false
 		if vcw != null:
 			vcw.force_load_around(GameState.HOTEL_DOOR_POS, 240.0)
 		_enter_intro_stage_2(true)
@@ -1574,6 +1555,8 @@ func _requeue_unanswered_phone_call(call_dict: Dictionary, delay_sec: float = 9.
 
 
 func _answer_ringing_phone_call() -> bool:
+	if not GameState.cell_phone_unlocked:
+		return false
 	if _active_phone_call.is_empty() or String(_active_phone_call.get("phase", "")) != "ring":
 		return false
 	var pl: PlayerController = GameState.player as PlayerController
@@ -1686,7 +1669,12 @@ func _tick_pending_story_calls(delta: float) -> void:
 	var top_id: String = String(top.get("id", ""))
 	if top_id != "" and GameState.answered_phone_calls.has(top_id):
 		return
-	GameState.cell_phone_unlocked = true
+	if not GameState.cell_phone_unlocked:
+		if top_id == "mob_40" or GameState.completed_missions.has("back_alley_brawl"):
+			GameState.cell_phone_unlocked = true
+		else:
+			GameState.pending_story_calls.push_front(top)
+			return
 	AudioManager.play_sfx("phone", -2.8, 1.0)
 	GameState.show_help_message("移动电话来电：按 [Tab] 或 [E] 接听", 5.5)
 	_active_phone_call = {
@@ -3133,7 +3121,10 @@ func _enqueue_post_mission_unlocks(finished_id: String) -> void:
 		GameState.complete_property_asset("vercetti_estate")
 		_queue_mob_phone_call("mob_16", "维尔切蒂庄园现已每日最高产出 $5,000 保护费分红！")
 	elif finished_id == "love_juice":
-		_queue_mob_phone_call("mob_04", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。")
+		_queue_mob_phone_call("mob_07", "摇滚乐队经理提醒你记得为巡演做准备。", 2.8)
+		_queue_mob_phone_call("mob_04", "市中心飞车党酒吧任务线 [B] 已在雷达上解锁。", 7.5)
+	elif finished_id == "all_hands_on_deck":
+		_queue_mob_phone_call("mob_71", "科尔特斯上校从远洋发来问候电话，询问梅塞迪斯的近况。", 5.5)
 	elif finished_id == "hog_tied":
 		_queue_mob_phone_call("mob_05", "米奇·贝克飞车党安保委托已全部完成。")
 		if done.has("publicity_tour"):

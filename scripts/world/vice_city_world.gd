@@ -263,7 +263,6 @@ static func build_startup_world_bundle_worker(target_pos: Vector3, water_cells: 
 func _ready() -> void:
 	GameState.use_real_vc_world = true
 	GameState.city_root = self
-	GameState.road_segments.clear()
 	GameState.building_footprints.clear()
 	GameState.shop_markers.clear()
 	GameState.helipad_markers.clear()
@@ -499,10 +498,14 @@ func set_active_interior(int_id: String) -> void:
 				rig.name = "cl_spots_rig"
 				rig.position = Vector3(479.8838, 14.4381, 63.0178)
 				rig.rotation.y = 2.0 * atan2(-0.5519369841, 0.8338858485)
+				var cl_mesh: Node3D = VCAssetLoader.load_gltf_node("res://assets/vc/props/cl_spots.glb", false)
+				if cl_mesh != null:
+					cl_mesh.name = "cl_spots"
+					rig.add_child(cl_mesh)
 				var spot_specs: Array = [
-					[Vector3(-1.4, 0.0, 0.0), Color(0.18, 0.45, 1.0)],
-					[Vector3(0.0, 0.0, 0.0), Color(0.25, 1.0, 0.35)],
-					[Vector3(1.4, 0.0, 0.0), Color(1.0, 0.18, 0.22)],
+					[Vector3(-1.4, -1.6, 0.0), Color(0.18, 0.45, 1.0)],
+					[Vector3(0.0, -1.6, 0.0), Color(0.25, 1.0, 0.35)],
+					[Vector3(1.4, -1.6, 0.0), Color(1.0, 0.18, 0.22)],
 				]
 				for ss: Array in spot_specs:
 					var sp := SpotLight3D.new()
@@ -513,18 +516,22 @@ func set_active_interior(int_id: String) -> void:
 					sp.spot_range = 14.0
 					sp.spot_angle = 36.0
 					rig.add_child(sp)
-					var bulb := MeshInstance3D.new()
-					var bsm := SphereMesh.new()
-					bsm.radius = 0.16
-					bsm.height = 0.24
-					bulb.mesh = bsm
-					bulb.position = sp.position
-					var bmat := StandardMaterial3D.new()
-					bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-					bmat.albedo_color = sp.light_color
-					bulb.material_override = bmat
-					rig.add_child(bulb)
 				inode.add_child(rig)
+				_mount_real_ipl_prop(inode, "club_exterior08", "res://assets/vc/props/club_exterior08.glb", Vector3(498.3995, 9.7034, 87.0325), 0.0)
+				_mount_real_ipl_prop(inode, "club_exterior09", "res://assets/vc/props/club_exterior09.glb", Vector3(499.5497, 9.9175, 88.3089), 0.0)
+				_mount_real_ipl_prop(inode, "club_exterior11", "res://assets/vc/props/club_exterior11.glb", Vector3(575.3843, 28.1392, 104.5386), 0.0)
+				_mount_real_ipl_prop(inode, "club_exterior12", "res://assets/vc/props/club_exterior12.glb", Vector3(541.4019, 17.7842, 89.9218), 0.0)
+			elif int_id == "int_mansion":
+				var chand: Node3D = _mount_real_ipl_prop(inode, "man_f_chandelier", "res://assets/vc/props/man_f_chandelier.glb", Vector3(-378.3752, 30.5341, 593.9045), 0.0)
+				if chand != null:
+					var cl := OmniLight3D.new()
+					cl.light_color = Color(1.0, 0.88, 0.65)
+					cl.light_energy = 2.4
+					cl.omni_range = 18.0
+					chand.add_child(cl)
+			elif int_id == "int_stadint":
+				_mount_real_ipl_prop(inode, "kick_start_banner01", "res://assets/vc/props/kick_start_banner01.glb", Vector3(-1396.5300, 301.3385, -1489.3682), 2.0 * atan2(0.7071067691, 0.7071067691))
+				_mount_real_ipl_prop(inode, "destruct04", "res://assets/vc/props/destruct04.glb", Vector3(-1312.4565, 294.3034, -998.4628), 0.0)
 			_register_chunk_timed_nodes("int_" + int_id, inode)
 
 	for k_int: Variant in _interior_chunks.keys():
@@ -549,6 +556,19 @@ func set_active_interior(int_id: String) -> void:
 		_apply_dynamic_landmark_to_chunk("haitin", _loaded_chunks["haitin"] as Node3D)
 	if _loaded_chunks.has("downtows"):
 		_apply_dynamic_landmark_to_chunk("downtows", _loaded_chunks["downtows"] as Node3D)
+
+
+func _mount_real_ipl_prop(parent: Node3D, node_name: String, glb_path: String, local_pos: Vector3, yaw_rad: float) -> Node3D:
+	if parent == null or not FileAccess.file_exists(ProjectSettings.globalize_path(glb_path)):
+		return null
+	var nd: Node3D = VCAssetLoader.load_gltf_node(glb_path, false)
+	if nd == null:
+		return null
+	nd.name = node_name
+	nd.position = local_pos
+	nd.rotation.y = yaw_rad
+	parent.add_child(nd)
+	return nd
 
 
 func _spawn_vc_interactive_props() -> void:
@@ -1125,22 +1145,7 @@ func _update_chunk_streaming() -> void:
 
 
 func _register_vc_landmarks_and_roads() -> void:
-	# 1. 将 709 段罪恶都市机动车道写入全局路网（供雷达绘制与 AI 交通寻路）
-	for seg_raw: Variant in _car_roads:
-		if not (seg_raw is Array):
-			continue
-		var seg: Array = seg_raw as Array
-		if seg.size() < 2:
-			continue
-		for i: int in range(seg.size() - 1):
-			var a: Array = seg[i]
-			var b: Array = seg[i + 1]
-			var p0 := Vector3(float(a[0]), float(a[1]) + WORLD_Y_OFFSET, float(a[2]))
-			var p1 := Vector3(float(b[0]), float(b[1]) + WORLD_Y_OFFSET, float(b[2]))
-			if p0.distance_to(p1) > 1.5 and p0.distance_to(p1) < 180.0:
-				GameState.road_segments.append({"a": Vector2(p0.x, p0.z), "b": Vector2(p1.x, p1.z)})
-
-	# 2. 注册全城军火店与五金店目录点位
+	# 1. 注册全城军火店与五金店目录点位
 	for st: Dictionary in PickupCatalog.STORE_LOCATIONS:
 		GameState.shop_markers.append(st.duplicate(true))
 
@@ -1332,61 +1337,9 @@ func _populate_2dfx_bucket(bucket: Node3D, items: Array, is_interior: bool) -> v
 			var cp := CPUParticles3D.new()
 			cp.position = wp
 			cp.amount = 14
-			var life_ms: float = float(pcfg.get("default_life_ms", 1200.0))
-			var life_s: float = (life_ms * 0.001) if life_ms > 0.0 else 1.2
-			cp.lifetime = clampf(life_s, 0.25, 3.6)
 			var da: Array = rec.get("d", [0.0, 1.0, 0.0]) as Array
 			var dv := Vector3(float(da[0]), maxf(0.15, float(da[1])), float(da[2]))
-			cp.direction = dv.normalized()
-			var vel_err: float = float(pcfg.get("vel_random_err", 0.0))
-			cp.spread = clampf(16.0 + vel_err * 90.0, 12.0, 58.0)
-			var pos_err: float = float(pcfg.get("pos_random_err", 0.0))
-			if pos_err > 0.02:
-				cp.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
-				cp.emission_sphere_radius = clampf(pos_err * 0.5, 0.04, 1.4)
-			var grav_cfg: float = float(pcfg.get("grav_acc", 0.0))
-			cp.gravity = Vector3(0.0, clampf(grav_cfg * 24.0, -9.8, 6.5) if absf(grav_cfg) > 0.0005 else 0.9, 0.0)
-			var fric_cfg: float = float(pcfg.get("friction_decel", 0.0))
-			if fric_cfg > 0.0:
-				cp.damping_min = clampf(fric_cfg * 0.04, 0.1, 4.0)
-				cp.damping_max = cp.damping_min * 1.4
-			var rot_spd: float = float(pcfg.get("rot_speed", 0.0))
-			if absf(rot_spd) > 0.001:
-				cp.angular_velocity_min = -absf(rot_spd) * 45.0
-				cp.angular_velocity_max = absf(rot_spd) * 45.0
-			cp.initial_velocity_min = 0.45
-			cp.initial_velocity_max = 1.45 + clampf(vel_err * 2.5, 0.0, 1.8)
-			var p_init_sz: float = maxf(0.05, float(pcfg.get("initial_size", 0.0)))
-			var sc_p: float = clampf(float(rec.get("sc", p_init_sz)), 0.15, 2.2)
-			var exp_r: float = clampf(float(pcfg.get("expansion_rate", 0.0)) * 2.5, -0.5, 2.4)
-			if absf(exp_r) > 0.05:
-				var sc_curve := Curve.new()
-				sc_curve.add_point(Vector2(0.0, 1.0))
-				sc_curve.add_point(Vector2(1.0, clampf(1.0 + exp_r, 0.25, 3.2)))
-				cp.scale_amount_curve = sc_curve
-			var pc_arr: Array = pcfg.get("color", []) as Array
-			var use_rgb: Array = pc_arr if (pc_arr.size() >= 3 and (int(pc_arr[0]) + int(pc_arr[1]) + int(pc_arr[2])) > 0) else col_a
-			var a_init: float = clampf(float(pcfg.get("fade_alpha_initial", 160)) / 255.0, 0.12, 0.92)
-			var a_amt: float = float(pcfg.get("fade_alpha_amt", 0))
-			var a_end: float = clampf(a_init - (a_amt / 255.0 if a_amt > 0.0 else a_init * 0.85), 0.0, a_init)
-			var p_rgb := Color(float(use_rgb[0]) / 255.0, float(use_rgb[1]) / 255.0, float(use_rgb[2]) / 255.0, 1.0)
-			var grad := Gradient.new()
-			grad.set_color(0, Color(p_rgb.r, p_rgb.g, p_rgb.b, a_init * 0.55))
-			grad.set_color(1, Color(p_rgb.r, p_rgb.g, p_rgb.b, a_end * 0.35))
-			cp.color_ramp = grad
-			var pmat := StandardMaterial3D.new()
-			pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			var pflags: int = int(pcfg.get("flags", 0))
-			if (pflags & ParticleCatalog.FLAG_DRAW_OPAQUE) == 0:
-				pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			pmat.vertex_color_use_as_albedo = true
-			pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-			pmat.albedo_color = Color.WHITE
-			var qm := QuadMesh.new()
-			qm.size = Vector2(sc_p, sc_p)
-			qm.material = pmat
-			cp.mesh = qm
-			cp.visibility_range_end = 75.0
+			ParticleCatalog.apply_to_cpu_particles(cp, pcfg, col_a, float(rec.get("sc", -1.0)), dv, GameState.rain_intensity)
 			bucket.add_child(cp)
 		elif ft == 3:
 			bucket.set_meta("has_attractors", true)
@@ -1475,7 +1428,8 @@ func _tick_2dfx_streaming(delta: float) -> void:
 	var tc_spr_sz: float = clampf(GameState.timecyc_sprite_size / 1.5, 0.55, 1.85)
 	var tc_spr_br: float = clampf(GameState.timecyc_sprite_brightness, 0.35, 2.0)
 	var tc_lg: float = clampf(GameState.timecyc_light_on_ground, 0.35, 1.8)
-	var tc_pole_sh: float = clampf((GameState.timecyc_light_shadow + GameState.timecyc_pole_shadow) * 0.5, 0.25, 1.3)
+	var tc_light_sh: float = clampf(GameState.timecyc_light_shadow, 0.25, 1.35)
+	var tc_pole_sh: float = clampf(GameState.timecyc_pole_shadow, 0.25, 1.35)
 	for cm_v: Variant in _fx_corona_mats.values():
 		var cm: StandardMaterial3D = cm_v as StandardMaterial3D
 		if cm != null:
@@ -1486,7 +1440,7 @@ func _tick_2dfx_streaming(delta: float) -> void:
 		var pm: StandardMaterial3D = pm_v as StandardMaterial3D
 		if pm != null:
 			var pc2: Color = pm.albedo_color
-			pc2.a = clampf(0.32 * tc_lg * tc_pole_sh, 0.10, 0.68)
+			pc2.a = clampf(0.32 * tc_lg * lerpf(0.65, 1.25, clampf(tc_light_sh, 0.0, 1.0)), 0.10, 0.68)
 			pm.albedo_color = pc2
 	var nw: int = 0
 	for i: int in range(_fx_night_lights.size()):
@@ -1498,6 +1452,13 @@ func _tick_2dfx_streaming(delta: float) -> void:
 				if c0 != null and c0.has_meta("base_sz"):
 					var bsz: float = float(c0.get_meta("base_sz")) * tc_spr_sz
 					c0.scale = Vector3(bsz, bsz, bsz)
+				if nl.get_child_count() > 1:
+					var pool_n: Node3D = nl.get_child(1) as Node3D
+					if pool_n != null:
+						if not pool_n.has_meta("base_pool_sz"):
+							pool_n.set_meta("base_pool_sz", pool_n.scale.x)
+						var bps: float = float(pool_n.get_meta("base_pool_sz")) * lerpf(0.84, 1.16, clampf(tc_pole_sh, 0.0, 1.0))
+						pool_n.scale = Vector3(bps, bps, bps)
 			_fx_night_lights[nw] = nl
 			nw += 1
 	if nw < _fx_night_lights.size():

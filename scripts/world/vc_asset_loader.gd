@@ -299,6 +299,23 @@ static func resolve_tobj_schedule_for_name(raw_name: String) -> Variant:
 	return null
 
 
+static func _load_image_safe(abs_path: String) -> Image:
+	var raw: PackedByteArray = FileAccess.get_file_as_bytes(abs_path)
+	if raw.size() < 12:
+		return null
+	var img := Image.new()
+	var err: Error = ERR_FILE_CORRUPT
+	if raw[0] == 0xFF and raw[1] == 0xD8 and raw[2] == 0xFF:
+		err = img.load_jpg_from_buffer(raw)
+	elif raw[0] == 0x89 and raw[1] == 0x50 and raw[2] == 0x4E and raw[3] == 0x47:
+		err = img.load_png_from_buffer(raw)
+	elif raw[0] == 0x52 and raw[1] == 0x49 and raw[2] == 0x46 and raw[3] == 0x46 and raw[8] == 0x57 and raw[9] == 0x45 and raw[10] == 0x42 and raw[11] == 0x50:
+		err = img.load_webp_from_buffer(raw)
+	else:
+		err = img.load(abs_path)
+	return img if err == OK else null
+
+
 static func load_texture(res_path: String, is_normal: bool = false) -> Texture2D:
 	if _tex_cache.has(res_path):
 		return _tex_cache[res_path] as Texture2D
@@ -308,8 +325,8 @@ static func load_texture(res_path: String, is_normal: bool = false) -> Texture2D
 	if not FileAccess.file_exists(abs_path):
 		_missing_cache[res_path] = true
 		return null
-	var img := Image.new()
-	if img.load(abs_path) != OK:
+	var img: Image = _load_image_safe(abs_path)
+	if img == null:
 		_missing_cache[res_path] = true
 		return null
 	if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
@@ -323,8 +340,8 @@ static func decode_image_worker(res_path: String, is_normal: bool = false) -> Im
 	var abs_path: String = ProjectSettings.globalize_path(res_path)
 	if not FileAccess.file_exists(abs_path):
 		return null
-	var img := Image.new()
-	if img.load(abs_path) != OK:
+	var img: Image = _load_image_safe(abs_path)
+	if img == null:
 		return null
 	if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
 		img.generate_mipmaps(is_normal)
@@ -381,92 +398,145 @@ static func _resolve_rel_res_path(base_dir: String, rel_uri: String) -> String:
 	return cur_dir + "/" + u
 
 
-static func _extract_mat_uri_map(state: GLTFState, res_path: String) -> Dictionary:
-	var out: Dictionary = {}
-	if state == null:
-		return out
-	var j: Dictionary = state.json
-	if j.is_empty():
-		return out
+static func _resolve_tex_slot_uri(tex_slot: Variant, texs_a: Array, imgs_a: Array, base_dir: String) -> String:
+	if not (tex_slot is Dictionary):
+		return ""
+	var ti: int = int((tex_slot as Dictionary).get("index", -1))
+	if ti >= 0 and ti < texs_a.size() and texs_a[ti] is Dictionary:
+		var ii: int = int((texs_a[ti] as Dictionary).get("source", -1))
+		if ii >= 0 and ii < imgs_a.size() and imgs_a[ii] is Dictionary:
+			var uri: String = String((imgs_a[ii] as Dictionary).get("uri", ""))
+			if uri != "" and not uri.begins_with("data:"):
+				return _resolve_rel_res_path(base_dir, uri)
+	return ""
+
+
+static func _extract_gltf_meta_from_json(j: Dictionary, res_path: String) -> Dictionary:
+	var mat_uris: Dictionary = {}
+	var mat_extra_uris: Dictionary = {}
+	var mat_extras: Dictionary = {}
+	var node_scheds: Dictionary = {}
 	var mats: Variant = j.get("materials", [])
 	var texs: Variant = j.get("textures", [])
 	var imgs: Variant = j.get("images", [])
-	if not (mats is Array and texs is Array and imgs is Array):
-		return out
-	var mats_a: Array = mats as Array
-	var texs_a: Array = texs as Array
-	var imgs_a: Array = imgs as Array
+	var texs_a: Array = texs as Array if texs is Array else []
+	var imgs_a: Array = imgs as Array if imgs is Array else []
 	var base_dir: String = res_path.get_base_dir()
-	for m_raw: Variant in mats_a:
-		if not (m_raw is Dictionary):
-			continue
-		var md: Dictionary = m_raw as Dictionary
-		var mname: String = String(md.get("name", ""))
-		if mname == "":
-			continue
-		var pbr: Variant = md.get("pbrMetallicRoughness", {})
-		if pbr is Dictionary:
-			var bct: Variant = (pbr as Dictionary).get("baseColorTexture", null)
-			if bct is Dictionary:
-				var ti: int = int((bct as Dictionary).get("index", -1))
-				if ti >= 0 and ti < texs_a.size() and texs_a[ti] is Dictionary:
-					var ii: int = int((texs_a[ti] as Dictionary).get("source", -1))
-					if ii >= 0 and ii < imgs_a.size() and imgs_a[ii] is Dictionary:
-						var uri: String = String((imgs_a[ii] as Dictionary).get("uri", ""))
-						if uri != "":
-							out[mname] = _resolve_rel_res_path(base_dir, uri)
-	return out
-
-
-static func _extract_mat_extras_map(state: GLTFState) -> Dictionary:
-	var out: Dictionary = {}
-	if state == null:
-		return out
-	var j: Dictionary = state.json
-	if j.is_empty():
-		return out
-	var mats: Variant = j.get("materials", [])
-	if not (mats is Array):
-		return out
-	for m_raw: Variant in (mats as Array):
-		if not (m_raw is Dictionary):
-			continue
-		var md: Dictionary = m_raw as Dictionary
-		var mname: String = String(md.get("name", ""))
-		var ext: Variant = md.get("extras", null)
-		if mname != "" and ext is Dictionary:
-			out[mname] = ext as Dictionary
-	return out
-
-
-static func _extract_node_schedules_map(state: GLTFState) -> Dictionary:
-	var out: Dictionary = {}
-	if state == null:
-		return out
-	var j: Dictionary = state.json
-	if j.is_empty():
-		return out
-	var nodes_v: Variant = j.get("nodes", [])
-	if not (nodes_v is Array):
-		return out
-	for nd_raw: Variant in (nodes_v as Array):
-		if not (nd_raw is Dictionary):
-			continue
-		var nd: Dictionary = nd_raw as Dictionary
-		var nm: String = String(nd.get("name", ""))
-		var ext: Variant = nd.get("extras", null)
-		if nm != "":
-			var scheduled: bool = false
+	if mats is Array:
+		for m_raw: Variant in (mats as Array):
+			if not (m_raw is Dictionary):
+				continue
+			var md: Dictionary = m_raw as Dictionary
+			var mname: String = String(md.get("name", ""))
+			if mname == "":
+				continue
+			var ext: Variant = md.get("extras", null)
 			if ext is Dictionary:
-				var ed: Dictionary = ext as Dictionary
+				mat_extras[mname] = (ext as Dictionary).duplicate()
+			var extra_slot: Dictionary = {}
+			var pbr: Variant = md.get("pbrMetallicRoughness", null)
+			if pbr is Dictionary:
+				var pbrd: Dictionary = pbr as Dictionary
+				var bc_u: String = _resolve_tex_slot_uri(pbrd.get("baseColorTexture", null), texs_a, imgs_a, base_dir)
+				if bc_u != "":
+					mat_uris[mname] = bc_u
+				var mr_u: String = _resolve_tex_slot_uri(pbrd.get("metallicRoughnessTexture", null), texs_a, imgs_a, base_dir)
+				if mr_u != "":
+					extra_slot["mr"] = mr_u
+			var nm_u: String = _resolve_tex_slot_uri(md.get("normalTexture", null), texs_a, imgs_a, base_dir)
+			if nm_u != "":
+				extra_slot["n"] = nm_u
+			var em_u: String = _resolve_tex_slot_uri(md.get("emissiveTexture", null), texs_a, imgs_a, base_dir)
+			if em_u != "":
+				extra_slot["em"] = em_u
+			if not extra_slot.is_empty():
+				mat_extra_uris[mname] = extra_slot
+	var nodes_v: Variant = j.get("nodes", [])
+	if nodes_v is Array:
+		for nd_raw: Variant in (nodes_v as Array):
+			if not (nd_raw is Dictionary):
+				continue
+			var nd: Dictionary = nd_raw as Dictionary
+			var nm: String = String(nd.get("name", ""))
+			if nm == "":
+				continue
+			var ext_n: Variant = nd.get("extras", null)
+			var scheduled: bool = false
+			if ext_n is Dictionary:
+				var ed: Dictionary = ext_n as Dictionary
 				if ed.has("time_on") and ed.has("time_off"):
-					out[nm] = Vector2i(int(ed["time_on"]), int(ed["time_off"]))
+					node_scheds[nm] = Vector2i(int(ed["time_on"]), int(ed["time_off"]))
 					scheduled = true
 			if not scheduled:
 				var fb: Variant = resolve_tobj_schedule_for_name(nm)
 				if fb is Vector2i:
-					out[nm] = fb as Vector2i
-	return out
+					node_scheds[nm] = fb as Vector2i
+	return {"mat_uris": mat_uris, "mat_extra_uris": mat_extra_uris, "mat_extras": mat_extras, "node_scheds": node_scheds}
+
+
+static func _append_gltf_clean(doc: GLTFDocument, abs_path: String, res_path: String, state: GLTFState) -> Dictionary:
+	if res_path.to_lower().ends_with(".gltf"):
+		var txt: String = FileAccess.get_file_as_string(abs_path)
+		if txt != "":
+			var parsed_j: Variant = JSON.parse_string(txt)
+			if parsed_j is Dictionary:
+				var j: Dictionary = parsed_j as Dictionary
+				var has_ext_uri: bool = false
+				var imgs_v: Variant = j.get("images", [])
+				if imgs_v is Array:
+					for im_raw: Variant in (imgs_v as Array):
+						if im_raw is Dictionary:
+							var u_s: String = String((im_raw as Dictionary).get("uri", ""))
+							if u_s != "" and not u_s.begins_with("data:"):
+								has_ext_uri = true
+								break
+				if has_ext_uri:
+					var meta: Dictionary = _extract_gltf_meta_from_json(j, res_path)
+					# 外部贴图统一由 _load_image_safe / 缓存表按文件头解码加载，避免引擎内置 ResourceLoader 触发空加载器报错
+					j.erase("images")
+					j.erase("textures")
+					j.erase("samplers")
+					var mats_v: Variant = j.get("materials", [])
+					if mats_v is Array:
+						for m_raw: Variant in (mats_v as Array):
+							if m_raw is Dictionary:
+								var md: Dictionary = m_raw as Dictionary
+								md.erase("normalTexture")
+								md.erase("occlusionTexture")
+								md.erase("emissiveTexture")
+								var pbr_v: Variant = md.get("pbrMetallicRoughness", null)
+								if pbr_v is Dictionary:
+									(pbr_v as Dictionary).erase("baseColorTexture")
+									(pbr_v as Dictionary).erase("metallicRoughnessTexture")
+					var buf: PackedByteArray = JSON.stringify(j).to_utf8_buffer()
+					var bdir: String = abs_path.get_base_dir()
+					if not bdir.ends_with("/"):
+						bdir += "/"
+					var err_b: Error = doc.append_from_buffer(buf, bdir, state)
+					meta["ok"] = (err_b == OK)
+					return meta
+	var err_f: Error = doc.append_from_file(abs_path, state)
+	var meta_f: Dictionary = _extract_gltf_meta_from_json(state.json, res_path) if (err_f == OK and state != null) else {}
+	meta_f["ok"] = (err_f == OK)
+	return meta_f
+
+
+static func _extract_mat_uri_map(state: GLTFState, res_path: String) -> Dictionary:
+	if state == null or state.json.is_empty():
+		return {}
+	return (_extract_gltf_meta_from_json(state.json, res_path))["mat_uris"] as Dictionary
+
+
+static func _extract_mat_extras_map(state: GLTFState) -> Dictionary:
+	if state == null or state.json.is_empty():
+		return {}
+	return (_extract_gltf_meta_from_json(state.json, ""))["mat_extras"] as Dictionary
+
+
+static func _extract_node_schedules_map(state: GLTFState) -> Dictionary:
+	if state == null or state.json.is_empty():
+		return {}
+	return (_extract_gltf_meta_from_json(state.json, ""))["node_scheds"] as Dictionary
 
 
 static func load_gltf_node(res_path: String, use_cache: bool = true, is_hlod: bool = false) -> Node3D:
@@ -484,14 +554,15 @@ static func load_gltf_node(res_path: String, use_cache: bool = true, is_hlod: bo
 
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	var err: Error = doc.append_from_file(abs_path, state)
-	if err != OK:
+	var meta: Dictionary = _append_gltf_clean(doc, abs_path, res_path, state)
+	if not bool(meta.get("ok", false)):
 		_missing_cache[res_path] = true
 		return null
 
-	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
-	var mat_extras: Dictionary = _extract_mat_extras_map(state)
-	var node_scheds: Dictionary = _extract_node_schedules_map(state)
+	var mat_uris: Dictionary = meta.get("mat_uris", {}) as Dictionary
+	var mat_extra_uris: Dictionary = meta.get("mat_extra_uris", {}) as Dictionary
+	var mat_extras: Dictionary = meta.get("mat_extras", {}) as Dictionary
+	var node_scheds: Dictionary = meta.get("node_scheds", {}) as Dictionary
 	var root: Node = doc.generate_scene(state)
 	if root == null or not (root is Node3D):
 		if root != null:
@@ -501,7 +572,7 @@ static func load_gltf_node(res_path: String, use_cache: bool = true, is_hlod: bo
 
 	var root3d := root as Node3D
 	var timed_nodes: Array = []
-	_fix_materials_recursive(root3d, not is_hlod and use_cache, not use_cache and not is_hlod, is_hlod, mat_uris, {}, {}, mat_extras, node_scheds, timed_nodes)
+	_fix_materials_recursive(root3d, not is_hlod and use_cache, not use_cache and not is_hlod, is_hlod, mat_uris, {}, {}, mat_extras, node_scheds, timed_nodes, mat_extra_uris)
 	if not timed_nodes.is_empty():
 		root3d.set_meta("timed_nodes", timed_nodes)
 	if use_cache:
@@ -527,8 +598,8 @@ static func _preload_single_worker_img(res_p: String, is_normal: bool, images: D
 		known_paths[res_p] = true
 		missing.append(res_p)
 		return
-	var img := Image.new()
-	if img.load(abs_p) == OK:
+	var img: Image = _load_image_safe(abs_p)
+	if img != null:
 		if img.get_width() >= 64 and img.get_height() >= 64 and not img.has_mipmaps():
 			img.generate_mipmaps(is_normal)
 		images[res_p] = img
@@ -537,7 +608,7 @@ static func _preload_single_worker_img(res_p: String, is_normal: bool, images: D
 		missing.append(res_p)
 
 
-static func _preload_normal_images_worker(mat_uris: Dictionary, known_paths: Dictionary = {}, mat_extras: Dictionary = {}) -> Dictionary:
+static func _preload_normal_images_worker(mat_uris: Dictionary, known_paths: Dictionary = {}, mat_extras: Dictionary = {}, mat_extra_uris: Dictionary = {}) -> Dictionary:
 	var images: Dictionary = {}
 	var missing: Array[String] = []
 	for mname: Variant in mat_uris.keys():
@@ -550,6 +621,14 @@ static func _preload_normal_images_worker(mat_uris: Dictionary, known_paths: Dic
 				var stem: String = tex_res.get_file().get_basename()
 				var n_res: String = "res://assets/vc/world/tex_n/" + stem + ".jpg"
 				_preload_single_worker_img(n_res, true, images, missing, known_paths)
+	for mname_e: Variant in mat_extra_uris.keys():
+		var sl: Dictionary = mat_extra_uris[mname_e] as Dictionary
+		if sl.has("n"):
+			_preload_single_worker_img(String(sl["n"]), true, images, missing, known_paths)
+		if sl.has("em"):
+			_preload_single_worker_img(String(sl["em"]), false, images, missing, known_paths)
+		if sl.has("mr"):
+			_preload_single_worker_img(String(sl["mr"]), false, images, missing, known_paths)
 	for mname2: Variant in mat_extras.keys():
 		var ext2: Dictionary = mat_extras[mname2] as Dictionary
 		var em_fn: String = String(ext2.get("emissive_tex", ""))
@@ -577,7 +656,8 @@ static func _apply_world_pbr_detail(
 	mat_uris: Dictionary,
 	is_hlod: bool,
 	preloaded_normals: Dictionary = {},
-	mat_extras: Dictionary = {}
+	mat_extras: Dictionary = {},
+	mat_extra_uris: Dictionary = {}
 ) -> Material:
 	var mname: String = sm.resource_name
 	var tex_res: String = String(mat_uris.get(mname, ""))
@@ -598,21 +678,35 @@ static func _apply_world_pbr_detail(
 
 	_ensure_world_shaders()
 	var ext: Dictionary = mat_extras.get(mname, {}) as Dictionary
-	var surf_type: String = String(ext.get("surf_type", ""))
+	var slot_u: Dictionary = mat_extra_uris.get(mname, {}) as Dictionary
 	var d_tex: Texture2D = _fetch_cached_or_preloaded_tex(tex_res, false, preloaded_normals)
 	if d_tex != null:
 		sm.albedo_texture = d_tex
 
 	var n_tex: Texture2D = null
-	if tex_res != "" and not bool(ext.get("flat_normal", false)):
+	if slot_u.has("n"):
+		n_tex = _fetch_cached_or_preloaded_tex(String(slot_u["n"]), true, preloaded_normals)
+	if n_tex == null and tex_res != "" and not bool(ext.get("flat_normal", false)):
 		var stem: String = tex_res.get_file().get_basename()
 		n_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_n/" + stem + ".jpg", true, preloaded_normals)
 
 	var em_tex: Texture2D = null
+	if slot_u.has("em"):
+		em_tex = _fetch_cached_or_preloaded_tex(String(slot_u["em"]), false, preloaded_normals)
 	var em_fn: String = String(ext.get("emissive_tex", ""))
-	if em_fn != "":
+	if em_tex == null and em_fn != "":
 		em_tex = _fetch_cached_or_preloaded_tex("res://assets/vc/world/tex_e/" + em_fn, false, preloaded_normals)
 
+	var mr_tex: Texture2D = null
+	if slot_u.has("mr"):
+		mr_tex = _fetch_cached_or_preloaded_tex(String(slot_u["mr"]), false, preloaded_normals)
+	if mr_tex != null:
+		sm.roughness_texture = mr_tex
+		sm.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		sm.metallic_texture = mr_tex
+		sm.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+
+	var surf_type: String = String(ext.get("surf_type", ""))
 	# 1. 建筑玻璃立面与透视橱窗着色器（白昼高光反射玻璃 + 夜间室内灯光掩码）
 	if (surf_type == "window" or surf_type == "window_see_through") and d_tex != null:
 		var shm := ShaderMaterial.new()
@@ -765,7 +859,8 @@ static func _fix_materials_recursive(
 	visited_mats: Dictionary = {},
 	mat_extras: Dictionary = {},
 	node_scheds: Dictionary = {},
-	timed_nodes_out: Array = []
+	timed_nodes_out: Array = [],
+	mat_extra_uris: Dictionary = {}
 ) -> void:
 	if node is Node3D:
 		var nd_nm: String = String(node.name)
@@ -812,7 +907,7 @@ static func _fix_materials_recursive(
 							sm.cull_mode = BaseMaterial3D.CULL_DISABLED
 						var final_mat: Material = sm
 						if is_world_chunk or is_hlod:
-							final_mat = _apply_world_pbr_detail(sm, mat_uris, is_hlod, preloaded_normals, mat_extras)
+							final_mat = _apply_world_pbr_detail(sm, mat_uris, is_hlod, preloaded_normals, mat_extras, mat_extra_uris)
 						visited_mats[sm_id] = final_mat
 					var repl_mat: Material = visited_mats[sm_id] as Material
 					if repl_mat != null and repl_mat != m:
@@ -855,7 +950,7 @@ static func _fix_materials_recursive(
 		else:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	for c: Node in node.get_children():
-		_fix_materials_recursive(c, disable_vertex_color, is_world_chunk, is_hlod, mat_uris, preloaded_normals, visited_mats, mat_extras, node_scheds, timed_nodes_out)
+		_fix_materials_recursive(c, disable_vertex_color, is_world_chunk, is_hlod, mat_uris, preloaded_normals, visited_mats, mat_extras, node_scheds, timed_nodes_out, mat_extra_uris)
 
 
 static func load_district_collision_faces(chunk_name: String) -> PackedVector3Array:
@@ -946,18 +1041,20 @@ static func parse_gltf_async(res_path: String, chunk_name: String = "", known_pa
 		return {"missing_gltf": res_path}
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	if doc.append_from_file(abs_path, state) != OK:
+	var meta: Dictionary = _append_gltf_clean(doc, abs_path, res_path, state)
+	if not bool(meta.get("ok", false)):
 		return {"missing_gltf": res_path}
-	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
-	var mat_extras: Dictionary = _extract_mat_extras_map(state)
-	var node_scheds: Dictionary = _extract_node_schedules_map(state)
-	var norm_pack: Dictionary = _preload_normal_images_worker(mat_uris, known_paths.duplicate(), mat_extras) if chunk_name != "" else {}
+	var mat_uris: Dictionary = meta.get("mat_uris", {}) as Dictionary
+	var mat_extra_uris: Dictionary = meta.get("mat_extra_uris", {}) as Dictionary
+	var mat_extras: Dictionary = meta.get("mat_extras", {}) as Dictionary
+	var node_scheds: Dictionary = meta.get("node_scheds", {}) as Dictionary
+	var norm_pack: Dictionary = _preload_normal_images_worker(mat_uris, known_paths.duplicate(), mat_extras, mat_extra_uris) if chunk_name != "" else {}
 	var preloaded_normals: Dictionary = norm_pack.get("images", {}) as Dictionary
 	var missing_normals: Array = norm_pack.get("missing", []) as Array
 	var shapes: Array[ConcavePolygonShape3D] = []
 	if chunk_name != "":
 		shapes = build_spatial_collision_shapes(chunk_name)
-	return {"doc": doc, "state": state, "shapes": shapes, "mat_uris": mat_uris, "mat_extras": mat_extras, "node_scheds": node_scheds, "normals": preloaded_normals, "missing_normals": missing_normals}
+	return {"doc": doc, "state": state, "shapes": shapes, "mat_uris": mat_uris, "mat_extra_uris": mat_extra_uris, "mat_extras": mat_extras, "node_scheds": node_scheds, "normals": preloaded_normals, "missing_normals": missing_normals}
 
 
 static func parse_hlod_async(res_path: String) -> Dictionary:
@@ -966,12 +1063,14 @@ static func parse_hlod_async(res_path: String) -> Dictionary:
 		return {"missing_gltf": res_path}
 	var doc := GLTFDocument.new()
 	var state := GLTFState.new()
-	if doc.append_from_file(abs_path, state) != OK:
+	var meta: Dictionary = _append_gltf_clean(doc, abs_path, res_path, state)
+	if not bool(meta.get("ok", false)):
 		return {"missing_gltf": res_path}
-	var mat_uris: Dictionary = _extract_mat_uri_map(state, res_path)
-	var mat_extras: Dictionary = _extract_mat_extras_map(state)
-	var node_scheds: Dictionary = _extract_node_schedules_map(state)
-	return {"doc": doc, "state": state, "mat_uris": mat_uris, "mat_extras": mat_extras, "node_scheds": node_scheds}
+	var mat_uris: Dictionary = meta.get("mat_uris", {}) as Dictionary
+	var mat_extra_uris: Dictionary = meta.get("mat_extra_uris", {}) as Dictionary
+	var mat_extras: Dictionary = meta.get("mat_extras", {}) as Dictionary
+	var node_scheds: Dictionary = meta.get("node_scheds", {}) as Dictionary
+	return {"doc": doc, "state": state, "mat_uris": mat_uris, "mat_extra_uris": mat_extra_uris, "mat_extras": mat_extras, "node_scheds": node_scheds}
 
 
 static func finalize_hlod_node(parsed: Dictionary) -> Node3D:
@@ -991,10 +1090,11 @@ static func finalize_hlod_node(parsed: Dictionary) -> Node3D:
 		return null
 	var root3d := root as Node3D
 	var mat_uris: Dictionary = parsed.get("mat_uris", {}) as Dictionary
+	var mat_extra_uris: Dictionary = parsed.get("mat_extra_uris", {}) as Dictionary
 	var mat_extras: Dictionary = parsed.get("mat_extras", {}) as Dictionary
 	var node_scheds: Dictionary = parsed.get("node_scheds", {}) as Dictionary
 	var timed_nodes: Array = []
-	_fix_materials_recursive(root3d, false, false, true, mat_uris, {}, {}, mat_extras, node_scheds, timed_nodes)
+	_fix_materials_recursive(root3d, false, false, true, mat_uris, {}, {}, mat_extras, node_scheds, timed_nodes, mat_extra_uris)
 	if not timed_nodes.is_empty():
 		root3d.set_meta("timed_nodes", timed_nodes)
 	return root3d
@@ -1031,11 +1131,12 @@ static func finalize_gltf_node(parsed: Dictionary, is_world_chunk: bool = true) 
 		return null
 	var root3d := root as Node3D
 	var mat_uris: Dictionary = parsed.get("mat_uris", {}) as Dictionary
+	var mat_extra_uris: Dictionary = parsed.get("mat_extra_uris", {}) as Dictionary
 	var mat_extras: Dictionary = parsed.get("mat_extras", {}) as Dictionary
 	var node_scheds: Dictionary = parsed.get("node_scheds", {}) as Dictionary
 	var preloaded_normals: Dictionary = parsed.get("normals", {}) as Dictionary
 	var timed_nodes: Array = []
-	_fix_materials_recursive(root3d, not is_world_chunk, is_world_chunk, false, mat_uris, preloaded_normals, {}, mat_extras, node_scheds, timed_nodes)
+	_fix_materials_recursive(root3d, not is_world_chunk, is_world_chunk, false, mat_uris, preloaded_normals, {}, mat_extras, node_scheds, timed_nodes, mat_extra_uris)
 	if not timed_nodes.is_empty():
 		root3d.set_meta("timed_nodes", timed_nodes)
 	return root3d

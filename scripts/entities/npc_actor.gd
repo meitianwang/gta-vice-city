@@ -529,13 +529,15 @@ func _get_melee_swing_style(combo_idx: int) -> String:
 func _start_npc_melee_swing(target_node: Node3D) -> void:
 	if visuals == null or not is_instance_valid(visuals) or target_node == null or not is_instance_valid(target_node):
 		return
-	var punch_only: bool = bool(ped_stat.get("punch_only", false)) and _get_active_weapon_id() == "fists"
+	var st_flags: int = int(ped_stat.get("flags", 0))
+	var punch_only: bool = (bool(ped_stat.get("punch_only", false)) or (st_flags & 1) != 0) and _get_active_weapon_id() == "fists"
 	var max_combo: int = 2 if punch_only else 3
 	var swing_idx: int = _npc_melee_combo % max_combo
 	var is_finisher: bool = (not punch_only and swing_idx == 2)
 	var style: String = _get_melee_swing_style(swing_idx)
 	_npc_melee_combo = (_npc_melee_combo + 1) % max_combo
-	_melee_cd = randf_range(0.62, 0.84) if not is_finisher else randf_range(0.92, 1.18)
+	var punch_rate: float = clampf(float(ped_stat.get("punch_rate", 1.0)), 0.55, 2.2)
+	_melee_cd = (randf_range(0.62, 0.84) if not is_finisher else randf_range(0.92, 1.18)) / punch_rate
 	visuals.trigger_melee_swing(swing_idx, style)
 
 	var wid: String = _get_active_weapon_id()
@@ -1522,7 +1524,7 @@ func _find_nearby_rival_gang_or_enemy(max_r: float) -> Node3D:
 		if other == null or other == self or not is_instance_valid(other) or other.is_dead:
 			continue
 		var is_rival: bool = false
-		if other.role == "gang" and PedFactionData.are_factions_hostile(faction, other.faction):
+		if other.role == "gang" and (PedFactionData.are_factions_hostile(faction, other.faction) or PedFactionData.is_pedtype_threat(ped_type, other.ped_type)):
 			is_rival = true
 		elif faction == "vercetti_gang" and other._provoked_by_player and other.ai_state == "combat":
 			is_rival = true
@@ -2064,7 +2066,7 @@ func panic_nearby(origin: Vector3) -> void:
 	if faction == "security" and global_position.distance_to(origin) < 28.0 and GameState.player != null and is_instance_valid(GameState.player):
 		_alert_security_pack(GameState.player, 34.0)
 		return
-	if role == "civ" and (bool(ped_stat.get("gun_panic", true)) or PedFactionData.pedtype_has_threat(ped_type, "GUN") or PedFactionData.pedtype_has_threat(ped_type, "EXPLOSION")) and global_position.distance_to(origin) < maxf(17.0, float(ped_stat.get("flee_distance", 17.0)) * 1.6):
+	if role == "civ" and (bool(ped_stat.get("gun_panic", true)) or (int(ped_stat.get("flags", 0)) & 128) != 0 or PedFactionData.pedtype_has_threat(ped_type, "GUN") or PedFactionData.pedtype_has_threat(ped_type, "EXPLOSION")) and global_position.distance_to(origin) < maxf(17.0, float(ped_stat.get("flee_distance", 17.0)) * 1.6):
 		if ai_state != "brawl":
 			_flee_origin = origin
 			ai_state = "flee"

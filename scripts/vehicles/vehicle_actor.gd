@@ -27,6 +27,13 @@ var flying_handling: Dictionary = {}
 var _handling_com: Vector3 = Vector3.ZERO
 var _traction_loss: float = 0.85
 var _susp_anti_dive: float = 0.25
+var _susp_bias: float = 0.50
+var monetary_value: int = 12000
+var handling_dim: Vector3 = Vector3(2.0, 4.5, 1.5)
+var handling_max_vel_kmh: float = 160.0
+var handling_engine_accel: float = 20.0
+var handling_brake_decel: float = 10.0
+var handling_traction_mult: float = 1.0
 var _front_lights_type: int = 0
 var _rear_lights_type: int = 0
 var _exhaust_puff_cd: float = 0.0
@@ -404,6 +411,15 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 		_handling_com = Vector3(float(com_a[0]), float(com_a[2]), -float(com_a[1]))
 	_traction_loss = clampf(float(hfull.get("traction_loss", 0.85)), 0.35, 1.35)
 	_susp_anti_dive = clampf(float(hfull.get("susp_anti_dive", 0.25)), 0.0, 0.90)
+	_susp_bias = clampf(float(hfull.get("susp_bias", 0.50)), 0.15, 0.85)
+	monetary_value = maxi(500, int(hfull.get("monetary_value", 12000)))
+	var hdim_a: Array = hfull.get("dim", []) as Array
+	if hdim_a.size() >= 3:
+		handling_dim = Vector3(float(hdim_a[0]), float(hdim_a[2]), float(hdim_a[1]))
+	handling_max_vel_kmh = float(hfull.get("max_vel_kmh", 160.0))
+	handling_engine_accel = float(hfull.get("engine_accel", 20.0))
+	handling_brake_decel = float(hfull.get("brake_decel", 10.0))
+	handling_traction_mult = float(hfull.get("traction_mult", 1.0))
 	_front_lights_type = int(hfull.get("front_lights", 0))
 	_rear_lights_type = int(hfull.get("rear_lights", 0))
 	vehicle_mass = float(hfull.get("mass", cfg.get("mass", 1500.0)))
@@ -1432,14 +1448,16 @@ func _process_air_physics(delta: float) -> void:
 
 	# 直升机前倾俯冲角 + 转弯压坡度 + 四叶主旋翼/尾桨高速旋转与半透明桨盘
 	if visual_root != null:
-		var target_pitch: float = -clampf(v_fwd / max_speed, -0.4, 1.0) * 0.24 + _impact_pitch
-		var target_roll: float = clampf(steer_input * 0.30 - (v_lat / 22.0) * 0.22, -0.42, 0.42) + _impact_roll
+		var fly_pitch_scale: float = clampf(absf(float(flying_handling.get("pitch", 0.0022))) / 0.0022, 0.55, 1.65) if not flying_handling.is_empty() else 1.0
+		var fly_roll_scale: float = clampf(absf(float(flying_handling.get("roll", 0.0038))) / 0.0038, 0.55, 1.65) if not flying_handling.is_empty() else 1.0
+		var target_pitch: float = -clampf(v_fwd / max_speed, -0.4, 1.0) * 0.24 * fly_pitch_scale + _impact_pitch
+		var target_roll: float = clampf(steer_input * 0.30 * fly_roll_scale - (v_lat / 22.0) * 0.22, -0.48, 0.48) + _impact_roll
 		if is_on_floor() and absf(v_fwd) < 2.0:
 			target_pitch = _impact_pitch * 0.4
 			target_roll = _impact_roll * 0.4
 		visual_root.position.y = _landing_jounce
-		visual_root.rotation.x = lerpf(visual_root.rotation.x, target_pitch, clampf(delta * 6.5, 0.0, 1.0))
-		visual_root.rotation.z = lerpf(visual_root.rotation.z, target_roll, clampf(delta * 6.5, 0.0, 1.0))
+		visual_root.rotation.x = lerpf(visual_root.rotation.x, target_pitch, clampf(delta * 6.5 * fly_pitch_scale, 0.0, 1.0))
+		visual_root.rotation.z = lerpf(visual_root.rotation.z, target_roll, clampf(delta * 6.5 * fly_roll_scale, 0.0, 1.0))
 
 	if main_rotor_pivot != null:
 		main_rotor_pivot.rotation.y += rotor_rpm * 34.0 * delta
@@ -1620,12 +1638,13 @@ func _process_land_physics(delta: float) -> void:
 		var shimmy: float = sin(_rim_grind_phase * 1.85) * (0.15 * float(blown_cnt)) * clampf(absf(v_fwd) / 14.0, 0.25, 1.0)
 		steer = clampf(steer + pull_bias + shimmy, -1.25, 1.25)
 
+	var steer_sens: float = clampf(float(GameState.user_settings.get("steer_sens", 1.0)), 0.5, 1.8) if driver_player != null else 1.0
 	if absf(steer) > 0.02:
 		var is_counter_steer: bool = (steer * steer_input < -0.05) or (absf(v_lat) > 2.2 and steer * v_lat > 0.0)
-		var rack_rate: float = 6.4 if is_counter_steer else lerpf(4.4, 2.2, clampf(spd_ratio, 0.0, 1.0))
+		var rack_rate: float = (6.4 if is_counter_steer else lerpf(4.4, 2.2, clampf(spd_ratio, 0.0, 1.0))) * steer_sens
 		steer_input = move_toward(steer_input, steer, rack_rate * delta)
 	else:
-		var return_rate: float = lerpf(5.4, 6.8, clampf(spd_ratio, 0.0, 1.0))
+		var return_rate: float = lerpf(5.4, 6.8, clampf(spd_ratio, 0.0, 1.0)) * lerpf(1.0, steer_sens, 0.5)
 		steer_input = move_toward(steer_input, 0.0, return_rate * delta)
 
 	if _shift_cut_timer > 0.0:
@@ -2577,7 +2596,8 @@ func _update_visuals(delta: float, _throttle: float, handbrake: bool, v_lat: flo
 	var base_susp_roll: float = _ground_slope_roll + clampf(-lateral_g * roll_factor + blown_tilt_roll + dmg_tilt_roll + _impact_roll, -0.34, 0.34)
 	var target_roll: float = base_susp_roll + _rollover_angle
 	var anti_dive_scale: float = clampf(1.0 - _susp_anti_dive * 0.65, 0.35, 1.0)
-	var com_pitch_bias: float = clampf(_handling_com.z * 0.02, -0.03, 0.03)
+	var susp_bias_pitch: float = clampf((0.50 - _susp_bias) * 0.08, -0.04, 0.04)
+	var com_pitch_bias: float = clampf(_handling_com.z * 0.02, -0.03, 0.03) + susp_bias_pitch
 	var target_pitch: float = _ground_slope_pitch + blown_tilt_pitch + dmg_tilt_pitch + com_pitch_bias + clampf(longitudinal_g * 0.038 * anti_dive_scale, -0.09, 0.09) + _impact_pitch
 	if is_motorcycle():
 		var spd_f: float = clampf(absf(current_speed) / 18.0, 0.0, 1.0)
@@ -5698,13 +5718,13 @@ func _explode(attacker: Node) -> void:
 		GameState.mission_manager.call("notify_rampage_vehicle_destroyed", self, attacker)
 	if domain == "air":
 		GameState.aircraft_destroyed += 1
-		GameState.property_destroyed_value += 18500
+		GameState.property_destroyed_value += monetary_value
 	elif domain == "water":
 		GameState.boats_destroyed += 1
-		GameState.property_destroyed_value += 8200
+		GameState.property_destroyed_value += monetary_value
 	else:
 		GameState.road_vehicles_destroyed += 1
-		GameState.property_destroyed_value += 3400
+		GameState.property_destroyed_value += monetary_value
 	has_ai_driver = false
 	_sync_ai_driver_visual()
 	hp = 0.0
