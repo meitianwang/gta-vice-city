@@ -1646,9 +1646,9 @@ class CrosshairCanvas extends Control:
 			return
 		var c: Vector2 = size * 0.5
 		var h: float = maxf(1.0, size.y)
-		var pl: PlayerController = GameState.player as PlayerController
+		var pl: PlayerController = GameState.player as PlayerController if (GameState.player != null and is_instance_valid(GameState.player)) else null
 
-		if pl != null and is_instance_valid(pl):
+		if pl != null:
 			var sight_mode: String = pl.get_active_sight_mode() if pl.has_method("get_active_sight_mode") else ""
 			match sight_mode:
 				"ring_sm", "ring_lg_3p", "ring_fp":
@@ -1993,9 +1993,11 @@ class WaterDropletsOverlay extends Control:
 		if cv != null and cv.domain == "water" and absf(cv.current_speed) > 8.5:
 			rate += clampf((absf(cv.current_speed) - 8.5) * 0.85, 1.5, 14.0)
 		var cam_p: Vector3 = pl.global_position
-		for vn: Node in GameState.get_cached_vehicles():
+		for vn: Variant in GameState.get_cached_vehicles():
+			if vn == null or not (vn is Object) or not is_instance_valid(vn) or not (vn is VehicleActor):
+				continue
 			var hv: VehicleActor = vn as VehicleActor
-			if hv == null or not is_instance_valid(hv) or hv.domain != "air" or hv.is_destroyed:
+			if hv.domain != "air" or hv.is_destroyed:
 				continue
 			if hv.global_position.y < 14.5 and GameState.is_water_xz(hv.global_position.x, hv.global_position.z):
 				var d_h: float = hv.global_position.distance_to(cam_p)

@@ -2851,8 +2851,8 @@ func _sync_weapon_mount_to_hand_bones(w_group: String) -> void:
 	elif w_group == "heavy":
 		mount_basis = Basis(rb.z, rb.y, -rb.x).orthonormalized()
 		if wid == "flamethrower":
-			mount_basis = (mount_basis * Basis(Vector3.RIGHT, deg_to_rad(41.0))).orthonormalized()
-			grip_offset = Vector3(0.0, -0.02, 0.01)
+			mount_basis = (mount_basis * Basis(Vector3.RIGHT, deg_to_rad(12.5))).orthonormalized()
+			grip_offset = Vector3(0.0, 0.06, -0.06)
 		elif wid == "rpg":
 			grip_offset = Vector3(0.0, -0.02, 0.07)
 		elif wid == "minigun":
@@ -3677,11 +3677,13 @@ func _apply_vehicle_seated_pose(
 			var rev_bk: String = String(bk_map["pushes"] if _veh_speed_norm < 0.20 else bk_map["back"])
 			var tm_br: int = _sample_motion_into(rev_bk, fposmod(_gesture_clock * 1.3, 1.0), _motion_tmp_q, _motion_tmp_t)
 			_blend_tmp_into_pose(rev_b * 0.90, tm_br)
-		if is_driver and absf(steer_val) > 0.08:
+		var bikes_spd_fac: float = smoothstep(0.0, 0.28, _veh_speed_norm)
+		var bikes_steer_fac: float = signf(steer_val) * smoothstep(0.02, 0.45, absf(steer_val))
+		if is_driver and absf(steer_val) > 0.08 and bikes_spd_fac > 0.01:
 			var lean_left: bool = (steer_val > 0.0) if (bk_grp in ["bikeh", "bikes"]) else (steer_val < 0.0)
 			var lr_bk: String = String(bk_map["left"] if lean_left else bk_map["right"])
 			var tm_bl: int = _sample_motion_into(lr_bk, clampf(absf(steer_val), 0.0, 1.0), _motion_tmp_q, _motion_tmp_t, true)
-			_blend_tmp_into_pose(clampf(absf(steer_val), 0.0, 1.0) * 0.90, tm_bl)
+			_blend_tmp_into_pose(clampf(absf(steer_val), 0.0, 1.0) * 0.90 * bikes_spd_fac, tm_bl)
 		if db_b > 0.05 and has_firearm:
 			var db_bk_key: String = "drivebyft"
 			if db_yaw_deg > 28.0:
@@ -3699,7 +3701,7 @@ func _apply_vehicle_seated_pose(
 			var tm_bh: int = _sample_motion_into(String(bk_map["hit"]), bh_p, _motion_tmp_q, _motion_tmp_t, true)
 			_blend_tmp_into_pose(1.0 - bh_p * bh_p, tm_bh)
 		pelvis_root.position = pelvis_root.position.lerp(Vector3(0.0, -_hips_rest_y + 0.20, 0.0), clampf(delta * 12.0, 0.0, 1.0))
-		var bikes_lean_z: float = (steer_val * 12.0 * clampf(_veh_speed_norm * 2.5, 0.35, 1.0)) if (bk_grp == "bikes" and is_driver and absf(steer_val) > 0.08) else 0.0
+		var bikes_lean_z: float = (bikes_steer_fac * 9.5 * bikes_spd_fac) if (bk_grp == "bikes" and is_driver) else 0.0
 		pelvis_root.rotation_degrees = Vector3(0.0, 0.0, bikes_lean_z)
 		_apply_motion_pose_to_skeleton(delta)
 		if db_b > 0.15 and has_firearm:

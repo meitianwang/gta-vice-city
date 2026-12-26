@@ -4867,11 +4867,11 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 	match vehicle_type:
 		"pcj_600":
 			return {
-				"pos": Vector3(0.0, 0.78, 0.46 if not is_passenger else 0.72),
+				"pos": Vector3(0.0, 0.78, 0.44 if not is_passenger else 0.70),
 				"scale": 0.92,
 				"recline": -8.0,
-				"wheel_center": Vector3(0.0, 0.96, -0.64),
-				"wheel_radius": 0.30,
+				"wheel_center": Vector3(0.0, 1.02, -0.50),
+				"wheel_radius": 0.28,
 				"wheel_tilt": 10.0,
 			}
 		"sanchez":
@@ -4919,7 +4919,7 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.150,
 				"wheel_tilt": 20.0,
 			}
-		"pony", "rumpo", "burrito", "gang_burrito", "boxville", "mule", "yankee", "benson", "top_fun", "securicar", "enforcer", "flatbed":
+		"pony", "rumpo", "burrito", "mule", "yankee", "top_fun", "securicar", "enforcer":
 			return {
 				"pos": Vector3(side_sign * 0.48, 1.18, -0.95),
 				"scale": 0.84,
@@ -4928,12 +4928,48 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.175,
 				"wheel_tilt": 26.0,
 			}
+		"gang_burrito":
+			return {
+				"pos": Vector3(side_sign * 0.48, 0.96, -0.74),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.48, 1.24, -1.16),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"benson":
+			return {
+				"pos": Vector3(side_sign * 0.44, 1.06, -0.34),
+				"scale": 0.80,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.44, 1.24, -0.72),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
+		"flatbed":
+			return {
+				"pos": Vector3(side_sign * 0.50, 2.12, -1.25),
+				"scale": 0.84,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.50, 2.22, -1.63),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 28.0,
+			}
+		"boxville":
+			return {
+				"pos": Vector3(side_sign * 0.67, 1.44, -1.52),
+				"scale": 0.84,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.67, 1.74, -1.97),
+				"wheel_radius": 0.175,
+				"wheel_tilt": 26.0,
+			}
 		"spand_express":
 			return {
-				"pos": Vector3(side_sign * 0.48, 1.08, -1.25),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.48, 1.38, -1.66),
+				"pos": Vector3(side_sign * 0.42, 1.38, -1.18),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.41, 1.57, -1.64),
 				"wheel_radius": 0.175,
 				"wheel_tilt": 26.0,
 			}
@@ -4966,10 +5002,10 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"fire_truck":
 			return {
-				"pos": Vector3(side_sign * 0.52, 1.24, -2.85),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.52, 1.58, -3.26),
+				"pos": Vector3(side_sign * 0.60, 1.44, -3.12),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.60, 1.72, -3.52),
 				"wheel_radius": 0.185,
 				"wheel_tilt": 28.0,
 			}
@@ -4982,31 +5018,22 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.195,
 				"wheel_tilt": 30.0,
 			}
-		"coach":
-			return {
-				"pos": Vector3(side_sign * 0.54, 1.30, -3.85),
-				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.54, 1.64, -4.26),
-				"wheel_radius": 0.195,
-				"wheel_tilt": 30.0,
-			}
 		"linerunner":
 			return {
-				"pos": Vector3(side_sign * 0.54, 1.56, -2.10),
+				"pos": Vector3(side_sign * 0.50, 1.94, -1.72),
 				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.54, 1.88, -2.52),
-				"wheel_radius": 0.190,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.50, 2.26, -2.14),
+				"wheel_radius": 0.185,
 				"wheel_tilt": 28.0,
 			}
 		"packer":
 			return {
-				"pos": Vector3(side_sign * 0.54, 1.56, -3.20),
+				"pos": Vector3(side_sign * 0.42, 1.96, -3.14),
 				"scale": 0.84,
-				"recline": 10.0,
-				"wheel_center": Vector3(-0.54, 1.88, -3.62),
-				"wheel_radius": 0.190,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.40, 2.24, -3.57),
+				"wheel_radius": 0.185,
 				"wheel_tilt": 28.0,
 			}
 		"trashmaster":
@@ -5047,10 +5074,19 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"bf_injection":
 			return {
-				"pos": Vector3(side_sign * 0.40, 0.42, 0.02),
-				"scale": 0.80,
-				"recline": 12.0,
-				"wheel_center": Vector3(-0.40, 0.82, -0.36),
+				"pos": Vector3(side_sign * 0.40, 0.91, 0.20),
+				"scale": 0.82,
+				"recline": 10.0,
+				"wheel_center": Vector3(-0.40, 1.26, -0.22),
+				"wheel_radius": 0.150,
+				"wheel_tilt": 22.0,
+			}
+		"infernus":
+			return {
+				"pos": Vector3(side_sign * 0.44, 0.52, -0.18),
+				"scale": 0.82,
+				"recline": 14.0,
+				"wheel_center": Vector3(-0.44, 0.88, -0.58),
 				"wheel_radius": 0.150,
 				"wheel_tilt": 22.0,
 			}
@@ -5063,12 +5099,21 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 				"wheel_radius": 0.160,
 				"wheel_tilt": 24.0,
 			}
-		"maverick", "police_maverick", "vcn_maverick", "chopper", "sea_sparrow", "sparrow":
+		"maverick", "vcn_maverick", "sea_sparrow", "sparrow":
 			return {
 				"pos": Vector3(side_sign * 0.44, 1.24, -1.80),
 				"scale": 0.84,
 				"recline": 10.0,
 				"wheel_center": Vector3(-0.44, 1.38, -2.15),
+				"wheel_radius": 0.145,
+				"wheel_tilt": 16.0,
+			}
+		"police_maverick", "chopper":
+			return {
+				"pos": Vector3(side_sign * 0.46, 0.92, -1.58),
+				"scale": 0.82,
+				"recline": 8.0,
+				"wheel_center": Vector3(-0.46, 1.24, -1.96),
 				"wheel_radius": 0.145,
 				"wheel_tilt": 16.0,
 			}
@@ -5110,12 +5155,12 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"speeder":
 			return {
-				"pos": Vector3(-side_sign * 0.48, 0.68, -2.10),
+				"pos": Vector3(-side_sign * 0.52, 0.96, -2.95),
 				"scale": 0.84,
 				"recline": 6.0,
-				"wheel_center": Vector3(0.48, 1.48, -2.62),
-				"wheel_radius": 0.150,
-				"wheel_tilt": 24.0,
+				"wheel_center": Vector3(0.53, 1.41, -3.43),
+				"wheel_radius": 0.155,
+				"wheel_tilt": 20.0,
 			}
 		"jetmax":
 			return {
@@ -5137,12 +5182,12 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"tropic":
 			return {
-				"pos": Vector3(side_sign * 0.46, 1.21, 1.25),
+				"pos": Vector3(side_sign * 0.56, 4.08, -2.68),
 				"scale": 0.84,
 				"recline": 6.0,
-				"wheel_center": Vector3(-0.46, 1.98, 0.80),
+				"wheel_center": Vector3(-0.56, 4.50, -3.09),
 				"wheel_radius": 0.150,
-				"wheel_tilt": 24.0,
+				"wheel_tilt": 20.0,
 			}
 		"reefer":
 			return {
@@ -5164,12 +5209,12 @@ func get_seat_local_pose(is_passenger: bool) -> Dictionary:
 			}
 		"marquis":
 			return {
-				"pos": Vector3(side_sign * 0.46, 2.20, 1.65),
+				"pos": Vector3(0.0 if not is_passenger else 0.56, 2.20, 4.66),
 				"scale": 0.84,
 				"recline": 6.0,
-				"wheel_center": Vector3(-0.46, 2.98, 1.20),
-				"wheel_radius": 0.150,
-				"wheel_tilt": 24.0,
+				"wheel_center": Vector3(0.0, 3.16, 4.38),
+				"wheel_radius": 0.165,
+				"wheel_tilt": 15.0,
 			}
 		"coastguard":
 			return {
@@ -5255,7 +5300,7 @@ func _sync_ai_driver_visual() -> void:
 			_ai_driver_visuals.rotation = Vector3.ZERO
 			_ai_driver_visuals.set_seated_scale(float(seat_info["scale"]))
 			AssetLibrary.apply_visibility_range(_ai_driver_visuals, 115.0)
-			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water", is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+			_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			_ai_driver_visuals.animate(1.0, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 		_ai_driver_visuals.visible = true
 	if want_passengers and visual_root != null and is_instance_valid(visual_root) and _ai_passenger_visuals.is_empty():
@@ -5276,7 +5321,7 @@ func _sync_ai_driver_visual() -> void:
 			pvis.rotation = Vector3.ZERO
 			pvis.set_seated_scale(p_scale)
 			AssetLibrary.apply_visibility_range(pvis, 95.0)
-			pvis.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), 0.0, false, 0.0, false, is_low_chassis(), domain == "water", is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+			pvis.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), 0.0, false, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 			pvis.animate(1.0, 0.0, false, 0.0, 0.0, 0.0, false, "sitting_passenger")
 			_ai_passenger_visuals.append(pvis)
 
@@ -5318,7 +5363,7 @@ func _update_ai_driver_visual(delta: float) -> void:
 	if dist_sq > 42.0 * 42.0 and _ai_driver_anim_cd > 0.0:
 		return
 	_ai_driver_anim_cd = 0.065 if dist_sq > 42.0 * 42.0 else 0.0
-	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water", is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
+	_ai_driver_visuals.set_vehicle_drive_state(clampf(absf(current_speed) / maxf(12.0, max_speed), 0.0, 1.0), steer_input, current_speed < -0.65, 0.0, false, is_low_chassis(), domain == "water" and not (vehicle_type in ["speeder", "tropic"]), is_convertible_open_top(), get_anim_vehicle_class(), false, is_bike_fallen())
 	_ai_driver_visuals.animate(delta, 0.0, false, 0.0, steer_input, 0.0, false, "riding_bike" if is_motorcycle() else "sitting_driver")
 
 
