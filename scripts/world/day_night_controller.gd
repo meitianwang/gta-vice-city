@@ -371,31 +371,41 @@ func _setup_rain_particles() -> void:
 	rain_streaks.initial_velocity_max = 40.0
 
 	var streak_ramp := Gradient.new()
-	streak_ramp.offsets = PackedFloat32Array([0.0, 0.22, 0.78, 1.0])
+	streak_ramp.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
 	streak_ramp.colors = PackedColorArray([
-		Color(0.68, 0.80, 0.96, 0.0),
-		Color(0.70, 0.82, 0.98, 0.19),
-		Color(0.68, 0.80, 0.96, 0.14),
-		Color(0.66, 0.78, 0.94, 0.0),
+		Color(0.62, 0.76, 0.94, 0.0),
+		Color(0.64, 0.78, 0.96, 0.14),
+		Color(0.60, 0.74, 0.92, 0.10),
+		Color(0.58, 0.72, 0.90, 0.0),
 	])
 	rain_streaks.color_ramp = streak_ramp
 
-	var streak_mat := StandardMaterial3D.new()
-	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-	streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	streak_mat.vertex_color_use_as_albedo = true
-	streak_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
-	streak_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-	streak_mat.distance_fade_min_distance = 3.2
-	streak_mat.distance_fade_max_distance = 6.5
+	var streak_sh := Shader.new()
+	streak_sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 
-	var streak_mesh := BoxMesh.new()
-	streak_mesh.size = Vector3(0.007, 0.92, 0.007)
+void fragment() {
+	float v_fade = sin(clamp(UV.y, 0.0, 1.0) * 3.14159265);
+	v_fade = pow(v_fade, 1.65);
+	float h_fade = sin(clamp(UV.x, 0.0, 1.0) * 3.14159265);
+	float d = length(VERTEX);
+	float near_fade = smoothstep(3.8, 9.2, d);
+	float far_fade = 1.0 - smoothstep(26.0, 42.0, d);
+	ALBEDO = COLOR.rgb;
+	ALPHA = COLOR.a * v_fade * pow(h_fade, 0.75) * near_fade * far_fade * 0.72;
+}
+"""
+	var streak_mat := ShaderMaterial.new()
+	streak_mat.shader = streak_sh
+
+	var streak_mesh := QuadMesh.new()
+	streak_mesh.size = Vector2(0.011, 0.78)
 	streak_mesh.material = streak_mat
 	rain_streaks.mesh = streak_mesh
+	rain_streaks.particle_flag_align_y = true
 	rain_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	rain_streaks.visible = false
 	add_child(rain_streaks)
 
 	# 2. 贴地水平涟漪水花圈（使用水平 PlaneMesh 贴合积水路面透视，绝不竖立漂浮！）
@@ -709,9 +719,25 @@ func _update_rain_rig(delta: float) -> void:
 	AudioManager.update_rain_ambience(audio_rain)
 	var active: bool = (r_amt > 0.05) and not sheltered
 	if rain_streaks != null:
-		rain_streaks.emitting = active
+		if not active:
+			if rain_streaks.emitting or rain_streaks.visible:
+				rain_streaks.emitting = false
+				rain_streaks.visible = false
+				rain_streaks.restart()
+				rain_streaks.emitting = false
+		else:
+			rain_streaks.visible = true
+			rain_streaks.emitting = true
 	if rain_splashes != null:
-		rain_splashes.emitting = active
+		if not active:
+			if rain_splashes.emitting or rain_splashes.visible:
+				rain_splashes.emitting = false
+				rain_splashes.visible = false
+				rain_splashes.restart()
+				rain_splashes.emitting = false
+		else:
+			rain_splashes.visible = true
+			rain_splashes.emitting = true
 	if indoor_active:
 		if lightning_bolt_mesh != null:
 			lightning_bolt_mesh.visible = false
@@ -965,8 +991,8 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		env.ambient_light_color = amb_col
 		env.ambient_light_energy = lerpf(0.62, 0.58, night_weight) * (1.0 - rain_amt * 0.15) * tunnel_boost
 		env.tonemap_exposure = lerpf(1.00, 1.08, night_weight)
-		env.glow_intensity = lerpf(0.36, 0.72, maxf(night_weight, rain_amt * 0.45))
-		env.glow_bloom = clampf(0.06 + night_weight * 0.08, 0.04, 0.24)
+		env.glow_intensity = lerpf(0.34, 0.56, maxf(night_weight, rain_amt * 0.35))
+		env.glow_bloom = clampf(0.05 + night_weight * 0.06, 0.04, 0.16)
 		var blur_rgb: Color = GameState.timecyc_blur
 		var blur_lum: float = clampf(blur_rgb.get_luminance(), 0.0, 0.85)
 		var trails_on: bool = (int(GameState.user_settings.get("bloom_level", 1)) > 0)

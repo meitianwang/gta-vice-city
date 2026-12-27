@@ -190,15 +190,22 @@ uniform float vc_night_emission = 0.0;
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_albedo = false;
 uniform vec3 tube_color = vec3(1.0);
-uniform float emission_energy = 1.25;
+uniform float emission_energy = 0.72;
 
 void fragment() {
 	vec3 tex = has_albedo ? texture(tex_albedo, UV).rgb : vec3(1.0);
 	vec3 c = tex * tube_color;
-	ALBEDO = mix(c * 0.28 + vec3(0.10), c * 0.88, vc_night_emission);
-	ROUGHNESS = 0.24;
-	SPECULAR = 0.62;
-	EMISSION = clamp(c * (emission_energy * vc_night_emission), vec3(0.0), vec3(1.18));
+	float luma = dot(c, vec3(0.299, 0.587, 0.114));
+	vec3 soft_c = mix(vec3(luma), c, 0.84);
+	float ndv = clamp(abs(dot(normalize(NORMAL), normalize(VIEW))), 0.0, 1.0);
+	float rim = mix(0.28, 1.0, pow(ndv, 0.85));
+	float core_white = pow(ndv, 4.0) * 0.14;
+	vec3 face_tint = mix(soft_c, vec3(1.0), core_white) * rim;
+	float up_grad = mix(0.86, 1.06, clamp(NORMAL.y * 0.5 + 0.5, 0.0, 1.0));
+	ALBEDO = mix(soft_c * 0.24 + vec3(0.08), face_tint * 0.52 * up_grad, vc_night_emission);
+	ROUGHNESS = 0.28;
+	SPECULAR = 0.58;
+	EMISSION = clamp(face_tint * (emission_energy * vc_night_emission * 0.76 * up_grad), vec3(0.0), vec3(0.74));
 }
 """
 
@@ -879,7 +886,7 @@ static func _apply_world_pbr_detail(
 		if tc.r + tc.g + tc.b < 0.03:
 			tc = sm.albedo_color
 		tmat.set_shader_parameter("tube_color", Vector3(tc.r, tc.g, tc.b))
-		tmat.set_shader_parameter("emission_energy", maxf(0.55, minf(float(ext.get("emissive_energy", 1.10)), 0.92)))
+		tmat.set_shader_parameter("emission_energy", maxf(0.42, minf(float(ext.get("emissive_energy", 0.75)), 0.78)))
 		_register_night_shader_mat(tmat)
 		return tmat
 

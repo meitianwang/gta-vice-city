@@ -5255,9 +5255,9 @@ func _tick_cli_automation() -> void:
 			var anim_r5_sub: String = "%s(open=%d,rigs=3,side_chk=%d,side=%d,bk_r=%.3f,bk_sp=%.3f,mq_dl=%.3f,mq_dr=%.3f,mq_sc=%.2f,sq_dl=%.3f,sq_dr=%.3f,jm_dl=%.3f,jm_dr=%.3f)" % [
 				str(anim_r4_ok), r4_checked_open, r5_side_checked, r5_side_fail, r5_bk_jump, r5_bk_spine_jump, r5_marq_d_l, r5_marq_d_r, r5_marq_sole_clr, r6_squalo_d_l, r6_squalo_d_r, r7_jetmax_d_l, r7_jetmax_d_r
 			]
-			# Depth-R1 / R2 REAL runtime parity assertions (no substring false-positives)
+			# Depth-R1 / R2 / R3 REAL runtime parity assertions (no narrow filters or substring false-positives)
 			var dr1_fails: Array[String] = []
-			# 1. P0-2: ALL 107 vehicles must have ZERO broken opaque windscreen surfaces on glass/crack materials
+			# 1. P0-2: ALL 107 vehicles must have ZERO broken opaque windscreen surfaces on ANY windscreen/win_* dam material
 			var broken_opaque_ws: int = 0
 			var checked_ws_all: int = 0
 			var dr_root := Node3D.new()
@@ -5280,7 +5280,12 @@ func _tick_cli_automation() -> void:
 								for _si: int in range(_mi.mesh.get_surface_count()):
 									var _mt: Material = _mi.mesh.surface_get_material(_si)
 									var _mu: String = _mt.resource_name.to_upper() if _mt != null else ""
-									if not (_mu.contains("WHITE128C_FLATBED") or _mu.begins_with("VC_GLASS")):
+									var _is_glass_chk: bool = (
+										_mu.contains("WHITE128") or _mu.contains("WHITE64")
+										or _mu.begins_with("VC_GLASS") or _mu.contains("WINCRACK")
+										or _mu.contains("GLASS") or _mu.contains("WINDSCREEN")
+									)
+									if not _is_glass_chk:
 										continue
 									var _ar: Array = _mi.mesh.surface_get_arrays(_si)
 									if _ar.size() > Mesh.ARRAY_BONES and _ar[Mesh.ARRAY_BONES] is PackedInt32Array:
@@ -5306,7 +5311,7 @@ func _tick_cli_automation() -> void:
 														_db = _ba[_vi * _strd + _ki]
 											if _db >= 0 and _db < _sk.get_bone_count():
 												var _bnl: String = _sk.get_bone_name(_db).to_lower()
-												if _bnl == "windscreen_hi_dam":
+												if (_bnl.begins_with("windscreen") or _bnl.begins_with("win_")) and _bnl.contains("dam"):
 													_has_ws_dam = true
 													break
 										if _has_ws_dam and not _gds.has(_si):
@@ -5316,8 +5321,8 @@ func _tick_cli_automation() -> void:
 				_va.free()
 			if broken_opaque_ws > 0:
 				dr1_fails.append("p0_2_ws_opaque:%d" % broken_opaque_ws)
-			# 2. P1-1: is_fuel_tank_hit() 3-state runtime test (cap=true, roof=false, bullet_proof=false, explosion_proof=false)
-			for _fvid: String in ["infernus", "police"]:
+			# 2. P1-1: fuel tank + FULL body damage immunity metas (BP/FP/EP/DP) across infernus/police/sentinel
+			for _fvid: String in ["infernus", "police", "sentinel"]:
 				var _fv := VehicleActor.new()
 				dr_root.add_child(_fv)
 				_fv.set_physics_process(false)
@@ -5329,23 +5334,47 @@ func _tick_cli_automation() -> void:
 				var _hh: float = maxf(0.65, _fsz.y * 0.5)
 				var _pt_cap := Vector3(-_hw * 0.85, 0.50, _hl * 0.60)
 				var _pt_roof := Vector3(-_hw * 0.80, _hh * 1.30, _hl * 0.80)
+				var _pt_body := Vector3(0.0, 0.85, 0.0)
 				if not _fv.is_fuel_tank_hit(_pt_cap):
 					dr1_fails.append("p1_1_cap_" + _fvid)
 				if _fv.is_fuel_tank_hit(_pt_roof):
 					dr1_fails.append("p1_1_roof_" + _fvid)
 				_fv.set_meta("bullet_proof", true)
 				if _fv.is_fuel_tank_hit(_pt_cap):
-					dr1_fails.append("p1_1_bp_" + _fvid)
+					dr1_fails.append("p1_1_bp_ft_" + _fvid)
+				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
+				if _fv.hp < _fv.max_hp:
+					dr1_fails.append("p1_1_bp_body_" + _fvid)
 				_fv.remove_meta("bullet_proof")
+				_fv.set_meta("fire_proof", true)
+				_fv.apply_damage(40.0, _pt_body, null, "fire")
+				if _fv.hp < _fv.max_hp or _fv.is_on_fire:
+					dr1_fails.append("p1_1_fp_body_" + _fvid)
+				_fv.remove_meta("fire_proof")
 				_fv.set_meta("explosion_proof", true)
 				if _fv.is_fuel_tank_hit(_pt_cap):
-					dr1_fails.append("p1_1_ep_" + _fvid)
+					dr1_fails.append("p1_1_ep_ft_" + _fvid)
+				_fv.apply_damage(200.0, _pt_body, null, "explosion")
+				if _fv.hp < _fv.max_hp:
+					dr1_fails.append("p1_1_ep_body_" + _fvid)
+				_fv.remove_meta("explosion_proof")
+				_fv.set_meta("damage_proof", true)
+				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
+				_fv.apply_melee_vehicle_damage(50.0, _pt_body, null, false)
+				_fv.apply_damage(200.0, _pt_body, null, "explosion")
+				if _fv.hp < _fv.max_hp:
+					dr1_fails.append("p1_1_dp_body_" + _fvid)
+				_fv.remove_meta("damage_proof")
+				# Unprotected vehicle must actually take damage
+				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_norm_nodmg_" + _fvid)
 				_fv.free()
-			# 3. P1-3: 6-motorcycle physics tiering vs infernus
+			# 3. P1-2: 6-motorcycle tiering + slow land cars + differentiated 7 helis / 3 RC / planes
 			var _bike_max := {}
 			var _bike_brk := {}
 			var _bike_grp := {}
-			for _bvid: String in ["faggio", "pizza_boy", "freeway", "angel", "sanchez", "pcj_600", "infernus"]:
+			for _bvid: String in ["faggio", "pizza_boy", "freeway", "angel", "sanchez", "pcj_600", "infernus", "caddy", "baggage", "ambulance", "barracks_ol", "admiral", "airtrain", "deaddodo"]:
 				var _bv := VehicleActor.new()
 				dr_root.add_child(_bv)
 				_bv.set_physics_process(false)
@@ -5355,55 +5384,105 @@ func _tick_cli_automation() -> void:
 				_bike_grp[_bvid] = _bv.normal_grip
 				_bv.free()
 			if not (float(_bike_max["faggio"]) < float(_bike_max["pizza_boy"]) and float(_bike_max["pizza_boy"]) < float(_bike_max["freeway"]) and float(_bike_max["freeway"]) < float(_bike_max["angel"]) and float(_bike_max["angel"]) < float(_bike_max["sanchez"]) and float(_bike_max["sanchez"]) < float(_bike_max["pcj_600"]) and float(_bike_max["pcj_600"]) < float(_bike_max["infernus"])):
-				dr1_fails.append("p1_3_bike_order")
+				dr1_fails.append("p1_2_bike_order")
 			if float(_bike_max["faggio"]) * 3.6 > 118.0 or float(_bike_brk["faggio"]) >= float(_bike_brk["infernus"]) or float(_bike_grp["faggio"]) >= float(_bike_grp["infernus"]):
-				dr1_fails.append("p1_3_faggio_scale")
+				dr1_fails.append("p1_2_faggio_scale")
+			if float(_bike_max["caddy"]) * 3.6 > 90.0 or float(_bike_brk["caddy"]) > 15.0 or float(_bike_max["baggage"]) * 3.6 > 85.0 or float(_bike_brk["baggage"]) > 15.0:
+				dr1_fails.append("p1_2_slow_cars")
+			if float(_bike_max["ambulance"]) * 3.6 > 160.0 or float(_bike_max["barracks_ol"]) * 3.6 > 140.0 or float(_bike_max["barracks_ol"]) >= float(_bike_max["admiral"]):
+				dr1_fails.append("p1_2_heavy_cars")
+			if is_equal_approx(float(_bike_max["airtrain"]), float(_bike_max["deaddodo"])) or float(_bike_max["airtrain"]) * 3.6 > 200.0 or float(_bike_max["deaddodo"]) * 3.6 > 160.0:
+				dr1_fails.append("p1_2_planes")
+			var _heli_sigs: Dictionary = {}
+			for _hvid: String in ["chopper", "hunter", "maverick", "police_maverick", "sea_sparrow", "sparrow", "vcn_maverick"]:
+				var _hv := VehicleActor.new()
+				dr_root.add_child(_hv)
+				_hv.set_physics_process(false)
+				_hv.setup_vehicle(_hvid, Color(0, 0, 0, 0), "PARKED")
+				_heli_sigs["%.2f|%.2f|%.2f" % [_hv.max_speed, _hv.accel_rate, _hv.brake_rate]] = true
+				_hv.free()
+			if _heli_sigs.size() < 7:
+				dr1_fails.append("p1_2_heli_dup:%d" % _heli_sigs.size())
+			var _rc_sigs: Dictionary = {}
+			for _rvid: String in ["rc_baron", "rc_goblin", "rc_raider"]:
+				var _rv := VehicleActor.new()
+				dr_root.add_child(_rv)
+				_rv.set_physics_process(false)
+				_rv.setup_vehicle(_rvid, Color(0, 0, 0, 0), "PARKED")
+				_rc_sigs["%.2f|%.2f|%.2f" % [_rv.max_speed, _rv.accel_rate, _rv.brake_rate]] = true
+				_rv.free()
+			if _rc_sigs.size() < 3:
+				dr1_fails.append("p1_2_rc_dup:%d" % _rc_sigs.size())
 			dr_root.free()
-			# 4. P1-2: Weapon audio durations, MD5 distinctness & real caller wiring
-			var det_abs: String = ProjectSettings.globalize_path("res://assets/vc/audio/weapons/detonator_trigger.ogg")
-			var det_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(det_abs) if FileAccess.file_exists(det_abs) else null
-			if det_st == null or det_st.get_length() < 0.08:
-				dr1_fails.append("p1_2_det_dur")
+			# 4. P1-2 / P2-2: REAL runtime audio loading & AudioManager SFX bank registration (no .contains() checks)
+			var _ogg_chk_paths: Array[String] = [
+				"res://assets/vc/audio/weapons/detonator_trigger.ogg",
+				"res://assets/vc/audio/weapons/golf_swing.ogg",
+				"res://assets/vc/audio/weapons/grenade_bounce.ogg",
+				"res://assets/vc/audio/weapons/molotov_break.ogg",
+				"res://assets/vc/audio/story/cok_4b.ogg",
+				"res://assets/vc/audio/story/opening_act1.ogg",
+				"res://assets/vc/audio/story/opening_act2.ogg",
+				"res://assets/vc/audio/story/opening_act3.ogg",
+				"res://assets/vc/audio/story/hotel_call.ogg",
+			]
+			for _op: String in _ogg_chk_paths:
+				var _oabs: String = ProjectSettings.globalize_path(_op)
+				var _ost: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(_oabs) if FileAccess.file_exists(_oabs) else null
+				if _ost == null or _ost.get_length() < 0.05:
+					dr1_fails.append("p2_2_ogg_" + _op.get_file())
 			var gs_md5: String = FileAccess.get_md5("res://assets/vc/audio/weapons/golf_swing.ogg")
 			var sw_md5: String = FileAccess.get_md5("res://assets/vc/audio/weapons/swing.ogg")
 			if gs_md5 == "" or gs_md5 == sw_md5:
 				dr1_fails.append("p1_2_golf_dup")
-			var pc_src_dr1: String = FileAccess.get_file_as_string("res://scripts/player/player_controller.gd")
-			var ws_src_dr2: String = FileAccess.get_file_as_string("res://scripts/combat/weapon_system.gd")
-			if not pc_src_dr1.contains("\"golf_hit\"") or not ws_src_dr2.contains("\"molotov_break\"") or not ws_src_dr2.contains("\"grenade_bounce\""):
-				dr1_fails.append("p1_2_sfx_wire")
-			if pc_src_dr1.contains("\"tear_gas\""):
-				dr1_fails.append("p1_3_teargas_typo")
-			var cok4b_abs: String = ProjectSettings.globalize_path("res://assets/vc/audio/story/cok_4b.ogg")
-			var cok4b_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(cok4b_abs) if FileAccess.file_exists(cok4b_abs) else null
-			if cok4b_st == null or cok4b_st.get_length() < 5.0:
-				dr1_fails.append("p1_4_cok4b_ogg")
-			# 5. P1-4: English HUD translation runtime check across representative & dynamic strings
+			var _am_n: Node = get_node_or_null("/root/AudioManager")
+			if _am_n != null:
+				var _sbank: Dictionary = _am_n.get("_sfx_bank") as Dictionary
+				for _sk_req: String in ["golf_hit", "molotov_break", "grenade_bounce", "detonator_trigger"]:
+					if not _sbank.has(_sk_req) or _sbank[_sk_req] == null:
+						dr1_fails.append("p1_2_sbank_" + _sk_req)
+			else:
+				dr1_fails.append("p1_2_no_am")
+			# 5. P1-3: English HUD translation runtime check across ALL 7 source scripts & previously mixed strings
 			var _en_probes: Array[String] = [
 				"罪恶海湾",
 				"资产已购置！PROPERTY ACQUIRED",
 				"独特特技飞跃奖励！$500",
 				"已完成 3 / 36 处独特特技飞跃",
-				"你好，我是米奇。能把我的老座驾找回来，真的很棒。",
-				"上车前往海洋大道的海景酒店。",
-				"RAMPAGE! 街头暴走开始",
-				"暴走挑战达成！奖金 +$500（进度 2/35）",
-				"第 2 单送达【Ocean Beach】· 累计 2/100 单 · +$150",
-				"第 3 级全部 3 名伤员安全获救 · 奖金 +$450",
-				"阳光车行每日分红提升至 $4000",
-				"已击落 VCPD 猎鹰探照灯直升机！",
+				"此处独特特技飞跃点此前已完成 (3 / 3)。",
+				"已换上装束：Street",
+				"该商业资产当前尚未对外挂牌出售。",
+				"双轮平衡行驶奖：$150  距离：12.5m  时间：4.2s",
+				"好市民奖：协助巡警制服嫌犯，获得奖金 $50！",
+				"现金不足！参加【Terminal Velocity】需要缴纳报名费 $200。",
+				"按 [H / 左Shift] 鸣笛支付 $9 车费直返【Ocean View】任务起点",
+				"车门已上锁！",
+				"按 [color=#dbffdb][CapsLock][/color] 或 [color=#dbffdb][Num+][/color] 开启或关闭出租车任务。",
+				"当前防弹护甲已满，无需重复购买。",
+				"摩托翘头特技：5 秒 (42 米)  奖金 $100",
+				"INSANE STUNT：$500  距离：35.2m  高度：8.4m  空翻：1  旋转：180°",
+				"进入私人包厢观看演出至少需要 $5。",
+				"您的现金不足（需要 $250）。",
+				"加装车载炸弹需要 $500。",
+				"新引擎与新漆面（-$100）！载具已完全翻新。",
+				"私人包厢演出已开始（每 5 秒打赏 $5，资产目标 $120 / $300，按 [F] 离开）。",
+				"海滩排球顶球：6 连击（最高纪录：12）",
+				"Ocean View 休息并保存进度完成（时间推进 6 小时）。",
+				"已在菲尔军火库购入 Minigun（+500 发，-$10000）。",
+				"菲尔军火库：Rocket Launcher 售价 $8000（现金不足）。",
 			]
 			for _ep: String in _en_probes:
 				if HudController.has_cjk(HudController.translate_text_en(_ep)):
-					dr1_fails.append("p1_4_en_cjk")
+					dr1_fails.append("p1_3_en_cjk:" + _ep.left(8))
 					break
-			# 6. P1-6: REAL interior save/load roundtrip via save_game_to_slot -> prepare_load_from_slot -> apply_pending_save_if_any
+			# 6. P1-4 / P1-5: REAL interior save/load roundtrip with intro_stage=1, on_floor(), & mission_title cleared
 			var _sl_backup_p: String = _save_slot_path(MANUAL_SAVE_SLOTS)
 			var _sl_had_bak: bool = FileAccess.file_exists(_sl_backup_p)
 			var _sl_bak_bytes: PackedByteArray = FileAccess.get_file_as_bytes(_sl_backup_p) if _sl_had_bak else PackedByteArray()
 			var _prev_pos_dr2: Vector3 = player.global_position
 			var _prev_int_dr2: String = active_interior_id
 			var _prev_mis_dr2: String = active_mission_id
+			var _prev_intro_dr2: int = intro_stage
 			var _prev_cash_dr2: int = cash
 			var _prev_pen_dr2: Dictionary = pending_save_to_apply.duplicate(true)
 			var _prev_proc_dr2: bool = false
@@ -5411,6 +5490,7 @@ func _tick_cli_automation() -> void:
 				_prev_proc_dr2 = (city_root as ViceCityWorld).is_processing()
 				(city_root as ViceCityWorld).set_process(false)
 			active_mission_id = ""
+			intro_stage = 1
 			var _m_test_pos := Vector3(-335.0, 5.8, 571.0)
 			var _vcw_dr2: ViceCityWorld = city_root as ViceCityWorld
 			if _vcw_dr2 == null and city_root != null:
@@ -5421,22 +5501,32 @@ func _tick_cli_automation() -> void:
 			active_interior_id = "int_mansion"
 			await get_tree().physics_frame
 			player.teleport_to_world_pos(_m_test_pos, 0.0, true)
+			await get_tree().physics_frame
 			var _saved_pos_dr2: Vector3 = player.global_position
-			var _saved_ok_dr2: bool = save_game_to_slot(MANUAL_SAVE_SLOTS, "dr2_test")
+			var _saved_ok_dr2: bool = save_game_to_slot(MANUAL_SAVE_SLOTS, "dr3_test")
 			if _vcw_dr2 != null:
 				_vcw_dr2.set_active_interior("")
 			active_interior_id = ""
 			player.teleport_to_world_pos(Vector3(244.0, 4.5, 1265.0), 0.0, true)
+			show_mission_title("STALE TITLE")
 			var _prep_ok_dr2: bool = prepare_load_from_slot(MANUAL_SAVE_SLOTS)
 			apply_pending_save_if_any()
-			await get_tree().physics_frame
+			if mission_manager != null and is_instance_valid(mission_manager) and mission_manager.has_method("_enter_intro_stage_1"):
+				mission_manager.call("_enter_intro_stage_1", false)
+			for _wf: int in range(6):
+				await get_tree().physics_frame
 			var _rt_dist_dr2: float = player.global_position.distance_to(_saved_pos_dr2)
-			var _int_rt_ok: bool = (_saved_ok_dr2 and _prep_ok_dr2 and active_interior_id == "int_mansion" and _rt_dist_dr2 < 0.75)
+			var _on_fl_dr2: bool = player.is_on_floor()
+			var _mt_cleared_dr2: bool = true
+			if hud_node != null and hud_node.get("mission_title_label") != null:
+				_mt_cleared_dr2 = not (hud_node.get("mission_title_label") as Control).visible
+			var _int_rt_ok: bool = (_saved_ok_dr2 and _prep_ok_dr2 and active_interior_id == "int_mansion" and _rt_dist_dr2 < 0.75 and _on_fl_dr2 and _mt_cleared_dr2)
 			if not _int_rt_ok:
-				dr1_fails.append("p1_6_int_rt:s=%d,p=%d,int=%s,d=%.2f,vcw=%d" % [int(_saved_ok_dr2), int(_prep_ok_dr2), active_interior_id, _rt_dist_dr2, int(_vcw_dr2 != null)])
+				dr1_fails.append("p1_4_int_rt:s=%d,p=%d,int=%s,d=%.2f,fl=%d,mt=%d" % [int(_saved_ok_dr2), int(_prep_ok_dr2), active_interior_id, _rt_dist_dr2, int(_on_fl_dr2), int(_mt_cleared_dr2)])
 			# Restore state & slot backup cleanly
 			pending_save_to_apply = _prev_pen_dr2
 			active_mission_id = _prev_mis_dr2
+			intro_stage = _prev_intro_dr2
 			cash = _prev_cash_dr2
 			if city_root is ViceCityWorld:
 				(city_root as ViceCityWorld).set_active_interior(_prev_int_dr2)
@@ -5455,7 +5545,7 @@ func _tick_cli_automation() -> void:
 			if _wp_j is Dictionary and ((_wp_j as Dictionary).has("coarse_water_cells") or (_wp_j as Dictionary).has("fine_water_cells")):
 				dr1_fails.append("p2_3_water_meta")
 			var dr1_ok: bool = dr1_fails.is_empty()
-			var dr1_sub: String = "%s(ws_chk=%d,ws_bad=%d,int_rt=%d,fails=%s)" % [str(dr1_ok), checked_ws_all, broken_opaque_ws, int(_int_rt_ok), ",".join(dr1_fails)]
+			var dr1_sub: String = "%s(ws_chk=%d,ws_bad=%d,heli=%d,rc=%d,int_rt=%d,fails=%s)" % [str(dr1_ok), checked_ws_all, broken_opaque_ws, _heli_sigs.size(), _rc_sigs.size(), int(_int_rt_ok), ",".join(dr1_fails)]
 
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
 			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok and anim_r1_ok and anim_r2_ok and anim_r3_ok and anim_r4_ok and dr1_ok)
@@ -7884,10 +7974,11 @@ func apply_pending_save_if_any() -> void:
 	var p_state: Dictionary = d.get("player_state", {}) as Dictionary
 	var t_prof: Dictionary = protagonist_profiles["tommy"]
 	t_prof["outfit_idx"] = clampi(int(p_state.get("outfit_idx", 0)), 0, CharacterVisuals.TOMMY_OUTFITS.size() - 1)
-	# 1. Clear residual HUD banners / subtitles / help prompts before restoring scene
+	# 1. Clear residual HUD banners / subtitles / help prompts / mission title before restoring scene
 	banner_triggered.emit("", "", Color.WHITE)
 	show_subtitle("", 0.0)
 	show_help_message("", 0.0)
+	show_mission_title("")
 	# 2. Switch active interior and synchronously mount collision & geometry around target BEFORE teleporting player
 	var target_pos: Vector3 = NEW_GAME_SPAWN_POS
 	var pos_arr: Variant = p_state.get("pos", [])

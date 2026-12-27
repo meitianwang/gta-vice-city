@@ -1360,23 +1360,85 @@ func _localize_hud_tag(raw_tag: String) -> String:
 
 
 const _HUD_REGEX_EN: Array = [
-	["^独特特技飞跃奖励！\\$(\\d+)$", "UNIQUE STUNT BONUS! $$1"],
+	["^独特特技飞跃奖励！(\\$\\d+)$", "UNIQUE STUNT BONUS! $1"],
 	["^已完成\\s*(\\d+)\\s*/\\s*(\\d+)\\s*处独特特技飞跃$", "Completed $1 / $2 Unique Stunt Jumps"],
+	["^此处独特特技飞跃点此前已完成\\s*\\((\\d+)\\s*/\\s*(\\d+)\\)。$", "Unique Stunt Jump already completed ($1 / $2)."],
+	["^已换上装束：(.+)$", "Outfit changed: $1"],
+	["^该商业资产当前尚未对外挂牌出售。$", "This property is not currently for sale."],
+	["^双轮平衡行驶奖：(\\$\\d+)\\s+距离：([0-9.]+)m\\s+时间：([0-9.]+)s$", "Two-Wheels Bonus: $1  Distance: $2m  Time: $3s"],
+	["^好市民奖：协助巡警制服嫌犯，获得奖金 \\$50！$", "Good Citizen Bonus: Assisted police, earned __USD__50!"],
+	["^现金不足！参加【(.+?)】需要缴纳报名费 (\\$\\d+)。$", "Not enough cash! Entering [$1] requires $2."],
+	["^靶场神射挑战达成！已永久解锁【全枪械极速换弹】特技！$", "Shooting Range passed! Fast Reload unlocked permanently!"],
+	["^门口停有考夫曼复赛专车：登上出租车并按 \\[喇叭键 H / Shift\\]（车费 \\$9）即可直返【(.+?)】起点。$", "Kaufman replay cab outside: enter and press [H / LShift] (__USD__9) to return to [$1]."],
+	["^已抵达【(.+?)】任务起点（-\\$9）。$", "Arrived at [$1] mission start (-__USD__9)."],
+	["^按 \\[H / 左Shift\\] 鸣笛支付 \\$9 车费直返【(.+?)】任务起点$", "Press [H / LShift] to honk (__USD__9) and return to [$1] start"],
+	["^车门已上锁！$", "Door locked!"],
+	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭出租车任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Taxi Driver missions."],
+	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭义警任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Vigilante missions."],
+	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭医护任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Paramedic missions."],
+	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭消防车任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Firefighter missions."],
+	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭披萨派送任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Pizza Boy missions."],
+	["^当前防弹护甲已满，无需重复购买。$", "Body armor is already full."],
+	["^您已拥有此款冷兵器。$", "You already own this melee weapon."],
+	["^任务中无法保存游戏。$", "Cannot save during a mission."],
+	["^游戏进度已保存，生命值已恢复。$", "Game saved. Health restored."],
+	["^摩托翘头特技：(\\d+)\\s*秒\\s*\\(([0-9.]+)\\s*米\\)\\s*奖金\\s*(\\$\\d+)$", "Wheelie Stunt: $1s ($2m)  Bonus $3"],
+	["^前轮滑行特技：(\\d+)\\s*秒\\s*\\(([0-9.]+)\\s*米\\)\\s*奖金\\s*(\\$\\d+)$", "Stoppie Stunt: $1s ($2m)  Bonus $3"],
+	["^(.+?)：(\\$\\d+)\\s+距离：([0-9.]+)m\\s+高度：([0-9.]+)m\\s+空翻：(\\d+)\\s+旋转：(\\d+)°$", "$1: $2  Dist: $3m  Height: $4m  Flips: $5  Rotation: $6°"],
+	["^车载点火炸弹已上膛！请下车撤离，下次有人拉开车门启动引擎即刻引爆。$", "Car bomb armed! Exit the vehicle; it will detonate on next ignition."],
+	["^长途巴士站乘客登车：车费 \\+\\$5（当前载客 (\\d+) 人）$", "Coach passenger boarded: +__USD__5 fare ($1 onboard)"],
+	["^雪糕车售卖音乐 \\(icecream_tune\\) 已开启：在街边停稳即可招揽路人上前交易，满 50 单后安全下车即可激活雪糕厂资产。$", "Ice cream jingle ON: stop curbside to sell to customers (50 deals unlocks the asset)."],
+	["^雪糕车售卖音乐已关闭。$", "Ice cream jingle OFF."],
+	["^需先购置该处公寓资产方可使用私人天台升降梯。$", "Purchase this apartment first to use the private rooftop elevator."],
+	["^私人包厢演出进行中（资产目标消费 (\\$\\d+) / \\$300，按 \\[F\\] 离开包厢）。$", "Private dance in progress (asset goal $1 / __USD__300, press [F] to leave)."],
+	["^私人包厢演出进行中（每 5 秒打赏 \\$5，按 \\[F\\] 离开包厢）。$", "Private dance in progress (__USD__5 per 5s, press [F] to leave)."],
+	["^私人包厢演出进行中（后排老板专属贵宾室已开放，按 \\[F\\] 离开包厢）。$", "Private dance in progress (back-room VIP lounge unlocked, press [F] to leave)."],
+	["^进入私人包厢观看演出至少需要 \\$5。$", "At least __USD__5 required for a private dance."],
+	["^后排深处贵宾室仅对完成极点俱乐部资产收益目标的老板开放。$", "The back-room VIP lounge is only open after completing Pole Position's asset goal."],
+	["^已雇佣维尔切蒂家族贴身保镖 \\(-\\$2,000，当前 (\\d+)/3 名\\)。$", "Hired Vercetti bodyguard (-__USD__2,000, $1/3 active)."],
+	["^享用 (.+?) 招牌套餐（-(\\$\\d+)），生命值已恢复。$", "Enjoyed $1 special (-$2). Health restored."],
+	["^该枪械店当前暂无已到货的枪械库存。$", "This gun shop is currently out of stock."],
+	["^您的现金不足（需要 (\\$\\d+)）。$", "Not enough cash (requires $1)."],
+	["^(.+?) 已存入并自动修复您的载具（(\\d+) / (\\d+)）。$", "$1 stored and repaired your vehicle ($2 / $3)."],
+	["^抱歉，炸弹改装工坊仅承接四轮陆地汽车。$", "Sorry, the bomb shop only services four-wheel land cars."],
+	["^该载具已加装点火引爆炸弹。$", "This vehicle is already fitted with an ignition bomb."],
+	["^加装车载炸弹需要 \\$500。$", "Installing a car bomb costs __USD__500."],
+	["^需先购置阳光车行资产方可交付求购清单车辆。$", "Purchase Sunshine Autos first to deliver import list vehicles."],
+	["^当前第 (\\d+) 份求购清单尚需：(.+?)。$", "Import list #$1 still needs: $2."],
+	["^求购车辆已停入库内，请下车并走出车库门外完成交付结算。$", "Import vehicle parked inside. Exit the car and step outside the garage to complete delivery."],
+	["^新引擎与新漆面！警方暂时认不出你了，低调驾驶切勿再惹事！$", "New engine and paint! Cops won't recognize you—stay out of trouble!"],
+	["^车况完好无损，免费为您换上一身新漆面！$", "Vehicle is undamaged. Fresh paint job on the house!"],
+	["^新引擎与新漆面（-\\$100）！载具已完全翻新。$", "New engine and paint (-__USD__100)! Vehicle restored."],
+	["^已加装点火引爆炸弹（-\\$500）：车内按【开火键】上膛后下车，下次有人发动即刻引爆。$", "Ignition bomb installed (-__USD__500): press [Fire] inside to arm, then exit."],
+	["^武装国度店主：敢在我的枪店拔枪？！尝尝霰弹的厉害！$", "Ammu-Nation Clerk: Pulling a gun in my shop?! Eat buckshot!"],
+	["^持续用枪瞄准店员迫使其交出全部收银现金！$", "Keep aiming at the clerk to force them to hand over the register cash!"],
+	["^准星移开店员，店员已蹲下按响警报！$", "You looked away—the clerk ducked and triggered the alarm!"],
+	["^收银机已被搬空！（已突袭 (\\d+) / (\\d+) 家商铺）$", "Register emptied! ($1 / $2 stores robbed)"],
+	["^气象预警：飓风赫敏正在逼近，跨海大桥暂时封闭，待风暴警报解除后恢复通行。$", "Storm warning: Hurricane Hermione approaching. Bridges closed until it passes."],
+	["^全新展厅奖品车 (.+?) 已停入阳光车行玻璃展厅！$", "New showroom bonus car $1 is now parked at Sunshine Autos!"],
+	["^求购车辆交付成功（\\+(\\$\\d+)）！本轮进度：(\\d+) / 6。$", "Import vehicle delivered (+$1)! List progress: $2 / 6."],
+	["^老板专属深层贵宾室演出已开始（免单畅享，按 \\[F\\] 离开）。$", "VIP back-room dance started (complimentary, press [F] to leave)."],
+	["^私人包厢演出已开始（每 5 秒打赏 \\$5，资产目标 (\\$\\d+) / \\$300，按 \\[F\\] 离开）。$", "Private dance started (__USD__5 per 5s, goal $1 / __USD__300, press [F] to leave)."],
+	["^私人包厢演出已开始（每 5 秒打赏 \\$5，按 \\[F\\] 离开）。$", "Private dance started (__USD__5 per 5s, press [F] to leave)."],
+	["^海滩排球顶球：(\\d+) 连击（最高纪录：(\\d+)）$", "Beach Ball Keepy-Uppy: $1 streak (Best: $2)"],
+	["^(.+?) 休息并保存进度完成（时间推进 6 小时）。$", "$1: Rested and saved (+6 hours)."],
+	["^已在菲尔军火库购入 (.+?)（\\+(\\d+) 发，-(\\$\\d+)）。$", "Purchased $1 at Phil's Place (+$2 rounds, -$3)."],
+	["^菲尔军火库：(.+?) 售价 (\\$\\d+)（现金不足）。$", "Phil's Place: $1 costs $2 (not enough cash)."],
 	["^(.+?)\\s*·\\s*120\\s*秒内完成\\s*(\\d+)\\s*(.+?)！$", "$1 · Score $2 $3 in 120s!"],
-	["^暴走挑战达成！奖金\\s*\\+\\$(\\d+)（进度\\s*(\\d+)/(\\d+)）$", "Rampage Passed! +$$1 ($2/$3)"],
+	["^暴走挑战达成！奖金\\s*\\+(\\$\\d+)（进度\\s*(\\d+)/(\\d+)）$", "Rampage Passed! +$1 ($2/$3)"],
 	["^请在\\s*(\\d+)\\s*秒内进入执勤车辆驾驶座！$", "Return to your service vehicle within $1 seconds!"],
 	["^超时结束！本次完成\\s*(\\d+)\\s*级副业执勤$", "Time up! Completed Level $1."],
-	["^乘客：师傅麻烦快点去\\s*(.+?)，赶时间有小费！$", "Passenger: Hurry to $1, I'll tip extra!"],
-	["^第\\s*(\\d+)\\s*单送达【(.+?)】·\\s*累计\\s*(\\d+)/100\\s*单\\s*·\\s*\\+\\$(\\d+)$", "Fare #$1 delivered to [$2] · Total $3/100 · +$$4"],
-	["^义警第\\s*12\\s*级达成\\s*·\\s*永久解锁【防弹护甲上限 150】\\+\\$(\\d+)！$", "Vigilante Level 12 complete · Max Armor 150 unlocked +$$1!"],
-	["^VCPD\\s*义警第\\s*(\\d+)\\s*级完成\\s*·\\s*悬赏\\s*\\+\\$(\\d+)$", "VCPD Vigilante Level $1 complete · Bonus +$$2"],
+	["^乘客：师傅麻烦快点去\\s*(.+?)，赶时间有小费！$", "Passenger: Hurry to __USD__1, I'll tip extra!"],
+	["^第\\s*(\\d+)\\s*单送达【(.+?)】·\\s*累计\\s*(\\d+)/100\\s*单\\s*·\\s*\\+(\\$\\d+)$", "Fare #$1 delivered to [$2] · Total $3/100 · +$4"],
+	["^义警第\\s*12\\s*级达成\\s*·\\s*永久解锁【防弹护甲上限 150】\\+(\\$\\d+)！$", "Vigilante Level 12 complete · Max Armor 150 unlocked +$1!"],
+	["^VCPD\\s*义警第\\s*(\\d+)\\s*级完成\\s*·\\s*悬赏\\s*\\+(\\$\\d+)$", "VCPD Vigilante Level $1 complete · Bonus +$2"],
 	["^已向【(.+?)】交付\\s*(\\d+)\\s*名伤员，继续接回剩余\\s*(\\d+)\\s*名伤员！$", "Delivered $2 patient(s) to [$1], $3 remaining!"],
-	["^第\\s*(\\d+)\\s*级全部\\s*(\\d+)\\s*名伤员安全获救\\s*·\\s*奖金\\s*\\+\\$(\\d+)$", "Level $1 complete: all $2 patient(s) saved · +$$3"],
-	["^消防第\\s*12\\s*级达成\\s*·\\s*汤米永久获得【烈焰免疫防火体质】\\+\\$(\\d+)！$", "Firefighter Level 12 complete · Fireproof unlocked +$$1!"],
-	["^第\\s*(\\d+)\\s*级全部车辆与乘员火情扑灭\\s*·\\s*消防津贴\\s*\\+\\$(\\d+)$", "Level $1 fires extinguished · Bonus +$$2"],
+	["^第\\s*(\\d+)\\s*级全部\\s*(\\d+)\\s*名伤员安全获救\\s*·\\s*奖金\\s*\\+(\\$\\d+)$", "Level $1 complete: all $2 patient(s) saved · +$3"],
+	["^消防第\\s*12\\s*级达成\\s*·\\s*汤米永久获得【烈焰免疫防火体质】\\+(\\$\\d+)！$", "Firefighter Level 12 complete · Fireproof unlocked +$1!"],
+	["^第\\s*(\\d+)\\s*级全部车辆与乘员火情扑灭\\s*·\\s*消防津贴\\s*\\+(\\$\\d+)$", "Level $1 fires extinguished · Bonus +$2"],
 	["^已在【(.+?)】补满\\s*6\\s*份热披萨！$", "Restocked 6 hot pizzas at [$1]!"],
 	["^第\\s*(\\d+)\\s*轮顾客全部送达\\s*·\\s*返回披萨店补货开启下一轮！$", "Round $1 delivered · Return to the shop to restock!"],
-	["^阳光车行每日分红提升至\\s*\\$(\\d+)$", "Sunshine Autos daily revenue raised to $$1"],
+	["^阳光车行每日分红提升至\\s*(\\$\\d+)$", "Sunshine Autos daily revenue raised to $1"],
 ]
 
 static var _hud_regex_compiled: Array = []
@@ -1393,14 +1455,7 @@ static func has_cjk(s: String) -> bool:
 static func translate_text_en(raw_text: String) -> String:
 	if raw_text == "":
 		return raw_text
-	var out: String = raw_text
-	for pair: Variant in _HUD_PHRASE_EN:
-		var arr: Array = pair as Array
-		if arr.size() >= 2:
-			var src_s: String = String(arr[0])
-			if out.contains(src_s):
-				out = out.replace(src_s, String(arr[1]))
-	if has_cjk(out):
+	if has_cjk(raw_text):
 		if _hud_regex_compiled.is_empty():
 			for rp: Variant in _HUD_REGEX_EN:
 				var rpa: Array = rp as Array
@@ -1410,10 +1465,25 @@ static func translate_text_en(raw_text: String) -> String:
 		for crp: Variant in _hud_regex_compiled:
 			var cra: Array = crp as Array
 			var rx2: RegEx = cra[0] as RegEx
-			if rx2.search(out) != null:
-				out = rx2.sub(out, String(cra[1]), false)
-				if not has_cjk(out):
-					break
+			if rx2.search(raw_text) != null:
+				var rx_out: String = rx2.sub(raw_text, String(cra[1]), false).replace("__USD__", "$")
+				if has_cjk(rx_out):
+					for pair2: Variant in _HUD_PHRASE_EN:
+						var arr2: Array = pair2 as Array
+						if arr2.size() >= 2 and rx_out.contains(String(arr2[0])):
+							rx_out = rx_out.replace(String(arr2[0]), String(arr2[1]))
+				return rx_out
+	var out: String = raw_text
+	for pair: Variant in _HUD_PHRASE_EN:
+		var arr: Array = pair as Array
+		if arr.size() >= 2:
+			var src_s: String = String(arr[0])
+			if out.contains(src_s):
+				out = out.replace(src_s, String(arr[1]))
+	if not has_cjk(out):
+		out = out.replace("，", ", ").replace("。", ".").replace("！", "!").replace("：", ": ").replace("（", " (").replace("）", ")")
+	if not has_cjk(out):
+		out = out.replace("，", ", ").replace("。", ".").replace("！", "!").replace("：", ": ").replace("（", " (").replace("）", ")")
 	return out
 
 
@@ -1469,7 +1539,9 @@ func _on_mission_title_pushed(title_text: String) -> void:
 		return
 	_raw_mission_title = title_text
 	if title_text == "":
+		mission_title_label.text = ""
 		mission_title_label.visible = false
+		mission_title_label.modulate.a = 0.0
 		_mission_title_timer = 0.0
 		return
 	mission_title_label.text = _localize_hud_text(title_text)

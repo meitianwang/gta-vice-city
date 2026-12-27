@@ -903,7 +903,10 @@ static func spawn_flame_stream(world_root: Node3D, start_pos: Vector3, dir: Vect
 		var col: Object = hit.get("collider")
 		if col != null and col.has_method("apply_damage"):
 			if not (col == GameState.player and GameState.fireproof_player):
-				col.call("apply_damage", 24.0, impact_p, shooter)
+				if col is VehicleActor:
+					col.call("apply_damage", 24.0, impact_p, shooter, "fire")
+				else:
+					col.call("apply_damage", 24.0, impact_p, shooter)
 				if col.has_method("ignite_fire"):
 					col.call("ignite_fire", shooter)
 		if randf() < 0.24:
@@ -917,7 +920,10 @@ static func spawn_flame_stream(world_root: Node3D, start_pos: Vector3, dir: Vect
 				continue
 			var diff: Vector3 = (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0) - start_pos
 			if diff.length() <= dist and diff.normalized().dot(dir_n) > 0.84:
-				n.call("apply_damage", 16.0, (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0), shooter)
+				if n is VehicleActor:
+					n.call("apply_damage", 16.0, (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0), shooter, "fire")
+				else:
+					n.call("apply_damage", 16.0, (n as Node3D).global_position + Vector3(0.0, 0.85, 0.0), shooter)
 				if n.has_method("ignite_fire"):
 					n.call("ignite_fire", shooter)
 
@@ -1149,7 +1155,10 @@ class FirePatchNode extends Node3D:
 							continue
 						if (n as Node3D).global_position.distance_to(global_position) <= radius:
 							var fire_tick_dmg: float = 38.0 if n is VehicleActor else 12.0
-							n.call("apply_damage", fire_tick_dmg, global_position + Vector3(0.0, 0.6, 0.0), shooter)
+							if n is VehicleActor:
+								n.call("apply_damage", fire_tick_dmg, global_position + Vector3(0.0, 0.6, 0.0), shooter, "fire")
+							else:
+								n.call("apply_damage", fire_tick_dmg, global_position + Vector3(0.0, 0.6, 0.0), shooter)
 							if n.has_method("ignite_fire"):
 								n.call("ignite_fire", shooter)
 

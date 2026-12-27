@@ -568,7 +568,7 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 		var vtx_arr: Variant = arrs[Mesh.ARRAY_VERTEX]
 		var smat_chk: Material = src_mesh.surface_get_material(si)
 		var smat_u: String = smat_chk.resource_name.to_upper() if smat_chk != null else ""
-		var is_glass_cand: bool = smat_u.contains("WHITE128C_FLATBED") or smat_u.begins_with("VC_GLASS") or smat_u.contains("WINCRACK")
+		var is_glass_cand: bool = smat_u.contains("WHITE128C_FLATBED") or smat_u.contains("WHITE128A_STRETCH") or smat_u.contains("WHITE64A_OCEANIC") or smat_u.begins_with("VC_GLASS") or smat_u.contains("WINCRACK")
 		if bones_arr is PackedInt32Array and vtx_arr is PackedVector3Array:
 			var ba := bones_arr as PackedInt32Array
 			var va := vtx_arr as PackedVector3Array

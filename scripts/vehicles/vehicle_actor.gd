@@ -456,19 +456,93 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 					normal_grip = 11.40
 					drift_grip = 2.05
 		else:
-			if h_max_vel_kmh > 10.0:
-				var vel_ratio: float = clampf((h_max_vel_kmh / 3.6) / maxf(10.0, max_speed), 0.68, 1.35)
-				max_speed *= vel_ratio
-			if h_engine_accel > 1.0:
-				var acc_ratio: float = clampf((h_engine_accel * 0.42) / maxf(2.0, accel_rate), 0.65, 1.45)
-				accel_rate *= acc_ratio
-			if h_brake_decel > 0.5:
-				var brk_ratio: float = clampf((h_brake_decel * 1.9) / maxf(4.0, brake_rate), 0.70, 1.40)
-				brake_rate *= brk_ratio
-			if h_traction_mult > 0.1:
-				var trac_mult: float = clampf(h_traction_mult, 0.70, 1.35)
-				normal_grip *= trac_mult
-				drift_grip *= lerpf(1.0, trac_mult, 0.85)
+			var land_id: String = VehicleCatalog.resolve_id(vehicle_type)
+			match land_id:
+				"caddy":
+					max_speed = 20.83
+					accel_rate = 5.40
+					brake_rate = 11.20
+					normal_grip = 7.40
+					drift_grip = 1.65
+				"baggage":
+					max_speed = 19.44
+					accel_rate = 4.90
+					brake_rate = 10.60
+					normal_grip = 7.60
+					drift_grip = 1.60
+				"ambulance":
+					max_speed = 40.28
+					accel_rate = 7.40
+					brake_rate = 12.20
+					normal_grip = 7.40
+					drift_grip = 1.50
+				"barracks_ol":
+					max_speed = 34.72
+					accel_rate = 4.60
+					brake_rate = 11.80
+					normal_grip = 6.50
+					drift_grip = 1.25
+				_:
+					if h_max_vel_kmh > 10.0:
+						var vel_ratio: float = clampf((h_max_vel_kmh / 3.6) / maxf(10.0, max_speed), 0.68, 1.35)
+						max_speed *= vel_ratio
+					if h_engine_accel > 1.0:
+						var acc_ratio: float = clampf((h_engine_accel * 0.42) / maxf(2.0, accel_rate), 0.65, 1.45)
+						accel_rate *= acc_ratio
+					if h_brake_decel > 0.5:
+						var brk_ratio: float = clampf((h_brake_decel * 1.9) / maxf(4.0, brake_rate), 0.70, 1.40)
+						brake_rate *= brk_ratio
+					if h_traction_mult > 0.1:
+						var trac_mult: float = clampf(h_traction_mult, 0.70, 1.35)
+						normal_grip *= trac_mult
+						drift_grip *= lerpf(1.0, trac_mult, 0.85)
+	elif domain == "air":
+		var air_id: String = VehicleCatalog.resolve_id(vehicle_type)
+		var f_thrust: float = float(flying_handling.get("thrust", 0.0))
+		var f_roll: float = absf(float(flying_handling.get("roll", 0.006)))
+		var f_pitch: float = absf(float(flying_handling.get("pitch", 0.006)))
+		var f_falloff: float = float(flying_handling.get("thrust_falloff", 0.75))
+		var f_form_lift: float = float(flying_handling.get("form_lift", 0.45))
+		var f_move_res: float = float(flying_handling.get("move_res", 0.997))
+		var air_mass_f: float = clampf(vehicle_mass / 5000.0, 0.2, 6.0)
+		if air_id == "airtrain":
+			max_speed = 46.0 + clampf((h_max_vel_kmh - 140.0) * 0.08, -4.0, 8.0)
+			accel_rate = 6.80
+			brake_rate = 8.40
+			normal_grip = 3.20
+			drift_grip = 1.15
+		elif air_id == "deaddodo":
+			max_speed = 38.89
+			accel_rate = 8.60
+			brake_rate = 10.50
+			normal_grip = 4.90
+			drift_grip = 1.45
+		elif air_id == "rc_baron":
+			max_speed = 24.50 + f_form_lift * 12.0
+			accel_rate = 9.20 + (f_pitch * 400.0)
+			brake_rate = 11.40
+			normal_grip = 9.20 + f_roll * 80.0
+			drift_grip = 1.75
+		elif air_id in ["rc_goblin", "rc_raider"]:
+			max_speed = 19.50 + f_thrust * 24.0
+			accel_rate = 7.80 + f_thrust * 18.0
+			brake_rate = 12.80 + (1.0 - f_falloff) * 14.0
+			normal_grip = 8.80 + f_roll * 260.0
+			drift_grip = 1.55 + f_pitch * 45.0
+		elif not flying_handling.is_empty() and air_id != "skimmer":
+			# Differentiate every helicopter using its real flying sub-table row
+			var move_bonus: float = clampf((f_move_res - 0.995) * 1600.0, 0.0, 8.0)
+			max_speed = clampf(40.0 + f_thrust * 36.0 + move_bonus + f_form_lift * 3.5, 42.0, 74.0)
+			accel_rate = clampf(9.20 + f_thrust * 13.5 - log(maxf(0.5, air_mass_f)) * 0.9, 8.5, 20.5)
+			brake_rate = clampf(12.20 + (1.0 - f_falloff) * 18.0 + f_roll * 220.0, 11.0, 21.5)
+			normal_grip = clampf(5.10 + (f_roll + f_pitch) * 145.0, 4.8, 9.2)
+			drift_grip = clampf(1.55 + f_falloff * 0.65, 1.5, 2.4)
+		elif air_id == "chopper":
+			max_speed = 49.50
+			accel_rate = 10.60
+			brake_rate = 13.80
+			normal_grip = 5.45
+			drift_grip = 1.72
 	roll_factor = float(cfg["roll_factor"])
 	if (handling_flags & VehicleCatalog.FLAG_IS_BIG) != 0:
 		vehicle_mass = maxf(vehicle_mass, 2600.0)
@@ -6139,6 +6213,8 @@ func apply_collision_damage(
 ) -> void:
 	if is_destroyed:
 		return
+	if bool(get_meta("damage_proof", false)):
+		return
 	var local_hit: Vector3 = to_local(hit_pos) if hit_pos != Vector3.ZERO else Vector3.ZERO
 	if is_motorcycle() and not is_scrape:
 		_check_motorcycle_rider_knockoff(impact_speed, hit_normal, pre_vel)
@@ -6238,6 +6314,19 @@ func _kill_cabin_ai_driver(attacker: Node, was_headshot: bool) -> void:
 			GameState.evaluate_crime("kill_ped", global_position)
 
 
+func _is_proof_against(kind: String) -> bool:
+	if bool(get_meta("damage_proof", false)):
+		return true
+	match kind:
+		"bullet":
+			return bool(get_meta("bullet_proof", false))
+		"fire":
+			return bool(get_meta("fire_proof", false))
+		"explosion":
+			return bool(get_meta("explosion_proof", false))
+	return false
+
+
 func is_fuel_tank_hit(hit_pos: Vector3) -> bool:
 	if domain != "land" or is_tank() or is_motorcycle():
 		return false
@@ -6255,6 +6344,8 @@ func is_fuel_tank_hit(hit_pos: Vector3) -> bool:
 
 func apply_ballistic_damage(amount: float, hit_pos: Vector3, ray_origin: Vector3, attacker: Node = null) -> void:
 	if is_destroyed:
+		return
+	if _is_proof_against("bullet"):
 		return
 	if is_tank() and amount < 180.0:
 		return
@@ -6297,6 +6388,8 @@ func apply_ballistic_damage(amount: float, hit_pos: Vector3, ray_origin: Vector3
 func apply_melee_vehicle_damage(amount: float, hit_pos: Vector3, attacker: Node = null, can_cut_tire: bool = false) -> void:
 	if is_destroyed:
 		return
+	if _is_proof_against("melee"):
+		return
 	if is_tank():
 		return
 	if doors_locked and amount >= 8.0:
@@ -6325,8 +6418,10 @@ func apply_melee_vehicle_damage(amount: float, hit_pos: Vector3, attacker: Node 
 		_ignite_fire(attacker)
 
 
-func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> void:
+func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null, damage_kind: String = "explosion") -> void:
 	if is_destroyed:
+		return
+	if _is_proof_against(damage_kind):
 		return
 	if is_tank() and amount < 180.0:
 		return
@@ -6351,7 +6446,7 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 
 
 func _ignite_fire(attacker: Node) -> void:
-	if is_on_fire or is_destroyed or is_submerged:
+	if is_on_fire or is_destroyed or is_submerged or _is_proof_against("fire"):
 		return
 	is_on_fire = true
 	_eject_ai_passengers()
