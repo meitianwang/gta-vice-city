@@ -428,6 +428,8 @@ func _ready() -> void:
 	GameState.mission_manager = self
 	if not GameState.property_state_changed.is_connected(_on_global_property_changed):
 		GameState.property_state_changed.connect(_on_global_property_changed)
+	if not GameState.settings_changed.is_connected(_refresh_property_marker_labels):
+		GameState.settings_changed.connect(_refresh_property_marker_labels)
 	_build_mission_coronas()
 	_build_property_markers()
 	_build_hidden_packages()
@@ -1375,7 +1377,7 @@ func start_end_credits() -> void:
 		_end_credits_scroll_box.add_child(lbl)
 
 	var hint_lbl := Label.new()
-	hint_lbl.text = "按 [空格 / 回车 / Esc] 结束演职员表"
+	hint_lbl.text = "Press [Space / Enter / Esc] to skip credits" if GameState.get_ui_lang() == "en" else "按 [空格 / 回车 / Esc] 结束演职员表"
 	hint_lbl.position = Vector2(1180.0, 846.0)
 	hint_lbl.add_theme_font_size_override("font_size", 18)
 	hint_lbl.add_theme_color_override("font_color", Color(0.92, 0.84, 0.94, 0.82))
@@ -1813,6 +1815,9 @@ func _refresh_property_marker_labels() -> void:
 		var vis_locked: Node3D = entry["vis_owned"] as Node3D
 		var vis_dollar: Node3D = entry["vis_dollar"] as Node3D
 		var lbl: Label3D = entry["label"]
+		var is_en_prop: bool = (GameState.get_ui_lang() == "en")
+		var prop_nm_raw: String = String(prop["name"])
+		var prop_nm_disp: String = HudEnObjectives.translate_term(prop_nm_raw) if is_en_prop else prop_nm_raw.split(" (")[0]
 		if owned:
 			sale_holder.visible = false
 			var pending: int = int(prop.get("pending_income", 0))
@@ -1820,7 +1825,7 @@ func _refresh_property_marker_labels() -> void:
 			var show_rev: bool = (rev_active and int(prop.get("daily_income", 0)) > 0 and pending >= PickupCatalog.REVENUE_MIN_COLLECT_CASH)
 			rev_holder.visible = show_rev
 			vis_dollar.visible = show_rev
-			lbl.text = "$ %s · 待领 $%d" % [String(prop["name"]).split(" (")[0], pending]
+			lbl.text = ("$ %s · Collect $%d" if is_en_prop else "$ %s · 待领 $%d") % [prop_nm_disp, pending]
 		else:
 			rev_holder.visible = false
 			vis_dollar.visible = false
@@ -1828,7 +1833,7 @@ func _refresh_property_marker_labels() -> void:
 			var is_locked: bool = (bool(prop.get("requires_shakedown", false)) and not shakedown_done)
 			vis_locked.visible = is_locked
 			vis_fsale.visible = not is_locked
-			lbl.text = "⌂ %s ($%d)" % [String(prop["name"]).split(" (")[0], int(prop["price"])]
+			lbl.text = "⌂ %s ($%d)" % [prop_nm_disp, int(prop["price"])]
 
 
 func _check_property_revenue_pickups() -> void:

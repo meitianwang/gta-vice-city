@@ -853,6 +853,16 @@ static func _tobj_stem_and_kind(raw_name: String) -> Array:
 
 func _apply_timed_list_for_hour(arr: Array, cur_h: int) -> void:
 	for item: Variant in arr:
+		if item is Array:
+			var tup: Array = item as Array
+			var nd_t: Variant = tup[0]
+			if not is_instance_valid(nd_t):
+				continue
+			var vis_t: bool = _is_hour_in_schedule(cur_h, int(tup[1]), int(tup[2]))
+			if not vis_t and bool(tup[3]):
+				vis_t = true
+			(nd_t as Node3D).visible = vis_t
+			continue
 		if not is_instance_valid(item) or not (item is Node3D):
 			continue
 		var nd := item as Node3D
@@ -880,16 +890,19 @@ func _register_chunk_timed_nodes(nm: String, root: Node3D) -> void:
 				var sk: Array = _tobj_stem_and_kind(String((item as Node3D).name))
 				if String(sk[1]) == "nt" and String(sk[0]) != "":
 					nt_stems[String(sk[0])] = true
+			var cached_entries: Array = []
 			for item2: Variant in arr:
 				if not is_instance_valid(item2) or not (item2 is Node3D):
 					continue
 				var nd2 := item2 as Node3D
 				var sk2: Array = _tobj_stem_and_kind(String(nd2.name))
-				if String(sk2[1]) == "dy" and String(sk2[0]) != "" and not nt_stems.has(String(sk2[0])):
+				var keep_no_partner: bool = (String(sk2[1]) == "dy" and String(sk2[0]) != "" and not nt_stems.has(String(sk2[0])))
+				if keep_no_partner:
 					nd2.set_meta("tobj_keep_if_no_partner", true)
-			_timed_nodes_by_chunk[nm] = arr
+				cached_entries.append([nd2, int(nd2.get_meta("time_on", 0)), int(nd2.get_meta("time_off", 24)), keep_no_partner])
+			_timed_nodes_by_chunk[nm] = cached_entries
 			var cur_h: int = posmod(int(floor(GameState.time_of_day)), 24)
-			_apply_timed_list_for_hour(arr, cur_h)
+			_apply_timed_list_for_hour(cached_entries, cur_h)
 
 
 func _attach_trimesh_body_recursive(holder: Node3D, body_name: String) -> StaticBody3D:

@@ -231,10 +231,6 @@ const _HUD_PHRASE_EN: Array = [
 	["星通缉", "-Star Wanted"],
 	["已换上 ", "Equipped "],
 	["已购入 ", "Purchased "],
-	["距离", "DIST"],
-	["高度", "HT"],
-	["连击", "Streak"],
-	["最高纪录", "Best"],
 	["资产已购置！PROPERTY ACQUIRED", "PROPERTY ACQUIRED!"],
 	["资产已掌控！ASSET COMPLETED", "ASSET COMPLETED!"],
 	["你好，我是米奇。能把我的老座驾找回来，真的很棒。", "Hey, it's Mitch. Great to get my old ride back."],
@@ -1487,6 +1483,15 @@ const _HUD_REGEX_EN: Array = [
 ]
 
 static var _hud_regex_compiled: Array = []
+static var _hud_obj_regex_compiled: Array = []
+static var _term_en_sorted_keys: Array[String] = []
+static var _translate_en_cache: Dictionary = {}
+const _SHORT_EXACT_ONLY_EN: Dictionary = {
+	"距离": "DIST",
+	"高度": "HT",
+	"连击": "Streak",
+	"最高纪录": "Best",
+}
 
 
 static func has_cjk(s: String) -> bool:
@@ -1497,27 +1502,80 @@ static func has_cjk(s: String) -> bool:
 	return false
 
 
+static func _replace_known_terms_en(s: String) -> String:
+	if _term_en_sorted_keys.is_empty():
+		for k_raw: Variant in HudEnObjectives.TERM_EN.keys():
+			_term_en_sorted_keys.append(String(k_raw))
+		_term_en_sorted_keys.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	var out: String = s
+	for k: String in _term_en_sorted_keys:
+		if out.contains(k):
+			out = out.replace(k, String(HudEnObjectives.TERM_EN[k]))
+	return out
+
+
+static func _compile_obj_regexes() -> void:
+	if not _hud_obj_regex_compiled.is_empty():
+		return
+	for rp: Variant in HudEnObjectives.PATTERNS:
+		var rpa: Array = rp as Array
+		var rx := RegEx.new()
+		if rx.compile(String(rpa[0])) == OK:
+			_hud_obj_regex_compiled.append([rx, String(rpa[1])])
+
+
 static func translate_text_en(raw_text: String) -> String:
 	if raw_text == "":
 		return raw_text
-	if has_cjk(raw_text):
-		if _hud_regex_compiled.is_empty():
-			for rp: Variant in _HUD_REGEX_EN:
-				var rpa: Array = rp as Array
-				var rx := RegEx.new()
-				if rx.compile(String(rpa[0])) == OK:
-					_hud_regex_compiled.append([rx, String(rpa[1])])
-		for crp: Variant in _hud_regex_compiled:
-			var cra: Array = crp as Array
-			var rx2: RegEx = cra[0] as RegEx
-			if rx2.search(raw_text) != null:
-				var rx_out: String = rx2.sub(raw_text, String(cra[1]), false).replace("__USD__", "$")
-				if has_cjk(rx_out):
-					for pair2: Variant in _HUD_PHRASE_EN:
-						var arr2: Array = pair2 as Array
-						if arr2.size() >= 2 and rx_out.contains(String(arr2[0])):
-							rx_out = rx_out.replace(String(arr2[0]), String(arr2[1]))
-				return rx_out
+	if _translate_en_cache.has(raw_text):
+		return String(_translate_en_cache[raw_text])
+	var result: String = _translate_text_en_uncached(raw_text)
+	if _translate_en_cache.size() >= 1024:
+		_translate_en_cache.clear()
+	_translate_en_cache[raw_text] = result
+	return result
+
+
+static func _translate_text_en_uncached(raw_text: String) -> String:
+	if not has_cjk(raw_text):
+		return raw_text
+	var stripped: String = raw_text.strip_edges()
+	if _SHORT_EXACT_ONLY_EN.has(stripped):
+		return String(_SHORT_EXACT_ONLY_EN[stripped])
+	if HudEnObjectives.EXACT.has(raw_text):
+		return String(HudEnObjectives.EXACT[raw_text])
+	if HudEnObjectives.EXACT.has(stripped):
+		return String(HudEnObjectives.EXACT[stripped])
+	if HudEnObjectives.TERM_EN.has(stripped):
+		return String(HudEnObjectives.TERM_EN[stripped])
+	_compile_obj_regexes()
+	for crp_o: Variant in _hud_obj_regex_compiled:
+		var cra_o: Array = crp_o as Array
+		var rx_o: RegEx = cra_o[0] as RegEx
+		if rx_o.search(raw_text) != null:
+			var rx_o_out: String = rx_o.sub(raw_text, String(cra_o[1]), false).replace("__USD__", "$")
+			if has_cjk(rx_o_out):
+				rx_o_out = _replace_known_terms_en(rx_o_out)
+			return rx_o_out
+	if _hud_regex_compiled.is_empty():
+		for rp: Variant in _HUD_REGEX_EN:
+			var rpa: Array = rp as Array
+			var rx := RegEx.new()
+			if rx.compile(String(rpa[0])) == OK:
+				_hud_regex_compiled.append([rx, String(rpa[1])])
+	for crp: Variant in _hud_regex_compiled:
+		var cra: Array = crp as Array
+		var rx2: RegEx = cra[0] as RegEx
+		if rx2.search(raw_text) != null:
+			var rx_out: String = rx2.sub(raw_text, String(cra[1]), false).replace("__USD__", "$")
+			if has_cjk(rx_out):
+				rx_out = _replace_known_terms_en(rx_out)
+			if has_cjk(rx_out):
+				for pair2: Variant in _HUD_PHRASE_EN:
+					var arr2: Array = pair2 as Array
+					if arr2.size() >= 2 and rx_out.contains(String(arr2[0])):
+						rx_out = rx_out.replace(String(arr2[0]), String(arr2[1]))
+			return rx_out
 	var out: String = raw_text
 	for pair: Variant in _HUD_PHRASE_EN:
 		var arr: Array = pair as Array

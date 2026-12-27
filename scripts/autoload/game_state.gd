@@ -5555,21 +5555,56 @@ func _tick_cli_automation() -> void:
 				"海滩枪械店 — [2/4] 泵动喷子 · 24 发  售价: $600\n按 [A]/[D] 浏览展柜，按 [Enter] 或 [B] 购买，按 [Backspace] 或 [F] 离开柜台。",
 				"北角商场五金店 — [1/5] 武士刀  售价: $300\n按 [A]/[D] 浏览展柜，按 [Enter] 或 [B] 购买，按 [Backspace] 或 [F] 离开柜台。",
 				"乘客：师傅麻烦快点去 海景酒店 (Ocean View Hotel)，赶时间有小费！",
+				"驾驶制片厂麻雀直升机或汽车，保持距离秘密跟踪坎蒂的加长礼宾车前往罪恶角海滨酒店",
+				"限时 120 秒以摧毁载具达成目标 (0/20)",
+				"暴走挑战进度：已摧毁载具 5 / 20",
+				"暴走挑战进度：爆头击杀 3 / 15",
+				"暴走挑战进度：已消灭 7 / 25",
+				"$ 海景酒店 · 待领 $2000",
+				"提示",
+				"系统提示",
+				"桑尼派来的双人摩托收账队正在【罪恶港船厂】强征资产分红！赶在他们洗劫全部产业前截杀两人！",
+				"一处产业已被强征！收账双匪正骑桑切斯赶往【马里布俱乐部】，立刻追上去干掉他们！",
+				"极速航站楼：击败 3 辆对手超跑率先冲过 12 处检查点夺取 $400 头奖！",
+				"第 2 单：前往【海景酒店 (Ocean View Hotel)】接载招手乘客（减速停稳让乘客上车）",
+				"消防第 3 级：驰援【市中心】扑灭着火车辆 (2) 与着火乘员 (3)！",
+				"义警第 4 级：截停逃犯车辆并消灭在逃通缉犯 (2/4)",
+				"泥地摩托障碍赛：骑桑切斯按任意顺序收集全场全部 12 处特技光环（5 分钟内完赛赢 $50,000 头奖）",
+				"炸药安放成功 (2/4)！飞回 Top Fun 厢车旁绿圈挂载下一颗炸药",
+				"操控 RC Raider 穿过剩余检查点 (12/20)",
+				"完美穿桩 (+12s)！继续小心绕开雪糕筒吃下剩余光圈 (5/14)",
+				"船厂走私线（第 2 级）：已捞取包裹 4/8",
+				"砸碎北角购物中心剩余 3 家商铺橱窗玻璃 (12/24)",
+				"热圈耐力赛：第 3/12 圈 · 当前排名第 2（绿圈可维修赛车）",
+				"第 2/3 阶段：叛徒兰斯沿东侧楼梯逃往庄园顶楼停机坪，追上天台处决兰斯·万斯！",
+				"第 3/3 阶段：返回庄园正厅主楼梯，桑尼·弗雷利携亲卫破门而入——彻底了结桑尼！",
+				"按 [空格 / 回车 / Esc] 结束演职员表",
 			]
+			for _ek_raw: Variant in HudEnObjectives.EXACT.keys():
+				_en_probes.append(String(_ek_raw))
 			var _rx_br_leak := RegEx.new()
 			_rx_br_leak.compile("\\$[1-9](?![0-9])")
 			for _ep: String in _en_probes:
 				var _eo: String = HudController.translate_text_en(_ep)
 				if HudController.has_cjk(_eo):
-					dr1_fails.append("p1_3_en_cjk:" + _ep.left(8))
+					dr1_fails.append("p1_3_en_cjk:" + _ep.left(10))
 					break
 				if _eo.contains("__USD__"):
-					dr1_fails.append("p1_3_en_usd:" + _ep.left(8))
+					dr1_fails.append("p1_3_en_usd:" + _ep.left(10))
 					break
 				for _bm: RegExMatch in _rx_br_leak.search_all(_eo):
 					if not _ep.contains(_bm.get_string()):
-						dr1_fails.append("p1_3_en_leak:" + _bm.get_string() + ":" + _ep.left(8))
+						dr1_fails.append("p1_3_en_leak:" + _bm.get_string() + ":" + _ep.left(10))
 						break
+			var _dirty_probe: String = HudController.translate_text_en("未知测试句子包含距离信息")
+			if _dirty_probe.contains("DIST"):
+				dr1_fails.append("p1_3_dirty_dist")
+			var _rev_eo: String = HudController.translate_text_en("$ 海景酒店 · 待领 $2000")
+			if _rev_eo != "$ Ocean View Hotel · Collect $2000":
+				dr1_fails.append("p1_3_rev_label:" + _rev_eo)
+			var _brief_eo: String = String(HudEnObjectives.BRIEF_CATEGORY_EN.get("提示", ""))
+			if _brief_eo != "TIP":
+				dr1_fails.append("p1_3_brief_cat")
 			var _taxi_eo: String = HudController.translate_text_en("乘客：师傅麻烦快点去 海景酒店 (Ocean View Hotel)，赶时间有小费！")
 			if not _taxi_eo.contains("Ocean View Hotel"):
 				dr1_fails.append("p1_3_taxi_dest")
@@ -6621,7 +6656,7 @@ func show_banner(title: String, subtitle: String, accent: Color = Color(1.0, 0.7
 
 
 func show_help_message(bbcode_text: String, duration: float = 5.2) -> void:
-	record_brief("提示", bbcode_text, Color(0.76, 0.96, 0.86))
+	record_brief("TIP" if get_ui_lang() == "en" else "提示", bbcode_text, Color(0.76, 0.96, 0.86))
 	help_message_pushed.emit(bbcode_text, duration)
 
 

@@ -7,6 +7,52 @@ static var _vc_rigs_loaded: bool = false
 static var _veh_underbody_shadow_mats: Dictionary = {}
 static var _veh_corona_mats: Dictionary = {}
 static var _veh_headlight_proj_mat: StandardMaterial3D = null
+static var _veh_hl_corona_mesh: QuadMesh = null
+static var _veh_tl_corona_mesh: QuadMesh = null
+static var _veh_sr_corona_mesh: QuadMesh = null
+static var _veh_unit_plane_mesh: PlaneMesh = null
+static var _veh_strobe_meshes: Dictionary = {}
+
+
+static func _get_veh_hl_corona_mesh() -> QuadMesh:
+	if _veh_hl_corona_mesh == null:
+		_veh_hl_corona_mesh = QuadMesh.new()
+		_veh_hl_corona_mesh.size = Vector2(0.95, 0.62)
+	return _veh_hl_corona_mesh
+
+
+static func _get_veh_tl_corona_mesh() -> QuadMesh:
+	if _veh_tl_corona_mesh == null:
+		_veh_tl_corona_mesh = QuadMesh.new()
+		_veh_tl_corona_mesh.size = Vector2(0.56, 0.56)
+	return _veh_tl_corona_mesh
+
+
+static func _get_veh_sr_corona_mesh() -> QuadMesh:
+	if _veh_sr_corona_mesh == null:
+		_veh_sr_corona_mesh = QuadMesh.new()
+		_veh_sr_corona_mesh.size = Vector2(0.84, 0.84)
+	return _veh_sr_corona_mesh
+
+
+static func _get_veh_unit_plane_mesh() -> PlaneMesh:
+	if _veh_unit_plane_mesh == null:
+		_veh_unit_plane_mesh = PlaneMesh.new()
+		_veh_unit_plane_mesh.size = Vector2(1.0, 1.0)
+	return _veh_unit_plane_mesh
+
+
+static func _get_veh_strobe_mesh(rad: float) -> SphereMesh:
+	var key: int = int(roundf(rad * 1000.0))
+	if _veh_strobe_meshes.has(key):
+		return _veh_strobe_meshes[key] as SphereMesh
+	var sm := SphereMesh.new()
+	sm.radius = float(key) * 0.001
+	sm.height = sm.radius * 1.35
+	sm.radial_segments = 10
+	sm.rings = 5
+	_veh_strobe_meshes[key] = sm
+	return sm
 
 
 static func _get_veh_corona_mat(kind: String) -> StandardMaterial3D:
@@ -73,6 +119,11 @@ static func clear_cache() -> void:
 	_veh_corona_mats.clear()
 	_veh_headlight_proj_mat = null
 	_transparent_tread_mat = null
+	_veh_hl_corona_mesh = null
+	_veh_tl_corona_mesh = null
+	_veh_sr_corona_mesh = null
+	_veh_unit_plane_mesh = null
+	_veh_strobe_meshes.clear()
 
 
 static func get_transparent_tread_mat() -> StandardMaterial3D:
@@ -1488,8 +1539,7 @@ static func _build_vc_real_vehicle(
 	var taillight_coronas: Array[MeshInstance3D] = []
 	var siren_coronas: Array[MeshInstance3D] = []
 	if dom == "land":
-		var hl_corona_qm := QuadMesh.new()
-		hl_corona_qm.size = Vector2(0.95, 0.62)
+		var hl_corona_qm: QuadMesh = _get_veh_hl_corona_mesh()
 		var hl_xs: Array = [-hl_x, hl_x] if (not is_bike_v and hl_x > 0.12) else [0.0]
 		for sx_v: Variant in hl_xs:
 			var sx: float = float(sx_v)
@@ -1514,10 +1564,9 @@ static func _build_vc_real_vehicle(
 			visual_root.add_child(hcor)
 			headlight_cones.append(hcor)
 
-		var gproj_pm := PlaneMesh.new()
-		gproj_pm.size = Vector2(maxf(2.6, raw_w * 2.35), 11.5)
 		var gproj_mi := MeshInstance3D.new()
-		gproj_mi.mesh = gproj_pm
+		gproj_mi.mesh = _get_veh_unit_plane_mesh()
+		gproj_mi.scale = Vector3(maxf(2.6, raw_w * 2.35), 1.0, 11.5)
 		gproj_mi.material_override = _get_veh_headlight_proj_mat()
 		gproj_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		gproj_mi.position = Vector3(0.0, 0.048, hl_z - 5.65)
@@ -1525,8 +1574,7 @@ static func _build_vc_real_vehicle(
 		visual_root.add_child(gproj_mi)
 		headlight_cones.append(gproj_mi)
 
-		var tl_corona_qm := QuadMesh.new()
-		tl_corona_qm.size = Vector2(0.56, 0.56)
+		var tl_corona_qm: QuadMesh = _get_veh_tl_corona_mesh()
 		var tl_xs: Array = [-tl_x_sock, tl_x_sock] if (not is_bike_v and tl_x_sock > 0.12) else [0.0]
 		for tsx_v: Variant in tl_xs:
 			var tcor := MeshInstance3D.new()
@@ -1555,10 +1603,9 @@ static func _build_vc_real_vehicle(
 			sh_kind = "bike"
 		elif dom == "air":
 			sh_kind = "heli"
-		var ush_pm := PlaneMesh.new()
-		ush_pm.size = Vector2(raw_w * (1.35 if dom == "air" else 1.08), raw_l * (1.12 if dom == "air" else 1.04))
 		var ush_mi := MeshInstance3D.new()
-		ush_mi.mesh = ush_pm
+		ush_mi.mesh = _get_veh_unit_plane_mesh()
+		ush_mi.scale = Vector3(raw_w * (1.35 if dom == "air" else 1.08), 1.0, raw_l * (1.12 if dom == "air" else 1.04))
 		ush_mi.material_override = _get_veh_underbody_shadow_mat(sh_kind)
 		ush_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ush_mi.position = Vector3(0.0, 0.038, 0.0)
@@ -1617,11 +1664,7 @@ static func _build_vc_real_vehicle(
 				strobe_pos_l = Vector3(-0.78, roof_y - 0.14, -3.32)
 				strobe_pos_r = Vector3(0.78, roof_y - 0.14, -3.32)
 		if not has_3d_lightbar:
-			var strobe_mesh := SphereMesh.new()
-			strobe_mesh.radius = maxf(0.05, strobe_sz.y * 0.65)
-			strobe_mesh.height = strobe_mesh.radius * 1.35
-			strobe_mesh.radial_segments = 10
-			strobe_mesh.rings = 5
+			var strobe_mesh: SphereMesh = _get_veh_strobe_mesh(maxf(0.05, strobe_sz.y * 0.65))
 			var b_l := MeshInstance3D.new()
 			b_l.mesh = strobe_mesh
 			b_l.position = strobe_pos_l
@@ -1634,8 +1677,7 @@ static func _build_vc_real_vehicle(
 			visual_root.add_child(b_r)
 			b_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			b_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var sr_qm := QuadMesh.new()
-		sr_qm.size = Vector2(0.84, 0.84)
+		var sr_qm: QuadMesh = _get_veh_sr_corona_mesh()
 		var sc_l := MeshInstance3D.new()
 		sc_l.mesh = sr_qm
 		sc_l.position = strobe_pos_l

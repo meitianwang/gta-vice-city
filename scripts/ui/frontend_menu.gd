@@ -1965,13 +1965,24 @@ func _build_save_slot_rows(mode: String) -> void:
 
 func _build_briefs_rows() -> void:
 	_clear_rows()
+	var is_en: bool = (GameState.get_ui_lang() == "en")
 	for entry: Dictionary in GameState.brief_history:
 		var col_arr: Array = entry.get("color", [1.0, 0.24, 0.52]) as Array
 		var ac := Color(float(col_arr[0]), float(col_arr[1]), float(col_arr[2])) if col_arr.size() >= 3 else FrontendWidgets.COL_PINK
+		var cat_raw: String = String(entry.get("category", ""))
+		var txt_raw: String = String(entry.get("text", ""))
+		var cat_disp: String = cat_raw
+		var txt_disp: String = txt_raw
+		if is_en:
+			if HudEnObjectives.BRIEF_CATEGORY_EN.has(cat_raw.strip_edges()):
+				cat_disp = String(HudEnObjectives.BRIEF_CATEGORY_EN[cat_raw.strip_edges()])
+			else:
+				cat_disp = HudController.translate_text_en(cat_raw)
+			txt_disp = HudController.translate_text_en(txt_raw)
 		_append_row({
 			"kind": "brief",
-			"label": String(entry.get("category", "")),
-			"sub": String(entry.get("text", "")),
+			"label": cat_disp,
+			"sub": txt_disp,
 			"value": _tr("第 %d 天 · %s" % [int(entry.get("day", 1)), String(entry.get("time", "22:00"))], "Day %d · %s" % [int(entry.get("day", 1)), String(entry.get("time", "22:00"))]),
 			"accent": ac,
 			"interactive": true

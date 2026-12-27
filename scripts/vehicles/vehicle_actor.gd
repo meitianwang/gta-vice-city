@@ -102,12 +102,20 @@ var _body_paint_base_rough: float = 0.13
 var _body_paint_base_metal: float = 0.78
 static var _cracked_glass_tex: Texture2D = null
 static var _scorch_scuff_tex: Texture2D = null
+static var _plate_quad_mesh: QuadMesh = null
+static var _plate_glow_mat: StandardMaterial3D = null
+static var _domelight_sphere_mesh: SphereMesh = null
+static var _domelight_mat: StandardMaterial3D = null
 
 
 static func clear_cache() -> void:
 	_cracked_glass_tex = null
 	_scorch_scuff_tex = null
 	_soft_mist_tex = null
+	_plate_quad_mesh = null
+	_plate_glow_mat = null
+	_domelight_sphere_mesh = null
+	_domelight_mat = null
 var trunk_open: bool = false
 var _door_l_timer: float = 0.0
 var _door_r_timer: float = 0.0
@@ -195,6 +203,7 @@ var headlight_cones: Array[MeshInstance3D] = []
 var taillight_coronas: Array[MeshInstance3D] = []
 var siren_coronas: Array[MeshInstance3D] = []
 var underbody_shadow_mi: MeshInstance3D = null
+var _ush_base_scale: Vector2 = Vector2.ONE
 var tail_omni: OmniLight3D = null
 var siren_omni: OmniLight3D = null
 var glb_paint_mats: Array[StandardMaterial3D] = []
@@ -968,22 +977,28 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	for sc: MeshInstance3D in built.get("siren_coronas", []):
 		siren_coronas.append(sc)
 	underbody_shadow_mi = built.get("underbody_shadow_mi", null) as MeshInstance3D
+	if underbody_shadow_mi != null:
+		_ush_base_scale = Vector2(underbody_shadow_mi.scale.x, underbody_shadow_mi.scale.z)
+	else:
+		_ush_base_scale = Vector2.ONE
 	_has_exhaust_local = built.has("exhaust_local")
 	if _has_exhaust_local:
 		_exhaust_local = built.get("exhaust_local", Vector3.ZERO) as Vector3
 	if bool(built.get("has_plate_socket", false)) and visual_root != null:
 		var pl_pos: Vector3 = built.get("plate_local", Vector3.ZERO) as Vector3
 		if pl_pos.length_squared() > 0.01:
+			if _plate_quad_mesh == null:
+				_plate_quad_mesh = QuadMesh.new()
+				_plate_quad_mesh.size = Vector2(0.28, 0.09)
+			if _plate_glow_mat == null:
+				_plate_glow_mat = StandardMaterial3D.new()
+				_plate_glow_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				_plate_glow_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				_plate_glow_mat.albedo_color = Color(1.0, 0.94, 0.78, 0.34)
 			var pl_mi := MeshInstance3D.new()
-			var pl_qm := QuadMesh.new()
-			pl_qm.size = Vector2(0.28, 0.09)
-			pl_mi.mesh = pl_qm
+			pl_mi.mesh = _plate_quad_mesh
 			pl_mi.position = pl_pos + Vector3(0.0, 0.02, 0.025)
-			var pl_mat := StandardMaterial3D.new()
-			pl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			pl_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			pl_mat.albedo_color = Color(1.0, 0.94, 0.78, 0.34)
-			pl_mi.material_override = pl_mat
+			pl_mi.material_override = _plate_glow_mat
 			pl_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			pl_mi.visible = false
 			visual_root.add_child(pl_mi)
@@ -991,17 +1006,19 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	if visual_root != null and domain == "land":
 		var dl_pos: Vector3 = built.get("domelight_local", Vector3.ZERO) as Vector3
 		if dl_pos.length_squared() > 0.01:
+			if _domelight_sphere_mesh == null:
+				_domelight_sphere_mesh = SphereMesh.new()
+				_domelight_sphere_mesh.radius = 0.06
+				_domelight_sphere_mesh.height = 0.05
+			if _domelight_mat == null:
+				_domelight_mat = StandardMaterial3D.new()
+				_domelight_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				_domelight_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				_domelight_mat.albedo_color = Color(1.0, 0.92, 0.70, 0.42)
 			var dl_mi := MeshInstance3D.new()
-			var dl_sm := SphereMesh.new()
-			dl_sm.radius = 0.06
-			dl_sm.height = 0.05
-			dl_mi.mesh = dl_sm
+			dl_mi.mesh = _domelight_sphere_mesh
 			dl_mi.position = dl_pos
-			var dl_mat := StandardMaterial3D.new()
-			dl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			dl_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			dl_mat.albedo_color = Color(1.0, 0.92, 0.70, 0.42)
-			dl_mi.material_override = dl_mat
+			dl_mi.material_override = _domelight_mat
 			dl_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			dl_mi.visible = false
 			visual_root.add_child(dl_mi)
@@ -2992,7 +3009,7 @@ func _update_vehicle_lights() -> void:
 		if underbody_shadow_mi.visible:
 			underbody_shadow_mi.position.y = -alt_est + 0.05
 			var a_sc: float = lerpf(1.0, 1.65, clampf(alt_est / 22.0, 0.0, 1.0))
-			underbody_shadow_mi.scale = Vector3(a_sc, 1.0, a_sc)
+			underbody_shadow_mi.scale = Vector3(_ush_base_scale.x * a_sc, 1.0, _ush_base_scale.y * a_sc)
 
 	if tail_omni != null and is_instance_valid(tail_omni):
 		var show_tail: bool = active_veh and (is_player_veh or (is_braking and dist_p < 26.0))
