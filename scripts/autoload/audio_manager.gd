@@ -1170,9 +1170,16 @@ func play_story_stream(stream_key: String, from_sec: float = 0.0) -> float:
 
 func play_mission_voice(cue_id: String, subtitle_text: String = "") -> float:
 	var dur: float = play_story_stream(cue_id)
-	var sub_out: String = subtitle_text if subtitle_text != "" else MissionDialogueCatalog.get_subtitle(cue_id)
-	if sub_out != "":
-		GameState.show_subtitle(sub_out, clampf(maxf(dur, 3.0) + 1.0, 3.6, 7.5))
+	var sub_dur: float = clampf(maxf(dur, 3.0) + 1.0, 3.6, 7.5)
+	if subtitle_text != "":
+		GameState.show_subtitle(subtitle_text, sub_dur)
+	else:
+		var sub_zh: String = MissionDialogueCatalog.get_subtitle(cue_id)
+		var sub_en: String = MissionDialogueCatalog.get_subtitle_en(cue_id)
+		if sub_en != "":
+			GameState.show_subtitle_bilingual(sub_zh, sub_en, sub_dur)
+		elif sub_zh != "":
+			GameState.show_subtitle(sub_zh, sub_dur)
 	return dur
 
 

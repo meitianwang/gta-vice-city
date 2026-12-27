@@ -4,42 +4,50 @@
       {
         "ogg": "mob_52a",
         "dur": 3.229,
-        "text": "嘿，里奥。我们好像找到买家愿意买迪亚兹的货了。"
+        "text": "嘿，里奥。我们好像找到买家愿意买迪亚兹的货了。",
+        "text_en": "Hey Leo, I think we got a buyer for Diaz's merchandise."
       },
       {
         "ogg": "mob_52b",
         "dur": 2.675,
-        "text": "兄弟，你得给他打个电话，安排下交易，懂吧？"
+        "text": "兄弟，你得给他打个电话，安排下交易，懂吧？",
+        "text_en": "You gotta give him a ring, man, set up the deal, you know?"
       },
       {
         "ogg": "mob_52c",
         "dur": 2.6,
-        "text": "你现在在什么地方？"
+        "text": "你现在在什么地方？",
+        "text_en": "Where are you now?"
       },
       {
         "ogg": "mob_52d",
         "dur": 2.6,
-        "text": "你还好吗，里奥？你的声音好像有点不一样啊。"
+        "text": "你还好吗，里奥？你的声音好像有点不一样啊。",
+        "text_en": "You ok Leo? You sound kinda different."
       },
       {
         "ogg": "mob_52e",
         "dur": 2.6,
-        "text": "快告诉我你在哪里就是了。"
+        "text": "快告诉我你在哪里就是了。",
+        "text_en": "Just tell me where you are."
       },
       {
         "ogg": "mob_52f",
         "dur": 2.6,
-        "text": "你他妈是谁啊？快让里奥接电话！"
+        "text": "你他妈是谁啊？快让里奥接电话！",
+        "text_en": "Who the hell is this? Put Leo on, man!"
       },
       {
         "ogg": "mob_52g",
         "dur": 3.413,
-        "text": "里奥走了有一阵了，他让我管事。"
+        "text": "里奥走了有一阵了，他让我管事。",
+        "text_en": "Leo's gone away for a while, he left me in charge."
       },
       {
         "ogg": "mob_52h",
         "dur": 2.6,
-        "text": "去你妈的！"
+        "text": "去你妈的！",
+        "text_en": "SCREW YOU!"
       }
     ]
   },
@@ -48,42 +56,50 @@
       {
         "ogg": "mob_24a",
         "dur": 2.6,
-        "text": "你好，你是维尔切蒂先生吗？"
+        "text": "你好，你是维尔切蒂先生吗？",
+        "text_en": "Hola, is this Mr. Vercetti?"
       },
       {
         "ogg": "mob_24b",
         "dur": 2.6,
-        "text": "是啊。"
+        "text": "是啊。",
+        "text_en": "Yeah."
       },
       {
         "ogg": "mob_24c",
         "dur": 3.413,
-        "text": "我是科尔特斯。你来过我的派对。"
+        "text": "我是科尔特斯。你来过我的派对。",
+        "text_en": "This is Cortez. You were at my party."
       },
       {
         "ogg": "mob_24d",
         "dur": 2.6,
-        "text": "嗯，我记得。"
+        "text": "嗯，我记得。",
+        "text_en": "Yeah. I remember."
       },
       {
         "ogg": "mob_24e",
         "dur": 5.304,
-        "text": "维尔切蒂先生。你的交易出现了这样的事情，实在是太不幸了。"
+        "text": "维尔切蒂先生。你的交易出现了这样的事情，实在是太不幸了。",
+        "text_en": "Mr. Vercetti, it was a most unfortunate incident that happened with your business deal."
       },
       {
         "ogg": "mob_24f",
         "dur": 2.6,
-        "text": "我知道。"
+        "text": "我知道。",
+        "text_en": "I know."
       },
       {
         "ogg": "mob_24g",
         "dur": 4.566,
-        "text": "我想告诉你，我和我的手下正在全力调查这件事。"
+        "text": "我想告诉你，我和我的手下正在全力调查这件事。",
+        "text_en": "I want you to know me and my people are doing their utmost to get to the bottom of it."
       },
       {
         "ogg": "mob_24h",
         "dur": 5.627,
-        "text": "如果想要和我私下谈的话，可以来船上找我，好吧？再见，先生。"
+        "text": "如果想要和我私下谈的话，可以来船上找我，好吧？再见，先生。",
+        "text_en": "If you'd like to talk to me more privately, you can find me at the boat, eh? Okay? Good day, señor."
       }
     ]
   },
@@ -92,12 +108,14 @@
       {
         "ogg": "mob_70a",
         "dur": 5.166,
-        "text": "汤米，是我，科尔特斯上校。听着，先生，我知道你是个很会办事的人。我想请你帮忙。"
+        "text": "汤米，是我，科尔特斯上校。听着，先生，我知道你是个很会办事的人。我想请你帮忙。",
+        "text_en": "Tommy, it's me, Colonel Cortez. Look señor, I believe you are a man who can get things done. So please help me."
       },
       {
         "ogg": "mob_70b",
         "dur": 2.6,
-        "text": "来船上找我吧。"
+        "text": "来船上找我吧。",
+        "text_en": "You can find me at the boat."
       }
     ]
   },
@@ -106,22 +124,26 @@
       {
         "ogg": "mob_25a",
         "dur": 5.258,
-        "text": "汤米，汤玛斯，是我，科尔特斯。那个，那个法国人给我找了不少麻烦啊，朋友。"
+        "text": "汤米，汤玛斯，是我，科尔特斯。那个，那个法国人给我找了不少麻烦啊，朋友。",
+        "text_en": "Tommy, Thomas it's Cortez. Look, the French are giving me all kinds of trouble, amigo."
       },
       {
         "ogg": "mob_25b",
         "dur": 4.059,
-        "text": "一群该死的伪君子。他们花了几百年从贫穷国家巧取豪夺……"
+        "text": "一群该死的伪君子。他们花了几百年从贫穷国家巧取豪夺……",
+        "text_en": "Damn hypocrites. They spend a hundred years stealing from poor countries..."
       },
       {
         "ogg": "mob_25c",
         "dur": 4.705,
-        "text": "……却还有脸说我是贼！我需要你尽快给我帮个忙，朋友。"
+        "text": "……却还有脸说我是贼！我需要你尽快给我帮个忙，朋友。",
+        "text_en": "...and they call ME a thief! I am going to need your help as soon as possible, amigo."
       },
       {
         "ogg": "mob_25d",
         "dur": 2.6,
-        "text": "所以说，一定要快来，汤米。我需要你，懂吧？"
+        "text": "所以说，一定要快来，汤米。我需要你，懂吧？",
+        "text_en": "So please hurry, Tommy, I need you, alright?"
       }
     ]
   },
@@ -130,37 +152,44 @@
       {
         "ogg": "mob_18a",
         "dur": 3.598,
-        "text": "汤米，是我，保罗。你怎么样？那个，反正，我就是想给你打个电话。"
+        "text": "汤米，是我，保罗。你怎么样？那个，反正，我就是想给你打个电话。",
+        "text_en": "Tommy, it's Paulo, how are you? Right mate, anyway, thought I had to drop you a line."
       },
       {
         "ogg": "mob_18b",
         "dur": 4.428,
-        "text": "我的天啊，小子，你肯定不会相信，我刚刚遇到了个天仙一样的姑娘。"
+        "text": "我的天啊，小子，你肯定不会相信，我刚刚遇到了个天仙一样的姑娘。",
+        "text_en": "Oh my good lord, my son, you will not believe the quality of the brass I just encountered."
       },
       {
         "ogg": "mob_18c",
         "dur": 2.6,
-        "text": "大概是个站街女吧，就在小哈瓦那，兄弟。"
+        "text": "大概是个站街女吧，就在小哈瓦那，兄弟。",
+        "text_en": "Street walker or something, just down in Little Havana, mate."
       },
       {
         "ogg": "mob_18d",
         "dur": 2.6,
-        "text": "好像还说她叫梅塞迪斯什么的。"
+        "text": "好像还说她叫梅塞迪斯什么的。",
+        "text_en": "Said her name was Mercedes or something."
       },
       {
         "ogg": "mob_18e",
         "dur": 2.675,
-        "text": "我的天啊，兄弟，你可得好好瞧瞧这妞。"
+        "text": "我的天啊，兄弟，你可得好好瞧瞧这妞。",
+        "text_en": "Oh my god, mate. You gotta check this bird out."
       },
       {
         "ogg": "mob_18f",
         "dur": 3.367,
-        "text": "那活好的，简直能把水龙头都榨干。还说我是她见过最厉害的之类的。"
+        "text": "那活好的，简直能把水龙头都榨干。还说我是她见过最厉害的之类的。",
+        "text_en": "Could strip the lead out of a pencil. Said I was the best she ever had and all."
       },
       {
         "ogg": "mob_18g",
         "dur": 2.6,
-        "text": "做好准备，回头找她爽一爽吧。回头见。"
+        "text": "做好准备，回头找她爽一爽吧。回头见。",
+        "text_en": "Keep you potatoes skinned for her. Be seeing you."
       }
     ]
   },
@@ -169,72 +198,86 @@
       {
         "ogg": "mob_71a",
         "dur": 2.6,
-        "text": "汤米，汤玛斯，我是科尔特斯。你怎么样？"
+        "text": "汤米，汤玛斯，我是科尔特斯。你怎么样？",
+        "text_en": "Tommy, Thomas, it's Cortez. Que pasa?"
       },
       {
         "ogg": "mob_71b",
         "dur": 2.6,
-        "text": "最近的日子挺有意思。你怎么样，朋友？"
+        "text": "最近的日子挺有意思。你怎么样，朋友？",
+        "text_en": "Things are interesting. How are you, my friend?"
       },
       {
         "ogg": "mob_71c",
         "dur": 2.6,
-        "text": "我有些关于梅塞迪斯的事要问你。"
+        "text": "我有些关于梅塞迪斯的事要问你。",
+        "text_en": "I wanted to ask you about Mercedes."
       },
       {
         "ogg": "mob_71d",
         "dur": 2.6,
-        "text": "好，她怎么了？"
+        "text": "好，她怎么了？",
+        "text_en": "Ok, what about her?"
       },
       {
         "ogg": "mob_71e",
         "dur": 5.212,
-        "text": "哎呀，汤米啊，汤米。我听说了不少，不少故事……我也不知该怎么想。"
+        "text": "哎呀，汤米啊，汤米。我听说了不少，不少故事……我也不知该怎么想。",
+        "text_en": "Oh Tommy, Tommy. I, I hear these stories, all these stories - I don't know what to think."
       },
       {
         "ogg": "mob_71f",
         "dur": 3.782,
-        "text": "也许是她觉得自己想做什么就能做什么吧。不过汤米，告诉我，是真的吗？"
+        "text": "也许是她觉得自己想做什么就能做什么吧。不过汤米，告诉我，是真的吗？",
+        "text_en": "Maybe she thinks she can do what she likes, but Tommy, tell me, is it true?"
       },
       {
         "ogg": "mob_71g",
         "dur": 2.6,
-        "text": "什么事是真的吗？"
+        "text": "什么事是真的吗？",
+        "text_en": "Is what true?"
       },
       {
         "ogg": "mob_71h",
         "dur": 3.321,
-        "text": "我听到的故事啊。她真的想去当律师吗？"
+        "text": "我听到的故事啊。她真的想去当律师吗？",
+        "text_en": "These stories I hear. Is she really going to be a lawyer?"
       },
       {
         "ogg": "mob_71i",
         "dur": 3.92,
-        "text": "汤米啊，这也太丢人了。太丢人了！你也知道，我们科尔特斯家可是正派人家。"
+        "text": "汤米啊，这也太丢人了。太丢人了！你也知道，我们科尔特斯家可是正派人家。",
+        "text_en": "Oh Tommy, the shame, the shame! You know, we Cortez's are a proud family."
       },
       {
         "ogg": "mob_71j",
         "dur": 5.858,
-        "text": "我们的家门里，可绝不能出个当律师的女儿。求你告诉我这不是真的。我觉得自己承受不了那样的打击。"
+        "text": "我们的家门里，可绝不能出个当律师的女儿。求你告诉我这不是真的。我觉得自己承受不了那样的打击。",
+        "text_en": "We would never allow a daughter of ours to become a lawyer. Please tell me it isn't so. I don't think I could take it."
       },
       {
         "ogg": "mob_71k",
         "dur": 5.442,
-        "text": "啊，上校，我向你保证，梅塞迪斯肯定当不了律师的。你完全不用担心。"
+        "text": "啊，上校，我向你保证，梅塞迪斯肯定当不了律师的。你完全不用担心。",
+        "text_en": "Oh Colonel, I can assure you Mercedes is never going to become a lawyer. Don't worry about it."
       },
       {
         "ogg": "mob_71l",
         "dur": 3.467,
-        "text": "啊，太感谢了，汤米。太感谢了。那事如果是真的，可就是没法承受的耻辱啊。"
+        "text": "啊，太感谢了，汤米。太感谢了。那事如果是真的，可就是没法承受的耻辱啊。",
+        "text_en": "Oh thank you, Tommy. Tommy, thank you. The shame would be unbearable."
       },
       {
         "ogg": "mob_71m",
         "dur": 4.52,
-        "text": "总之，汤米，我要失陪了。新的内务部长来了。"
+        "text": "总之，汤米，我要失陪了。新的内务部长来了。",
+        "text_en": "Anyway, Tommy, you must excuse me, the new minister of the interior has arrived."
       },
       {
         "ogg": "mob_71n",
         "dur": 6.042,
-        "text": "很多年前，我在一次失败的政变中把他爹给杀了，所以现在要礼貌一些。再见啦，朋友。"
+        "text": "很多年前，我在一次失败的政变中把他爹给杀了，所以现在要礼貌一些。再见啦，朋友。",
+        "text_en": "Many years ago, I killed his father in a failed coup so I must be polite. Good day, amigo."
       }
     ]
   },
@@ -243,22 +286,26 @@
       {
         "ogg": "mob_62a",
         "dur": 4.751,
-        "text": "汤米，我是里卡多·迪亚兹。你帮我照顾我朋友，我想谢谢你。"
+        "text": "汤米，我是里卡多·迪亚兹。你帮我照顾我朋友，我想谢谢你。",
+        "text_en": "Tommy, is Ricardo Diaz, I want to thank you for looking out for me my man."
       },
       {
         "ogg": "mob_62b",
         "dur": 4.889,
-        "text": "我问过科尔特斯那个混蛋，他说你很厉害啊。朋友，你怎么不来找我呢。"
+        "text": "我问过科尔特斯那个混蛋，他说你很厉害啊。朋友，你怎么不来找我呢。",
+        "text_en": "I ask that prick Cortez, he say you the real deal, my friend, why you not come see me."
       },
       {
         "ogg": "mob_62c",
         "dur": 3.275,
-        "text": "我需要像你这样的人。我现在手下就是一群傻蛋，"
+        "text": "我需要像你这样的人。我现在手下就是一群傻蛋，",
+        "text_en": "I need a guy like you. All I have now is dickheads,"
       },
       {
         "ogg": "mob_62d",
         "dur": 3.736,
-        "text": "全都是傻蛋。我会让你发大财的。"
+        "text": "全都是傻蛋。我会让你发大财的。",
+        "text_en": "dickheads everywhere, yo. I make you real rich."
       }
     ]
   },
@@ -267,27 +314,32 @@
       {
         "ogg": "mob_20a",
         "dur": 4.151,
-        "text": "那个，汤米，我是保罗。我刚才从别人那里听说，你最近很不乖啊。"
+        "text": "那个，汤米，我是保罗。我刚才从别人那里听说，你最近很不乖啊。",
+        "text_en": "Alright, Tommy, it's Paul. I just heard from a mush that you've been a real naughty boy."
       },
       {
         "ogg": "mob_20b",
         "dur": 4.013,
-        "text": "你最近突然不可一世起来，似乎还觉得自己了不起得很，有人十分不爽。"
+        "text": "你最近突然不可一世起来，似乎还觉得自己了不起得很，有人十分不爽。",
+        "text_en": "Somebody has taken offense to you acting like the big guy all of a sudden, giving it the big shot thing."
       },
       {
         "ogg": "mob_20c",
         "dur": 3.782,
-        "text": "反正，可别说我没警告过你啊。炫耀可是小混混的行径，小子。"
+        "text": "反正，可别说我没警告过你啊。炫耀可是小混混的行径，小子。",
+        "text_en": "Well, don't say I never warned you or nothing. Boasting is a mug's game, son."
       },
       {
         "ogg": "mob_20d",
         "dur": 5.166,
-        "text": "总之，我听说有人给你的人头加了悬赏，而且有人打算去试试看。"
+        "text": "总之，我听说有人给你的人头加了悬赏，而且有人打算去试试看。",
+        "text_en": "Anyway, I heard there's some price been put on your head and someone's going to have a crack at you,"
       },
       {
         "ogg": "mob_20e",
         "dur": 2.6,
-        "text": "所以一定要小心，而且别忘了我哦，朋友。"
+        "text": "所以一定要小心，而且别忘了我哦，朋友。",
+        "text_en": "so watch yourself, and remember me, mate."
       }
     ]
   },
@@ -296,17 +348,20 @@
       {
         "ogg": "mob_01a",
         "dur": 4.428,
-        "text": "我的老朋友！是我，保罗。我这里有点新消息要告诉你，不过要当面聊。"
+        "text": "我的老朋友！是我，保罗。我这里有点新消息要告诉你，不过要当面聊。",
+        "text_en": "Awright me ol'china! It's Paul. I might have a little result for you, but I need to speak to you in person."
       },
       {
         "ogg": "mob_01b",
         "dur": 2.6,
-        "text": "我现在正在马里布夜总会享受生活。"
+        "text": "我现在正在马里布夜总会享受生活。",
+        "text_en": "I'm enjoying a little R&R at the Club Malibu."
       },
       {
         "ogg": "mob_01c",
         "dur": 3.551,
-        "text": "小家伙，这次过后，你可是欠了我一两个人情哦。我们回头见。"
+        "text": "小家伙，这次过后，你可是欠了我一两个人情哦。我们回头见。",
+        "text_en": "Reckon you're gonna owe me a favor or two after this, sunshine. I'll see you later."
       }
     ]
   },
@@ -315,17 +370,20 @@
       {
         "ogg": "mob_02a",
         "dur": 2.675,
-        "text": "嘿！你好，汤米？汤米！"
+        "text": "嘿！你好，汤米？汤米！",
+        "text_en": "Ssssnniiiiffffff Hey! Hello, Tommy? Tommy!"
       },
       {
         "ogg": "mob_02b",
         "dur": 3.044,
-        "text": "印刷厂出了点麻烦。 你最好去看一看。"
+        "text": "印刷厂出了点麻烦。 你最好去看一看。",
+        "text_en": "We got a situation over at the Print Works. You better go and check it out."
       },
       {
         "ogg": "mob_02c",
         "dur": 2.721,
-        "text": "总是到处出状况。真是一团糟。我得走了。"
+        "text": "总是到处出状况。真是一团糟。我得走了。",
+        "text_en": "Some kind of mess or other. Things are messed up. I gotta go."
       }
     ]
   },
@@ -334,22 +392,26 @@
       {
         "ogg": "mob_68a",
         "dur": 2.6,
-        "text": "汤米小鬼，我给你准备了一个惊喜。"
+        "text": "汤米小鬼，我给你准备了一个惊喜。",
+        "text_en": "Tommy son, have I got a surprise for you."
       },
       {
         "ogg": "mob_68b",
         "dur": 3.044,
-        "text": "我正跟一群厉害的艺术家在录音工作室呢。"
+        "text": "我正跟一群厉害的艺术家在录音工作室呢。",
+        "text_en": "I'm down at the recording studios with some major artists."
       },
       {
         "ogg": "mob_68c",
         "dur": 2.6,
-        "text": "不如你过来一趟吧？"
+        "text": "不如你过来一趟吧？",
+        "text_en": "Why don't you pay us a visit?"
       },
       {
         "ogg": "mob_68d",
         "dur": 2.629,
-        "text": "你知道你会不虚此行的，对吧？回头见啦。"
+        "text": "你知道你会不虚此行的，对吧？回头见啦。",
+        "text_en": "You know it makes sense, dontcha? See ya later."
       }
     ]
   },
@@ -358,22 +420,26 @@
       {
         "ogg": "mob_04a",
         "dur": 2.6,
-        "text": "最近如何，朋友？我是保罗。"
+        "text": "最近如何，朋友？我是保罗。",
+        "text_en": "How you doin' mate? It's Paulo again."
       },
       {
         "ogg": "mob_04b",
         "dur": 5.074,
-        "text": "那个，汤米，我忘了说，我们的演唱会需要多找些人手，确保安全。"
+        "text": "那个，汤米，我忘了说，我们的演唱会需要多找些人手，确保安全。",
+        "text_en": "Look Tommy, I forgot to mention we're going to need some extra muscle for the concert. A bit of security."
       },
       {
         "ogg": "mob_04c",
         "dur": 5.627,
-        "text": "有个由米奇·贝克牵头的摩托帮，特别摇滚。能找他们来的话，一定火上天啊，宝贝。"
+        "text": "有个由米奇·贝克牵头的摩托帮，特别摇滚。能找他们来的话，一定火上天啊，宝贝。",
+        "text_en": "There's a biker gang led by Mitch Baker, it would be great publicity. Very rock and roll, baby."
       },
       {
         "ogg": "mob_04d",
         "dur": 4.289,
-        "text": "帮我搞定这件事，我就给你弄几张演出的后台通行证，怎么样？"
+        "text": "帮我搞定这件事，我就给你弄几张演出的后台通行证，怎么样？",
+        "text_en": "Sort this out for me and I'll get you some back stage passes for the gig, awright?"
       }
     ]
   },
@@ -382,22 +448,26 @@
       {
         "ogg": "mob_05a",
         "dur": 4.52,
-        "text": "你好，我是米奇。你做得很棒，汤米。能把我的老座驾找回来，真的很棒。"
+        "text": "你好，我是米奇。你做得很棒，汤米。能把我的老座驾找回来，真的很棒。",
+        "text_en": "Hey, it's Mitch. You did good Tommy, it's good to have the old girl back."
       },
       {
         "ogg": "mob_05b",
         "dur": 2.6,
-        "text": "你去告诉肯特·保罗，他演唱会的安保我们负责了。"
+        "text": "你去告诉肯特·保罗，他演唱会的安保我们负责了。",
+        "text_en": "You tell Kent Paul he'll get his security for the gig."
       },
       {
         "ogg": "mob_05c",
         "dur": 2.6,
-        "text": "我向你保证。"
+        "text": "我向你保证。",
+        "text_en": "You have my word on that."
       },
       {
         "ogg": "mob_05d",
         "dur": 2.6,
-        "text": "你自己多保重。"
+        "text": "你自己多保重。",
+        "text_en": "Now keep yourself out of trouble."
       }
     ]
   },
@@ -406,27 +476,32 @@
       {
         "ogg": "mob_26a",
         "dur": 2.6,
-        "text": "你好，汤米吗？"
+        "text": "你好，汤米吗？",
+        "text_en": "Hello, Tommy?"
       },
       {
         "ogg": "mob_26b",
         "dur": 2.6,
-        "text": "干什么？"
+        "text": "干什么？",
+        "text_en": "Yeah?"
       },
       {
         "ogg": "mob_26c",
         "dur": 3.182,
-        "text": "我是贝克。我就是想告诉你，这次的演出我很享受。"
+        "text": "我是贝克。我就是想告诉你，这次的演出我很享受。",
+        "text_en": "It's Baker. I just wanted to say I really enjoyed the show."
       },
       {
         "ogg": "mob_26d",
         "dur": 3.275,
-        "text": "我和我的手下想要感谢你，而且还想提醒你，"
+        "text": "我和我的手下想要感谢你，而且还想提醒你，",
+        "text_en": "Me and the boys want to thank you, and remind you,"
       },
       {
         "ogg": "mob_26e",
         "dur": 2.6,
-        "text": "你赢得了我们的尊重。就说到这儿吧。继续努力啊，小子。"
+        "text": "你赢得了我们的尊重。就说到这儿吧。继续努力啊，小子。",
+        "text_en": "you got our respect. Good day. Keep riding hard, son."
       }
     ]
   },
@@ -435,32 +510,38 @@
       {
         "ogg": "mob_09a",
         "dur": 2.6,
-        "text": "你好，里奥！我有事情要给你做！"
+        "text": "你好，里奥！我有事情要给你做！",
+        "text_en": "Hey Leo! I got some work for you!"
       },
       {
         "ogg": "mob_09b",
         "dur": 2.6,
-        "text": "我不是里奥。"
+        "text": "我不是里奥。",
+        "text_en": "This ain't Leo."
       },
       {
         "ogg": "mob_09c",
         "dur": 2.6,
-        "text": "喂，如果里奥知道这电话在你手上，一定会杀了你的！"
+        "text": "喂，如果里奥知道这电话在你手上，一定会杀了你的！",
+        "text_en": "Hey, if Leo knows you got his phone, he gonna kill you!"
       },
       {
         "ogg": "mob_09d",
         "dur": 5.673,
-        "text": "也许里奥已经死了。也许是我杀了里奥，然后拿了他的电话……你有没有想过这一点呢，混蛋？"
+        "text": "也许里奥已经死了。也许是我杀了里奥，然后拿了他的电话……你有没有想过这一点呢，混蛋？",
+        "text_en": "Maybe Leo's already dead. Maybe I killed Leo and took his phone - you think of that prick?"
       },
       {
         "ogg": "mob_09e",
         "dur": 3.736,
-        "text": "你把里奥杀了？那你肯定很有胆识嘛……要不要来给我工作？！"
+        "text": "你把里奥杀了？那你肯定很有胆识嘛……要不要来给我工作？！",
+        "text_en": "You killed Leo? You must have big cojones - wanna work for me?!"
       },
       {
         "ogg": "mob_09f",
         "dur": 3.92,
-        "text": "来小哈瓦那，到我爸爸的咖啡馆一趟，我们面谈。"
+        "text": "来小哈瓦那，到我爸爸的咖啡馆一趟，我们面谈。",
+        "text_en": "Drop by my father's cafe in Little Havana and we'll talk mano a mano."
       }
     ]
   },
@@ -469,17 +550,20 @@
       {
         "ogg": "mob_06a",
         "dur": 3.644,
-        "text": "汤米，有不少死人都在传颂你的事迹哦，亲爱的。"
+        "text": "汤米，有不少死人都在传颂你的事迹哦，亲爱的。",
+        "text_en": "Tommy, 'nuf dead man been chattin' about you, my dear."
       },
       {
         "ogg": "mob_06b",
         "dur": 4.843,
-        "text": "你是不是需要一些东西来提提精神啊。让普莱阿姨给你做点炖汤吧，怎么样？"
+        "text": "你是不是需要一些东西来提提精神啊。让普莱阿姨给你做点炖汤吧，怎么样？",
+        "text_en": "Thought you might need something to make you feel better. So Auntie Poulet make you some stew, aye?"
       },
       {
         "ogg": "mob_06c",
         "dur": 2.86,
-        "text": "找个时间来厨房一趟。好吧，汤米？"
+        "text": "找个时间来厨房一趟。好吧，汤米？",
+        "text_en": "Come by me kitchen some time, ok Tommy?"
       }
     ]
   },
@@ -488,12 +572,14 @@
       {
         "ogg": "mob_66a",
         "dur": 3.044,
-        "text": "汤米，汤米啊，你怎么回这里来了？"
+        "text": "汤米，汤米啊，你怎么回这里来了？",
+        "text_en": "Tommy, Tommy why you coming back here for?"
       },
       {
         "ogg": "mob_66b",
         "dur": 2.906,
-        "text": "我跟你说，我们这里已经不欢迎你了。"
+        "text": "我跟你说，我们这里已经不欢迎你了。",
+        "text_en": "I tell you we don't want to see you around here no more."
       }
     ]
   },
@@ -502,37 +588,44 @@
       {
         "ogg": "mob_08a",
         "dur": 2.6,
-        "text": "喂，汤米，我觉得你需要些生意上的建议。"
+        "text": "喂，汤米，我觉得你需要些生意上的建议。",
+        "text_en": "Hey Tommy, I thought you might need some business advice."
       },
       {
         "ogg": "mob_08b",
         "dur": 3.828,
-        "text": "等你的运营建立起来之后，就要回到这里领取每周的现金。"
+        "text": "等你的运营建立起来之后，就要回到这里领取每周的现金。",
+        "text_en": "Once you got an operation up and running, you'll need to drop by and take the week's cash."
       },
       {
         "ogg": "mob_08c",
         "dur": 3.182,
-        "text": "要是这群家伙觉得他们掌控了这里，他们就会开始削减给你的利润，懂吧？"
+        "text": "要是这群家伙觉得他们掌控了这里，他们就会开始削减给你的利润，懂吧？",
+        "text_en": "Let the guys think they got the run of the place and they'll try shaving the profits - ok?"
       },
       {
         "ogg": "mob_08d",
         "dur": 2.6,
-        "text": "喂，怎么收钱这种事我还是懂的好吧，肯？"
+        "text": "喂，怎么收钱这种事我还是懂的好吧，肯？",
+        "text_en": "Hey, I know how to handle business, Ken, ok?"
       },
       {
         "ogg": "mob_08e",
         "dur": 4.289,
-        "text": "好好好，我知道，你知道。我知道。我只是，"
+        "text": "好好好，我知道，你知道。我知道。我只是，",
+        "text_en": "Ok, ok. I know, you know. I know. I was,"
       },
       {
         "ogg": "mob_08f",
         "dur": 3.644,
-        "text": "那个，你懂的，就是告诉你，我知道你知道我知道。"
+        "text": "那个，你懂的，就是告诉你，我知道你知道我知道。",
+        "text_en": "I was just, you know, telling you I know, that you know, that I know."
       },
       {
         "ogg": "mob_08g",
         "dur": 2.6,
-        "text": "总之，打起精神来吧，宝贝！"
+        "text": "总之，打起精神来吧，宝贝！",
+        "text_en": "Just keeping it sharp baby!"
       }
     ]
   },
@@ -541,32 +634,38 @@
       {
         "ogg": "mob_11a",
         "dur": 3.321,
-        "text": "你好啊，小子，我就是想给你打个电话，给你些建议。"
+        "text": "你好啊，小子，我就是想给你打个电话，给你些建议。",
+        "text_en": "Howdy son, just thought I'd ring you up and give you some advice."
       },
       {
         "ogg": "mob_11b",
         "dur": 2.6,
-        "text": "你好，艾弗里。什么啊，这么要紧？"
+        "text": "你好，艾弗里。什么啊，这么要紧？",
+        "text_en": "Hey, Avery. What's eating you?"
       },
       {
         "ogg": "mob_11c",
         "dur": 4.797,
-        "text": "只要买对房产，这城市里可是有很多机会的。你懂我意思吧？"
+        "text": "只要买对房产，这城市里可是有很多机会的。你懂我意思吧？",
+        "text_en": "There's a lot of opportunity in this town if you own the right real estate, you catch my drift?"
       },
       {
         "ogg": "mob_11d",
         "dur": 2.6,
-        "text": "应该算是懂……"
+        "text": "应该算是懂……",
+        "text_en": "I reckon so..."
       },
       {
         "ogg": "mob_11e",
         "dur": 6.134,
-        "text": "我只是说，你要多留意，没准就能找到最完美的商机。回头再聊。"
+        "text": "我只是说，你要多留意，没准就能找到最完美的商机。回头再聊。",
+        "text_en": "All I'm saying is keep your eyes open and you might find the perfect business opportunity. I'll catch y'later."
       },
       {
         "ogg": "mob_11f",
         "dur": 2.6,
-        "text": "回头聊，艾弗里。"
+        "text": "回头聊，艾弗里。",
+        "text_en": "Later, Avery."
       }
     ]
   },
@@ -575,42 +674,50 @@
       {
         "ogg": "mob_14a",
         "dur": 2.6,
-        "text": "你好，汤米。你肯定要爱死我了，朋友。"
+        "text": "你好，汤米。你肯定要爱死我了，朋友。",
+        "text_en": "Hey there Tommy, you're gonna love me mate."
       },
       {
         "ogg": "mob_14b",
         "dur": 5.673,
-        "text": "有一只小小鸟跟我说，罪恶城特警队在某家大型银行里放了个保险箱，"
+        "text": "有一只小小鸟跟我说，罪恶城特警队在某家大型银行里放了个保险箱，",
+        "text_en": "A little birdy told me that Vice City SWAT Division has a deposit box at a certain rather large banking establishment,"
       },
       {
         "ogg": "mob_14c",
         "dur": 4.059,
-        "text": "里面存的都是他们多年来收受的贿赂。"
+        "text": "里面存的都是他们多年来收受的贿赂。",
+        "text_en": "where they keep all the bribes they've taken over the years,"
       },
       {
         "ogg": "mob_14d",
         "dur": 2.952,
-        "text": "大概是这群老家伙给自己准备的退休金吧。"
+        "text": "大概是这群老家伙给自己准备的退休金吧。",
+        "text_en": "like some kind of old boys' retirement fund."
       },
       {
         "ogg": "mob_14e",
         "dur": 2.6,
-        "text": "当然了，如果这个情报能帮你搞到其中的一些钱，"
+        "text": "当然了，如果这个情报能帮你搞到其中的一些钱，",
+        "text_en": "Of course, if this information should ever help you acquire any of that cash,"
       },
       {
         "ogg": "mob_14f",
         "dur": 2.6,
-        "text": "你大概会觉得，从其中分一部分给我也是理所当然的吧？"
+        "text": "你大概会觉得，从其中分一部分给我也是理所当然的吧？",
+        "text_en": "I guess you'd feel obliged to push some of it my way?"
       },
       {
         "ogg": "mob_14g",
         "dur": 3.044,
-        "text": "我会记住的。谢了，肯特。"
+        "text": "我会记住的。谢了，肯特。",
+        "text_en": "I'll bear that in mind, thanks Kent."
       },
       {
         "ogg": "mob_14h",
         "dur": 2.6,
-        "text": "我叫保罗。我来自伦敦附近的肯特，你这傻冒。"
+        "text": "我叫保罗。我来自伦敦附近的肯特，你这傻冒。",
+        "text_en": "It's Paul. I'm from Kent, near London, you prat."
       }
     ]
   },
@@ -619,32 +726,38 @@
       {
         "ogg": "mob_30a",
         "dur": 2.6,
-        "text": "汤米，我是翁贝托·罗宾那。"
+        "text": "汤米，我是翁贝托·罗宾那。",
+        "text_en": "Tommy, is Umberto Robina"
       },
       {
         "ogg": "mob_30b",
         "dur": 2.6,
-        "text": "你好。咖啡厅怎么样了？"
+        "text": "你好。咖啡厅怎么样了？",
+        "text_en": "Hey, how's the cafe?"
       },
       {
         "ogg": "mob_30c",
         "dur": 6.134,
-        "text": "哈，好极了，简直好到不可思议啊。汤米，真的。没有什么软脚虾，全都是真正的男子汉，还有绝世美女！"
+        "text": "哈，好极了，简直好到不可思议啊。汤米，真的。没有什么软脚虾，全都是真正的男子汉，还有绝世美女！",
+        "text_en": "Oh, wonderful. Incredible. Tommy, incredible. No wimps, Tommy, just real men, and the beautiful women!"
       },
       {
         "ogg": "mob_30d",
         "dur": 4.474,
-        "text": "那个，我是想告诉你，对我和爸爸，对我们来说，你已经是古巴帮的人了，"
+        "text": "那个，我是想告诉你，对我和爸爸，对我们来说，你已经是古巴帮的人了，",
+        "text_en": "Anyway, I wanted to tell you, me and Papi, to us, you Cuban."
       },
       {
         "ogg": "mob_30e",
         "dur": 3.413,
-        "text": "你证明了自己是我们自家人，兄弟。你真有胆识。"
+        "text": "你证明了自己是我们自家人，兄弟。你真有胆识。",
+        "text_en": "You have proved yourself, man. You got big cojones."
       },
       {
         "ogg": "mob_30f",
         "dur": 4.612,
-        "text": "啊，谢谢你，翁贝托。我出狱之后，还没人跟我说过这话呢。我们回头见。"
+        "text": "啊，谢谢你，翁贝托。我出狱之后，还没人跟我说过这话呢。我们回头见。",
+        "text_en": "Well thank you, Umberto. Nobody's said that to me since I left jail. I'll see you around."
       }
     ]
   },
@@ -653,22 +766,26 @@
       {
         "ogg": "mob_34a",
         "dur": 4.843,
-        "text": "汤米，我很喜欢跟你一起做事。自从离开越南的群山之后，就再也没那么快乐过了，朋友。"
+        "text": "汤米，我很喜欢跟你一起做事。自从离开越南的群山之后，就再也没那么快乐过了，朋友。",
+        "text_en": "Tommy, I really enjoyed working with you. Ain't had so much fun since the ridge in Nam, pal."
       },
       {
         "ogg": "mob_34b",
         "dur": 4.059,
-        "text": "总之，有需要的话就找我，知道吧？"
+        "text": "总之，有需要的话就找我，知道吧？",
+        "text_en": "Anyhows, you need anything, you call on me, you hear?"
       },
       {
         "ogg": "mob_34c",
         "dur": 2.6,
-        "text": "我是永远都不会忘记我的老战友的，"
+        "text": "我是永远都不会忘记我的老战友的，",
+        "text_en": "I always remember those I served with,"
       },
       {
         "ogg": "mob_34d",
         "dur": 2.86,
-        "text": "而我也肯定能帮到你。听到没有？"
+        "text": "而我也肯定能帮到你。听到没有？",
+        "text_en": "and I am sure I can help you out, you hear?"
       }
     ]
   },
@@ -677,22 +794,26 @@
       {
         "ogg": "mob_33a",
         "dur": 5.027,
-        "text": "汤米，是我，菲尔。嘘寒问暖之类的话就免了，就听我说，行吗？"
+        "text": "汤米，是我，菲尔。嘘寒问暖之类的话就免了，就听我说，行吗？",
+        "text_en": "Tommy, it's Phil, now cut out all the reminiscing crap and listen to me, you hear?"
       },
       {
         "ogg": "mob_33b",
         "dur": 6.549,
-        "text": "好极了。我这里还有批马上就要酿好的爆炸酒，我在想，你想不想试试看。"
+        "text": "好极了。我这里还有批马上就要酿好的爆炸酒，我在想，你想不想试试看。",
+        "text_en": "Good. I got me some extra strength boomshine nearing fermentation time and I was wondering if you'd fancy having a shot."
       },
       {
         "ogg": "mob_33c",
         "dur": 5.996,
-        "text": "说真的，汤米。如果你想喝一杯，或者是想要除油漆，这玩意绝对不会让你失望。"
+        "text": "说真的，汤米。如果你想喝一杯，或者是想要除油漆，这玩意绝对不会让你失望。",
+        "text_en": "Seriously, Tommy, if you like a drink, or if you need to strip paint, this stuff'll make a man out of you."
       },
       {
         "ogg": "mob_33d",
         "dur": 4.797,
-        "text": "反正这玩意是把我弄了个够呛，虽说我有一只眼根本看不见。我等着你啊，知道了吧。"
+        "text": "反正这玩意是把我弄了个够呛，虽说我有一只眼根本看不见。我等着你啊，知道了吧。",
+        "text_en": "Sure did out of me, even though I can't see out of one eye. I'll be waiting for you, y'hear."
       }
     ]
   },
@@ -701,17 +822,20 @@
       {
         "ogg": "mob_36a",
         "dur": 4.059,
-        "text": "汤米，我是菲尔。我想谢谢你之前帮我。"
+        "text": "汤米，我是菲尔。我想谢谢你之前帮我。",
+        "text_en": "Tommy, it's Phil, I want to thank you for helping me out back there son,"
       },
       {
         "ogg": "mob_36b",
         "dur": 3.598,
-        "text": "该死的越共，无时无刻不想着阴你一把。"
+        "text": "该死的越共，无时无刻不想着阴你一把。",
+        "text_en": "Damn Charlie, he'll always ambush you somewhere or other,"
       },
       {
         "ogg": "mob_36c",
         "dur": 5.35,
-        "text": "总之，现在伤口愈合得不错。再说，我现在再去跟之前一样去领残疾补助，也不算欺骗政府了。"
+        "text": "总之，现在伤口愈合得不错。再说，我现在再去跟之前一样去领残疾补助，也不算欺骗政府了。",
+        "text_en": "Anyway the wound is healing well, and it means I'll no longer be defrauding the government on my disability check."
       }
     ]
   },
@@ -720,37 +844,44 @@
       {
         "ogg": "mob_16a",
         "dur": 3.09,
-        "text": "汤米，我是保罗。过得怎么样啊，朋友？"
+        "text": "汤米，我是保罗。过得怎么样啊，朋友？",
+        "text_en": "Tommy, Paulo here, que pasa amigo?"
       },
       {
         "ogg": "mob_16b",
         "dur": 3.459,
-        "text": "你想干什么啊，保罗？我可不想买假的名牌衣服。"
+        "text": "你想干什么啊，保罗？我可不想买假的名牌衣服。",
+        "text_en": "What do you want Paul? I don't want any fake label clothes."
       },
       {
         "ogg": "mob_16c",
         "dur": 5.074,
-        "text": "你可真会说笑话，朋友。不过你知道的，我可不碰假货。那个，我给你打电话就是想问问，能不能在你的电影里找个角色什么的。"
+        "text": "你可真会说笑话，朋友。不过你知道的，我可不碰假货。那个，我给你打电话就是想问问，能不能在你的电影里找个角色什么的。",
+        "text_en": "Very funny, mate, but you know I don't touch bent gear. Nah, I was just calling to see if I get a part in one your movies."
       },
       {
         "ogg": "mob_16d",
         "dur": 3.598,
-        "text": "在英国的时候，我可是拍过不少“黄”玩意的，朋友。我的那啥可比你还壮观哦，小鬼。"
+        "text": "在英国的时候，我可是拍过不少“黄”玩意的，朋友。我的那啥可比你还壮观哦，小鬼。",
+        "text_en": "Back in England I did a lot of blue stuff, mate. I'm packing more heat than you, my son."
       },
       {
         "ogg": "mob_16e",
         "dur": 2.6,
-        "text": "多谢你告诉我，保罗，我会记住的。"
+        "text": "多谢你告诉我，保罗，我会记住的。",
+        "text_en": "Paul, thanks for the offer, I'll bear it in mind."
       },
       {
         "ogg": "mob_16f",
         "dur": 3.044,
-        "text": "不开玩笑，我帮你做了这么多事，你可别忘了我啊。"
+        "text": "不开玩笑，我帮你做了这么多事，你可别忘了我啊。",
+        "text_en": "Seriously, don't forget about me, after all I done for you."
       },
       {
         "ogg": "mob_16g",
         "dur": 2.6,
-        "text": "我想忘掉的，正是这些。"
+        "text": "我想忘掉的，正是这些。",
+        "text_en": "That's what I'm trying to forget about."
       }
     ]
   },
@@ -759,42 +890,50 @@
       {
         "ogg": "mob_46a",
         "dur": 2.6,
-        "text": "喂，汤米！是我，兰斯。"
+        "text": "喂，汤米！是我，兰斯。",
+        "text_en": "Yo, Tommy! It's Lance."
       },
       {
         "ogg": "mob_46b",
         "dur": 2.6,
-        "text": "干什么？"
+        "text": "干什么？",
+        "text_en": "Yeah?"
       },
       {
         "ogg": "mob_46c",
         "dur": 4.843,
-        "text": "啊，连句“你听到你的声音真好，兰斯”都没有？好了兄弟，冷静，放松。"
+        "text": "啊，连句“你听到你的声音真好，兰斯”都没有？好了兄弟，冷静，放松。",
+        "text_en": "Oh, nice to hear from you, Lance. Come on, man, be cool, be cool."
       },
       {
         "ogg": "mob_46d",
         "dur": 2.6,
-        "text": "我正在忙。你有什么事吗？"
+        "text": "我正在忙。你有什么事吗？",
+        "text_en": "I'm in the middle of something. What do you want?"
       },
       {
         "ogg": "mob_46e",
         "dur": 2.813,
-        "text": "没什么。我就是想说，嗯，汤米，我们能搞定的。"
+        "text": "没什么。我就是想说，嗯，汤米，我们能搞定的。",
+        "text_en": "Nothing. Just to say, you know. Look Tommy, we can do this thing."
       },
       {
         "ogg": "mob_46f",
         "dur": 3.69,
-        "text": "你和我，没问题的。你懂我的意思吧？"
+        "text": "你和我，没问题的。你懂我的意思吧？",
+        "text_en": "You and me, no problem. You know what I mean?"
       },
       {
         "ogg": "mob_46g",
         "dur": 4.059,
-        "text": "我们无论如何都要成功，因为不成功的话就要成仁了，兰斯。"
+        "text": "我们无论如何都要成功，因为不成功的话就要成仁了，兰斯。",
+        "text_en": "We're going to have to do it, 'cause otherwise, we're going to be dead, Lance."
       },
       {
         "ogg": "mob_46h",
         "dur": 4.52,
-        "text": "我们已经无路可退了，不过多谢你来电话。我之后再跟你聊。"
+        "text": "我们已经无路可退了，不过多谢你来电话。我之后再跟你聊。",
+        "text_en": "We're in too far now. But thanks for the call. I'll speak to you later."
       }
     ]
   },
@@ -803,47 +942,56 @@
       {
         "ogg": "mob_40a",
         "dur": 2.6,
-        "text": "喂，汤米，是我，桑尼。你日光浴晒得怎么样了？"
+        "text": "喂，汤米，是我，桑尼。你日光浴晒得怎么样了？",
+        "text_en": "Hey Tommy, it's Sonny. How's the sun tan?"
       },
       {
         "ogg": "mob_40b",
         "dur": 2.6,
-        "text": "我可没晒什么日光浴。"
+        "text": "我可没晒什么日光浴。",
+        "text_en": "I ain't got no sun tan."
       },
       {
         "ogg": "mob_40c",
         "dur": 2.6,
-        "text": "唔，而我也没拿到我的钱。所以我不禁在想，"
+        "text": "唔，而我也没拿到我的钱。所以我不禁在想，",
+        "text_en": "Well, you ain't got my money, either, so I'm wondering to myself,"
       },
       {
         "ogg": "mob_40d",
         "dur": 2.6,
-        "text": "你在干什么呢？那么跟我说说吧，汤米，你到底在干什么？"
+        "text": "你在干什么呢？那么跟我说说吧，汤米，你到底在干什么？",
+        "text_en": "what are you doing? So, tell me, Tommy, what are you doing?"
       },
       {
         "ogg": "mob_40e",
         "dur": 3.229,
-        "text": "我在找钱，桑尼。这个你不用担心。"
+        "text": "我在找钱，桑尼。这个你不用担心。",
+        "text_en": "I'm looking for the money, Sonny. Don't worry."
       },
       {
         "ogg": "mob_40f",
         "dur": 3.229,
-        "text": "我很担心啊，汤米，我这人就这风格。"
+        "text": "我很担心啊，汤米，我这人就这风格。",
+        "text_en": "I am worrying, Tommy, that's my style,"
       },
       {
         "ogg": "mob_40g",
         "dur": 2.6,
-        "text": "因为我这一辈子，似乎总是遇到一些不大可靠的人。"
+        "text": "因为我这一辈子，似乎总是遇到一些不大可靠的人。",
+        "text_en": "because I seem to have this problem in my life with unreliable people."
       },
       {
         "ogg": "mob_40h",
         "dur": 3.69,
-        "text": "汤米啊，你可千万不要变成不可靠的人哦。"
+        "text": "汤米啊，你可千万不要变成不可靠的人哦。",
+        "text_en": "Don't be an unreliable person, Tommy, please."
       },
       {
         "ogg": "mob_40i",
         "dur": 3.644,
-        "text": "这样对我们两个都有好处。我会好好等你消息的。"
+        "text": "这样对我们两个都有好处。我会好好等你消息的。",
+        "text_en": "Do us both a favor. I'm looking forward to hearing from you."
       }
     ]
   },
@@ -852,42 +1000,50 @@
       {
         "ogg": "mob_41a",
         "dur": 2.6,
-        "text": "汤米，还记得我吗？"
+        "text": "汤米，还记得我吗？",
+        "text_en": "Tommy, remember me?"
       },
       {
         "ogg": "mob_41b",
         "dur": 2.6,
-        "text": "你好啊，桑尼。"
+        "text": "你好啊，桑尼。",
+        "text_en": "Hello Sonny."
       },
       {
         "ogg": "mob_41c",
         "dur": 2.6,
-        "text": "没错，就是桑尼。我们是老朋友了，"
+        "text": "没错，就是桑尼。我们是老朋友了，",
+        "text_en": "That's right, Sonny. We're old friends,"
       },
       {
         "ogg": "mob_41d",
         "dur": 3.182,
-        "text": "可你既不给我写信，也不给我打电话。你是不想再当我的朋友了吗？"
+        "text": "可你既不给我写信，也不给我打电话。你是不想再当我的朋友了吗？",
+        "text_en": "You never write me, you never call. Don't you want to be friends no more?"
       },
       {
         "ogg": "mob_41e",
         "dur": 3.644,
-        "text": "我一直在忙着处理事情。你给我的援助可算不上充足啊，桑尼。"
+        "text": "我一直在忙着处理事情。你给我的援助可算不上充足啊，桑尼。",
+        "text_en": "I've been busy trying to sort things out. You didn't give me a lot of support down here, Sonny."
       },
       {
         "ogg": "mob_41f",
         "dur": 4.705,
-        "text": "哦，这么说还是我的错咯？不过我确实听说你很忙。"
+        "text": "哦，这么说还是我的错咯？不过我确实听说你很忙。",
+        "text_en": "Oh, my fault is it? We'll I've heard you been busy all right."
       },
       {
         "ogg": "mob_41g",
         "dur": 2.813,
-        "text": "干掉了毒品头子，忙着接管一切什么的。"
+        "text": "干掉了毒品头子，忙着接管一切什么的。",
+        "text_en": "Busy killing drugs barons. Busy taking over."
       },
       {
         "ogg": "mob_41h",
         "dur": 3.966,
-        "text": "别忘了我们哦，汤米。我向你保证，我是不会忘记你的。"
+        "text": "别忘了我们哦，汤米。我向你保证，我是不会忘记你的。",
+        "text_en": "Don't forget about us, Tommy, 'cause I can assure you, I ain't forgotten about you."
       }
     ]
   },
@@ -896,27 +1052,32 @@
       {
         "ogg": "mob_42a",
         "dur": 2.6,
-        "text": "汤米。"
+        "text": "汤米。",
+        "text_en": "Tommy."
       },
       {
         "ogg": "mob_42b",
         "dur": 2.6,
-        "text": "桑尼。"
+        "text": "桑尼。",
+        "text_en": "Sonny."
       },
       {
         "ogg": "mob_42c",
         "dur": 3.598,
-        "text": "很明显，你的听力有些问题，所以我打算再试一次。"
+        "text": "很明显，你的听力有些问题，所以我打算再试一次。",
+        "text_en": "Obviously you are suffering from hearing problems, so I'll try again."
       },
       {
         "ogg": "mob_42d",
         "dur": 6.273,
-        "text": "他妈的钱呢，他妈的货呢，还有你他妈这些新生意给我的分成呢，都到哪里去了？"
+        "text": "他妈的钱呢，他妈的货呢，还有你他妈这些新生意给我的分成呢，都到哪里去了？",
+        "text_en": "Where's the goddamned money, where's the goddamned stuff, and where's my cut of your new action?"
       },
       {
         "ogg": "mob_42e",
         "dur": 4.013,
-        "text": "你这是在逗我玩吧，汤米，我可没在笑。"
+        "text": "你这是在逗我玩吧，汤米，我可没在笑。",
+        "text_en": "You are making an idiot out of me, Tommy, and I'm not laughing yet."
       }
     ]
   },
@@ -925,42 +1086,50 @@
       {
         "ogg": "mob_43a",
         "dur": 3.367,
-        "text": "汤米，汤米，桑尼打电话来了，你知道了吧？"
+        "text": "汤米，汤米，桑尼打电话来了，你知道了吧？",
+        "text_en": "Tommy, Tommy, Tommy, I had Sonny on the phone, ok, are you with me?."
       },
       {
         "ogg": "mob_43b",
         "dur": 4.428,
-        "text": "你那边怎么样我不知道，不过某人反正威胁说打算杀我全家。"
+        "text": "你那边怎么样我不知道，不过某人反正威胁说打算杀我全家。",
+        "text_en": "I don't know about you, but there's something about a man threatening to murder my family"
       },
       {
         "ogg": "mob_43c",
         "dur": 2.6,
-        "text": "这样搞得我好怕啊。你打算怎么办？"
+        "text": "这样搞得我好怕啊。你打算怎么办？",
+        "text_en": "which really scares the crap out of me. What are you going to do?"
       },
       {
         "ogg": "mob_43d",
         "dur": 2.6,
-        "text": "肯，放轻松。"
+        "text": "肯，放轻松。",
+        "text_en": "Ken, take it easy."
       },
       {
         "ogg": "mob_43e",
         "dur": 2.6,
-        "text": "我现在冷静得很，你再找一个小命不保的人，看看能不能比我更冷静！"
+        "text": "我现在冷静得很，你再找一个小命不保的人，看看能不能比我更冷静！",
+        "text_en": "I AM calm, calm as a man can be when he's fearing for his life!"
       },
       {
         "ogg": "mob_43f",
         "dur": 2.6,
-        "text": "离那些破毒品远点吧，好好照顾自己。"
+        "text": "离那些破毒品远点吧，好好照顾自己。",
+        "text_en": "Stay off the idiot fuel and look after yourself."
       },
       {
         "ogg": "mob_43g",
         "dur": 2.813,
-        "text": "压根没人会来干掉我们的。我们回头见。"
+        "text": "压根没人会来干掉我们的。我们回头见。",
+        "text_en": "No one's gonna take us out. I'll see you later."
       },
       {
         "ogg": "mob_43h",
         "dur": 3.828,
-        "text": "我很冷静。你听我的声音不冷静吗？那一定是马上要死了这件事搞得我声音不大正常。"
+        "text": "我很冷静。你听我的声音不冷静吗？那一定是马上要死了这件事搞得我声音不大正常。",
+        "text_en": "I am calm. Don't I sound calm? Must be impending death that is doing this to my voice."
       }
     ]
   },
@@ -969,72 +1138,86 @@
       {
         "ogg": "mob_45a",
         "dur": 2.6,
-        "text": "汤米，我有事要跟你聊聊。"
+        "text": "汤米，我有事要跟你聊聊。",
+        "text_en": "Tommy we gotta talk about stuff."
       },
       {
         "ogg": "mob_45b",
         "dur": 2.6,
-        "text": "哪出问题了，兰斯？"
+        "text": "哪出问题了，兰斯？",
+        "text_en": "What's the problem Lance?"
       },
       {
         "ogg": "mob_45c",
         "dur": 3.69,
-        "text": "问题就出在你身上，朋友。我觉得，你给我的分成不大公平。"
+        "text": "问题就出在你身上，朋友。我觉得，你给我的分成不大公平。",
+        "text_en": "It's you, my friend, I feel you're not giving me a fair slice."
       },
       {
         "ogg": "mob_45d",
         "dur": 4.52,
-        "text": "不仅如此，你还一直在手下面前不给我面子，这我可不能忍。"
+        "text": "不仅如此，你还一直在手下面前不给我面子，这我可不能忍。",
+        "text_en": "And more than that, you been embarrassing me in front of the boys. I can't have that."
       },
       {
         "ogg": "mob_45e",
         "dur": 3.275,
-        "text": "兰斯，事情不是那样的。你最近犯了不少错误。"
+        "text": "兰斯，事情不是那样的。你最近犯了不少错误。",
+        "text_en": "Lance, it ain't like that. You've been making mistakes."
       },
       {
         "ogg": "mob_45f",
         "dur": 2.998,
-        "text": "汤米，我可不是给你传信的，也不是你的跑腿。"
+        "text": "汤米，我可不是给你传信的，也不是你的跑腿。",
+        "text_en": "Tommy, I'm not your message boy. I'm not your running boy."
       },
       {
         "ogg": "mob_45g",
         "dur": 5.212,
-        "text": "兰斯，只要你不把事情搞砸，我们之间就没问题。要是我出了错，你也可以跟我直说。"
+        "text": "兰斯，只要你不把事情搞砸，我们之间就没问题。要是我出了错，你也可以跟我直说。",
+        "text_en": "Lance, don't screw up, and we won't have any problems. I screw up, you can lay into me any time."
       },
       {
         "ogg": "mob_45h",
         "dur": 5.027,
-        "text": "汤米，我什么都为你做了，你却把我当傻瓜。这样不行。"
+        "text": "汤米，我什么都为你做了，你却把我当傻瓜。这样不行。",
+        "text_en": "Tommy, I've done everything for you, you treat me like a fool. Don't do that."
       },
       {
         "ogg": "mob_45i",
         "dur": 4.981,
-        "text": "兰斯，我不会坑你，也不会在你背后捅刀的，好吧？别担心。"
+        "text": "兰斯，我不会坑你，也不会在你背后捅刀的，好吧？别担心。",
+        "text_en": "Lance, I won't rip you off or stab you in the back, okay? Just take it easy."
       },
       {
         "ogg": "mob_45j",
         "dur": 3.09,
-        "text": "就算你不搞得这么多愁善感，各种事也够我忙的了。"
+        "text": "就算你不搞得这么多愁善感，各种事也够我忙的了。",
+        "text_en": "This is tough enough without you getting all emotional on me."
       },
       {
         "ogg": "mob_45k",
         "dur": 3.459,
-        "text": "相信我。听到了没有？听到了吗？"
+        "text": "相信我。听到了没有？听到了吗？",
+        "text_en": "Trust me. Do you hear me, do you hear me?"
       },
       {
         "ogg": "mob_45l",
         "dur": 3.044,
-        "text": "我听到了，汤米。不过这样我可忍不了多久了。"
+        "text": "我听到了，汤米。不过这样我可忍不了多久了。",
+        "text_en": "I hear you, Tommy, but I can't take this much more."
       },
       {
         "ogg": "mob_45m",
         "dur": 4.751,
-        "text": "兰斯，别这样。我是在警告你。听见了么？"
+        "text": "兰斯，别这样。我是在警告你。听见了么？",
+        "text_en": "Lance, don't be like this. Now I'm warning you. Do you hear me?"
       },
       {
         "ogg": "mob_45n",
         "dur": 4.705,
-        "text": "放松一下，休息几天。好吧？到时候再跟你聊。"
+        "text": "放松一下，休息几天。好吧？到时候再跟你聊。",
+        "text_en": "Just relax, take a few days off. Okay? I'll talk to you."
       }
     ]
   },
@@ -1043,37 +1226,44 @@
       {
         "ogg": "mob_72a",
         "dur": 4.52,
-        "text": "汤米，是我，兰斯。你别开口，我可没时间聊天。"
+        "text": "汤米，是我，兰斯。你别开口，我可没时间聊天。",
+        "text_en": "Tommy, it's me, Lance. Keep your mouth shut there Tommy, 'cause I ain't got time to talk."
       },
       {
         "ogg": "mob_72b",
         "dur": 4.382,
-        "text": "我没兴趣听你想说什么。我又为什么要听呢？反正你也不在乎我，对吧？"
+        "text": "我没兴趣听你想说什么。我又为什么要听呢？反正你也不在乎我，对吧？",
+        "text_en": "I ain't interested in what you got to say. Why should I be? You don't care about me, do you?"
       },
       {
         "ogg": "mob_72c",
         "dur": 4.059,
-        "text": "你得好好关照我。给我一份更公平的分成，你知道吧……"
+        "text": "你得好好关照我。给我一份更公平的分成，你知道吧……",
+        "text_en": "You gotta look after me a bit better. Give me a fair slice. You know..."
       },
       {
         "ogg": "mob_72d",
         "dur": 3.92,
-        "text": "汤米，兄弟，对不起。只不过……"
+        "text": "汤米，兄弟，对不起。只不过……",
+        "text_en": "Tommy, man, look, I'm sorry. It's just that..."
       },
       {
         "ogg": "mob_72e",
         "dur": 3.044,
-        "text": "我这辈子都被人瞧不起，被人当成小孩子。"
+        "text": "我这辈子都被人瞧不起，被人当成小孩子。",
+        "text_en": "People patronize me all my life, treat me like a little kid."
       },
       {
         "ogg": "mob_72f",
         "dur": 3.09,
-        "text": "我哥哥就是那么对我。求你了，兄弟，别这样对我。"
+        "text": "我哥哥就是那么对我。求你了，兄弟，别这样对我。",
+        "text_en": "My brother would do that. Please, man, don't do that."
       },
       {
         "ogg": "mob_72g",
         "dur": 2.6,
-        "text": "我得挂了。"
+        "text": "我得挂了。",
+        "text_en": "I gotta go."
       }
     ]
   },
@@ -1082,7 +1272,8 @@
       {
         "ogg": "mob_47a",
         "dur": 3.551,
-        "text": "汤米，我是兰斯，我们有大麻烦了。快点过来。立刻。"
+        "text": "汤米，我是兰斯，我们有大麻烦了。快点过来。立刻。",
+        "text_en": "Tommy, it's Lance, we got big problems. Come down here right away."
       }
     ]
   },
@@ -1091,52 +1282,62 @@
       {
         "ogg": "mob_63a",
         "dur": 2.6,
-        "text": "汤米，我是厄内斯特。厄内斯特·凯利。"
+        "text": "汤米，我是厄内斯特。厄内斯特·凯利。",
+        "text_en": "Tommy, it's Earnest. Earnest Kelly."
       },
       {
         "ogg": "mob_63b",
         "dur": 2.6,
-        "text": "你好吗？"
+        "text": "你好吗？",
+        "text_en": "How are you?"
       },
       {
         "ogg": "mob_63c",
         "dur": 4.751,
-        "text": "我还好。我现在需要拄着拐杖才能走路，不过应该很快就能回去工作了。"
+        "text": "我还好。我现在需要拄着拐杖才能走路，不过应该很快就能回去工作了。",
+        "text_en": "I'm doing okay. I'll need a stick to walk, but I should be back at work soon enough."
       },
       {
         "ogg": "mob_63d",
         "dur": 2.6,
-        "text": "很好。"
+        "text": "很好。",
+        "text_en": "Good."
       },
       {
         "ogg": "mob_63e",
         "dur": 2.767,
-        "text": "我听说兰斯的事了。这家伙真是个混蛋，嗯？"
+        "text": "我听说兰斯的事了。这家伙真是个混蛋，嗯？",
+        "text_en": "I heard about Lance. What a little prick, eh?"
       },
       {
         "ogg": "mob_63f",
         "dur": 2.6,
-        "text": "是啊。"
+        "text": "是啊。",
+        "text_en": "Yes."
       },
       {
         "ogg": "mob_63g",
         "dur": 7.103,
-        "text": "永远不要相信一个穿着睡衣上街的人，我一直这么觉得。你杀了他，我很高兴。真希望他死前受尽了折磨。"
+        "text": "永远不要相信一个穿着睡衣上街的人，我一直这么觉得。你杀了他，我很高兴。真希望他死前受尽了折磨。",
+        "text_en": "Never trust a man who walks the streets in his pajamas. That's what I say. Glad you killed him. I hope it was painful for the prick."
       },
       {
         "ogg": "mob_63h",
         "dur": 3.736,
-        "text": "他的死应该确实很痛苦。只是我真没想到，他会是这个样子……"
+        "text": "他的死应该确实很痛苦。只是我真没想到，他会是这个样子……",
+        "text_en": "I think it was. I just didn't think he was like that..."
       },
       {
         "ogg": "mob_63i",
         "dur": 7.749,
-        "text": "汤米，你虽然是个怒火冲天的疯子，但你还真是天真。我过一阵就回去工作，到时候给你讲讲人生的道理，知道了吗。"
+        "text": "汤米，你虽然是个怒火冲天的疯子，但你还真是天真。我过一阵就回去工作，到时候给你讲讲人生的道理，知道了吗。",
+        "text_en": "Tommy, for a raging lunatic, you're pretty naive. I'll be back at work soon, teach you a thing or two about life, you hear."
       },
       {
         "ogg": "mob_63j",
         "dur": 2.721,
-        "text": "不用着急，厄内斯特。好好照顾自己。"
+        "text": "不用着急，厄内斯特。好好照顾自己。",
+        "text_en": "Take your time, Earnest. Look after yourself."
       }
     ]
   },
@@ -1145,57 +1346,68 @@
       {
         "ogg": "mob_17a",
         "dur": 7.795,
-        "text": "汤米·维尔切蒂，大人物，你最近怎么样？我听说了不少你的故事，说是城里来了个了不得的家伙，那个……"
+        "text": "汤米·维尔切蒂，大人物，你最近怎么样？我听说了不少你的故事，说是城里来了个了不得的家伙，那个……",
+        "text_en": "Tommy Vercetti, how's it going, Mr. big shot? I hear all these things about you, some kind of player in town, now eh..."
       },
       {
         "ogg": "mob_17b",
         "dur": 2.6,
-        "text": "保罗，你喝多了吧。"
+        "text": "保罗，你喝多了吧。",
+        "text_en": "Paul, you're drunk."
       },
       {
         "ogg": "mob_17c",
         "dur": 6.088,
-        "text": "才不是呢，你个蠢货，我没喝醉。我只不过是小酌了几杯，吃了点东西，然后几天没睡觉而已。你懂的。"
+        "text": "才不是呢，你个蠢货，我没喝醉。我只不过是小酌了几杯，吃了点东西，然后几天没睡觉而已。你懂的。",
+        "text_en": "Nah, you stupid prat, I ain't drunk. I only had a couple and some treats, ain't been to bed for a couple of days, you know."
       },
       {
         "ogg": "mob_17d",
         "dur": 6.688,
-        "text": "反正，不许你这么说我，我又不是小混混。是谁让你在这城市发达起来的？是我。就是这么回事。"
+        "text": "反正，不许你这么说我，我又不是小混混。是谁让你在这城市发达起来的？是我。就是这么回事。",
+        "text_en": "Anyway, don't give me that. I ain't a mug. Who set you up in this town? Who? Me. That's who."
       },
       {
         "ogg": "mob_17e",
         "dur": 2.6,
-        "text": "真的吗？"
+        "text": "真的吗？",
+        "text_en": "Really?"
       },
       {
         "ogg": "mob_17g",
         "dur": 7.38,
-        "text": "别跟我扯这个。不许！我把你介绍给那么多人，带你搞清状况，帮你干了好多事，你就这么报答我啊。"
+        "text": "别跟我扯这个。不许！我把你介绍给那么多人，带你搞清状况，帮你干了好多事，你就这么报答我啊。",
+        "text_en": "Don't give me that. Don't! I introduced you to people. I showed you the ropes, did a lot of stuff for you, and this is how you repay me."
       },
       {
         "ogg": "mob_17h",
         "dur": 5.673,
-        "text": "我给你做了这么多，但你却无视我，事事都不带我！你把我当什么人了？用完就扔的小角色？"
+        "text": "我给你做了这么多，但你却无视我，事事都不带我！你把我当什么人了？用完就扔的小角色？",
+        "text_en": "You ignore me. You won't give me a way in, after all I did for you! What do you think I am? A div or something?"
       },
       {
         "ogg": "mob_17i",
         "dur": 2.86,
-        "text": "保罗，你振作些。我最近很忙，别胡闹了。"
+        "text": "保罗，你振作些。我最近很忙，别胡闹了。",
+        "text_en": "Paul, take it easy. I've been busy, don't be an idiot."
       },
       {
         "ogg": "mob_17j",
         "dur": 6.503,
-        "text": "我才不是胡闹呢，混蛋。管教所的人都这么说。你这是想找麻烦吗？我可不是好惹的！"
+        "text": "我才不是胡闹呢，混蛋。管教所的人都这么说。你这是想找麻烦吗？我可不是好惹的！",
+        "text_en": "I ain't no idiot, mush. That's what they said in borstal. Are you asking for trouble son, because you're going to get it!"
       },
       {
         "ogg": "mob_17k",
         "dur": 5.996,
-        "text": "汤米啊，朋友。我求你了。你可是我最大的希望啊！千万不要笑话我啊！"
+        "text": "汤米啊，朋友。我求你了。你可是我最大的希望啊！千万不要笑话我啊！",
+        "text_en": "Tommy, mate. Please. You was my big hope! Please, don't laugh at me!"
       },
       {
         "ogg": "mob_17l",
         "dur": 2.6,
-        "text": "保罗，我说真的，去睡一觉吧。"
+        "text": "保罗，我说真的，去睡一觉吧。",
+        "text_en": "Paul, get some sleep, seriously."
       }
     ]
   },
@@ -1204,32 +1416,38 @@
       {
         "ogg": "mob_73a",
         "dur": 2.6,
-        "text": "汤米，是我，史蒂夫。"
+        "text": "汤米，是我，史蒂夫。",
+        "text_en": "Tommy, it's Steve."
       },
       {
         "ogg": "mob_73c",
         "dur": 5.442,
-        "text": "你真是个天才！我也是个天才！他们爱死我们了。我们可是改写了不少纪录啊，朋友。"
+        "text": "你真是个天才！我也是个天才！他们爱死我们了。我们可是改写了不少纪录啊，朋友。",
+        "text_en": "You're a marvel! I'm a marvel! They love us. We are re-writing the record books, pal."
       },
       {
         "ogg": "mob_73d",
         "dur": 5.535,
-        "text": "准备包揽各种重大奖项吧。我终于可以把我爸送进养老院，让他闭嘴了。"
+        "text": "准备包揽各种重大奖项吧。我终于可以把我爸送进养老院，让他闭嘴了。",
+        "text_en": "We are talking major awards here. I can put my dad in a home an tell him to shut up."
       },
       {
         "ogg": "mob_73f",
         "dur": 8.809,
-        "text": "这可是大热门啊，兄弟，大热门！他从来没相信过我，从来不觉得我是艺术家，可现在我成功了。"
+        "text": "这可是大热门啊，兄弟，大热门！他从来没相信过我，从来不觉得我是艺术家，可现在我成功了。",
+        "text_en": "It's hot, man. Hot. H. O. T. He never believed in me. Never thought I was an artist, and now I've made it."
       },
       {
         "ogg": "mob_73g",
         "dur": 8.071,
-        "text": "我他妈是世界上最厉害的色情片导演了啊，朋友。我就是想告诉你，我很高兴能遇到你。"
+        "text": "我他妈是世界上最厉害的色情片导演了啊，朋友。我就是想告诉你，我很高兴能遇到你。",
+        "text_en": "I'm the best damn skin flick director of all time, my friend. I just wanted to say, it's a pleasure to have met you."
       },
       {
         "ogg": "mob_73i",
         "dur": 3.92,
-        "text": "我爱死你了，宝贝。你可千万不要变，答应我哦。"
+        "text": "我爱死你了，宝贝。你可千万不要变，答应我哦。",
+        "text_en": "I love you, baby. Don't go changing on me, you hear."
       }
     ]
   },
@@ -1238,7 +1456,8 @@
       {
         "ogg": "mob_99a",
         "dur": 2.6,
-        "text": "前往华盛顿商场旁的公用电话处。"
+        "text": "前往华盛顿商场旁的公用电话处。",
+        "text_en": "Get to the payphone next to the mall in Washington."
       }
     ]
   },
@@ -1247,7 +1466,8 @@
       {
         "ogg": "mob_98a",
         "dur": 2.6,
-        "text": "前往罪恶角的公用电话处。"
+        "text": "前往罪恶角的公用电话处。",
+        "text_en": "Get to the pay phone in Vice Point."
       }
     ]
   },
@@ -1256,7 +1476,8 @@
       {
         "ogg": "mob_96a",
         "dur": 2.675,
-        "text": "前往机场航站楼的公用电话处。"
+        "text": "前往机场航站楼的公用电话处。",
+        "text_en": "Get to the payphone at the airport terminal."
       }
     ]
   },
@@ -1265,7 +1486,8 @@
       {
         "ogg": "mob_95a",
         "dur": 2.6,
-        "text": "前往小哈瓦那的公用电话处。"
+        "text": "前往小哈瓦那的公用电话处。",
+        "text_en": "Get to the payphone in Little Havana."
       }
     ]
   },
@@ -1274,12 +1496,14 @@
       {
         "ogg": "mob_07a",
         "dur": 3.966,
-        "text": "朋友，大家需要找人来陪陪，你懂我意思吧……"
+        "text": "朋友，大家需要找人来陪陪，你懂我意思吧……",
+        "text_en": "Hey mate, the guys could do with some company, if you know what I mean..."
       },
       {
         "ogg": "mob_07b",
         "dur": 2.6,
-        "text": "我正好认识个合适的姑娘。"
+        "text": "我正好认识个合适的姑娘。",
+        "text_en": "I know just the girl."
       }
     ]
   }

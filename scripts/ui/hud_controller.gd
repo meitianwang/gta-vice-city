@@ -139,6 +139,7 @@ var _vehicle_title_timer: float = 0.0
 var _timed_help_text: String = ""
 var _timed_help_timer: float = 0.0
 var _timed_subtitle_text: String = ""
+var _timed_subtitle_en: String = ""
 var _timed_subtitle_timer: float = 0.0
 var _last_objective_announced: String = ""
 var _help_box_alpha: float = 0.0
@@ -1409,7 +1410,17 @@ func _on_help_message_pushed(bbcode_text: String, duration: float) -> void:
 
 func _on_subtitle_message_pushed(text: String, duration: float) -> void:
 	_timed_subtitle_text = text
-	_timed_subtitle_timer = maxf(0.0, duration) if text != "" else 0.0
+	var has_any: bool = (text != "" or GameState.active_subtitle_en_text != "")
+	_timed_subtitle_en = GameState.active_subtitle_en_text if has_any else ""
+	_timed_subtitle_timer = maxf(0.0, duration) if has_any else 0.0
+
+
+func _resolve_timed_subtitle_text() -> String:
+	if _hud_lang == "en":
+		if _timed_subtitle_en != "":
+			return _localize_hud_text(_timed_subtitle_en)
+		return _localize_hud_text(_timed_subtitle_text)
+	return _timed_subtitle_text
 
 
 func _localize_hud_tag(raw_tag: String) -> String:
@@ -1740,6 +1751,7 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 		_last_objective_announced = cur_obj
 		if cur_obj != "" and (_timed_subtitle_timer <= 0.15 or _timed_subtitle_text == ""):
 			_timed_subtitle_text = cur_obj
+			_timed_subtitle_en = ""
 			_timed_subtitle_timer = 4.6
 
 	if _timed_help_timer > 0.0:
@@ -1750,6 +1762,7 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 		_timed_subtitle_timer = maxf(0.0, _timed_subtitle_timer - real_dt)
 		if _timed_subtitle_timer <= 0.0:
 			_timed_subtitle_text = ""
+			_timed_subtitle_en = ""
 
 	if GameState.player == null or not is_instance_valid(GameState.player) or GameState.is_ui_blocking_input():
 		prompt_panel.visible = false
@@ -1762,13 +1775,13 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 				and GameState.cutscene_splash_alpha < 0.55
 				and bool(GameState.user_settings.get("subtitles", true))
 				and _timed_subtitle_timer > 0.0
-				and _timed_subtitle_text != ""
-			)
+				and (_timed_subtitle_text != "" or _timed_subtitle_en != "")
+				)
 			subtitle_label.visible = show_cut_sub
 			if show_cut_sub:
 				subtitle_label.offset_top = -142.0
 				subtitle_label.offset_bottom = -76.0
-				subtitle_label.text = _localize_hud_text(_timed_subtitle_text)
+				subtitle_label.text = _resolve_timed_subtitle_text()
 				subtitle_label.add_theme_color_override("font_color", Color(0.97, 0.97, 0.95, 1.0))
 		return
 
@@ -1793,8 +1806,8 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 	elif GameState.wanted_level > 0 and GameState.active_police_warning_text != "":
 		help_txt = _format_help_bbcode(_localize_hud_text(GameState.active_police_warning_text))
 
-	if _timed_subtitle_timer > 0.0 and _timed_subtitle_text != "":
-		sub_txt = _localize_hud_text(_timed_subtitle_text)
+	if _timed_subtitle_timer > 0.0 and (_timed_subtitle_text != "" or _timed_subtitle_en != ""):
+		sub_txt = _resolve_timed_subtitle_text()
 		sub_col = Color(0.96, 0.96, 0.96, 1.0)
 	elif GameState.stunt_cam_active and GameState.stunt_ramp_name != "":
 		if _hud_lang == "en":

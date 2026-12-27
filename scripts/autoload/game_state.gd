@@ -671,11 +671,21 @@ var cutscene_splash_title: String = ""
 var cutscene_splash_alpha: float = 0.0
 
 
+var active_subtitle_en_text: String = ""
+
+
 func show_subtitle(text: String, duration: float = 3.5, _col: Color = Color(0.96, 0.96, 0.96, 1.0)) -> void:
+	active_subtitle_en_text = ""
 	subtitle_message_pushed.emit(text, duration)
 
 
+func show_subtitle_bilingual(zh_text: String, en_text: String, duration: float = 3.5) -> void:
+	active_subtitle_en_text = en_text
+	subtitle_message_pushed.emit(zh_text, duration)
+
+
 func clear_subtitle() -> void:
+	active_subtitle_en_text = ""
 	subtitle_message_pushed.emit("", 0.0)
 
 
@@ -5723,6 +5733,81 @@ func _tick_cli_automation() -> void:
 			var _hud_src_r7: String = FileAccess.get_file_as_string("res://scripts/ui/hud_controller.gd")
 			if not _hud_src_r7.contains("_localize_hud_text(GameState.stunt_ramp_name)"):
 				dr1_fails.append("r7_p1_3_hud_call")
+			# 5c. Depth-R8 P1-1..P1-4: all 1,081 cutscene subs, 224 phone call subs, 874 CLIP_SUBTITLES_EN + inline/fallback samples, 6 chopper/timed-trial objectives
+			var _r8_cm_raw: String = FileAccess.get_file_as_string("res://assets/vc/cutscenes/cutscene_manifest.json")
+			var _r8_cm_v: Variant = JSON.parse_string(_r8_cm_raw)
+			var _r8_cm_cnt: int = 0
+			if _r8_cm_v is Dictionary and (_r8_cm_v as Dictionary).has("scenes"):
+				var _r8_scs: Dictionary = (_r8_cm_v as Dictionary)["scenes"] as Dictionary
+				for _r8_sk: String in _r8_scs.keys():
+					var _r8_sarr: Array = (_r8_scs[_r8_sk] as Dictionary).get("subtitles", []) as Array
+					for _r8_it_v: Variant in _r8_sarr:
+						_r8_cm_cnt += 1
+						var _r8_en: String = ""
+						if _r8_it_v is Dictionary:
+							_r8_en = String((_r8_it_v as Dictionary).get("text_en", ""))
+						elif _r8_it_v is Array and (_r8_it_v as Array).size() >= 3:
+							_r8_en = String((_r8_it_v as Array)[2])
+						if _r8_en == "" or HudController.has_cjk(_r8_en):
+							dr1_fails.append("r8_p1_1_cutscene:" + _r8_sk)
+							break
+			else:
+				dr1_fails.append("r8_p1_1_parse")
+			if _r8_cm_cnt < 1081:
+				dr1_fails.append("r8_p1_1_cnt:%d" % _r8_cm_cnt)
+			var _r8_pc_raw: String = FileAccess.get_file_as_string("res://scripts/data/vc_phone_calls.json")
+			var _r8_pc_v: Variant = JSON.parse_string(_r8_pc_raw)
+			var _r8_pc_cnt: int = 0
+			if _r8_pc_v is Dictionary:
+				for _r8_cid: String in (_r8_pc_v as Dictionary).keys():
+					var _r8_lines: Array = ((_r8_pc_v as Dictionary)[_r8_cid] as Dictionary).get("lines", []) as Array
+					for _r8_ld_v: Variant in _r8_lines:
+						_r8_pc_cnt += 1
+						var _r8_pen: String = String((_r8_ld_v as Dictionary).get("text_en", ""))
+						if _r8_pen == "" or HudController.has_cjk(_r8_pen):
+							dr1_fails.append("r8_p1_2_phone:" + _r8_cid)
+							break
+			else:
+				dr1_fails.append("r8_p1_2_parse")
+			if _r8_pc_cnt < 224:
+				dr1_fails.append("r8_p1_2_cnt:%d" % _r8_pc_cnt)
+			var _r8_clip_cnt: int = 0
+			for _r8_ck: Variant in MissionDialogueCatalog.CLIP_SUBTITLES.keys():
+				_r8_clip_cnt += 1
+				var _r8_czh: String = String(MissionDialogueCatalog.CLIP_SUBTITLES[_r8_ck])
+				if _r8_czh != "":
+					var _r8_cen: String = MissionDialogueCatalog.get_subtitle_en(String(_r8_ck))
+					if _r8_cen == "" or HudController.has_cjk(_r8_cen):
+						dr1_fails.append("r8_p1_3_clip:" + String(_r8_ck))
+						break
+			if _r8_clip_cnt < 874:
+				dr1_fails.append("r8_p1_3_cnt:%d" % _r8_clip_cnt)
+			var _r8_inline_samples: Array[String] = [
+				"兰斯：拿好这把 M4，汤米！今晚咱们从侧廊攻进庄园，让迪亚兹血债血偿！",
+				"菲尔·卡西迪：好枪法，兄弟！这票银行大买卖算我一个！",
+				"桑尼·弗雷利：汤米！你替我坐了十五年牢，你赚的每一分钱都该归我！！",
+				"肯：先去拉斐尔服装店换套体面的行头，再去二号码头见科尔特斯上校。",
+				"杰兹：见鬼！油门踏板底下绑了减速炸弹！别松油门，一慢下来大家全得完蛋！",
+				"阿历克斯·施拉布：坎蒂宝贝，没人会知道议员今晚在这儿……",
+			]
+			for _r8_is: String in _r8_inline_samples:
+				var _r8_ien: String = HudController.translate_text_en(_r8_is)
+				if _r8_ien == "" or HudController.has_cjk(_r8_ien):
+					dr1_fails.append("r8_p1_3_inline:" + _r8_is.left(8))
+					break
+			var _r8_p4_samples: Array[String] = [
+				"驾驶麻雀直升机限时穿过海洋海滩高空检查点",
+				"驾驶麻雀直升机限时穿过罪恶角高空检查点",
+				"驾驶麻雀直升机限时穿过小海地空中检查点",
+				"驾驶麻雀直升机限时穿过市中心摩天楼检查点",
+				"越野计时赛进行中 (3/12)",
+				"限时挑战进行中 (5/17)",
+			]
+			for _r8_p4: String in _r8_p4_samples:
+				var _r8_p4e: String = HudController.translate_text_en(_r8_p4)
+				if _r8_p4e == "" or HudController.has_cjk(_r8_p4e) or _r8_p4e.contains("$1") or _r8_p4e.contains("__USD__"):
+					dr1_fails.append("r8_p1_4_obj:" + _r8_p4.left(8))
+					break
 			# 6. P1-4 / P1-5: REAL interior save/load roundtrip with intro_stage=1, on_floor(), & mission_title cleared
 			var _sl_backup_p: String = _save_slot_path(MANUAL_SAVE_SLOTS)
 			var _sl_had_bak: bool = FileAccess.file_exists(_sl_backup_p)

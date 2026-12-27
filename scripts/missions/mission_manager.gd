@@ -1065,12 +1065,31 @@ func _update_story_cutscene(delta: float) -> void:
 func _emit_timed_subtitles(subs: Array) -> void:
 	var t_ref: float = _cutscene_scene_clock
 	while _cutscene_sub_idx < subs.size():
-		var item: Array = subs[_cutscene_sub_idx] as Array
-		if t_ref + 0.05 < float(item[0]):
+		var item_v: Variant = subs[_cutscene_sub_idx]
+		var t_cur: float = 0.0
+		var zh_txt: String = ""
+		var en_txt: String = ""
+		if item_v is Dictionary:
+			var itd: Dictionary = item_v as Dictionary
+			t_cur = float(itd.get("t", 0.0))
+			zh_txt = String(itd.get("text", ""))
+			en_txt = String(itd.get("text_en", ""))
+		else:
+			var item: Array = item_v as Array
+			t_cur = float(item[0])
+			zh_txt = String(item[1]) if item.size() >= 2 else ""
+			en_txt = String(item[2]) if item.size() >= 3 else ""
+		if t_ref + 0.05 < t_cur:
 			break
-		var next_t: float = float(subs[_cutscene_sub_idx + 1][0]) if (_cutscene_sub_idx + 1 < subs.size()) else (float(item[0]) + 4.2)
-		var dur: float = clampf(next_t - float(item[0]) + 0.25, 1.4, 6.2)
-		GameState.show_subtitle(String(item[1]), dur)
+		var next_t: float = t_cur + 4.2
+		if _cutscene_sub_idx + 1 < subs.size():
+			var nxt_v: Variant = subs[_cutscene_sub_idx + 1]
+			next_t = float((nxt_v as Dictionary).get("t", t_cur + 4.2)) if nxt_v is Dictionary else float((nxt_v as Array)[0])
+		var dur: float = clampf(next_t - t_cur + 0.25, 1.4, 6.2)
+		if en_txt != "":
+			GameState.show_subtitle_bilingual(zh_txt, en_txt, dur)
+		else:
+			GameState.show_subtitle(zh_txt, dur)
 		_cutscene_sub_idx += 1
 
 
@@ -1255,9 +1274,21 @@ func debug_preview_cutscene(stage_key: String, seek_sec: float = 0.0) -> void:
 		_cutscene_sub_idx = 0
 		GameState.clear_subtitle()
 		for item_vp: Variant in _cutscene_active_subs:
-			var itp: Array = item_vp as Array
-			if itp.size() >= 2 and float(itp[0]) <= seek_sec + 0.35:
-				GameState.show_subtitle(String(itp[1]), 8.0)
+			if item_vp is Dictionary:
+				var itp_d: Dictionary = item_vp as Dictionary
+				if float(itp_d.get("t", 0.0)) <= seek_sec + 0.35:
+					var en_p: String = String(itp_d.get("text_en", ""))
+					if en_p != "":
+						GameState.show_subtitle_bilingual(String(itp_d.get("text", "")), en_p, 8.0)
+					else:
+						GameState.show_subtitle(String(itp_d.get("text", "")), 8.0)
+			else:
+				var itp: Array = item_vp as Array
+				if itp.size() >= 2 and float(itp[0]) <= seek_sec + 0.35:
+					if itp.size() >= 3 and String(itp[2]) != "":
+						GameState.show_subtitle_bilingual(String(itp[1]), String(itp[2]), 8.0)
+					else:
+						GameState.show_subtitle(String(itp[1]), 8.0)
 
 
 func start_standalone_cutscene(scene_id: String, splash_title: String = "", pending_mission_to_start: String = "") -> bool:
@@ -1651,7 +1682,10 @@ func _tick_pending_story_calls(delta: float) -> void:
 			if played_dur > 0.4:
 				dur_l = played_dur + 0.12
 		var sub_txt: String = String(line_d.get("text", ""))
-		if sub_txt != "":
+		var sub_en: String = String(line_d.get("text_en", ""))
+		if sub_en != "":
+			GameState.show_subtitle_bilingual(sub_txt, sub_en, dur_l + 0.25)
+		elif sub_txt != "":
 			GameState.show_subtitle(sub_txt, dur_l + 0.25)
 		_active_phone_call["timer"] = dur_l
 		return
