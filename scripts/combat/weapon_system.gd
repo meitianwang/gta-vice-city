@@ -8,6 +8,26 @@ static var _decal_queue: Array = []
 static var _soft_puff_tex: ImageTexture = null
 static var _splatter_tex: ImageTexture = null
 static var _proj_scene_cache: Dictionary = {}
+static var _unit_quad_mesh: QuadMesh = null
+static var _unit_sphere_8x4: SphereMesh = null
+static var _unit_sphere_default: SphereMesh = null
+static var _unit_box_mesh: BoxMesh = null
+static var _muzzle_spike_cyl: CylinderMesh = null
+static var _shell_shotgun_cyl: CylinderMesh = null
+static var _shell_brass_cyl: CylinderMesh = null
+static var _shell_shotgun_mat: StandardMaterial3D = null
+static var _shell_brass_mat: StandardMaterial3D = null
+static var _tracer_core_cyl: CylinderMesh = null
+static var _tracer_glow_cyl: CylinderMesh = null
+static var _tracer_core_mat: StandardMaterial3D = null
+static var _impact_blood_box: BoxMesh = null
+static var _impact_spark_box: BoxMesh = null
+static var _impact_chip_box: BoxMesh = null
+static var _impact_water_cyl: CylinderMesh = null
+static var _explosion_ember_box: BoxMesh = null
+static var _decal_cyl_mesh: CylinderMesh = null
+static var _rocket_warhead_cyl: CylinderMesh = null
+static var _rocket_flame_cyl: CylinderMesh = null
 const MAX_BULLET_DECALS: int = 36
 
 
@@ -16,6 +36,36 @@ static func clear_cache() -> void:
 	_soft_puff_tex = null
 	_splatter_tex = null
 	_proj_scene_cache.clear()
+	_unit_quad_mesh = null
+	_unit_sphere_8x4 = null
+	_unit_sphere_default = null
+	_unit_box_mesh = null
+	_muzzle_spike_cyl = null
+	_shell_shotgun_cyl = null
+	_shell_brass_cyl = null
+	_shell_shotgun_mat = null
+	_shell_brass_mat = null
+	_tracer_core_cyl = null
+	_tracer_glow_cyl = null
+	_tracer_core_mat = null
+	_impact_blood_box = null
+	_impact_spark_box = null
+	_impact_chip_box = null
+	_impact_water_cyl = null
+	_explosion_ember_box = null
+	_decal_cyl_mesh = null
+	_rocket_warhead_cyl = null
+	_rocket_flame_cyl = null
+
+
+static func _get_unit_sphere_8x4() -> SphereMesh:
+	if _unit_sphere_8x4 == null:
+		_unit_sphere_8x4 = SphereMesh.new()
+		_unit_sphere_8x4.radius = 1.0
+		_unit_sphere_8x4.height = 2.0
+		_unit_sphere_8x4.radial_segments = 8
+		_unit_sphere_8x4.rings = 4
+	return _unit_sphere_8x4
 
 
 static func _instantiate_projectile_glb(res_path: String) -> Node3D:
@@ -87,9 +137,10 @@ static func _spawn_soft_billboard_puff(
 	if world_root == null:
 		return
 	var mi := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(start_size, start_size)
-	mi.mesh = qm
+	if _unit_quad_mesh == null:
+		_unit_quad_mesh = QuadMesh.new()
+		_unit_quad_mesh.size = Vector2.ONE
+	mi.mesh = _unit_quad_mesh
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -103,11 +154,13 @@ static func _spawn_soft_billboard_puff(
 	mi.material_override = mat
 	world_root.add_child(mi)
 	mi.global_position = start_pos
-	var scale_ratio: float = maxf(0.1, end_size / maxf(start_size, 0.01))
+	var s0: float = maxf(0.01, start_size)
+	var s1: float = maxf(0.01, end_size)
+	mi.scale = Vector3.ONE * s0
 	var tw: Tween = world_root.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(mi, "global_position", end_pos, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tw.tween_property(mi, "scale", Vector3.ONE * scale_ratio, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mi, "scale", Vector3.ONE * s1, duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(mat, "albedo_color", end_col, duration)
 	tw.chain().tween_callback(mi.queue_free)
 
@@ -161,21 +214,19 @@ static func spawn_muzzle_flash(world_root: Node, muzzle_pos: Vector3, shot_dir: 
 	flame_mat.albedo_color = Color(1.0, 0.64, 0.16, 0.84)
 
 	var core := MeshInstance3D.new()
-	var cs := SphereMesh.new()
-	cs.radius = 0.055 * scale_f
-	cs.height = 0.11 * scale_f
-	cs.radial_segments = 8
-	cs.rings = 4
-	core.mesh = cs
+	core.mesh = _get_unit_sphere_8x4()
+	core.scale = Vector3.ONE * (0.055 * scale_f)
 	core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	core.material_override = core_mat
 	fx.add_child(core)
 
+	if _unit_box_mesh == null:
+		_unit_box_mesh = BoxMesh.new()
+		_unit_box_mesh.size = Vector3.ONE
 	for fi: int in range(3):
 		var fin := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.18 * scale_f, 0.022 * scale_f, 0.30 * scale_f)
-		fin.mesh = bm
+		fin.mesh = _unit_box_mesh
+		fin.scale = Vector3(0.18 * scale_f, 0.022 * scale_f, 0.30 * scale_f)
 		fin.position = Vector3(0.0, 0.0, -0.11 * scale_f)
 		fin.rotation.z = float(fi) * (PI / 3.0)
 		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -183,12 +234,14 @@ static func spawn_muzzle_flash(world_root: Node, muzzle_pos: Vector3, shot_dir: 
 		fx.add_child(fin)
 
 	var spike := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.004
-	cm.bottom_radius = 0.048 * scale_f
-	cm.height = 0.34 * scale_f
-	cm.radial_segments = 8
-	spike.mesh = cm
+	if _muzzle_spike_cyl == null:
+		_muzzle_spike_cyl = CylinderMesh.new()
+		_muzzle_spike_cyl.top_radius = 0.004
+		_muzzle_spike_cyl.bottom_radius = 0.048
+		_muzzle_spike_cyl.height = 0.34
+		_muzzle_spike_cyl.radial_segments = 8
+	spike.mesh = _muzzle_spike_cyl
+	spike.scale = Vector3.ONE * scale_f
 	spike.rotation_degrees.x = -90.0
 	spike.position = Vector3(0.0, 0.0, -0.17 * scale_f)
 	spike.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -226,25 +279,36 @@ static func spawn_shell_casing(world_root: Node, breech_pos: Vector3, right_dir:
 	if world_root == null or weapon_id in ["fists", "rpg"]:
 		return
 	var casing := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
 	var is_shotgun: bool = (weapon_id in ["shotgun", "chromegun", "stubby"])
-	cm.top_radius = 0.011 if is_shotgun else 0.0055
-	cm.bottom_radius = cm.top_radius
-	cm.height = 0.062 if is_shotgun else 0.026
-	cm.radial_segments = 6
-	casing.mesh = cm
-	casing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	var mat := StandardMaterial3D.new()
 	if is_shotgun:
-		mat.albedo_color = Color(0.86, 0.14, 0.12)
-		mat.roughness = 0.38
-		mat.metallic = 0.18
+		if _shell_shotgun_cyl == null:
+			_shell_shotgun_cyl = CylinderMesh.new()
+			_shell_shotgun_cyl.top_radius = 0.011
+			_shell_shotgun_cyl.bottom_radius = 0.011
+			_shell_shotgun_cyl.height = 0.062
+			_shell_shotgun_cyl.radial_segments = 6
+		if _shell_shotgun_mat == null:
+			_shell_shotgun_mat = StandardMaterial3D.new()
+			_shell_shotgun_mat.albedo_color = Color(0.86, 0.14, 0.12)
+			_shell_shotgun_mat.roughness = 0.38
+			_shell_shotgun_mat.metallic = 0.18
+		casing.mesh = _shell_shotgun_cyl
+		casing.material_override = _shell_shotgun_mat
 	else:
-		mat.albedo_color = Color(0.95, 0.78, 0.30)
-		mat.roughness = 0.22
-		mat.metallic = 0.92
-	casing.material_override = mat
+		if _shell_brass_cyl == null:
+			_shell_brass_cyl = CylinderMesh.new()
+			_shell_brass_cyl.top_radius = 0.0055
+			_shell_brass_cyl.bottom_radius = 0.0055
+			_shell_brass_cyl.height = 0.026
+			_shell_brass_cyl.radial_segments = 6
+		if _shell_brass_mat == null:
+			_shell_brass_mat = StandardMaterial3D.new()
+			_shell_brass_mat.albedo_color = Color(0.95, 0.78, 0.30)
+			_shell_brass_mat.roughness = 0.22
+			_shell_brass_mat.metallic = 0.92
+		casing.mesh = _shell_brass_cyl
+		casing.material_override = _shell_brass_mat
+	casing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	world_root.add_child(casing)
 	casing.global_position = breech_pos
 
@@ -272,28 +336,33 @@ static func spawn_tracer(world_root: Node, from_pos: Vector3, to_pos: Vector3, c
 		holder.look_at(to_pos, Vector3.UP)
 
 	var core_mi := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.0042
-	cm.bottom_radius = 0.0012
-	cm.height = streak_len
-	cm.radial_segments = 6
-	core_mi.mesh = cm
+	if _tracer_core_cyl == null:
+		_tracer_core_cyl = CylinderMesh.new()
+		_tracer_core_cyl.top_radius = 0.0042
+		_tracer_core_cyl.bottom_radius = 0.0012
+		_tracer_core_cyl.height = 1.0
+		_tracer_core_cyl.radial_segments = 6
+	if _tracer_core_mat == null:
+		_tracer_core_mat = StandardMaterial3D.new()
+		_tracer_core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_tracer_core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_tracer_core_mat.albedo_color = Color(1.0, 0.97, 0.86, 0.90)
+	core_mi.mesh = _tracer_core_cyl
+	core_mi.scale = Vector3(1.0, streak_len, 1.0)
 	core_mi.rotation_degrees.x = -90.0
 	core_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var core_mat := StandardMaterial3D.new()
-	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	core_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	core_mat.albedo_color = Color(1.0, 0.97, 0.86, 0.90)
-	core_mi.material_override = core_mat
+	core_mi.material_override = _tracer_core_mat
 	holder.add_child(core_mi)
 
 	var glow_mi := MeshInstance3D.new()
-	var gm := CylinderMesh.new()
-	gm.top_radius = 0.0092
-	gm.bottom_radius = 0.0022
-	gm.height = streak_len * 1.12
-	gm.radial_segments = 6
-	glow_mi.mesh = gm
+	if _tracer_glow_cyl == null:
+		_tracer_glow_cyl = CylinderMesh.new()
+		_tracer_glow_cyl.top_radius = 0.0092
+		_tracer_glow_cyl.bottom_radius = 0.0022
+		_tracer_glow_cyl.height = 1.0
+		_tracer_glow_cyl.radial_segments = 6
+	glow_mi.mesh = _tracer_glow_cyl
+	glow_mi.scale = Vector3(1.0, streak_len * 1.12, 1.0)
 	glow_mi.rotation_degrees.x = -90.0
 	glow_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var glow_mat := StandardMaterial3D.new()
@@ -333,11 +402,12 @@ static func spawn_surface_impact(world_root: Node, pos: Vector3, normal: Vector3
 					0.24,
 					true
 				)
+			if _impact_blood_box == null:
+				_impact_blood_box = BoxMesh.new()
+				_impact_blood_box.size = Vector3(0.014, 0.014, 0.065)
 			for bi: int in range(5):
 				var drop := MeshInstance3D.new()
-				var dm := BoxMesh.new()
-				dm.size = Vector3(0.014, 0.014, 0.065)
-				drop.mesh = dm
+				drop.mesh = _impact_blood_box
 				drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var dmat := StandardMaterial3D.new()
 				dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -355,11 +425,12 @@ static func spawn_surface_impact(world_root: Node, pos: Vector3, normal: Vector3
 				dtw.chain().tween_callback(drop.queue_free)
 
 		"metal":
+			if _impact_spark_box == null:
+				_impact_spark_box = BoxMesh.new()
+				_impact_spark_box.size = Vector3(0.016, 0.016, 0.14)
 			for si: int in range(5):
 				var sp := MeshInstance3D.new()
-				var sm := BoxMesh.new()
-				sm.size = Vector3(0.016, 0.016, 0.14)
-				sp.mesh = sm
+				sp.mesh = _impact_spark_box
 				sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var smat := StandardMaterial3D.new()
 				smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -379,12 +450,13 @@ static func spawn_surface_impact(world_root: Node, pos: Vector3, normal: Vector3
 
 		"water":
 			var plume := MeshInstance3D.new()
-			var pm := CylinderMesh.new()
-			pm.top_radius = 0.22
-			pm.bottom_radius = 0.08
-			pm.height = 0.85
-			pm.radial_segments = 8
-			plume.mesh = pm
+			if _impact_water_cyl == null:
+				_impact_water_cyl = CylinderMesh.new()
+				_impact_water_cyl.top_radius = 0.22
+				_impact_water_cyl.bottom_radius = 0.08
+				_impact_water_cyl.height = 0.85
+				_impact_water_cyl.radial_segments = 8
+			plume.mesh = _impact_water_cyl
 			plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var pmat := StandardMaterial3D.new()
 			pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -410,11 +482,12 @@ static func spawn_surface_impact(world_root: Node, pos: Vector3, normal: Vector3
 				0.36
 			)
 
+			if _impact_chip_box == null:
+				_impact_chip_box = BoxMesh.new()
+				_impact_chip_box.size = Vector3(0.022, 0.022, 0.045)
 			for ci: int in range(3):
 				var chip := MeshInstance3D.new()
-				var cbm := BoxMesh.new()
-				cbm.size = Vector3(0.022, 0.022, 0.045)
-				chip.mesh = cbm
+				chip.mesh = _impact_chip_box
 				chip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var cmat := StandardMaterial3D.new()
 				cmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -437,12 +510,13 @@ static func _spawn_bullet_decal(world_root: Node, pos: Vector3, normal: Vector3,
 		if raw_d != null and is_instance_valid(raw_d):
 			(raw_d as Node).queue_free()
 	var dec := MeshInstance3D.new()
-	var cm := CylinderMesh.new()
-	cm.top_radius = radius
-	cm.bottom_radius = radius
-	cm.height = 0.008
-	cm.radial_segments = 8
-	dec.mesh = cm
+	if _decal_cyl_mesh == null:
+		_decal_cyl_mesh = CylinderMesh.new()
+		_decal_cyl_mesh.top_radius = 1.0
+		_decal_cyl_mesh.bottom_radius = 1.0
+		_decal_cyl_mesh.height = 0.008
+		_decal_cyl_mesh.radial_segments = 8
+	dec.mesh = _decal_cyl_mesh
 	dec.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -453,8 +527,9 @@ static func _spawn_bullet_decal(world_root: Node, pos: Vector3, normal: Vector3,
 	dec.global_position = pos + normal * 0.012
 	var up_ref: Vector3 = Vector3.FORWARD if absf(normal.dot(Vector3.UP)) > 0.95 else Vector3.UP
 	var bx: Vector3 = up_ref.cross(normal).normalized()
-	var bz: Vector3 = normal.cross(bx).normalized()
-	dec.global_transform.basis = Basis(bx, normal, bz).orthonormalized()
+	var bz: Vector3 = bx.cross(normal).normalized()
+	var dec_basis: Basis = Basis(bx, normal, bz).orthonormalized()
+	dec.global_transform.basis = dec_basis * Basis.from_scale(Vector3(radius, 1.0, radius))
 	_decal_queue.append(dec)
 	var tw: Tween = world_root.create_tween()
 	tw.tween_interval(9.5)
@@ -488,12 +563,13 @@ static func spawn_rocket(world_root: Node3D, start_pos: Vector3, dir: Vector3, s
 		rocket.add_child(warhead_glb)
 	else:
 		var warhead_mi := MeshInstance3D.new()
-		var wm := CylinderMesh.new()
-		wm.top_radius = 0.018
-		wm.bottom_radius = 0.068
-		wm.height = 0.52
-		wm.radial_segments = 10
-		warhead_mi.mesh = wm
+		if _rocket_warhead_cyl == null:
+			_rocket_warhead_cyl = CylinderMesh.new()
+			_rocket_warhead_cyl.top_radius = 0.018
+			_rocket_warhead_cyl.bottom_radius = 0.068
+			_rocket_warhead_cyl.height = 0.52
+			_rocket_warhead_cyl.radial_segments = 10
+		warhead_mi.mesh = _rocket_warhead_cyl
 		warhead_mi.rotation_degrees.x = -90.0
 		var wmat := StandardMaterial3D.new()
 		wmat.albedo_color = Color(0.24, 0.30, 0.19)
@@ -503,12 +579,13 @@ static func spawn_rocket(world_root: Node3D, start_pos: Vector3, dir: Vector3, s
 		rocket.add_child(warhead_mi)
 
 	var flame_mi := MeshInstance3D.new()
-	var fm := CylinderMesh.new()
-	fm.top_radius = 0.055
-	fm.bottom_radius = 0.008
-	fm.height = 0.46
-	fm.radial_segments = 8
-	flame_mi.mesh = fm
+	if _rocket_flame_cyl == null:
+		_rocket_flame_cyl = CylinderMesh.new()
+		_rocket_flame_cyl.top_radius = 0.055
+		_rocket_flame_cyl.bottom_radius = 0.008
+		_rocket_flame_cyl.height = 0.46
+		_rocket_flame_cyl.radial_segments = 8
+	flame_mi.mesh = _rocket_flame_cyl
 	flame_mi.rotation_degrees.x = -90.0
 	flame_mi.position = Vector3(0.0, 0.0, 0.42)
 	var fmat := StandardMaterial3D.new()
@@ -545,9 +622,11 @@ static func spawn_explosion(world_root: Node3D, center: Vector3, radius: float =
 	fx.global_position = center
 
 	var fireball := MeshInstance3D.new()
-	var sph := SphereMesh.new()
-	sph.radius = 1.0
-	sph.height = 2.0
+	if _unit_sphere_default == null:
+		_unit_sphere_default = SphereMesh.new()
+		_unit_sphere_default.radius = 1.0
+		_unit_sphere_default.height = 2.0
+	var sph: SphereMesh = _unit_sphere_default
 	fireball.mesh = sph
 	fireball.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fmat := StandardMaterial3D.new()
@@ -597,11 +676,12 @@ static func spawn_explosion(world_root: Node3D, center: Vector3, radius: float =
 			1.35
 		)
 
+	if _explosion_ember_box == null:
+		_explosion_ember_box = BoxMesh.new()
+		_explosion_ember_box.size = Vector3(0.06, 0.06, 0.28)
 	for ei: int in range(6):
 		var emb := MeshInstance3D.new()
-		var ebm := BoxMesh.new()
-		ebm.size = Vector3(0.06, 0.06, 0.28)
-		emb.mesh = ebm
+		emb.mesh = _explosion_ember_box
 		emb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var emat := StandardMaterial3D.new()
 		emat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -797,10 +877,8 @@ static func spawn_thrown_projectile(world_root: Node3D, start_pos: Vector3, thro
 	else:
 		var mi := MeshInstance3D.new()
 		var mat := StandardMaterial3D.new()
-		var sph := SphereMesh.new()
-		sph.radius = 0.075
-		sph.height = 0.15
-		mi.mesh = sph
+		mi.mesh = _get_unit_sphere_8x4()
+		mi.scale = Vector3.ONE * 0.075
 		mat.albedo_color = Color(0.22, 0.30, 0.20)
 		mi.material_override = mat
 		holder.add_child(mi)
@@ -1006,10 +1084,8 @@ static func spawn_neck_blood_fountain(world_root: Node, anchor_node: Node3D) -> 
 			)
 			for di: int in range(3):
 				var drop := MeshInstance3D.new()
-				var dm := SphereMesh.new()
-				dm.radius = 0.022
-				dm.height = 0.044
-				drop.mesh = dm
+				drop.mesh = _get_unit_sphere_8x4()
+				drop.scale = Vector3.ONE * 0.022
 				drop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				var dmat := StandardMaterial3D.new()
 				dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -1021,7 +1097,7 @@ static func spawn_neck_blood_fountain(world_root: Node, anchor_node: Node3D) -> 
 				var dtw: Tween = world_root.create_tween()
 				dtw.set_parallel(true)
 				dtw.tween_property(drop, "global_position", npos + jet, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-				dtw.tween_property(drop, "scale", Vector3.ONE * 0.2, 0.24)
+				dtw.tween_property(drop, "scale", Vector3.ONE * 0.0044, 0.24)
 				dtw.chain().tween_callback(drop.queue_free)
 		)
 

@@ -23,6 +23,11 @@ var _dance_base_yaw: float = 0.0
 var ped_stat: Dictionary = {}
 var ped_type: String = "CIVMALE"
 var voice_group: String = "man"
+static var _sunbathe_towel_quad: QuadMesh = null
+
+
+static func clear_cache() -> void:
+	_sunbathe_towel_quad = null
 var _shopping_bag_node: Node3D = null
 var _seed_val: int = 0
 var _combat_enemy: Node3D = null
@@ -2396,9 +2401,10 @@ func start_sunbathing(towel_color: Color = Color(0.96, 0.34, 0.56)) -> void:
 	_sunbathe_elapsed = 0.0
 	if _sunbathe_towel == null:
 		_sunbathe_towel = MeshInstance3D.new()
-		var qm := QuadMesh.new()
-		qm.size = Vector2(0.95, 1.92)
-		_sunbathe_towel.mesh = qm
+		if _sunbathe_towel_quad == null:
+			_sunbathe_towel_quad = QuadMesh.new()
+			_sunbathe_towel_quad.size = Vector2(0.95, 1.92)
+		_sunbathe_towel.mesh = _sunbathe_towel_quad
 		_sunbathe_towel.rotation.x = -PI * 0.5
 		_sunbathe_towel.position = Vector3(0.0, 0.03, 0.15)
 		var tm := StandardMaterial3D.new()

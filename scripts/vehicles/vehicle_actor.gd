@@ -106,6 +106,15 @@ static var _plate_quad_mesh: QuadMesh = null
 static var _plate_glow_mat: StandardMaterial3D = null
 static var _domelight_sphere_mesh: SphereMesh = null
 static var _domelight_mat: StandardMaterial3D = null
+static var _puff_quad_mesh: QuadMesh = null
+static var _splash_quad_mesh: QuadMesh = null
+static var _wheel_spray_quad_mesh: QuadMesh = null
+static var _wheel_spray_ramp: Gradient = null
+static var _rim_spark_cyl_mesh: CylinderMesh = null
+static var _rim_spark_ramp: Gradient = null
+static var _damage_unit_quad_mesh: QuadMesh = null
+static var _rappel_rope_cyl_mesh: CylinderMesh = null
+static var _rappel_rope_mat: StandardMaterial3D = null
 
 
 static func clear_cache() -> void:
@@ -116,6 +125,15 @@ static func clear_cache() -> void:
 	_plate_glow_mat = null
 	_domelight_sphere_mesh = null
 	_domelight_mat = null
+	_puff_quad_mesh = null
+	_splash_quad_mesh = null
+	_wheel_spray_quad_mesh = null
+	_wheel_spray_ramp = null
+	_rim_spark_cyl_mesh = null
+	_rim_spark_ramp = null
+	_damage_unit_quad_mesh = null
+	_rappel_rope_cyl_mesh = null
+	_rappel_rope_mat = null
 var trunk_open: bool = false
 var _door_l_timer: float = 0.0
 var _door_r_timer: float = 0.0
@@ -3148,9 +3166,10 @@ func _spawn_puff(pos: Vector3, col: Color, end_scale: float) -> void:
 	if world_p == null:
 		return
 	var puff := MeshInstance3D.new()
-	var qm := QuadMesh.new()
-	qm.size = Vector2(0.55, 0.55)
-	puff.mesh = qm
+	if _puff_quad_mesh == null:
+		_puff_quad_mesh = QuadMesh.new()
+		_puff_quad_mesh.size = Vector2(0.55, 0.55)
+	puff.mesh = _puff_quad_mesh
 	puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -3218,26 +3237,28 @@ func _setup_wheel_water_spray(sz: Vector3) -> void:
 			Vector3(-wx, 0.18, wz_r),
 			Vector3(wx, 0.18, wz_r),
 		]
-	var spray_mat := StandardMaterial3D.new()
-	spray_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spray_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spray_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	spray_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	spray_mat.vertex_color_use_as_albedo = true
-	spray_mat.albedo_texture = _get_soft_mist_tex()
-
-	var quad := QuadMesh.new()
-	quad.size = Vector2(0.88, 0.88)
-	quad.material = spray_mat
-
-	var mist_ramp := Gradient.new()
-	mist_ramp.offsets = PackedFloat32Array([0.0, 0.20, 0.65, 1.0])
-	mist_ramp.colors = PackedColorArray([
-		Color(0.68, 0.86, 1.0, 0.12),
-		Color(0.72, 0.89, 1.0, 0.40),
-		Color(0.66, 0.84, 0.98, 0.18),
-		Color(0.60, 0.80, 0.96, 0.0),
-	])
+	if _wheel_spray_quad_mesh == null:
+		var spray_mat := StandardMaterial3D.new()
+		spray_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		spray_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		spray_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		spray_mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		spray_mat.vertex_color_use_as_albedo = true
+		spray_mat.albedo_texture = _get_soft_mist_tex()
+		_wheel_spray_quad_mesh = QuadMesh.new()
+		_wheel_spray_quad_mesh.size = Vector2(0.88, 0.88)
+		_wheel_spray_quad_mesh.material = spray_mat
+	if _wheel_spray_ramp == null:
+		_wheel_spray_ramp = Gradient.new()
+		_wheel_spray_ramp.offsets = PackedFloat32Array([0.0, 0.20, 0.65, 1.0])
+		_wheel_spray_ramp.colors = PackedColorArray([
+			Color(0.68, 0.86, 1.0, 0.12),
+			Color(0.72, 0.89, 1.0, 0.40),
+			Color(0.66, 0.84, 0.98, 0.18),
+			Color(0.60, 0.80, 0.96, 0.0),
+		])
+	var quad: QuadMesh = _wheel_spray_quad_mesh
+	var mist_ramp: Gradient = _wheel_spray_ramp
 
 	for idx: int in range(offsets.size()):
 		var cp := CPUParticles3D.new()
@@ -3331,9 +3352,10 @@ func _spawn_puddle_splash_fan(abs_spd: float, wet_factor: float) -> void:
 		for drop_i: int in range(3):
 			var origin: Vector3 = global_position + right_v * (side_s * 1.04) - back_v * (0.65 - float(drop_i) * 0.75) + Vector3(0.0, 0.20, 0.0)
 			var burst := MeshInstance3D.new()
-			var qm := QuadMesh.new()
-			qm.size = Vector2(0.85, 0.85)
-			burst.mesh = qm
+			if _splash_quad_mesh == null:
+				_splash_quad_mesh = QuadMesh.new()
+				_splash_quad_mesh.size = Vector2(0.85, 0.85)
+			burst.mesh = _splash_quad_mesh
 			var mat := StandardMaterial3D.new()
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -3632,29 +3654,31 @@ func _setup_rim_spark_emitters(sz: Vector3) -> void:
 			Vector3(wx, 0.05, wz_r),
 		]
 
-	var spark_mat := StandardMaterial3D.new()
-	spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	spark_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	spark_mat.vertex_color_use_as_albedo = true
-
-	var spark_needle := CylinderMesh.new()
-	spark_needle.top_radius = 0.0025
-	spark_needle.bottom_radius = 0.009
-	spark_needle.height = 0.14
-	spark_needle.radial_segments = 5
-	spark_needle.rings = 1
-	spark_needle.material = spark_mat
-
-	var spark_ramp := Gradient.new()
-	spark_ramp.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
-	spark_ramp.colors = PackedColorArray([
-		Color(1.0, 0.86, 0.38, 0.92),
-		Color(1.0, 0.56, 0.12, 0.82),
-		Color(0.96, 0.28, 0.04, 0.46),
-		Color(0.84, 0.12, 0.02, 0.0),
-	])
+	if _rim_spark_cyl_mesh == null:
+		var spark_mat := StandardMaterial3D.new()
+		spark_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		spark_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		spark_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		spark_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		spark_mat.vertex_color_use_as_albedo = true
+		_rim_spark_cyl_mesh = CylinderMesh.new()
+		_rim_spark_cyl_mesh.top_radius = 0.0025
+		_rim_spark_cyl_mesh.bottom_radius = 0.009
+		_rim_spark_cyl_mesh.height = 0.14
+		_rim_spark_cyl_mesh.radial_segments = 5
+		_rim_spark_cyl_mesh.rings = 1
+		_rim_spark_cyl_mesh.material = spark_mat
+	if _rim_spark_ramp == null:
+		_rim_spark_ramp = Gradient.new()
+		_rim_spark_ramp.offsets = PackedFloat32Array([0.0, 0.35, 0.75, 1.0])
+		_rim_spark_ramp.colors = PackedColorArray([
+			Color(1.0, 0.86, 0.38, 0.92),
+			Color(1.0, 0.56, 0.12, 0.82),
+			Color(0.96, 0.28, 0.04, 0.46),
+			Color(0.84, 0.12, 0.02, 0.0),
+		])
+	var spark_needle: CylinderMesh = _rim_spark_cyl_mesh
+	var spark_ramp: Gradient = _rim_spark_ramp
 
 	for idx: int in range(offsets.size()):
 		var cp := CPUParticles3D.new()
@@ -6649,9 +6673,11 @@ func _ensure_damage_fx_nodes() -> void:
 	_windshield_crack_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
 	_windshield_crack_mat.no_depth_test = false
 	_windshield_crack_mi = MeshInstance3D.new()
-	var wq := QuadMesh.new()
-	wq.size = Vector2(sz.x * 0.46, sz.y * 0.26)
-	_windshield_crack_mi.mesh = wq
+	if _damage_unit_quad_mesh == null:
+		_damage_unit_quad_mesh = QuadMesh.new()
+		_damage_unit_quad_mesh.size = Vector2.ONE
+	_windshield_crack_mi.mesh = _damage_unit_quad_mesh
+	_windshield_crack_mi.scale = Vector3(sz.x * 0.46, sz.y * 0.26, 1.0)
 	_windshield_crack_mi.material_override = _windshield_crack_mat
 	var ws_y: float = sz.y * (0.76 if vehicle_type == "vice_suv" else 0.73)
 	var ws_z: float = -sz.z * (0.21 if vehicle_type == "vice_suv" else 0.26)
@@ -6669,9 +6695,8 @@ func _ensure_damage_fx_nodes() -> void:
 	_hood_scorch_mat.albedo_texture = _get_scorch_scuff_tex()
 	_hood_scorch_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
 	_hood_scorch_mi = MeshInstance3D.new()
-	var hq := QuadMesh.new()
-	hq.size = Vector2(sz.x * 0.62, sz.z * 0.22)
-	_hood_scorch_mi.mesh = hq
+	_hood_scorch_mi.mesh = _damage_unit_quad_mesh
+	_hood_scorch_mi.scale = Vector3(sz.x * 0.62, sz.z * 0.22, 1.0)
 	_hood_scorch_mi.material_override = _hood_scorch_mat
 	_hood_scorch_mi.position = Vector3(0.0, sz.y * (0.64 if vehicle_type == "vice_suv" else 0.58), -sz.z * 0.34)
 	_hood_scorch_mi.rotation_degrees = Vector3(-84.0, 0.0, 0.0)
@@ -7028,18 +7053,20 @@ func _begin_heli_swat_rappel(ground_y: float) -> void:
 	_heli_rappel_timer = 3.2
 	_heli_rappel_ground_y = ground_y
 	_heli_rappel_anchor = Vector3(global_position.x, maxf(ground_y + 15.5, global_position.y), global_position.z)
-	var rope_mat := StandardMaterial3D.new()
-	rope_mat.albedo_color = Color(0.09, 0.09, 0.11)
-	rope_mat.roughness = 0.85
+	if _rappel_rope_mat == null:
+		_rappel_rope_mat = StandardMaterial3D.new()
+		_rappel_rope_mat.albedo_color = Color(0.09, 0.09, 0.11)
+		_rappel_rope_mat.roughness = 0.85
+	if _rappel_rope_cyl_mesh == null:
+		_rappel_rope_cyl_mesh = CylinderMesh.new()
+		_rappel_rope_cyl_mesh.top_radius = 0.028
+		_rappel_rope_cyl_mesh.bottom_radius = 0.028
+		_rappel_rope_cyl_mesh.height = 1.0
+		_rappel_rope_cyl_mesh.radial_segments = 6
 	for side_s: float in [-1.05, 1.05]:
 		var rope_mi := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.028
-		cyl.bottom_radius = 0.028
-		cyl.height = 1.0
-		cyl.radial_segments = 6
-		rope_mi.mesh = cyl
-		rope_mi.material_override = rope_mat
+		rope_mi.mesh = _rappel_rope_cyl_mesh
+		rope_mi.material_override = _rappel_rope_mat
 		rope_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(rope_mi)
 		_heli_rappel_ropes.append(rope_mi)

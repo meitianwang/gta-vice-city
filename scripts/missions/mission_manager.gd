@@ -6,6 +6,14 @@ const CutsceneDirectorScript = preload("res://scripts/missions/cutscene_director
 const BespokeMissionDirectorScript = preload("res://scripts/missions/bespoke_mission_director.gd")
 const VCEndCreditsScript = preload("res://scripts/data/vc_end_credits.gd")
 
+static var _occupant_flame_sphere: SphereMesh = null
+static var _pizza_box_mesh: BoxMesh = null
+
+
+static func clear_cache() -> void:
+	_occupant_flame_sphere = null
+	_pizza_box_mesh = null
+
 const HOTRING_TOTAL_RACERS: int = 16
 const DIRTRING_TOTAL_CHECKPOINTS: int = 32
 const MAX_AMBULANCE_SEATS: int = 3
@@ -3967,10 +3975,11 @@ func _attach_occupant_flame_visual(ped: NpcActor) -> void:
 	var holder := Node3D.new()
 	holder.name = "FireOccupantFlame"
 	var mi := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.36
-	sm.height = 0.92
-	mi.mesh = sm
+	if _occupant_flame_sphere == null:
+		_occupant_flame_sphere = SphereMesh.new()
+		_occupant_flame_sphere.radius = 0.36
+		_occupant_flame_sphere.height = 0.92
+	mi.mesh = _occupant_flame_sphere
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -4065,9 +4074,10 @@ func _nearest_pizza_shop(from_pos: Vector3) -> Dictionary:
 
 func _spawn_pizza_throw_visual(start_p: Vector3, end_p: Vector3) -> void:
 	var box := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.42, 0.08, 0.42)
-	box.mesh = bm
+	if _pizza_box_mesh == null:
+		_pizza_box_mesh = BoxMesh.new()
+		_pizza_box_mesh.size = Vector3(0.42, 0.08, 0.42)
+	box.mesh = _pizza_box_mesh
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.95, 0.78, 0.52)
 	box.material_override = mat

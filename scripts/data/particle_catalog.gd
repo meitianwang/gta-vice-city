@@ -20,10 +20,12 @@ static var _loaded: bool = false
 static var _table: Dictionary = {}
 static var _by_index: Dictionary = {}
 static var _fx_tex_cache: Dictionary = {}
+static var _particle_quad_cache: Dictionary = {}
 
 
 static func clear_cache() -> void:
 	_fx_tex_cache.clear()
+	_particle_quad_cache.clear()
 
 # 2DFX type=1 particle IDs mapped to semantic particle.cfg entries
 const TWODFX_PARTICLE_MAP: Dictionary = {
@@ -334,27 +336,12 @@ static func apply_to_cpu_particles(
 	var start_f: int = maxi(0, int(pcfg.get("start_anim_frame", 0)))
 	var final_f: int = maxi(start_f, int(pcfg.get("final_anim_frame", 0)))
 	var anim_spd: float = maxf(0.0, float(pcfg.get("anim_speed", 0.0)))
-	var pmat := StandardMaterial3D.new()
-	pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	if (pflags & FLAG_DRAW_OPAQUE) == 0:
-		pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	if pname in ADDITIVE_PARTICLES:
-		pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	pmat.vertex_color_use_as_albedo = true
-	pmat.albedo_color = Color.WHITE
-	if fx_tex != null:
-		pmat.albedo_texture = fx_tex
-	if fx_hframes > 1 or final_f > start_f or anim_spd > 0.01:
-		pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		pmat.particles_anim_h_frames = fx_hframes
-		pmat.particles_anim_v_frames = 1
-		pmat.particles_anim_loop = (pflags & FLAG_CYCLE_ANIM) != 0 or fx_hframes > 1
+	var is_anim_p: bool = (fx_hframes > 1 or final_f > start_f or anim_spd > 0.01)
+	if is_anim_p:
 		cp.anim_speed_min = maxf(0.65, anim_spd * 0.08)
 		cp.anim_speed_max = maxf(1.25, anim_spd * 0.12)
 		cp.anim_offset_min = 0.0
 		cp.anim_offset_max = float(maxi(0, fx_hframes - 1)) / float(fx_hframes)
-	else:
-		pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	var sx: float = maxf(0.0, float(pcfg.get("stretch_x", 0.0)))
 	var sy: float = maxf(0.0, float(pcfg.get("stretch_y", 0.0)))
 	var trail_m: float = float(pcfg.get("trail_len_mult", 0.0))
@@ -362,9 +349,30 @@ static func apply_to_cpu_particles(
 	var q_h: float = sc_p * clampf(1.0 + sy * 2.0, 1.0, 3.2)
 	if trail_m > 1.5 and (pflags & (FLAG_SPEED_TRAIL | FLAG_VERT_TRAIL | FLAG_SCREEN_TRAIL)) != 0:
 		q_h = maxf(q_h, sc_p * clampf(1.0 + trail_m * 0.01, 1.15, 2.8))
-	var qm := QuadMesh.new()
-	qm.size = Vector2(q_w, q_h)
-	qm.material = pmat
+	var q_key: String = "%s_%d_%d_%d_%d" % [pname, int(round(q_w * 100.0)), int(round(q_h * 100.0)), pflags & (FLAG_DRAW_OPAQUE | FLAG_CYCLE_ANIM), 1 if is_anim_p else 0]
+	var qm: QuadMesh = _particle_quad_cache.get(q_key, null) as QuadMesh
+	if qm == null:
+		var pmat := StandardMaterial3D.new()
+		pmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if (pflags & FLAG_DRAW_OPAQUE) == 0:
+			pmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		if pname in ADDITIVE_PARTICLES:
+			pmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		pmat.vertex_color_use_as_albedo = true
+		pmat.albedo_color = Color.WHITE
+		if fx_tex != null:
+			pmat.albedo_texture = fx_tex
+		if is_anim_p:
+			pmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+			pmat.particles_anim_h_frames = fx_hframes
+			pmat.particles_anim_v_frames = 1
+			pmat.particles_anim_loop = (pflags & FLAG_CYCLE_ANIM) != 0 or fx_hframes > 1
+		else:
+			pmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		qm = QuadMesh.new()
+		qm.size = Vector2(q_w, q_h)
+		qm.material = pmat
+		_particle_quad_cache[q_key] = qm
 	cp.mesh = qm
 	var create_r: float = float(pcfg.get("create_range", 0.0))
 	cp.visibility_range_end = clampf(create_r, 24.0, 140.0) if create_r > 1.0 else 75.0

@@ -29,6 +29,7 @@ static var _tommy_jeans_tex: Texture2D = null
 static var _lance_head_tex: Texture2D = null
 static var _lance_body_tex: Texture2D = null
 static var _char_shadow_mat: StandardMaterial3D = null
+static var _char_shadow_plane_mesh: PlaneMesh = null
 
 const MOTION_BANK_PATH: String = "res://assets/vc/characters/humanoid_motion.bin"
 static var _motion_bank_loaded: bool = false
@@ -44,6 +45,7 @@ static func clear_cache() -> void:
 	_lance_head_tex = null
 	_lance_body_tex = null
 	_char_shadow_mat = null
+	_char_shadow_plane_mesh = null
 	_motion_bank_loaded = false
 	_motion_bone_names = PackedStringArray()
 	_motion_clips.clear()
@@ -823,10 +825,11 @@ func setup_style(preset: String, seed_val: int = 0, outfit_idx: int = 0) -> void
 	_auto_transient_clip = ""
 	_auto_transient_timer = 0.0
 	_auto_was_fast = false
-	var csh_pm := PlaneMesh.new()
-	csh_pm.size = Vector2(0.96, 0.96)
+	if _char_shadow_plane_mesh == null:
+		_char_shadow_plane_mesh = PlaneMesh.new()
+		_char_shadow_plane_mesh.size = Vector2(0.96, 0.96)
 	_contact_shadow_mi = MeshInstance3D.new()
-	_contact_shadow_mi.mesh = csh_pm
+	_contact_shadow_mi.mesh = _char_shadow_plane_mesh
 	_contact_shadow_mi.material_override = _get_char_shadow_mat()
 	_contact_shadow_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_contact_shadow_mi.position = Vector3(0.0, 0.025, 0.0)

@@ -23,6 +23,13 @@ var prop_cell_key: String = ""
 var origin_pos: Vector3 = Vector3.ZERO
 var box_size: Vector3 = Vector3(0.65, 1.25, 0.65)
 var causes_explosion_override: bool = false
+static var _hydrant_drop_sphere: SphereMesh = null
+static var _hydrant_col_cyl: CylinderMesh = null
+
+
+static func clear_cache() -> void:
+	_hydrant_drop_sphere = null
+	_hydrant_col_cyl = null
 var is_broken: bool = false
 
 var _vel: Vector3 = Vector3.ZERO
@@ -391,25 +398,27 @@ func _spawn_hydrant_geyser(world_p: Node, pos: Vector3) -> void:
 	stream.initial_velocity_max = 14.2
 	stream.scale_amount_min = 0.65
 	stream.scale_amount_max = 1.45
-	var w_mat := StandardMaterial3D.new()
-	w_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	w_mat.albedo_color = Color(0.78, 0.94, 1.0, 0.68)
-	var sp := SphereMesh.new()
-	sp.radius = 0.14
-	sp.height = 0.28
-	sp.radial_segments = 6
-	sp.rings = 3
-	sp.material = w_mat
-	stream.mesh = sp
+	if _hydrant_drop_sphere == null:
+		var w_mat := StandardMaterial3D.new()
+		w_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		w_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		w_mat.albedo_color = Color(0.78, 0.94, 1.0, 0.68)
+		_hydrant_drop_sphere = SphereMesh.new()
+		_hydrant_drop_sphere.radius = 0.14
+		_hydrant_drop_sphere.height = 0.28
+		_hydrant_drop_sphere.radial_segments = 6
+		_hydrant_drop_sphere.rings = 3
+		_hydrant_drop_sphere.material = w_mat
+	stream.mesh = _hydrant_drop_sphere
 	geyser.add_child(stream)
 
 	var col_mi := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.16
-	cyl.bottom_radius = 0.07
-	cyl.height = 4.6
-	col_mi.mesh = cyl
+	if _hydrant_col_cyl == null:
+		_hydrant_col_cyl = CylinderMesh.new()
+		_hydrant_col_cyl.top_radius = 0.16
+		_hydrant_col_cyl.bottom_radius = 0.07
+		_hydrant_col_cyl.height = 4.6
+	col_mi.mesh = _hydrant_col_cyl
 	col_mi.position = Vector3(0.0, 2.3, 0.0)
 	var col_mat := StandardMaterial3D.new()
 	col_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

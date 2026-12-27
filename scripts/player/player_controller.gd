@@ -23,6 +23,11 @@ var nearest_vehicle: VehicleActor = null
 var nearest_shop: Dictionary = {}
 var pending_weapon_swap: Dictionary = {}
 var _last_weapon_swap_msec: int = -5000
+static var _swim_foam_sphere_mesh: SphereMesh = null
+
+
+static func clear_cache() -> void:
+	_swim_foam_sphere_mesh = null
 var _store_item_cursor: int = 0
 var _last_store_id: String = ""
 
@@ -3482,10 +3487,11 @@ func _spawn_swim_foam_drop() -> void:
 		return
 	var foam := MeshInstance3D.new()
 	foam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var sm := SphereMesh.new()
-	sm.radius = 0.11
-	sm.height = 0.05
-	foam.mesh = sm
+	if _swim_foam_sphere_mesh == null:
+		_swim_foam_sphere_mesh = SphereMesh.new()
+		_swim_foam_sphere_mesh.radius = 0.11
+		_swim_foam_sphere_mesh.height = 0.05
+	foam.mesh = _swim_foam_sphere_mesh
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

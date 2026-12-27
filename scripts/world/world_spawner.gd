@@ -34,6 +34,10 @@ static var _s_pickup_bubble_shader: Shader = null
 static var _s_pickup_rim_only_mats: Dictionary = {}
 static var _s_pickup_rimmed_mats: Dictionary = {}
 static var _s_pickup_bubble_mats: Dictionary = {}
+static var _s_pickup_ground_unit_quad: QuadMesh = null
+static var _s_pickup_corona_quad: QuadMesh = null
+static var _s_pickup_fb_sphere: SphereMesh = null
+static var _s_pickup_fb_box: BoxMesh = null
 
 
 static func clear_cache() -> void:
@@ -43,6 +47,10 @@ static func clear_cache() -> void:
 	_s_pickup_rim_only_mats.clear()
 	_s_pickup_rimmed_mats.clear()
 	_s_pickup_bubble_mats.clear()
+	_s_pickup_ground_unit_quad = null
+	_s_pickup_corona_quad = null
+	_s_pickup_fb_sphere = null
+	_s_pickup_fb_box = null
 
 
 func _ready() -> void:
@@ -1902,9 +1910,11 @@ static func _collect_pickup_mesh_bounds(root_n: Node3D, cur_xf: Transform3D, out
 
 static func _add_pickup_ground_pool(root: Node3D, glow_col: Color, offset_y: float, pool_size: float = 1.18, alpha_v: float = 0.42) -> void:
 	var ground_glow := MeshInstance3D.new()
-	var d_quad := QuadMesh.new()
-	d_quad.size = Vector2(pool_size, pool_size)
-	ground_glow.mesh = d_quad
+	if _s_pickup_ground_unit_quad == null:
+		_s_pickup_ground_unit_quad = QuadMesh.new()
+		_s_pickup_ground_unit_quad.size = Vector2.ONE
+	ground_glow.mesh = _s_pickup_ground_unit_quad
+	ground_glow.scale = Vector3(pool_size, pool_size, 1.0)
 	ground_glow.rotation_degrees.x = -90.0
 	ground_glow.position = Vector3(0.0, offset_y, 0.0)
 	ground_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1936,10 +1946,11 @@ static func build_pickup_prop_visual(pickup_glb: String, glow_col: Color, scale_
 		root.add_child(inst)
 	else:
 		var fb := MeshInstance3D.new()
-		var sm := SphereMesh.new()
-		sm.radius = 0.28
-		sm.height = 0.56
-		fb.mesh = sm
+		if _s_pickup_fb_sphere == null:
+			_s_pickup_fb_sphere = SphereMesh.new()
+			_s_pickup_fb_sphere.radius = 0.28
+			_s_pickup_fb_sphere.height = 0.56
+		fb.mesh = _s_pickup_fb_sphere
 		fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var fm := StandardMaterial3D.new()
 		fm.albedo_color = glow_col
@@ -2025,9 +2036,10 @@ func _build_weapon_pickup_visual(weapon_id: String) -> Node3D:
 		tilt.add_child(inst)
 	else:
 		var fb := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(0.42, 0.16, 0.08)
-		fb.mesh = bm
+		if _s_pickup_fb_box == null:
+			_s_pickup_fb_box = BoxMesh.new()
+			_s_pickup_fb_box.size = Vector3(0.42, 0.16, 0.08)
+		fb.mesh = _s_pickup_fb_box
 		fb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var fm := StandardMaterial3D.new()
 		fm.albedo_color = Color(0.22, 0.24, 0.28)
@@ -2042,9 +2054,10 @@ func _build_weapon_pickup_visual(weapon_id: String) -> Node3D:
 		tilt.rotation_degrees = Vector3(0.0, 0.0, 8.0)
 
 	var corona := MeshInstance3D.new()
-	var c_quad := QuadMesh.new()
-	c_quad.size = Vector2(0.92, 0.92)
-	corona.mesh = c_quad
+	if _s_pickup_corona_quad == null:
+		_s_pickup_corona_quad = QuadMesh.new()
+		_s_pickup_corona_quad.size = Vector2(0.92, 0.92)
+	corona.mesh = _s_pickup_corona_quad
 	corona.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var c_mat := StandardMaterial3D.new()
 	c_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

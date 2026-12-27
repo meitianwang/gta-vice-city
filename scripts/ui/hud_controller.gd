@@ -1417,6 +1417,11 @@ const _HUD_REGEX_EN: Array = [
 	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭医护任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Paramedic missions."],
 	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭消防车任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Firefighter missions."],
 	["^按 \\[color=#dbffdb\\]\\[CapsLock\\]\\[/color\\] 或 \\[color=#dbffdb\\]\\[Num\\+\\]\\[/color\\] 开启或关闭披萨派送任务。$", "Press [color=#dbffdb][CapsLock][/color] or [color=#dbffdb][Num+][/color] to toggle Pizza Boy missions."],
+	["^按 \\[CapsLock\\] 或 \\[Num\\+\\] 开启或关闭出租车任务。$", "Press [CapsLock] or [Num+] to toggle Taxi Driver missions."],
+	["^按 \\[CapsLock\\] 或 \\[Num\\+\\] 开启或关闭义警任务。$", "Press [CapsLock] or [Num+] to toggle Vigilante missions."],
+	["^按 \\[CapsLock\\] 或 \\[Num\\+\\] 开启或关闭医护任务。$", "Press [CapsLock] or [Num+] to toggle Paramedic missions."],
+	["^按 \\[CapsLock\\] 或 \\[Num\\+\\] 开启或关闭消防车任务。$", "Press [CapsLock] or [Num+] to toggle Firefighter missions."],
+	["^按 \\[CapsLock\\] 或 \\[Num\\+\\] 开启或关闭披萨派送任务。$", "Press [CapsLock] or [Num+] to toggle Pizza Boy missions."],
 	["^当前防弹护甲已满，无需重复购买。$", "Body armor is already full."],
 	["^您已拥有此款冷兵器。$", "You already own this melee weapon."],
 	["^任务中无法保存游戏。$", "Cannot save during a mission."],
@@ -1549,6 +1554,7 @@ static func _translate_text_en_uncached(raw_text: String) -> String:
 	if HudEnObjectives.TERM_EN.has(stripped):
 		return String(HudEnObjectives.TERM_EN[stripped])
 	_compile_obj_regexes()
+	var first_partial: String = ""
 	for crp_o: Variant in _hud_obj_regex_compiled:
 		var cra_o: Array = crp_o as Array
 		var rx_o: RegEx = cra_o[0] as RegEx
@@ -1556,7 +1562,15 @@ static func _translate_text_en_uncached(raw_text: String) -> String:
 			var rx_o_out: String = rx_o.sub(raw_text, String(cra_o[1]), false).replace("__USD__", "$")
 			if has_cjk(rx_o_out):
 				rx_o_out = _replace_known_terms_en(rx_o_out)
-			return rx_o_out
+			if has_cjk(rx_o_out):
+				for pair_o: Variant in _HUD_PHRASE_EN:
+					var arr_o: Array = pair_o as Array
+					if arr_o.size() >= 2 and rx_o_out.contains(String(arr_o[0])):
+						rx_o_out = rx_o_out.replace(String(arr_o[0]), String(arr_o[1]))
+			if not has_cjk(rx_o_out):
+				return rx_o_out.replace("、", ", ")
+			if first_partial == "":
+				first_partial = rx_o_out
 	if _hud_regex_compiled.is_empty():
 		for rp: Variant in _HUD_REGEX_EN:
 			var rpa: Array = rp as Array
@@ -1575,7 +1589,21 @@ static func _translate_text_en_uncached(raw_text: String) -> String:
 					var arr2: Array = pair2 as Array
 					if arr2.size() >= 2 and rx_out.contains(String(arr2[0])):
 						rx_out = rx_out.replace(String(arr2[0]), String(arr2[1]))
-			return rx_out
+			if not has_cjk(rx_out):
+				return rx_out.replace("、", ", ")
+			if first_partial == "":
+				first_partial = rx_out
+	var colon_idx: int = raw_text.find("：")
+	if colon_idx > 0 and colon_idx < raw_text.length() - 1:
+		var lhs: String = raw_text.substr(0, colon_idx).strip_edges()
+		var rhs: String = raw_text.substr(colon_idx + 1).strip_edges()
+		if lhs != "" and rhs != "" and (HudEnObjectives.TERM_EN.has(lhs) or HudEnObjectives.EXACT.has(lhs)):
+			var lhs_en: String = _translate_text_en_uncached(lhs)
+			var rhs_en: String = _translate_text_en_uncached(rhs)
+			if not has_cjk(lhs_en) and not has_cjk(rhs_en):
+				return "%s: %s" % [lhs_en, rhs_en]
+	if first_partial != "":
+		return first_partial
 	var out: String = raw_text
 	for pair: Variant in _HUD_PHRASE_EN:
 		var arr: Array = pair as Array

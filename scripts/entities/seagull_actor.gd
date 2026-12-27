@@ -18,12 +18,14 @@ var _visual_root: Node3D = null
 static var _white_mat: StandardMaterial3D = null
 static var _grey_tip_mat: StandardMaterial3D = null
 static var _beak_mat: StandardMaterial3D = null
+static var _feather_quad_mesh: QuadMesh = null
 
 
 static func clear_cache() -> void:
 	_white_mat = null
 	_grey_tip_mat = null
 	_beak_mat = null
+	_feather_quad_mesh = null
 
 
 static func _ensure_mats() -> void:
@@ -200,14 +202,15 @@ func apply_damage(amount: float, hit_pos: Vector3, attacker: Node = null) -> voi
 		feathers.explosiveness = 0.94
 		feathers.amount = 14
 		feathers.lifetime = 1.35
-		var qm := QuadMesh.new()
-		qm.size = Vector2(0.14, 0.08)
-		var fm := StandardMaterial3D.new()
-		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		fm.albedo_color = Color(0.96, 0.97, 1.0, 0.92)
-		qm.material = fm
-		feathers.mesh = qm
+		if _feather_quad_mesh == null:
+			_feather_quad_mesh = QuadMesh.new()
+			_feather_quad_mesh.size = Vector2(0.14, 0.08)
+			var fm := StandardMaterial3D.new()
+			fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			fm.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+			fm.albedo_color = Color(0.96, 0.97, 1.0, 0.92)
+			_feather_quad_mesh.material = fm
+		feathers.mesh = _feather_quad_mesh
 		feathers.direction = Vector3.UP
 		feathers.spread = 180.0
 		feathers.initial_velocity_min = 1.8

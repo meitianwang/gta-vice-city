@@ -111,6 +111,10 @@ func _exit_tree() -> void:
 	WorldSpawner.clear_cache()
 	WorldFxDecalManager.clear_cache()
 	SeagullActor.clear_cache()
+	PlayerController.clear_cache()
+	BreakableProp.clear_cache()
+	NpcActor.clear_cache()
+	MissionManager.clear_cache()
 
 
 const WATER_GRID_MIN_X: float = -2448.0
@@ -5540,7 +5544,33 @@ func _tick_cli_automation() -> void:
 				"按 [color=#dbffdb][CapsLock][/color] 或 [color=#dbffdb][Num+][/color] 开启或关闭出租车任务。",
 				"当前防弹护甲已满，无需重复购买。",
 				"摩托翘头特技：5 秒 (42 米)  奖金 $100",
-				"INSANE STUNT：$500  距离：35.2m  高度：8.4m  空翻：1  旋转：180°",
+				"疯狂特技奖：$250  距离：35.2m  高度：8.4m  空翻：0  旋转：180°",
+				"双重疯狂特技奖：$500  距离：42.0m  高度：10.5m  空翻：1  旋转：360°",
+				"三重疯狂特技奖：$850  距离：51.0m  高度：12.2m  空翻：2  旋转：540°",
+				"四重完美疯狂特技奖：$1200  距离：65.4m  高度：15.8m  空翻：3  旋转：720°",
+				"您没有足够的现金购买 M60重机枪（需 $8000）",
+				"按 [color=#dbffdb][Tab][/color] 或 [color=#dbffdb][B][/color] 以 $8000 购买 M60重机枪（100 发）",
+				"按 [color=#dbffdb][Tab][/color] 或 [color=#dbffdb][B][/color] 替换当前槽位武器（泵动喷子）",
+				"此处商业资产当前尚未对外挂牌出售",
+				"您在执行任务时无法购买资产",
+				"您没有足够的现金购买此处资产",
+				"按 [color=#dbffdb][Tab][/color] 或 [color=#dbffdb][B][/color] 以 $120000 购买马里布夜总会",
+				"[1/5] 防弹背心 (Body Armor) ($200) · 按 [color=#dbffdb][Q]/[E][/color] 选货，按 [color=#dbffdb][B][/color] 或 [color=#dbffdb][Tab][/color] 购买",
+				"[2/5] 泵动喷子 · 25发 ($500) · 按 [color=#dbffdb][Q]/[E][/color] 选货，按 [color=#dbffdb][B][/color] 或 [color=#dbffdb][Tab][/color] 购买",
+				"按 [color=#dbffdb][B][/color] 保存游戏并恢复生命值",
+				"按 [color=#dbffdb][B][/color] AMMU-NATION 海滩区军火店 (免费)",
+				"完成海地帮派任务后回到这里。",
+				"完成飞车帮派任务后回到这里。",
+				"⚠ 请在 25 秒内返回你的考夫曼出租车以继续副业执勤！",
+				"⚠ 请在 15 秒内返回你的执勤特种车辆以继续副业执勤！",
+				"按住鼠标左键喷射高压水炮，扑灭着火车辆与逃窜乘员！",
+				"大雨泥泞赛道破纪录大奖（第 2 次刷新 · 01:42）！",
+				"第 3 次刷新个人最快圈速纪录（01:35）！",
+				"热圈竞速赛：热圈耐力赛仅获第 5 名，需进入前 3 名",
+				"泥地越野试炼：完赛用时 02:18 未能打破当前个人最快纪录 02:05！",
+				"海景酒店 (Ocean View)",
+				"安全屋",
+				"现金不足，需要 $500。",
 				"进入私人包厢观看演出至少需要 $5。",
 				"您的现金不足（需要 $250）。",
 				"加装车载炸弹需要 $500。",
@@ -5582,6 +5612,42 @@ func _tick_cli_automation() -> void:
 			]
 			for _ek_raw: Variant in HudEnObjectives.EXACT.keys():
 				_en_probes.append(String(_ek_raw))
+			# Real-runtime full catalog coverage: 75 missions pass/fail/save, 17 properties, 12 outfits, 11 diners, 11 storage garages, 107 vehicles, 10 HPU
+			for _mc_d: Dictionary in MissionManager.MISSION_CATALOG:
+				var _ms_zh: String = String(_mc_d.get("title", "")).split(" (")[0]
+				_en_probes.append(_ms_zh)
+				_en_probes.append("%s · 奖金 +$%d" % [_ms_zh, maxi(100, int(_mc_d.get("reward", 100)))])
+				_en_probes.append("%s：汤米失去行动能力，任务失败" % _ms_zh)
+			for _pr_d: Dictionary in PickupCatalog.PROPERTIES:
+				var _pf: String = String(_pr_d.get("name", ""))
+				var _ps: String = _pf.split(" (")[0]
+				_en_probes.append(_ps)
+				if int(_pr_d.get("daily_income", 0)) > 0:
+					_en_probes.append("%s · 每日最高分红 $%d（门口现已解锁存档点与收益图标）" % [_pf, int(_pr_d.get("daily_income", 0))])
+					_en_probes.append("%s 现已每日最高产出 $%d，记得定期前来收取分红" % [_ps, int(_pr_d.get("daily_income", 0))])
+				else:
+					_en_probes.append("%s · 安全屋已购置，现可通过存档磁带随时保存进度" % _pf)
+			for _of_d: Dictionary in CharacterVisuals.TOMMY_OUTFITS:
+				_en_probes.append("已换上 %s。" % String(_of_d.get("name", "")).split(" (")[0])
+			for _dn_d: Dictionary in WorldGameplayCatalog.FAST_FOOD_COUNTERS:
+				_en_probes.append("享用 %s 招牌套餐（-$5），生命值已恢复。" % String(_dn_d.get("name", "")))
+			for _gr_d: Dictionary in WorldGameplayCatalog.GARAGES:
+				if String(_gr_d.get("kind", "")) == "storage":
+					_en_probes.append("%s 已存入并自动修复您的载具（1 / 2）。" % String(_gr_d.get("name", "")))
+			for _vk_raw: Variant in VehicleCatalog.VEHICLES.keys():
+				var _vsp: Dictionary = VehicleCatalog.VEHICLES[_vk_raw] as Dictionary
+				_en_probes.append("全新展厅奖品车 %s 已停入阳光车行玻璃展厅！" % String(_vsp.get("name", String(_vk_raw))))
+			for _hp_d: Dictionary in WeaponCatalog.HIDDEN_PACKAGE_UNLOCKS:
+				_en_probes.append("已收集 %d / 100 个隐藏包裹 (+$100) · 已解锁：%s！" % [int(_hp_d.get("count", 10)), String(_hp_d.get("label", ""))])
+			# P1-2: _strip_bbcode must keep [B] keycaps intact so BRIEFS EN regex succeeds
+			var _gun_brief_raw: String = "海滩枪械店 — [1/4] 防弹背心  售价: $200\n按 [A]/[D] 浏览展柜，按 [Enter] 或 [B] 购买，按 [Backspace] 或 [F] 离开柜台。"
+			var _gun_brief_stripped: String = _strip_bbcode(_gun_brief_raw)
+			if not _gun_brief_stripped.contains("[B]") or _strip_bbcode("[b]粗体[/b] [B]") != "粗体 [B]":
+				dr1_fails.append("p1_2_strip_bbcode_keycap")
+			_en_probes.append(_gun_brief_stripped)
+			var _gun_brief_en: String = HudController.translate_text_en(_gun_brief_stripped)
+			if not _gun_brief_en.contains("[B]") or HudController.has_cjk(_gun_brief_en):
+				dr1_fails.append("p1_2_gun_brief_en")
 			var _rx_br_leak := RegEx.new()
 			_rx_br_leak.compile("\\$[1-9](?![0-9])")
 			for _ep: String in _en_probes:
@@ -7092,8 +7158,22 @@ static func _strip_bbcode(raw: String) -> String:
 		if raw[i] == "[":
 			var close_idx: int = raw.find("]", i + 1)
 			if close_idx > i:
-				var tag_inner: String = raw.substr(i + 1, close_idx - i - 1).to_lower()
-				if tag_inner in ["b", "/b", "i", "/i", "u", "/u", "center", "/center", "/color", "/font_size", "/url"] or tag_inner.begins_with("color=") or tag_inner.begins_with("font_size=") or tag_inner.begins_with("url=") or tag_inner.begins_with("img"):
+				var tag_raw: String = raw.substr(i + 1, close_idx - i - 1)
+				var tag_inner: String = tag_raw.to_lower()
+				var is_unambiguous: bool = (
+					tag_inner in ["/b", "/i", "/u", "/s", "center", "/center", "/color", "/font_size", "/url"]
+					or tag_inner.begins_with("color=")
+					or tag_inner.begins_with("font_size=")
+					or tag_inner.begins_with("url=")
+					or tag_inner == "img"
+					or tag_inner.begins_with("img=")
+					or tag_inner.begins_with("img ")
+				)
+				var is_paired_fmt: bool = (
+					tag_raw in ["b", "i", "u", "s"]
+					and raw.findn("[/" + tag_raw + "]", close_idx + 1) != -1
+				)
+				if is_unambiguous or is_paired_fmt:
 					i = close_idx + 1
 					continue
 		out += raw[i]

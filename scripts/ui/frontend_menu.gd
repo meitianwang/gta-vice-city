@@ -1927,10 +1927,14 @@ func _build_save_slot_rows(mode: String) -> void:
 		var exists: bool = bool(meta.get("exists", false))
 		var slot_prefix: String = _tr("存档槽位 %d" % s_idx, "SAVE SLOT %d" % s_idx)
 		if exists:
-			var title_s: String = "%s  —  %s" % [slot_prefix, String(meta.get("title", ""))]
+			var raw_title_s: String = String(meta.get("title", ""))
+			var disp_title_s: String = _localize_save_text(raw_title_s)
+			var raw_dist_s: String = String(meta.get("district", ""))
+			var disp_dist_s: String = _localize_save_text(raw_dist_s)
+			var title_s: String = "%s  —  %s" % [slot_prefix, disp_title_s]
 			var sub_s: String = _tr(
-				"%s  ·  第 %d 天 %s" % [String(meta.get("district", "")), int(meta.get("day_num", 1)), String(meta.get("clock_text", "22:00"))],
-				"%s  ·  Day %d %s" % [String(meta.get("district", "")), int(meta.get("day_num", 1)), String(meta.get("clock_text", "22:00"))]
+				"%s  ·  第 %d 天 %s" % [raw_dist_s, int(meta.get("day_num", 1)), String(meta.get("clock_text", "22:00"))],
+				"%s  ·  Day %d %s" % [disp_dist_s, int(meta.get("day_num", 1)), String(meta.get("clock_text", "22:00"))]
 			)
 			var val_s: String = "$%d   ·   %.1f%%" % [int(meta.get("cash", 0)), float(meta.get("completion_pct", 0.0))]
 			_append_row({
@@ -2465,12 +2469,18 @@ func _close_tab_confirmation(restore_list: bool = true) -> void:
 		_list_scroll.visible = true
 
 
+func _localize_save_text(raw_s: String) -> String:
+	if raw_s == "" or GameState.get_ui_lang() != "en":
+		return raw_s
+	return HudController.translate_text_en(raw_s)
+
+
 func _format_slot_display_name(slot_idx: int) -> String:
 	var slots: Array[Dictionary] = GameState.list_save_slots()
 	for meta: Dictionary in slots:
 		if int(meta.get("slot_index", -99)) == slot_idx:
 			var prefix: String = _tr("存档槽位 %d" % slot_idx, "SAVE SLOT %d" % slot_idx)
-			var t_str: String = String(meta.get("title", "")).strip_edges()
+			var t_str: String = _localize_save_text(String(meta.get("title", "")).strip_edges())
 			if bool(meta.get("exists", false)) and t_str != "":
 				return "%s — %s" % [prefix, t_str]
 			return prefix
