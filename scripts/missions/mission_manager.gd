@@ -1083,9 +1083,9 @@ func _enter_intro_stage_1(announce_title: bool) -> void:
 	if pl != null and is_instance_valid(pl):
 		pl.visible = true
 		var sp_g: Vector3 = _ground_pos(GameState.NEW_GAME_SPAWN_POS, 0.08)
-		if pl.global_position.distance_to(sp_g) > 2.5 or announce_title:
+		if announce_title:
 			pl.teleport_to_world_pos(sp_g, GameState.NEW_GAME_SPAWN_YAW)
-		else:
+		elif GameState.active_interior_id == "" and pl.global_position.distance_to(sp_g) < 35.0:
 			pl.set_facing_yaw(GameState.NEW_GAME_SPAWN_YAW)
 	var pink_col := Color(1.0, 0.38, 0.82)
 	var drive_pos: Vector3 = _ground_pos(GameState.HOTEL_DRIVE_POS, 0.04)

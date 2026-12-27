@@ -169,14 +169,14 @@ uniform float vc_night_emission = 0.0;
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_albedo = true;
 uniform vec4 base_color = vec4(1.0);
-uniform float emission_energy = 2.2;
+uniform float emission_energy = 1.25;
 uniform float night_only = 0.0;
 
 void fragment() {
 	vec4 tex = has_albedo ? texture(tex_albedo, UV) : vec4(1.0);
 	vec4 vc = COLOR;
 	float vis = mix(1.0, vc_night_emission, night_only);
-	ALBEDO = tex.rgb * vc.rgb * base_color.rgb * emission_energy;
+	ALBEDO = clamp(tex.rgb * vc.rgb * base_color.rgb * emission_energy, vec3(0.0), vec3(1.12));
 	ALPHA = clamp(tex.a * vc.a * base_color.a * vis, 0.0, 1.0);
 }
 """
@@ -190,15 +190,15 @@ uniform float vc_night_emission = 0.0;
 uniform sampler2D tex_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool has_albedo = false;
 uniform vec3 tube_color = vec3(1.0);
-uniform float emission_energy = 2.6;
+uniform float emission_energy = 1.25;
 
 void fragment() {
 	vec3 tex = has_albedo ? texture(tex_albedo, UV).rgb : vec3(1.0);
 	vec3 c = tex * tube_color;
-	ALBEDO = mix(c * 0.28 + vec3(0.10), c, vc_night_emission);
-	ROUGHNESS = 0.22;
-	SPECULAR = 0.68;
-	EMISSION = c * (emission_energy * vc_night_emission);
+	ALBEDO = mix(c * 0.28 + vec3(0.10), c * 0.88, vc_night_emission);
+	ROUGHNESS = 0.24;
+	SPECULAR = 0.62;
+	EMISSION = clamp(c * (emission_energy * vc_night_emission), vec3(0.0), vec3(1.18));
 }
 """
 
@@ -862,7 +862,7 @@ static func _apply_world_pbr_detail(
 		if d_tex != null:
 			nmat.set_shader_parameter("tex_albedo", d_tex)
 		nmat.set_shader_parameter("base_color", Vector4(sm.albedo_color.r, sm.albedo_color.g, sm.albedo_color.b, sm.albedo_color.a))
-		nmat.set_shader_parameter("emission_energy", maxf(0.65, minf(float(ext.get("emissive_energy", 1.45)), 1.35)))
+		nmat.set_shader_parameter("emission_energy", maxf(0.55, minf(float(ext.get("emissive_energy", 1.15)), 1.05)))
 		nmat.set_shader_parameter("night_only", 1.0 if surf_type == "neon_night" else 0.0)
 		if surf_type == "neon_night":
 			_register_night_shader_mat(nmat)
@@ -879,7 +879,7 @@ static func _apply_world_pbr_detail(
 		if tc.r + tc.g + tc.b < 0.03:
 			tc = sm.albedo_color
 		tmat.set_shader_parameter("tube_color", Vector3(tc.r, tc.g, tc.b))
-		tmat.set_shader_parameter("emission_energy", maxf(0.85, minf(float(ext.get("emissive_energy", 1.85)), 1.65)))
+		tmat.set_shader_parameter("emission_energy", maxf(0.55, minf(float(ext.get("emissive_energy", 1.10)), 0.92)))
 		_register_night_shader_mat(tmat)
 		return tmat
 

@@ -371,25 +371,28 @@ func _setup_rain_particles() -> void:
 	rain_streaks.initial_velocity_max = 40.0
 
 	var streak_ramp := Gradient.new()
-	streak_ramp.offsets = PackedFloat32Array([0.0, 0.20, 0.80, 1.0])
+	streak_ramp.offsets = PackedFloat32Array([0.0, 0.22, 0.78, 1.0])
 	streak_ramp.colors = PackedColorArray([
-		Color(0.76, 0.86, 1.0, 0.0),
-		Color(0.78, 0.88, 1.0, 0.28),
-		Color(0.78, 0.88, 1.0, 0.24),
-		Color(0.76, 0.86, 1.0, 0.0),
+		Color(0.68, 0.80, 0.96, 0.0),
+		Color(0.70, 0.82, 0.98, 0.19),
+		Color(0.68, 0.80, 0.96, 0.14),
+		Color(0.66, 0.78, 0.94, 0.0),
 	])
 	rain_streaks.color_ramp = streak_ramp
 
 	var streak_mat := StandardMaterial3D.new()
 	streak_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	streak_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	streak_mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	streak_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	streak_mat.vertex_color_use_as_albedo = true
 	streak_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
+	streak_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+	streak_mat.distance_fade_min_distance = 3.2
+	streak_mat.distance_fade_max_distance = 6.5
 
 	var streak_mesh := BoxMesh.new()
-	streak_mesh.size = Vector3(0.010, 1.15, 0.010)
+	streak_mesh.size = Vector3(0.007, 0.92, 0.007)
 	streak_mesh.material = streak_mat
 	rain_streaks.mesh = streak_mesh
 	rain_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -852,24 +855,24 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		var top_c: Color = tc_sky_top.lerp(tc_top_cloud, cloud_blend * 0.55)
 		var bot_c: Color = tc_sky_bot.lerp(tc_low_clouds.lerp(tc_bot_cloud, 0.45), cloud_blend * 0.60)
 		if rain_amt > 0.01:
-			var storm_top := Color(0.03, 0.05, 0.10) if night_weight > 0.35 else Color(0.22, 0.27, 0.34)
-			var storm_bot := Color(0.05, 0.08, 0.14) if night_weight > 0.35 else Color(0.36, 0.41, 0.48)
+			var storm_top := Color(0.11, 0.13, 0.28) if night_weight > 0.35 else Color(0.22, 0.27, 0.34)
+			var storm_bot := Color(0.20, 0.17, 0.34) if night_weight > 0.35 else Color(0.36, 0.41, 0.48)
 			top_c = top_c.lerp(storm_top, rain_amt * 0.78)
 			bot_c = bot_c.lerp(storm_bot, rain_amt * 0.78)
 		_sky_mat.sky_top_color = top_c
 		_sky_mat.sky_horizon_color = bot_c
 		_sky_mat.ground_horizon_color = bot_c.lerp(tc_bot_cloud, 0.25).darkened(0.22)
 		_sky_mat.ground_bottom_color = Color(tc_water.r, tc_water.g, tc_water.b).darkened(0.45)
-		_sky_mat.sky_curve = lerpf(0.15, 0.24, night_weight)
+		_sky_mat.sky_curve = lerpf(0.15, 0.22, night_weight)
 		var disc_hide: float = clampf(rain_amt * 1.35 + (0.75 if w_mode in ["CLOUDY", "FOGGY"] else 0.0), 0.0, 1.0)
 		var moon_ang: float = MOON_ANGLES[clampi(_moon_size_idx, 0, MOON_ANGLES.size() - 1)]
 		var day_sun_ang: float = clampf(tc_sun_size * 5.2, 8.0, 32.0)
 		_sky_mat.sun_angle_max = lerpf(lerpf(day_sun_ang, moon_ang, night_weight), 0.0, disc_hide)
 		_sky_mat.sun_curve = lerpf(0.075, 0.025, night_weight)
-		var sky_e: float = lerpf(1.04, 0.86, night_weight) * overcast_dim
-		sky_e *= lerpf(1.0, 0.62, rain_amt)
+		var sky_e: float = lerpf(1.04, 0.92, night_weight) * overcast_dim
+		sky_e *= lerpf(1.0, 0.84, rain_amt)
 		sky_e += _lightning_flash * 1.25
-		_sky_mat.energy_multiplier = maxf(sky_e, 0.08)
+		_sky_mat.energy_multiplier = maxf(sky_e, 0.74 if night_weight > 0.35 else 0.24)
 
 	sun_light.shadow_opacity = clampf(lerpf(0.38, 0.96, tc_shdw), 0.25, 0.98)
 
@@ -885,7 +888,7 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		ocean_smat.set_shader_parameter("wave_speed", lerpf(1.05, 1.95, clampf((wave_sc - 0.45) / 2.4, 0.0, 1.0)))
 
 	if rain_amt > 0.01:
-		var storm_fog := Color(0.025, 0.045, 0.095) if night_weight > 0.35 else Color(0.34, 0.40, 0.48)
+		var storm_fog := Color(0.11, 0.12, 0.24) if night_weight > 0.35 else Color(0.34, 0.40, 0.48)
 		fog_col = fog_col.lerp(storm_fog, rain_amt * 0.82)
 		var storm_light := Color(0.38, 0.52, 0.76) if night_weight > 0.35 else Color(0.66, 0.74, 0.84)
 		light_col = light_col.lerp(storm_light, rain_amt * 0.68)
@@ -910,12 +913,12 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 	elif w_mode == "CLOUDY":
 		fog_base = maxf(fog_base, 0.00062)
 	env.fog_light_color = fog_col
-	env.fog_light_energy = lerpf(1.0, 0.54, night_weight)
+	env.fog_light_energy = lerpf(1.0, 0.82, night_weight)
 	env.fog_density = lerpf(fog_base, maxf(fog_base, 0.00125 if night_weight > 0.35 else 0.00145), rain_amt)
-	env.fog_sky_affect = lerpf(0.08, 0.92 if night_weight > 0.35 else 0.52, rain_amt)
-	env.volumetric_fog_albedo = fog_col.lerp(Color(0.08, 0.14, 0.28) if night_weight > 0.35 else Color.WHITE, 0.24)
-	env.volumetric_fog_density = lerpf(0.00065, 0.0018 if night_weight > 0.35 else 0.0034, rain_amt)
-	env.volumetric_fog_sky_affect = lerpf(0.06, 0.85 if night_weight > 0.35 else 0.28, rain_amt)
+	env.fog_sky_affect = lerpf(0.08, 0.42 if night_weight > 0.35 else 0.52, rain_amt)
+	env.volumetric_fog_albedo = fog_col.lerp(Color(0.12, 0.16, 0.32) if night_weight > 0.35 else Color.WHITE, 0.24)
+	env.volumetric_fog_density = lerpf(0.00065, 0.0014 if night_weight > 0.35 else 0.0034, rain_amt)
+	env.volumetric_fog_sky_affect = lerpf(0.06, 0.35 if night_weight > 0.35 else 0.28, rain_amt)
 
 	var amb_obj_mix: Color = GameState.timecyc_amb_obj.lerp(GameState.timecyc_amb_obj_bl, 0.35)
 	var amb_bl_mix: Color = GameState.timecyc_amb_bl.lerp(amb_obj_mix, 0.40)

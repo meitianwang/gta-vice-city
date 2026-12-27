@@ -1026,6 +1026,7 @@ class ThrownMover extends Node:
 	var shooter: Node = null
 	var world_root: Node3D = null
 	var fuse: float = 2.0
+	var _bounce_sfx_cd: float = 0.0
 
 	func _physics_process(delta: float) -> void:
 		var p3: Node3D = get_parent() as Node3D
@@ -1033,6 +1034,8 @@ class ThrownMover extends Node:
 			queue_free()
 			return
 		fuse -= delta
+		if _bounce_sfx_cd > 0.0:
+			_bounce_sfx_cd = maxf(0.0, _bounce_sfx_cd - delta)
 		velocity.y -= 17.5 * delta
 		var from_p: Vector3 = p3.global_position
 		var to_p: Vector3 = from_p + velocity * delta
@@ -1049,7 +1052,11 @@ class ThrownMover extends Node:
 				p3.queue_free()
 				return
 			p3.global_position = hp_pt + hn * 0.08
+			var impact_spd: float = velocity.length()
 			velocity = velocity.bounce(hn) * 0.44
+			if impact_spd > 1.8 and _bounce_sfx_cd <= 0.0:
+				AudioManager.play_sfx_3d("grenade_bounce", hp_pt, -5.0, randf_range(0.92, 1.12), 45.0, 6.0)
+				_bounce_sfx_cd = 0.18
 			if velocity.length() < 1.2:
 				velocity = Vector3.ZERO
 		else:
@@ -1061,6 +1068,9 @@ class ThrownMover extends Node:
 				_detonate(p3.global_position)
 				p3.queue_free()
 				return
+			if absf(velocity.y) > 1.6 and _bounce_sfx_cd <= 0.0:
+				AudioManager.play_sfx_3d("grenade_bounce", p3.global_position, -5.0, randf_range(0.92, 1.12), 45.0, 6.0)
+				_bounce_sfx_cd = 0.18
 			velocity.y = absf(velocity.y) * 0.42
 			velocity.x *= 0.62
 			velocity.z *= 0.62
@@ -1071,7 +1081,7 @@ class ThrownMover extends Node:
 	func _detonate(pos: Vector3) -> void:
 		match kind:
 			"molotov":
-				AudioManager.play_sfx_3d("explosion", pos, -5.5, 1.35, 95.0, 14.0)
+				AudioManager.play_sfx_3d("molotov_break", pos, -2.5, randf_range(0.94, 1.06), 75.0, 12.0)
 				WeaponSystem.spawn_explosion(world_root, pos + Vector3(0.0, 0.25, 0.0), 5.5, 85.0, shooter)
 				for i: int in range(3):
 					var off := Vector3(cos(float(i) * TAU / 3.0) * 1.6, 0.0, sin(float(i) * TAU / 3.0) * 1.6)

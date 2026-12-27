@@ -31,7 +31,5 @@
       3000.0
     ]
   ],
-  "base_wave_amp": 0.2,
-  "coarse_water_cells": 3058,
-  "fine_water_cells": 11669
-}
+  "base_wave_amp": 0.2
+  }

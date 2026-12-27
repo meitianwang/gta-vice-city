@@ -2398,7 +2398,9 @@ func _melee_hit_scan(origin: Vector3, fwd: Vector3, reach: float, dmg: float, co
 			AudioManager.play_sfx("blade_hit", -3.2, randf_range(0.95, 1.06))
 		elif wid_m == "hammer":
 			AudioManager.play_sfx("hammer_hit", -3.2, randf_range(0.95, 1.05))
-		elif wid_m in ["baseball_bat", "golf_club", "nightstick"]:
+		elif wid_m == "golf_club":
+			AudioManager.play_sfx("golf_hit", -3.0, randf_range(0.95, 1.06))
+		elif wid_m in ["baseball_bat", "nightstick"]:
 			AudioManager.play_sfx("bat_hit", -3.2, randf_range(0.95, 1.06))
 		elif wid_m == "chainsaw":
 			AudioManager.play_sfx("blade_hit", -3.4, randf_range(0.92, 1.08))

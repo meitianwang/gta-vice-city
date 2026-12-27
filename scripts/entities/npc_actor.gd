@@ -546,7 +546,11 @@ func _start_npc_melee_swing(target_node: Node3D) -> void:
 	var base_dmg: float = 4.6
 	var swing_sfx: String = "melee_swing"
 	_pending_melee_hit_sfx = "fist_hit"
-	if wid in ["baseball_bat", "golf_club"]:
+	if wid == "golf_club":
+		base_dmg = 12.0
+		swing_sfx = "golf_club"
+		_pending_melee_hit_sfx = "golf_hit"
+	elif wid == "baseball_bat":
 		base_dmg = 12.0
 		swing_sfx = "bat_swing"
 		_pending_melee_hit_sfx = "bat_hit"

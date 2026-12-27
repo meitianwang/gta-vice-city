@@ -415,19 +415,60 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	normal_grip = float(cfg["grip"])
 	drift_grip = float(cfg["drift_grip"])
 	if domain == "land":
-		if h_max_vel_kmh > 10.0:
-			var vel_ratio: float = clampf((h_max_vel_kmh / 3.6) / maxf(10.0, max_speed), 0.68, 1.35)
-			max_speed *= vel_ratio
-		if h_engine_accel > 1.0:
-			var acc_ratio: float = clampf((h_engine_accel * 0.42) / maxf(2.0, accel_rate), 0.65, 1.45)
-			accel_rate *= acc_ratio
-		if h_brake_decel > 0.5:
-			var brk_ratio: float = clampf((h_brake_decel * 1.9) / maxf(4.0, brake_rate), 0.70, 1.40)
-			brake_rate *= brk_ratio
-		if h_traction_mult > 0.1:
-			var trac_mult: float = clampf(h_traction_mult, 0.70, 1.35)
-			normal_grip *= trac_mult
-			drift_grip *= lerpf(1.0, trac_mult, 0.85)
+		if is_motorcycle():
+			# Use drag-adjusted archetype tiers rather than raw placeholder 190 km/h bike table rows
+			var bike_id: String = VehicleCatalog.resolve_id(vehicle_type)
+			match bike_id:
+				"faggio":
+					max_speed = 31.94
+					accel_rate = 8.20
+					brake_rate = 15.80
+					normal_grip = 8.20
+					drift_grip = 1.95
+				"pizza_boy":
+					max_speed = 33.33
+					accel_rate = 8.80
+					brake_rate = 16.40
+					normal_grip = 8.40
+					drift_grip = 1.98
+				"freeway":
+					max_speed = 42.22
+					accel_rate = 11.40
+					brake_rate = 17.20
+					normal_grip = 8.60
+					drift_grip = 1.90
+				"angel":
+					max_speed = 43.33
+					accel_rate = 11.80
+					brake_rate = 17.60
+					normal_grip = 8.80
+					drift_grip = 1.95
+				"sanchez":
+					max_speed = 43.89
+					accel_rate = 12.60
+					brake_rate = 19.20
+					normal_grip = 10.60
+					drift_grip = 2.40
+				"pcj_600":
+					max_speed = 52.22
+					accel_rate = 14.20
+					brake_rate = 20.40
+					normal_grip = 11.40
+					drift_grip = 2.05
+		else:
+			if h_max_vel_kmh > 10.0:
+				var vel_ratio: float = clampf((h_max_vel_kmh / 3.6) / maxf(10.0, max_speed), 0.68, 1.35)
+				max_speed *= vel_ratio
+			if h_engine_accel > 1.0:
+				var acc_ratio: float = clampf((h_engine_accel * 0.42) / maxf(2.0, accel_rate), 0.65, 1.45)
+				accel_rate *= acc_ratio
+			if h_brake_decel > 0.5:
+				var brk_ratio: float = clampf((h_brake_decel * 1.9) / maxf(4.0, brake_rate), 0.70, 1.40)
+				brake_rate *= brk_ratio
+			if h_traction_mult > 0.1:
+				var trac_mult: float = clampf(h_traction_mult, 0.70, 1.35)
+				normal_grip *= trac_mult
+				drift_grip *= lerpf(1.0, trac_mult, 0.85)
 	roll_factor = float(cfg["roll_factor"])
 	if (handling_flags & VehicleCatalog.FLAG_IS_BIG) != 0:
 		vehicle_mass = maxf(vehicle_mass, 2600.0)
@@ -6198,7 +6239,9 @@ func _kill_cabin_ai_driver(attacker: Node, was_headshot: bool) -> void:
 
 
 func is_fuel_tank_hit(hit_pos: Vector3) -> bool:
-	if domain != "land" or is_tank() or is_motorcycle() or bool(get_meta("bulletproof", false)):
+	if domain != "land" or is_tank() or is_motorcycle():
+		return false
+	if bool(get_meta("bullet_proof", false)) or bool(get_meta("explosion_proof", false)) or bool(get_meta("damage_proof", false)):
 		return false
 	if is_destroyed or hit_pos == Vector3.ZERO:
 		return false
@@ -6207,7 +6250,7 @@ func is_fuel_tank_hit(hit_pos: Vector3) -> bool:
 	var half_h: float = maxf(0.65, cfg_sz.y * 0.5)
 	var half_l: float = maxf(1.65, cfg_sz.z * 0.5)
 	var loc: Vector3 = to_local(hit_pos)
-	return loc.x <= -half_w * 0.58 and loc.x >= -half_w * 1.25 and loc.z >= half_l * 0.28 and loc.z <= half_l * 0.94 and loc.y >= -0.15 and loc.y <= half_h * 1.35
+	return loc.x <= -half_w * 0.65 and loc.x >= -half_w * 1.15 and loc.z >= half_l * 0.42 and loc.z <= half_l * 0.78 and loc.y >= half_h * 0.25 and loc.y <= half_h * 0.90
 
 
 func apply_ballistic_damage(amount: float, hit_pos: Vector3, ray_origin: Vector3, attacker: Node = null) -> void:

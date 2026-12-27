@@ -557,6 +557,7 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 	var bone_counts: Dictionary = {}
 	var need_rebuild: bool = false
 	var per_surf_clean_idx: Array = []
+	var per_surf_win_dam_idx: Array = []
 	var dam_only_surfs: Dictionary = {}
 	var glass_dam_surfs: Dictionary = {}
 
@@ -565,6 +566,9 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 		var bones_arr: Variant = arrs[Mesh.ARRAY_BONES]
 		var idx_arr: Variant = arrs[Mesh.ARRAY_INDEX]
 		var vtx_arr: Variant = arrs[Mesh.ARRAY_VERTEX]
+		var smat_chk: Material = src_mesh.surface_get_material(si)
+		var smat_u: String = smat_chk.resource_name.to_upper() if smat_chk != null else ""
+		var is_glass_cand: bool = smat_u.contains("WHITE128C_FLATBED") or smat_u.begins_with("VC_GLASS") or smat_u.contains("WINCRACK")
 		if bones_arr is PackedInt32Array and vtx_arr is PackedVector3Array:
 			var ba := bones_arr as PackedInt32Array
 			var va := vtx_arr as PackedVector3Array
@@ -576,6 +580,8 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 			v_dom.resize(nv)
 			var v_is_dam := PackedByteArray()
 			v_is_dam.resize(nv)
+			var v_is_win_dam := PackedByteArray()
+			v_is_win_dam.resize(nv)
 			var surf_all_dam: bool = (nv > 0)
 			var surf_all_win: bool = (nv > 0)
 			for v_i: int in range(nv):
@@ -589,13 +595,15 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 							dom_b = ba[v_i * stride + k]
 				v_dom[v_i] = dom_b
 				var is_d: bool = dam_bones.has(dom_b)
+				var bn_l: String = sk.get_bone_name(dom_b).to_lower() if (dom_b >= 0 and dom_b < sk.get_bone_count()) else ""
+				var is_win_b: bool = bn_l.begins_with("windscreen") or bn_l.begins_with("win_")
 				v_is_dam[v_i] = 1 if is_d else 0
+				v_is_win_dam[v_i] = 1 if (is_d and is_win_b) else 0
 				if not is_d:
 					surf_all_dam = false
 					surf_all_win = false
-				elif surf_all_win and dom_b >= 0 and dom_b < sk.get_bone_count():
-					if not sk.get_bone_name(dom_b).to_lower().begins_with("win"):
-						surf_all_win = false
+				elif surf_all_win and not is_win_b:
+					surf_all_win = false
 				var vp: Vector3 = va[v_i]
 				bone_sums[dom_b] = (bone_sums.get(dom_b, Vector3.ZERO) as Vector3) + vp
 				bone_counts[dom_b] = int(bone_counts.get(dom_b, 0)) + 1
@@ -603,7 +611,7 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 					has_ok_vtx = true
 					ok_min = Vector3(minf(ok_min.x, vp.x), minf(ok_min.y, vp.y), minf(ok_min.z, vp.z))
 					ok_max = Vector3(maxf(ok_max.x, vp.x), maxf(ok_max.y, vp.y), maxf(ok_max.z, vp.z))
-			if surf_all_win:
+			if surf_all_win and is_glass_cand:
 				glass_dam_surfs[si] = true
 			elif surf_all_dam:
 				dam_only_surfs[si] = true
@@ -614,24 +622,41 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 				for q_i: int in range(nv):
 					src_idx[q_i] = q_i
 			var clean_idx := PackedInt32Array()
+			var wd_idx := PackedInt32Array()
 			var tri_cnt: int = src_idx.size() / 3
 			var dropped_any: bool = false
+			var split_win_dam: bool = is_glass_cand and not surf_all_win
 			for t_i: int in range(tri_cnt):
 				var i0: int = src_idx[t_i * 3]
 				var i1: int = src_idx[t_i * 3 + 1]
 				var i2: int = src_idx[t_i * 3 + 2]
 				var d_sum: int = int(v_is_dam[i0]) + int(v_is_dam[i1]) + int(v_is_dam[i2])
 				if d_sum == 0 or d_sum == 3:
-					clean_idx.append(i0)
-					clean_idx.append(i1)
-					clean_idx.append(i2)
+					if split_win_dam and d_sum == 3 and (int(v_is_win_dam[i0]) + int(v_is_win_dam[i1]) + int(v_is_win_dam[i2])) == 3:
+						wd_idx.append(i0)
+						wd_idx.append(i1)
+						wd_idx.append(i2)
+					else:
+						clean_idx.append(i0)
+						clean_idx.append(i1)
+						clean_idx.append(i2)
 				else:
 					dropped_any = true
+			if not wd_idx.is_empty():
+				if clean_idx.is_empty():
+					clean_idx = wd_idx
+					wd_idx = PackedInt32Array()
+					glass_dam_surfs[si] = true
+					dam_only_surfs.erase(si)
+				else:
+					need_rebuild = true
 			if dropped_any:
 				need_rebuild = true
 			per_surf_clean_idx.append(clean_idx)
+			per_surf_win_dam_idx.append(wd_idx)
 		else:
 			per_surf_clean_idx.append(null)
+			per_surf_win_dam_idx.append(PackedInt32Array())
 			if vtx_arr is PackedVector3Array:
 				for vp2: Vector3 in (vtx_arr as PackedVector3Array):
 					has_ok_vtx = true
@@ -645,20 +670,32 @@ static func _vc_prepare_mesh_data(src_mesh: ArrayMesh, sk: Skeleton3D) -> Dictio
 		var remapped_glass_dam: Dictionary = {}
 		for si2: int in range(src_mesh.get_surface_count()):
 			var arrs2: Array = src_mesh.surface_get_arrays(si2)
+			var smat: Material = src_mesh.surface_get_material(si2)
 			var c_idx: Variant = per_surf_clean_idx[si2]
+			var emit_main: bool = true
 			if c_idx is PackedInt32Array:
 				if (c_idx as PackedInt32Array).size() < 3:
-					continue
-				arrs2[Mesh.ARRAY_INDEX] = c_idx
-			var new_si: int = rebuilt.get_surface_count()
-			rebuilt.add_surface_from_arrays(src_mesh.surface_get_primitive_type(si2), arrs2)
-			var smat: Material = src_mesh.surface_get_material(si2)
-			if smat != null:
-				rebuilt.surface_set_material(new_si, smat)
-			if glass_dam_surfs.has(si2):
-				remapped_glass_dam[new_si] = true
-			elif dam_only_surfs.has(si2):
-				remapped_dam_only[new_si] = true
+					emit_main = false
+				else:
+					arrs2[Mesh.ARRAY_INDEX] = c_idx
+			if emit_main:
+				var new_si: int = rebuilt.get_surface_count()
+				rebuilt.add_surface_from_arrays(src_mesh.surface_get_primitive_type(si2), arrs2)
+				if smat != null:
+					rebuilt.surface_set_material(new_si, smat)
+				if glass_dam_surfs.has(si2):
+					remapped_glass_dam[new_si] = true
+				elif dam_only_surfs.has(si2):
+					remapped_dam_only[new_si] = true
+			var wd_arr: PackedInt32Array = per_surf_win_dam_idx[si2] as PackedInt32Array
+			if wd_arr.size() >= 3:
+				var arrs_wd: Array = src_mesh.surface_get_arrays(si2)
+				arrs_wd[Mesh.ARRAY_INDEX] = wd_arr
+				var wd_si: int = rebuilt.get_surface_count()
+				rebuilt.add_surface_from_arrays(src_mesh.surface_get_primitive_type(si2), arrs_wd)
+				if smat != null:
+					rebuilt.surface_set_material(wd_si, smat)
+				remapped_glass_dam[wd_si] = true
 		final_mesh = rebuilt
 		dam_only_surfs = remapped_dam_only
 		glass_dam_surfs = remapped_glass_dam

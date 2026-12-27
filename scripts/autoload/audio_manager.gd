@@ -1692,10 +1692,12 @@ func _build_sfx_bank() -> void:
 	_register_variants("katana", ["weapons/knife_slash.ogg", "weapons/knife_swing.ogg"], _synth_burst(0.16, 1680.0, 420.0, 0.72, 0.52))
 	_register_variants("blade_hit", ["weapons/knife_slash.ogg", "weapons/knife_stab.ogg"], _synth_burst(0.16, 1480.0, 340.0, 0.68, 0.62))
 	_register_variants("chainsaw", ["weapons/chainsaw_rev.ogg"], _synth_burst(0.14, 130.0, 92.0, 0.88, 0.62))
-	_register_variants("grenade_throw", ["weapons/grenade_bounce.ogg", "weapons/grenade_timer.ogg"], _synth_burst(0.14, 420.0, 140.0, 0.46, 0.44))
-	_register_variants("teargas_throw", ["weapons/grenade_timer.ogg"], _synth_burst(0.16, 520.0, 180.0, 0.44, 0.42))
-	_register_variants("molotov_throw", ["weapons/molotov_break.ogg"], _synth_burst(0.18, 680.0, 210.0, 0.54, 0.48))
-	_register_variants("remote_grenade_throw", ["weapons/grenade_bounce.ogg", "weapons/detonator_trigger.ogg"], _synth_burst(0.14, 460.0, 160.0, 0.48, 0.44))
+	_register_variants("grenade_throw", ["weapons/swing.ogg", "weapons/grenade_timer.ogg"], _synth_burst(0.14, 420.0, 140.0, 0.46, 0.44))
+	_register_variants("grenade_bounce", ["weapons/grenade_bounce.ogg"], _synth_burst(0.10, 520.0, 180.0, 0.44, 0.40))
+	_register_variants("teargas_throw", ["weapons/swing.ogg", "weapons/grenade_timer.ogg"], _synth_burst(0.16, 520.0, 180.0, 0.44, 0.42))
+	_register_variants("molotov_throw", ["weapons/swing.ogg"], _synth_burst(0.14, 340.0, 120.0, 0.46, 0.40))
+	_register_variants("molotov_break", ["weapons/molotov_break.ogg"], _synth_burst(0.18, 680.0, 210.0, 0.58, 0.52))
+	_register_variants("remote_grenade_throw", ["weapons/swing.ogg", "weapons/detonator_click.ogg"], _synth_burst(0.14, 460.0, 160.0, 0.48, 0.44))
 	_register_variants("detonator_trigger", ["weapons/detonator_click.ogg", "weapons/detonator_trigger.ogg"], _synth_burst(0.10, 920.0, 360.0, 0.52, 0.42))
 
 	# 2. 全系独立枪械开火音、换弹音、弹着点与爆炸音

@@ -235,6 +235,96 @@ const _HUD_PHRASE_EN: Array = [
 	["高度", "HT"],
 	["连击", "Streak"],
 	["最高纪录", "Best"],
+	["资产已购置！PROPERTY ACQUIRED", "PROPERTY ACQUIRED!"],
+	["资产已掌控！ASSET COMPLETED", "ASSET COMPLETED!"],
+	["你好，我是米奇。能把我的老座驾找回来，真的很棒。", "Hey, it's Mitch. Great to get my old ride back."],
+	["靶场教官：计时开始！后排远靶每片 3 分，打出 45 分即可解锁快速换弹！", "Instructor: Clock's running! Far targets count 3 pts — score 45 to unlock fast reload!"],
+	["埃弗里：钻进那辆 Top Fun 厢式车，用遥控直升机把四颗炸药逐层投进工地油桶！", "Avery: Get in the Top Fun van and fly the RC chopper to plant all four bombs on each floor!"],
+	["普莱特阿姨：古巴帮正把快艇停在海星岛岸边，开遥控双翼机去把船和人都炸上天！", "Auntie Poulet: Cubans have boats parked off Starfish Island. Use the RC biplane to blow them all up!"],
+	["希拉里·金：跑不过我的涡轮军刀，就别指望我替你们开劫案接应车！", "Hilary: If you can't outrun my Sabre Turbo, forget about me driving your getaway!"],
+	["米奇·贝克：只准骑 Angel 或 Freeway 重机！跑赢我们三个弟兄才算有种！", "Mitch Baker: Angel or Freeway hogs only! Beat all three of my boys to prove your guts!"],
+	["兰斯：我把直升机稳在豪宅上空盘旋，汤米，用 M60 把天台和院子里的杂碎全扫平！", "Lance: I'll hold the chopper steady over the estate. Tommy, mow down everyone on the roof and grounds!"],
+	["兰斯：快上船！比那帮走私客先赶到货船，回程换我开船你来开火！", "Lance: Hop in! Beat the smugglers to the freighter, then I'll steer while you cover us!"],
+	["里科：我来掌舵冲向海星岛码头，汤米，端起步枪把岸上的海地杂碎全撂倒！", "Rico: I'll drive for the Starfish Island dock. Tommy, keep your rifle up and drop the Haitians onshore!"],
+	["米奇·贝克：给你两分钟！去把外头闹个底朝天，让整座城市知道飞车党的厉害！", "Mitch Baker: You've got two minutes! Raise hell out there and show the city the bikers mean business!"],
+	["菲尔·卡西迪：呃啊……烈酒炸药把我的胳膊炸飞了！快……快开车送我去医院！", "Phil Cassidy: Argh! Boomshine took my arm off! Drive me to the hospital, fast!"],
+	["史蒂夫：后码头停着水上飞机，穿过蓝色起点开始撒传单，一路飞进红色终点，注意燃油表！", "Steve: The seaplane's behind the dock. Hit the blue start ring to drop flyers, finish at red, watch your fuel!"],
+	["史蒂夫：骑 PCJ 冲上写字楼高层天台，把顶楼探照灯投满整座市中心夜空！", "Steve: Take the PCJ across the Downtown rooftops and light up the giant spotlight!"],
+	["埃弗里：球场门口有金属安检门，换上球服拎着四号铁杆进去敲碎那老家伙的硬骨头！", "Avery: Metal detectors at the club gate. Suit up in golf gear and take a four-iron to that old man!"],
+	["肯：卡姆·琼斯就关在华盛顿警局看守所里，溜进更衣室换身警服再拿钥匙卡救人！", "Ken: Cam Jones is locked up at Washington Beach precinct. Grab a cop uniform and the keycard to break him out!"],
+	["埃弗里：先穿上古巴帮的衣服再去大闹海地帮老大的葬礼，让他们两家拼个你死我活！", "Avery: Put on Cuban colors and crash the Haitian boss's funeral to spark a turf war!"],
+	["乌贝托：找辆能坐下四个人的车，带上三个古巴好汉杀去小海地窄巷抢货车！", "Umberto: Find a four-seater, load up three Cubans, and hit the Little Haiti alley for the van!"],
+	["佩佩：弄一辆海地帮的巫毒轿车，咱们跟兄弟们的车队一块大摇大摆混进他们大院！", "Pepe: Grab a Haitian Voodoo car and roll right into their compound with the convoy!"],
+	["普莱特阿姨：有人走漏了风声，条子正守着老太太藏货的地方，快去把三箱药粉抢回来！", "Auntie Poulet: Someone tipped the cops off to my stash. Go recover all three crates!"],
+	["普莱特阿姨：站到天台狙击点上，别被他们瞧见，绝不能让我的海地孩子们输掉这场架！", "Auntie Poulet: Take the rooftop sniper post, stay unseen, and make sure my boys win this fight!"],
+	["杰兹：那个疯子发信说要在唱片行签售现场宰了我们！快开礼车过去把他引出来！", "Jezz: That psycho sent a note saying he'll hit us at the signing! Drive the limo over and draw him out!"],
+	["杰兹：去接头点按喇叭拿货，办完事顺道去把梅赛德斯接来录音棚玩玩！", "Jezz: Honk at the drop spot for the package, then pick up Mercedes and bring her to the studio!"],
+	["米奇·贝克：鲨鱼帮把我的宝贝机车锁在街后头大院里了，骑快车从斜坡飞上屋顶杀进去！", "Mitch Baker: Sharks locked my bike behind their compound. Hit the ramp onto the roof and get it back!"],
+	["菲尔·卡西迪：军火贩子的两辆皮卡正在西岛送货，撞翻他们把武器全捡回来！", "Phil Cassidy: Two gunrunner trucks are crossing the west island. Ram them and grab the crates!"],
+	["神秘雇主：目标叫卡尔·皮尔森，正在华盛顿送披萨。别让他送完今天这趟单。", "Caller: Target is Carl Pearson, delivering pizza in Washington. Don't let him finish his shift."],
+	["神秘雇主：狙击步枪藏在候机大厅北侧植物后面，别靠目标太近以免打草惊蛇。", "Caller: Sniper rifle is hidden behind the planters on the north side of the terminal. Keep your distance."],
+	["神秘雇主：欧洲劫匪团伙共五组目标，给你九分钟把名单上的人一个接一个抹掉。", "Caller: Five European heist crew targets. Nine minutes to cross every name off the list."],
+	["神秘雇主：雪糕厂天台正在做一笔不该做的交易，杀上去拿走货箱，开天台直升机送去机场。", "Caller: Unsanctioned deal on the factory roof. Grab the case and chopper it to the airport."],
+	["多丽丝：海星岛来了趟高级专车单！一分半内赶到按喇叭接人，别让对手公司抢了先！", "Doris: VIP fare on Starfish Island! Reach him in ninety seconds and honk before the rivals do!"],
+	["多丽丝：对手公司一次派了三辆车抢光了街面客源，去把那三辆破车全给我撞报废！", "Doris: Rival cabs are stealing all our fares. Wreck all three of their cars!"],
+	["多丽丝：梅赛德斯小姐在罪恶港仓库区叫了专车，快开考夫曼出租车过去接她！", "Doris: Miss Mercedes needs a Kaufman Cab at the Viceport docks. Pick her up now!"],
+	["遥控终端：靠近厢车旁炸药桶自动挂载，飞到工地红圈油桶上方按【左键/空格】投弹！", "RC Link: Fly near the barrel by the van to arm a bomb, then drop over the red target with [LMB/Space]!"],
+	["遥控提示：W/S 控制油门，方向键/A/D 控制俯仰横滚，按【鼠标左键】向下方投掷航弹！", "RC Hint: W/S throttle, Arrows/A/D pitch & roll, [LMB] to drop bombs below!"],
+	["米奇·贝克：好车！三、二、一——拧满油门冲！", "Mitch Baker: Nice ride! Three, two, one — gun it!"],
+	["兰斯：货抢到手了！换我来掌舵冲回豪宅，汤米，把追上来的快艇和直升机全打爆！", "Lance: Got the goods! I'm steering home — Tommy, blast the boats and choppers on our tail!"],
+	["汤米：该死，里科连人带船被炸上天了！先把岸上的货抢到手再找车撤！", "Tommy: Damn, Rico's boat is gone! Grab the stash onshore and find a ride out!"],
+	["菲尔：别停大医院！里头全是条子和越战宪兵！送我去小海地老军医那儿！", "Phil: Not the hospital! Crawling with cops and MPs! Take me to the ex-army surgeon in Little Haiti!"],
+	["巨型探照灯已调校完毕，夜幕下的摩天大楼巨幕投影点亮全城！", "Spotlight aligned! The Downtown skyline lights up across the city!"],
+	["巨型探照灯已点亮市中心夜空！", "The giant spotlight illuminates the Downtown sky!"],
+	["卡姆·琼斯：谢了老兄！条子全追上来了，先找家喷漆房甩掉他们再去我铺子！", "Cam Jones: Thanks pal! Cops are on us — hit a Pay 'n' Spray first, then head to my shop!"],
+	["古巴头目：这车坐不下咱们四兄弟，换辆四门轿车过来！", "Cuban Leader: Not enough room for four of us — grab a four-door car!"],
+	["古巴头目：小心厂房屋顶上有狙击手！先把狙击手和路障车干掉！", "Cuban Leader: Snipers on the roof! Take them and the blockade cars out first!"],
+	["定时引信已激活！45 秒后全厂起爆，快安完剩下炸药冲出大院！", "Timer armed! 45 seconds to detonation — set the rest and get out!"],
+	["普莱特阿姨：小心！古巴帮开面包车运来了拿武士刀的援兵，快用狙击枪点掉他们！", "Auntie Poulet: Watch out! Cuban reinforcements with blades are rolling up — snipe them!"],
+	["疯狂跟踪狂：爱拳乐队只能属于我一个人！去死吧！", "Psycho Fan: Love Fist belongs to me alone! Die!"],
+	["毒贩：谢啦傻瓜，钱和货老子全笑纳了！", "Dealer: Thanks sucker, I'll take the cash AND the goods!"],
+	["梅赛德斯：汤米，踩快点，别让乐队那帮家伙等急了！", "Mercedes: Step on it, Tommy — don't keep the band waiting!"],
+	["对手司机：这单机场大活归我们罪恶城出租车公司了，滚一边去！", "Rival Driver: That airport fare belongs to Vice City Cabs — beat it!"],
+	["贵宾乘客：那疯子车要炸了！快、快开你的车送我去机场！", "VIP Fare: That maniac's car is going to blow! Get me to the airport!"],
+	["对手车队：考夫曼的杂碎，今天让你们连人带车交代在罪恶港！", "Rival Fleet: Kaufman scum, you're finished in Viceport today!"],
+	["斑马王牌车手：考夫曼抢不走我的地盘，受死吧！", "Zebra Ace: Kaufman ain't taking my turf — eat dust!"],
+	["梅赛德斯：这车太挤啦汤米，换辆至少能坐我们两个女生的车来！", "Mercedes: Way too cramped, Tommy! Get a car big enough for us!"],
+	["巡警：站住，不许动——呃啊！！（车库卷帘门落下，一阵闷响）", "Officer: Freeze, don't move — argh! (The garage shutter slams down)"],
+	["弗雷利枪手：继续冲上二楼书房，把维尔切蒂保险柜里的钞票全搬空！", "Forelli Hitman: Push upstairs to the office and clean out the Vercetti safe!"],
+	["海地帮砍刀追兵：别让那小子再刷赛道纪录，撞翻他！！", "Haitian Chaser: Don't let him set another lap record — ram him!"],
+	["每次我他妈的一露头，就会遇上这种吃屎一样的倒霉事！", "Every time I stick my head out, things go straight to hell!"],
+	["去睡一觉吧。", "Get some sleep."],
+	["你打算怎么办？", "What are you gonna do?"],
+	["我明天来办公室找你，这个烂摊子等到时候再说。", "I'll drop by the office tomorrow — we'll sort this mess out then."],
+	["上车前往海洋大道的海景酒店。", "Get in the car and head to the Ocean View Hotel on Ocean Drive."],
+	["穿过前门进入海景酒店。", "Walk through the front doors of the Ocean View Hotel."],
+	["前往肯·罗森伯格的律师事务所。", "Head to Ken Rosenberg's law office."],
+	["RAMPAGE! 街头暴走开始", "RAMPAGE! STARTED"],
+	["暴走挑战失败，骷髅图标已在原位重新刷新。", "Rampage failed. The icon has respawned where it started."],
+	["已放弃当前任务，可随时返回联系人光圈重新开启。", "Mission aborted. Return to the marker anytime to retry."],
+	["请先完成当前剧情阶段后再开启特种车辆副业。", "Finish the current story objective before starting vehicle side jobs."],
+	["TAXI DRIVER · 出租车拉客", "TAXI DRIVER"],
+	["按 [CapsLock] 或 [Num+] 可随时收工 · 连续接送乘客奖金递增！", "Press [CapsLock] or [Num+] to toggle · Consecutive fares raise bonus!"],
+	["VIGILANTE · 义警追缉", "VIGILANTE"],
+	["锁定在逃罪犯并截停击毙 · 连胜等级悬赏递增！", "Hunt down and stop fleeing suspects · Streak increases payout!"],
+	["PARAMEDIC · 急救医生", "PARAMEDIC"],
+	["接送伤员返回就近医院 · 完成第 12 级永久解锁无限冲刺体力！", "Deliver patients to the nearest hospital · Level 12 unlocks infinite sprint!"],
+	["FIREFIGHTER · 消防灭火", "FIREFIGHTER"],
+	["火速驰援起火事故现场 · 按住鼠标左键喷射高压水炮灭火！", "Rush to burning vehicles · Hold [LMB] to spray the water cannon!"],
+	["PIZZA BOY · 热披萨速递", "PIZZA BOY"],
+	["每次限载 6 份 · 按 [Q/E] 侧视 + 鼠标左键向顾客投递，售罄回披萨店补货！", "Carry up to 6 pizzas · Hold [Q/E] + [LMB] to toss to customers, restock at the shop!"],
+	["已结束当前特种车辆副业执勤。", "Vehicle side job ended."],
+	["乘客遇袭身亡，正在为您改派下一单叫车点！", "Passenger killed! Reassigning next fare!"],
+	["累计送达 100 位乘客 · 全城出租车永久解锁【喇叭液压弹跳增压】！", "100 fares complete · All taxis now have hydraulic horn boost!"],
+	["误伤急救伤员，急救任务立即终止！", "You injured a patient — Paramedic mission ended!"],
+	["急救第 12 级圆满达成 · 永久解锁【无限冲刺体力】+$35,000！", "Paramedic Level 12 complete · Infinite sprint unlocked +$35,000!"],
+	["事故车辆未能及时扑灭已发生爆炸！", "The burning vehicle exploded before you extinguished it!"],
+	["顾客遇袭受伤，披萨外送终止！", "Customer injured — Pizza Boy delivery ended!"],
+	["披萨第 10 级圆满达成 · 永久解锁【生命值上限 150】+$5,000！", "Pizza Boy Level 10 complete · Max Health 150 unlocked +$5,000!"],
+	["已连续达成 50 单街头交易！安全驶离警方追捕并下车即可正式激活樱桃波普雪糕厂资产！", "50 deals completed! Lose the cops and step out to activate the Cherry Popper asset!"],
+	["已击落 VCPD 猎鹰探照灯直升机！", "VCPD Chopper shot down!"],
+	["求购清单达成！", "Import List Complete!"],
+	["罪恶海湾", "Vice Bay"],
 ]
 
 const _DISTRICT_EN_MAP: Dictionary = {
@@ -251,6 +341,7 @@ const _DISTRICT_EN_MAP: Dictionary = {
 	"巴克斯特堡空军基地": "Fort Baxter Air Base",
 	"叶影岛": "Leaf Links",
 	"北角商场": "North Point Mall",
+	"罪恶海湾": "Vice Bay",
 }
 var screen_fade_rect: ColorRect = null
 var blood_splatter_overlay: BloodSplatterOverlay = null
@@ -1268,8 +1359,39 @@ func _localize_hud_tag(raw_tag: String) -> String:
 	return raw_tag
 
 
-func _localize_hud_text(raw_text: String) -> String:
-	if _hud_lang != "en" or raw_text == "":
+const _HUD_REGEX_EN: Array = [
+	["^独特特技飞跃奖励！\\$(\\d+)$", "UNIQUE STUNT BONUS! $$1"],
+	["^已完成\\s*(\\d+)\\s*/\\s*(\\d+)\\s*处独特特技飞跃$", "Completed $1 / $2 Unique Stunt Jumps"],
+	["^(.+?)\\s*·\\s*120\\s*秒内完成\\s*(\\d+)\\s*(.+?)！$", "$1 · Score $2 $3 in 120s!"],
+	["^暴走挑战达成！奖金\\s*\\+\\$(\\d+)（进度\\s*(\\d+)/(\\d+)）$", "Rampage Passed! +$$1 ($2/$3)"],
+	["^请在\\s*(\\d+)\\s*秒内进入执勤车辆驾驶座！$", "Return to your service vehicle within $1 seconds!"],
+	["^超时结束！本次完成\\s*(\\d+)\\s*级副业执勤$", "Time up! Completed Level $1."],
+	["^乘客：师傅麻烦快点去\\s*(.+?)，赶时间有小费！$", "Passenger: Hurry to $1, I'll tip extra!"],
+	["^第\\s*(\\d+)\\s*单送达【(.+?)】·\\s*累计\\s*(\\d+)/100\\s*单\\s*·\\s*\\+\\$(\\d+)$", "Fare #$1 delivered to [$2] · Total $3/100 · +$$4"],
+	["^义警第\\s*12\\s*级达成\\s*·\\s*永久解锁【防弹护甲上限 150】\\+\\$(\\d+)！$", "Vigilante Level 12 complete · Max Armor 150 unlocked +$$1!"],
+	["^VCPD\\s*义警第\\s*(\\d+)\\s*级完成\\s*·\\s*悬赏\\s*\\+\\$(\\d+)$", "VCPD Vigilante Level $1 complete · Bonus +$$2"],
+	["^已向【(.+?)】交付\\s*(\\d+)\\s*名伤员，继续接回剩余\\s*(\\d+)\\s*名伤员！$", "Delivered $2 patient(s) to [$1], $3 remaining!"],
+	["^第\\s*(\\d+)\\s*级全部\\s*(\\d+)\\s*名伤员安全获救\\s*·\\s*奖金\\s*\\+\\$(\\d+)$", "Level $1 complete: all $2 patient(s) saved · +$$3"],
+	["^消防第\\s*12\\s*级达成\\s*·\\s*汤米永久获得【烈焰免疫防火体质】\\+\\$(\\d+)！$", "Firefighter Level 12 complete · Fireproof unlocked +$$1!"],
+	["^第\\s*(\\d+)\\s*级全部车辆与乘员火情扑灭\\s*·\\s*消防津贴\\s*\\+\\$(\\d+)$", "Level $1 fires extinguished · Bonus +$$2"],
+	["^已在【(.+?)】补满\\s*6\\s*份热披萨！$", "Restocked 6 hot pizzas at [$1]!"],
+	["^第\\s*(\\d+)\\s*轮顾客全部送达\\s*·\\s*返回披萨店补货开启下一轮！$", "Round $1 delivered · Return to the shop to restock!"],
+	["^阳光车行每日分红提升至\\s*\\$(\\d+)$", "Sunshine Autos daily revenue raised to $$1"],
+]
+
+static var _hud_regex_compiled: Array = []
+
+
+static func has_cjk(s: String) -> bool:
+	for i: int in range(s.length()):
+		var code: int = s.unicode_at(i)
+		if code >= 0x4E00 and code <= 0x9FFF:
+			return true
+	return false
+
+
+static func translate_text_en(raw_text: String) -> String:
+	if raw_text == "":
 		return raw_text
 	var out: String = raw_text
 	for pair: Variant in _HUD_PHRASE_EN:
@@ -1278,7 +1400,27 @@ func _localize_hud_text(raw_text: String) -> String:
 			var src_s: String = String(arr[0])
 			if out.contains(src_s):
 				out = out.replace(src_s, String(arr[1]))
+	if has_cjk(out):
+		if _hud_regex_compiled.is_empty():
+			for rp: Variant in _HUD_REGEX_EN:
+				var rpa: Array = rp as Array
+				var rx := RegEx.new()
+				if rx.compile(String(rpa[0])) == OK:
+					_hud_regex_compiled.append([rx, String(rpa[1])])
+		for crp: Variant in _hud_regex_compiled:
+			var cra: Array = crp as Array
+			var rx2: RegEx = cra[0] as RegEx
+			if rx2.search(out) != null:
+				out = rx2.sub(out, String(cra[1]), false)
+				if not has_cjk(out):
+					break
 	return out
+
+
+func _localize_hud_text(raw_text: String) -> String:
+	if _hud_lang != "en" or raw_text == "":
+		return raw_text
+	return translate_text_en(raw_text)
 
 
 func _localize_district_name(raw_name: String) -> String:
@@ -1563,6 +1705,12 @@ func _on_district_changed(d_name: String, _subtitle: String) -> void:
 func _on_banner_triggered(title: String, subtitle: String, accent: Color) -> void:
 	_raw_banner_title = title
 	_raw_banner_sub = subtitle
+	if title.strip_edges() == "" and subtitle.strip_edges() == "":
+		_banner_timer = 0.0
+		if banner_box != null:
+			banner_box.visible = false
+			banner_box.modulate.a = 0.0
+		return
 	banner_title_label.text = _localize_hud_text(title)
 	banner_title_label.add_theme_color_override("font_color", accent)
 	banner_sub_label.text = _localize_hud_text(subtitle)
