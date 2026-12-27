@@ -2040,7 +2040,10 @@ func _build_stats_rows() -> void:
 	_add_stat_row("最高媒体关注度评级", "Highest Media Attention", "%s (%d)" % [String(media.get("title", "")), int(media.get("score", 0))])
 	_add_stat_row("累计游玩时长", "Playing Time", _fmt_duration_hms(GameState.play_time_sec))
 	_add_stat_row("罪恶都市历时天数", "Days Passed in Game", _tr("%d 天 (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()], "Day %d (%s)" % [GameState.clock_days_passed + 1, GameState.format_clock_text()]))
-	_add_stat_row("当前所在街区", "Current District", GameState.current_district if GameState.current_district != "" else "OCEAN BEACH")
+	var cur_dist_disp: String = GameState.current_district if GameState.current_district != "" else "OCEAN BEACH"
+	if GameState.get_ui_lang() == "en":
+		cur_dist_disp = HudController.localize_district_name_en(cur_dist_disp)
+	_add_stat_row("当前所在街区", "Current District", cur_dist_disp)
 	_add_stat_row("安全屋存盘次数", "Safehouse Visits", "%d" % GameState.safehouse_saves_count)
 	_add_stat_row("作弊激活次数", "Times Cheated", "%d" % GameState.times_cheated)
 

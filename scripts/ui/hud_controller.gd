@@ -368,6 +368,7 @@ const _HUD_PHRASE_EN: Array = [
 
 const _DISTRICT_EN_MAP: Dictionary = {
 	"海洋海滩": "Ocean Beach",
+	"大洋海滩": "Ocean Beach",
 	"华盛顿海滩": "Washington Beach",
 	"罪恶角": "Vice Point",
 	"海星岛": "Starfish Island",
@@ -381,6 +382,28 @@ const _DISTRICT_EN_MAP: Dictionary = {
 	"叶影岛": "Leaf Links",
 	"北角商场": "North Point Mall",
 	"罪恶海湾": "Vice Bay",
+	"海景酒店": "Ocean View Hotel",
+	"极点俱乐部": "Pole Position Club",
+	"3C 公寓": "Apartment 3C",
+	"华盛顿警局总部": "Washington Beach Police Station",
+	"马里布俱乐部": "The Malibu Club",
+	"罗宾娜咖啡馆": "Cafe Robina",
+	"北角大型购物中心": "North Point Mall",
+	"室内靶场": "Ammu-Nation Shooting Range",
+	"维赛迪庄园": "Vercetti Estate",
+	"大腐败银行": "El Banco Corrupto Grande",
+	"罗森伯格律师事务所": "Ken Rosenberg & Co.",
+	"市中心音乐厅": "Downtown Concert Hall",
+	"摇滚录音棚": "Love Fist Recording Studio",
+	"油腻飞车手酒吧": "The Greasy Chopper",
+	"小海地印钞厂办公室": "Print Works",
+	"普莱特阿姨木屋": "Auntie Poulet's House",
+	"考夫曼出租车调度室": "Kaufman Cabs",
+	"电影厂摄影棚": "InterGlobal Films Studio",
+	"虾岛制片厂": "InterGlobal Films",
+	"海曼豪宅天台停机坪": "Hyman Condo Helipad",
+	"VCN 新闻大厦天台": "VCN Building Rooftop",
+	"市中心写字楼高层": "Downtown Office Rooftop",
 }
 var screen_fade_rect: ColorRect = null
 var blood_splatter_overlay: BloodSplatterOverlay = null
@@ -1622,13 +1645,21 @@ func _localize_hud_text(raw_text: String) -> String:
 	return translate_text_en(raw_text)
 
 
+static func localize_district_name_en(raw_name: String) -> String:
+	var k: String = raw_name.strip_edges()
+	if k == "":
+		return k
+	if _DISTRICT_EN_MAP.has(k):
+		return String(_DISTRICT_EN_MAP[k])
+	if has_cjk(k):
+		return translate_text_en(k)
+	return k
+
+
 func _localize_district_name(raw_name: String) -> String:
 	if _hud_lang != "en":
 		return raw_name
-	var k: String = raw_name.strip_edges()
-	if _DISTRICT_EN_MAP.has(k):
-		return String(_DISTRICT_EN_MAP[k])
-	return _extract_vehicle_script_title(raw_name)
+	return localize_district_name_en(raw_name)
 
 
 func _refresh_localized_labels() -> void:
@@ -1767,7 +1798,7 @@ func _update_prompts_and_objective(real_dt: float = 0.016) -> void:
 		sub_col = Color(0.96, 0.96, 0.96, 1.0)
 	elif GameState.stunt_cam_active and GameState.stunt_ramp_name != "":
 		if _hud_lang == "en":
-			sub_txt = "%s  DIST %.1fm  HT %.1fm" % [GameState.stunt_ramp_name, GameState.stunt_air_dist, GameState.stunt_air_height]
+			sub_txt = "%s  DIST %.1fm  HT %.1fm" % [_localize_hud_text(GameState.stunt_ramp_name), GameState.stunt_air_dist, GameState.stunt_air_height]
 		else:
 			sub_txt = "%s  距离 %.1fm  高度 %.1fm" % [GameState.stunt_ramp_name, GameState.stunt_air_dist, GameState.stunt_air_height]
 		sub_col = Color(0.98, 0.88, 0.36, 1.0)

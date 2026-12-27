@@ -36,6 +36,13 @@ func _ready() -> void:
 	fv.base_font = FrontendWidgets.load_cjk_base_font()
 	fv.variation_embolden = 0.24
 	_bold_font = fv
+	if not GameState.settings_changed.is_connected(_on_settings_changed):
+		GameState.settings_changed.connect(_on_settings_changed)
+
+
+func _on_settings_changed() -> void:
+	_emit_current_area()
+	queue_redraw()
 
 
 func _notification(what: int) -> void:

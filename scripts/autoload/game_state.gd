@@ -5674,6 +5674,55 @@ func _tick_cli_automation() -> void:
 			var _taxi_eo: String = HudController.translate_text_en("乘客：师傅麻烦快点去 海景酒店 (Ocean View Hotel)，赶时间有小费！")
 			if not _taxi_eo.contains("Ocean View Hotel"):
 				dr1_fails.append("p1_3_taxi_dest")
+			# 5b. Depth-R7 P1-1 / P1-2 / P1-3: opening splashes + 71 opening subs, all 58 portals (29+ titles no CJK/trunc), all 36 USJs + stunt ramp live HUD
+			var _r7_splashes: Array[String] = [
+				"马可餐厅（自由市，1986 年）",
+				"艾斯可巴国际机场（罪恶城）",
+				"罪恶城码头",
+				"罪恶海滩（肯的办公室外）",
+				"老朋友",
+			]
+			for _sp_r7: String in _r7_splashes:
+				var _sp_en: String = HudController.translate_text_en(_sp_r7)
+				if _sp_en == "" or HudController.has_cjk(_sp_en):
+					dr1_fails.append("r7_p1_1_splash:" + _sp_r7.left(8))
+					break
+			for _os_arr_v: Variant in [MissionManager.OPENING_ACT1_SUBS, MissionManager.OPENING_ACT2_SUBS, MissionManager.OPENING_ACT3_SUBS, MissionManager.HOTEL_CALL_SUBS]:
+				for _os_it_v: Variant in (_os_arr_v as Array):
+					var _os_it: Array = _os_it_v as Array
+					if _os_it.size() >= 2:
+						var _os_en: String = HudController.translate_text_en(String(_os_it[1]))
+						if HudController.has_cjk(_os_en):
+							dr1_fails.append("r7_p1_1_sub:" + String(_os_it[1]).left(8))
+							break
+			if HudController.has_cjk(HudController.translate_text_en("每次我他妈的一露头，就会遇上这种吃屎一样的倒霉事！")):
+				dr1_fails.append("r7_p1_1_act4_sub")
+			for _pt_d: Dictionary in WorldGameplayCatalog.INTERIOR_PORTALS:
+				var _pt_raw: String = String(_pt_d.get("title", ""))
+				if _pt_raw == "":
+					continue
+				var _pt_en: String = HudController.localize_district_name_en(_pt_raw)
+				if HudController.has_cjk(_pt_en):
+					dr1_fails.append("r7_p1_2_portal_cjk:" + _pt_raw.left(8))
+					break
+				if _pt_en.length() <= 3 and _pt_raw.length() >= 4:
+					dr1_fails.append("r7_p1_2_portal_trunc:" + _pt_raw + "->" + _pt_en)
+					break
+			if HudController.localize_district_name_en("3C 公寓") != "Apartment 3C" or HudController.localize_district_name_en("VCN 新闻大厦天台") != "VCN Building Rooftop":
+				dr1_fails.append("r7_p1_2_portal_exact")
+			if HudController.localize_district_name_en("海景酒店") != "Ocean View Hotel" or HudController.localize_district_name_en("大洋海滩") != "Ocean Beach":
+				dr1_fails.append("r7_p1_2_portal_spawn")
+			for _usj_i: int in range(1, 37):
+				var _usj_en: String = HudController.translate_text_en("独特特技飞跃 #%d" % _usj_i)
+				if _usj_en != ("UNIQUE STUNT JUMP #%d" % _usj_i) or HudController.has_cjk(_usj_en):
+					dr1_fails.append("r7_p1_3_usj_%d" % _usj_i)
+					break
+			var _ramp_en: String = HudController.translate_text_en("高空飞跃跳台")
+			if _ramp_en != "STUNT RAMP" or HudController.has_cjk(_ramp_en):
+				dr1_fails.append("r7_p1_3_ramp:" + _ramp_en)
+			var _hud_src_r7: String = FileAccess.get_file_as_string("res://scripts/ui/hud_controller.gd")
+			if not _hud_src_r7.contains("_localize_hud_text(GameState.stunt_ramp_name)"):
+				dr1_fails.append("r7_p1_3_hud_call")
 			# 6. P1-4 / P1-5: REAL interior save/load roundtrip with intro_stage=1, on_floor(), & mission_title cleared
 			var _sl_backup_p: String = _save_slot_path(MANUAL_SAVE_SLOTS)
 			var _sl_had_bak: bool = FileAccess.file_exists(_sl_backup_p)
