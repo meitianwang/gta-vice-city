@@ -1974,7 +1974,7 @@ func fire_active_weapon(from_vehicle: bool, throw_power_scale: float = 1.0) -> b
 					_start_reload()
 
 	fire_cooldown = 0.11 if wid == "chainsaw" else float(wcfg["fire_rate"])
-	if not is_melee_w and fire_type in ["INSTANT_HIT", "AREA_EFFECT", "PROJECTILE"] and wid not in ["flamethrower", "molotov", "grenade", "tear_gas", "remote_grenade"]:
+	if not is_melee_w and fire_type in ["INSTANT_HIT", "AREA_EFFECT", "PROJECTILE"] and wid not in ["flamethrower", "molotov", "grenade", "teargas", "remote_grenade"]:
 		GameState.bullets_fired += int(wcfg.get("pellets", 1))
 	if not is_melee_w and not from_vehicle and aim_mode in ["third_person", "first_person_rifle"]:
 		_aim_hold_timer = 0.36

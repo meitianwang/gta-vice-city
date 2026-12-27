@@ -33,6 +33,8 @@ var handling_dim: Vector3 = Vector3(2.0, 1.5, 4.5)
 var _front_lights_type: int = 0
 var _rear_lights_type: int = 0
 var _exhaust_puff_cd: float = 0.0
+var _exhaust_local: Vector3 = Vector3.ZERO
+var _has_exhaust_local: bool = false
 var _last_wheel_surf: Dictionary = {}
 var vehicle_mass: float = 1600.0
 var has_siren: bool = false
@@ -412,21 +414,26 @@ func setup_vehicle(arch_id: String, color_override: Color = Color(0, 0, 0, 0), m
 	max_lat_g = float(cfg["max_lat_g"])
 	normal_grip = float(cfg["grip"])
 	drift_grip = float(cfg["drift_grip"])
-	if domain == "land" and not is_motorcycle():
+	if domain == "land":
 		if h_max_vel_kmh > 10.0:
-			var vel_ratio: float = clampf((h_max_vel_kmh / 3.6) / maxf(10.0, max_speed), 0.78, 1.18)
-			max_speed *= lerpf(1.0, vel_ratio, 0.35)
+			var vel_ratio: float = clampf((h_max_vel_kmh / 3.6) / maxf(10.0, max_speed), 0.68, 1.35)
+			max_speed *= vel_ratio
 		if h_engine_accel > 1.0:
-			var acc_ratio: float = clampf((h_engine_accel * 0.42) / maxf(2.0, accel_rate), 0.80, 1.22)
-			accel_rate *= lerpf(1.0, acc_ratio, 0.35)
+			var acc_ratio: float = clampf((h_engine_accel * 0.42) / maxf(2.0, accel_rate), 0.65, 1.45)
+			accel_rate *= acc_ratio
 		if h_brake_decel > 0.5:
-			var brk_ratio: float = clampf((h_brake_decel * 1.9) / maxf(4.0, brake_rate), 0.80, 1.22)
-			brake_rate *= lerpf(1.0, brk_ratio, 0.35)
+			var brk_ratio: float = clampf((h_brake_decel * 1.9) / maxf(4.0, brake_rate), 0.70, 1.40)
+			brake_rate *= brk_ratio
 		if h_traction_mult > 0.1:
-			var trac_mult: float = clampf(h_traction_mult, 0.72, 1.32)
-			normal_grip *= lerpf(1.0, trac_mult, 0.35)
-			drift_grip *= lerpf(1.0, trac_mult, 0.25)
+			var trac_mult: float = clampf(h_traction_mult, 0.70, 1.35)
+			normal_grip *= trac_mult
+			drift_grip *= lerpf(1.0, trac_mult, 0.85)
 	roll_factor = float(cfg["roll_factor"])
+	if (handling_flags & VehicleCatalog.FLAG_IS_BIG) != 0:
+		vehicle_mass = maxf(vehicle_mass, 2600.0)
+		roll_factor *= 0.82
+	if (handling_flags & VehicleCatalog.FLAG_NONPLAYER_STABILISER) != 0 and mode != "PARKED":
+		roll_factor *= 0.72
 	max_hp = float(cfg["max_hp"])
 	hp = max_hp
 	collision_damage_mult = clampf(float(hfull.get("collision_dmg_mult", cfg.get("damage_mult", 0.50))), 0.15, 1.25) if hfull.has("collision_dmg_mult") else float(cfg.get("damage_mult", 0.50))
@@ -846,6 +853,44 @@ func _build_collision_and_model(cfg: Dictionary) -> void:
 	for sc: MeshInstance3D in built.get("siren_coronas", []):
 		siren_coronas.append(sc)
 	underbody_shadow_mi = built.get("underbody_shadow_mi", null) as MeshInstance3D
+	_has_exhaust_local = built.has("exhaust_local")
+	if _has_exhaust_local:
+		_exhaust_local = built.get("exhaust_local", Vector3.ZERO) as Vector3
+	if bool(built.get("has_plate_socket", false)) and visual_root != null:
+		var pl_pos: Vector3 = built.get("plate_local", Vector3.ZERO) as Vector3
+		if pl_pos.length_squared() > 0.01:
+			var pl_mi := MeshInstance3D.new()
+			var pl_qm := QuadMesh.new()
+			pl_qm.size = Vector2(0.28, 0.09)
+			pl_mi.mesh = pl_qm
+			pl_mi.position = pl_pos + Vector3(0.0, 0.02, 0.025)
+			var pl_mat := StandardMaterial3D.new()
+			pl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			pl_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			pl_mat.albedo_color = Color(1.0, 0.94, 0.78, 0.34)
+			pl_mi.material_override = pl_mat
+			pl_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			pl_mi.visible = false
+			visual_root.add_child(pl_mi)
+			taillight_coronas.append(pl_mi)
+	if visual_root != null and domain == "land":
+		var dl_pos: Vector3 = built.get("domelight_local", Vector3.ZERO) as Vector3
+		if dl_pos.length_squared() > 0.01:
+			var dl_mi := MeshInstance3D.new()
+			var dl_sm := SphereMesh.new()
+			dl_sm.radius = 0.06
+			dl_sm.height = 0.05
+			dl_mi.mesh = dl_sm
+			dl_mi.position = dl_pos
+			var dl_mat := StandardMaterial3D.new()
+			dl_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			dl_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			dl_mat.albedo_color = Color(1.0, 0.92, 0.70, 0.42)
+			dl_mi.material_override = dl_mat
+			dl_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			dl_mi.visible = false
+			visual_root.add_child(dl_mi)
+			headlight_cones.append(dl_mi)
 	if domain == "land":
 		_setup_wheel_water_spray(sz)
 		_setup_rim_spark_emitters(sz)
@@ -1647,7 +1692,7 @@ func _process_land_physics(delta: float) -> void:
 	var surf_prof: Dictionary = SurfacePhysics.sample_wheel_surface(global_position, GameState.road_wetness)
 	_last_wheel_surf = surf_prof
 	var surf_type: int = int(surf_prof.get("surface_type", SurfacePhysics.SurfaceType.ROAD))
-	var has_offroad: bool = VehicleCatalog.has_offroad_ability(vehicle_type)
+	var has_offroad: bool = VehicleCatalog.has_offroad_ability(vehicle_type) or (handling_flags & VehicleCatalog.FLAG_GOOD_INSAND) != 0
 	var is_loose_surface: bool = int(surf_prof.get("group", SurfacePhysics.AdhesiveGroup.ROAD)) in [SurfacePhysics.AdhesiveGroup.SAND, SurfacePhysics.AdhesiveGroup.LOOSE]
 	var surf_drag_mult: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof.get("rolling_drag", 1.0))
 	var surf_accel_mult: float = 1.0 if (has_offroad and is_loose_surface) else lerpf(1.0, float(surf_prof.get("grip_mult", 1.0)), 0.32)
@@ -1665,6 +1710,8 @@ func _process_land_physics(delta: float) -> void:
 				torque_mult *= 1.24
 			elif (handling_flags & VehicleCatalog.FLAG_2G_BOOST) != 0 and current_gear in [2, 3]:
 				torque_mult *= 1.18
+			if (handling_flags & VehicleCatalog.FLAG_REARWHEEL_1ST) != 0 and current_gear <= 1:
+				torque_mult *= 1.12
 			var shift_mult: float = 0.35 if _shift_cut_timer > 0.0 else 1.0
 			# 引擎严重受损 (<34% HP) 时偶发缺缸顿挫抖动与回火
 			var sputter_mult: float = 1.0
@@ -1762,7 +1809,8 @@ func _process_land_physics(delta: float) -> void:
 	var tire_grip_mult: float = clampf(1.0 - float(rear_blown) * 0.38 - float(front_blown) * 0.16, 0.20, 1.0)
 	var surf_drift: float = 1.0 if (has_offroad and is_loose_surface) else float(surf_prof["drift_mult"])
 	var tract_loss_mult: float = clampf(lerpf(1.12, 0.82, (_traction_loss - 0.5) / 0.5), 0.72, 1.25)
-	var active_grip: float = (drift_grip * surf_drift * tract_loss_mult * tire_grip_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * surf_grip * rwd_oversteer * tire_grip_mult)
+	var hb_tyre_mult: float = 0.76 if ((handling_flags & VehicleCatalog.FLAG_HANDBRAKE_TYRE) != 0 and handbrake) else 1.0
+	var active_grip: float = (drift_grip * surf_drift * tract_loss_mult * tire_grip_mult * hb_tyre_mult) if (handbrake and abs_fwd > 5.5) else (normal_grip * surf_grip * rwd_oversteer * tire_grip_mult)
 	if player_grip_boost:
 		active_grip *= 2.85
 	if _water_cannon_cd > 0.0:
@@ -2789,8 +2837,12 @@ func _update_vehicle_lights() -> void:
 			if show_this_hl:
 				var dmg_dim: float = 0.42 if broken_here else (0.72 if (hp < max_hp * 0.40 and not flicker_on) else 1.0)
 				var fl_mult: float = 1.18 if _front_lights_type >= 2 else (0.88 if _front_lights_type == 0 else 1.0)
+				var is_halogen: bool = (handling_flags & VehicleCatalog.FLAG_HALOGEN_LIGHTS) != 0
+				if is_halogen:
+					sp.light_color = Color(0.88, 0.96, 1.0)
+					fl_mult *= 1.24
 				sp.light_energy = (4.6 if is_player_veh else 2.8) * clampf(storm_dim * 1.25, 0.35, 1.0) * dmg_dim * fl_mult
-				sp.spot_range = (56.0 if is_player_veh else 26.0) * (1.12 if _front_lights_type >= 2 else 1.0)
+				sp.spot_range = (56.0 if is_player_veh else 26.0) * (1.12 if _front_lights_type >= 2 or is_halogen else 1.0)
 
 	var show_cones: bool = lights_on and storm_dim > 0.22 and (is_player_veh or dist_p < 76.0)
 	var cam_flare: float = 1.0
@@ -2942,11 +2994,17 @@ func _emit_tailpipe_exhaust(delta: float) -> void:
 	if engine_type == "D":
 		ex_col = Color(ex_col.r * 0.52, ex_col.g * 0.50, ex_col.b * 0.48, clampf(ex_col.a * 1.45, 0.18, 0.52))
 	var half_sz: Vector3 = (ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"] as Vector3) * 0.5
-	var back_pos: Vector3 = global_position + global_transform.basis.z * (half_sz.z * 0.94) + Vector3(0.0, 0.28, 0.0)
+	var back_pos: Vector3 = global_transform * _exhaust_local if _has_exhaust_local else (global_position + global_transform.basis.z * (half_sz.z * 0.94) + Vector3(0.0, 0.28, 0.0))
 	var lat_off: float = half_sz.x * (0.18 if is_motorcycle() else 0.54)
-	_spawn_puff(back_pos - global_transform.basis.x * lat_off, ex_col, 0.42 if engine_type == "D" else 0.30)
-	if (handling_flags & VehicleCatalog.FLAG_DBL_EXHAUST) != 0 and not is_motorcycle():
-		_spawn_puff(back_pos + global_transform.basis.x * lat_off, ex_col, 0.42 if engine_type == "D" else 0.30)
+	if _has_exhaust_local:
+		_spawn_puff(back_pos, ex_col, 0.42 if engine_type == "D" else 0.30)
+		if (handling_flags & VehicleCatalog.FLAG_DBL_EXHAUST) != 0 and not is_motorcycle():
+			var mir_ex := Vector3(-_exhaust_local.x, _exhaust_local.y, _exhaust_local.z)
+			_spawn_puff(global_transform * mir_ex, ex_col, 0.42 if engine_type == "D" else 0.30)
+	else:
+		_spawn_puff(back_pos - global_transform.basis.x * lat_off, ex_col, 0.42 if engine_type == "D" else 0.30)
+		if (handling_flags & VehicleCatalog.FLAG_DBL_EXHAUST) != 0 and not is_motorcycle():
+			_spawn_puff(back_pos + global_transform.basis.x * lat_off, ex_col, 0.42 if engine_type == "D" else 0.30)
 
 
 func is_sit_in_boat() -> bool:
@@ -6139,6 +6197,19 @@ func _kill_cabin_ai_driver(attacker: Node, was_headshot: bool) -> void:
 			GameState.evaluate_crime("kill_ped", global_position)
 
 
+func is_fuel_tank_hit(hit_pos: Vector3) -> bool:
+	if domain != "land" or is_tank() or is_motorcycle() or bool(get_meta("bulletproof", false)):
+		return false
+	if is_destroyed or hit_pos == Vector3.ZERO:
+		return false
+	var cfg_sz: Vector3 = (ARCHETYPES.get(vehicle_type, ARCHETYPES["infernus"])["size"] as Vector3)
+	var half_w: float = maxf(0.85, cfg_sz.x * 0.5)
+	var half_h: float = maxf(0.65, cfg_sz.y * 0.5)
+	var half_l: float = maxf(1.65, cfg_sz.z * 0.5)
+	var loc: Vector3 = to_local(hit_pos)
+	return loc.x <= -half_w * 0.58 and loc.x >= -half_w * 1.25 and loc.z >= half_l * 0.28 and loc.z <= half_l * 0.94 and loc.y >= -0.15 and loc.y <= half_h * 1.35
+
+
 func apply_ballistic_damage(amount: float, hit_pos: Vector3, ray_origin: Vector3, attacker: Node = null) -> void:
 	if is_destroyed:
 		return
@@ -6146,6 +6217,12 @@ func apply_ballistic_damage(amount: float, hit_pos: Vector3, ray_origin: Vector3
 		return
 	if doors_locked and amount >= 6.0:
 		doors_locked = false
+	if amount >= 8.0 and is_fuel_tank_hit(hit_pos):
+		hp = 0.0
+		if attacker == GameState.player:
+			GameState.notify_hit(true)
+		_explode(attacker)
+		return
 	var hit_cabin_occupant: bool = _try_ballistic_cabin_occupant_hit(amount, hit_pos, ray_origin, attacker)
 	var punctured_wheel: int = -1
 	if not hit_cabin_occupant and domain == "land" and hit_pos != Vector3.ZERO and get_wheel_count() > 0:
@@ -6335,6 +6412,10 @@ func _record_zone_damage(local_hit: Vector3, amount: float) -> void:
 
 static func _get_cracked_glass_tex() -> Texture2D:
 	if _cracked_glass_tex != null:
+		return _cracked_glass_tex
+	var wc_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/fx/wincrack_32.png")
+	if wc_tex != null:
+		_cracked_glass_tex = wc_tex
 		return _cracked_glass_tex
 	var sz_i: int = 256
 	var img := Image.create(sz_i, sz_i, false, Image.FORMAT_RGBA8)
@@ -7269,6 +7350,8 @@ func _animate_skeletal_damage_panels(delta: float) -> void:
 		elif slot_id == "bonnet" or slot_id == "boot":
 			var lift_sign: float = float(info.get("lift_sign", 1.0))
 			if slot_id == "bonnet" and (handling_flags & VehicleCatalog.FLAG_REV_BONNET) != 0:
+				lift_sign = -lift_sign
+			elif slot_id == "boot" and (handling_flags & (VehicleCatalog.FLAG_TAILGATE_BOOT | VehicleCatalog.FLAG_HANGING_BOOT)) != 0:
 				lift_sign = -lift_sign
 			var cur_h: float = float(_part_hinge_angle.get(slot_id, 0.0))
 			var vel_h: float = float(_part_hinge_vel.get(slot_id, 0.0))

@@ -769,6 +769,11 @@ func _build_ocean_and_seabed(precomputed_arrays: Array = []) -> void:
 	if ocean_shader != null:
 		var smat := ShaderMaterial.new()
 		smat.shader = ocean_shader
+		var det_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/fx/waterclear256.png")
+		if det_tex != null:
+			smat.set_shader_parameter("water_detail_tex", det_tex)
+			smat.set_shader_parameter("has_detail_tex", true)
+		smat.set_shader_parameter("wave_height", clampf(GameState.get_wave_amp_at(), 0.08, 0.45))
 		sea_mi.material_override = smat
 	else:
 		var fallback := StandardMaterial3D.new()

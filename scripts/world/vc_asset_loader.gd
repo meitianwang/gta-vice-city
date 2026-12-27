@@ -70,8 +70,8 @@ void fragment() {
 		NORMAL_MAP_DEPTH = normal_strength;
 	}
 
-	vec3 night_room = has_emissive ? em_tex : (vec3(0.26) * step(0.45, fract(sin(dot(floor(UV * 6.0), vec2(12.9898, 78.233))) * 43758.5453)));
-	float night_e = clamp(int_bright * 0.36, 0.45, 1.05);
+	vec3 night_room = has_emissive ? em_tex : (vec3(0.24) * step(0.45, fract(sin(dot(floor(UV * 6.0), vec2(12.9898, 78.233))) * 43758.5453)));
+	float night_e = clamp(int_bright * 0.24, 0.28, 0.68);
 	EMISSION = (1.0 - wall_mask) * night_room * int_color * (night_e * vc_night_emission);
 }
 """
@@ -862,7 +862,7 @@ static func _apply_world_pbr_detail(
 		if d_tex != null:
 			nmat.set_shader_parameter("tex_albedo", d_tex)
 		nmat.set_shader_parameter("base_color", Vector4(sm.albedo_color.r, sm.albedo_color.g, sm.albedo_color.b, sm.albedo_color.a))
-		nmat.set_shader_parameter("emission_energy", maxf(0.8, float(ext.get("emissive_energy", 2.0))))
+		nmat.set_shader_parameter("emission_energy", maxf(0.65, minf(float(ext.get("emissive_energy", 1.45)), 1.35)))
 		nmat.set_shader_parameter("night_only", 1.0 if surf_type == "neon_night" else 0.0)
 		if surf_type == "neon_night":
 			_register_night_shader_mat(nmat)
@@ -879,7 +879,7 @@ static func _apply_world_pbr_detail(
 		if tc.r + tc.g + tc.b < 0.03:
 			tc = sm.albedo_color
 		tmat.set_shader_parameter("tube_color", Vector3(tc.r, tc.g, tc.b))
-		tmat.set_shader_parameter("emission_energy", maxf(1.2, float(ext.get("emissive_energy", 2.6))))
+		tmat.set_shader_parameter("emission_energy", maxf(0.85, minf(float(ext.get("emissive_energy", 1.85)), 1.65)))
 		_register_night_shader_mat(tmat)
 		return tmat
 

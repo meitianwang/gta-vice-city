@@ -12,7 +12,7 @@ static func is_vehicle_eligible(veh: VehicleActor) -> bool:
 		return false
 	# 执勤执法车、救护消防车、军用卡车/坦克与大型巴士不可进喷漆行（便衣警车 Vice Cheetah 允许重喷）
 	if veh.vehicle_type in [
-		"police", "vcpd_cruiser", "enforcer", "swat_van",
+		"police", "enforcer",
 		"fbi_rancher", "fbi_washington", "ambulance", "fire_truck",
 		"barracks_ol", "rhino_tank", "bus", "coach",
 	]:

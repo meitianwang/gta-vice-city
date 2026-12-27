@@ -10,6 +10,8 @@ uniform float wave_speed = 1.25;
 uniform float wave_height = 0.24;
 
 uniform sampler2D water_normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D water_detail_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool has_detail_tex = false;
 
 varying float v_wave;
 varying vec3 v_world_pos;
@@ -66,8 +68,14 @@ void fragment() {
 	float fresnel = pow(1.0 - clamp(dot(wave_n, view_dir), 0.0, 1.0), 4.0);
 
 	float crest = smoothstep(0.55, 1.05, v_wave + (n1.x + n2.y) * 0.35);
-	float whitecap = clamp(surf_foam * 0.82 + crest * 0.14, 0.0, 0.90);
-	water_col = mix(water_col, vec3(0.92, 0.96, 0.98), whitecap);
+	float detail_luma = 0.0;
+	if (has_detail_tex) {
+		vec3 det_a = texture(water_detail_tex, wp * 0.042 + vec2(TIME * 0.012, -TIME * 0.009)).rgb;
+		vec3 det_b = texture(water_detail_tex, (rot1 * wp) * 0.088 + vec2(-TIME * 0.015, TIME * 0.011)).rgb;
+		detail_luma = clamp(dot(mix(det_a, det_b, 0.5), vec3(0.3333)) - 0.38, -0.18, 0.32);
+	}
+	float whitecap = clamp(surf_foam * 0.82 + crest * 0.14 + max(detail_luma * 0.35, 0.0), 0.0, 0.90);
+	water_col = mix(water_col * (1.0 + detail_luma * 0.28), vec3(0.92, 0.96, 0.98), whitecap);
 
 	ALBEDO = water_col;
 	ALPHA = clamp(mix(0.76, 0.96, max(fresnel * 0.85, whitecap)), 0.72, 0.98);

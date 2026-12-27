@@ -445,6 +445,10 @@ static var _shattered_glass_tex: Texture2D = null
 static func _get_shattered_glass_tex() -> Texture2D:
 	if _shattered_glass_tex != null:
 		return _shattered_glass_tex
+	var crack_tex: Texture2D = VCAssetLoader.load_texture("res://assets/vc/fx/wincrack_32.png")
+	if crack_tex != null:
+		_shattered_glass_tex = crack_tex
+		return _shattered_glass_tex
 	var sz_i: int = 128
 	var img := Image.create(sz_i, sz_i, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.22, 0.28, 0.34, 0.38))
@@ -976,7 +980,8 @@ static func _vc_style_materials(
 	out_paint2_mats: Array[StandardMaterial3D],
 	out_all_mats: Array[Dictionary],
 	siren_left_mat: StandardMaterial3D = null,
-	siren_right_mat: StandardMaterial3D = null
+	siren_right_mat: StandardMaterial3D = null,
+	out_meta: Dictionary = {}
 ) -> void:
 	if node is MeshInstance3D:
 		var mi := node as MeshInstance3D
@@ -1033,7 +1038,7 @@ static func _vc_style_materials(
 						dup.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 						mi.set_surface_override_material(i, dup)
 						continue
-					elif mname.begins_with("VC_GLASS") or mname.begins_with("DUMMY_MATERIAL") or mname.contains("GREY64A_FFFFFF66") or mname.contains("MOONBM86SPECA_FFFFFF4C"):
+					elif mname.begins_with("VC_GLASS") or mname.begins_with("DUMMY_MATERIAL") or mname.contains("GREY64A_FFFFFF66") or mname.contains("MOONBM86SPECA_FFFFFF4C") or mname.contains("COLOR_BOATWINDOWS") or mname.contains("TRANSPARENTCAR") or mname.contains("CSADMIRALSPEC_FFFFFF59"):
 						dup.albedo_texture = null
 						dup.albedo_color = Color(0.05, 0.09, 0.13, 0.56)
 						dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1047,6 +1052,22 @@ static func _vc_style_materials(
 						dup.metallic = 0.94
 						dup.roughness = 0.10
 					elif (mname.contains("EMERGENCYLIGHT") or mname.contains("SPECIAL_POLICE")) and siren_left_mat != null and siren_right_mat != null:
+						out_meta["has_siren_3d"] = true
+						if mi.mesh != null and i < mi.mesh.get_surface_count():
+							var s_arr: Array = mi.mesh.surface_get_arrays(i)
+							if s_arr.size() > Mesh.ARRAY_VERTEX and s_arr[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+								var s_verts: PackedVector3Array = s_arr[Mesh.ARRAY_VERTEX] as PackedVector3Array
+								var bar_min_y: float = float(out_meta.get("siren_y_min", 1e6))
+								var bar_max_y: float = float(out_meta.get("siren_y_max", -1e6))
+								for sv: Vector3 in s_verts:
+									var wp_s: Vector3 = mi.transform * sv
+									if wp_s.y < bar_min_y:
+										bar_min_y = wp_s.y
+									if wp_s.y > bar_max_y:
+										bar_max_y = wp_s.y
+								out_meta["siren_y_min"] = bar_min_y
+								out_meta["siren_y_max"] = bar_max_y
+								out_meta["siren_v_cnt"] = int(out_meta.get("siren_v_cnt", 0)) + s_verts.size()
 						var use_right: bool = mname.contains("_BLU") or mname.contains("_WHT")
 						mi.set_surface_override_material(i, siren_right_mat if use_right else siren_left_mat)
 						continue
@@ -1078,6 +1099,16 @@ static func _vc_style_materials(
 						dup.albedo_color = Color(0.24, 0.24, 0.26, 1.0)
 						dup.roughness = 0.58
 					else:
+						if mname.contains("WHITE64A_OCEANIC") or mname.contains("BLACK64_ZEBRA") or mname.contains("WHITE128C_FLATBED_FFFFFFE6") or mname.contains("WHITE64A_FLATBEDBAK"):
+							dup.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+							dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+							dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+						elif dup.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+							dup.alpha_scissor_threshold = 0.35
+							dup.cull_mode = BaseMaterial3D.CULL_DISABLED
+							dup.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
+						elif dup.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+							dup.cull_mode = BaseMaterial3D.CULL_DISABLED
 						dup.roughness = clampf(dup.roughness, 0.22, 0.85)
 					mi.set_surface_override_material(i, dup)
 					out_all_mats.append({
@@ -1090,7 +1121,7 @@ static func _vc_style_materials(
 						"is_paint": is_p1,
 					})
 	for c: Node in node.get_children():
-		_vc_style_materials(c, paint_color, paint2_color, out_paint_mats, out_paint2_mats, out_all_mats, siren_left_mat, siren_right_mat)
+		_vc_style_materials(c, paint_color, paint2_color, out_paint_mats, out_paint2_mats, out_all_mats, siren_left_mat, siren_right_mat, out_meta)
 
 
 static func _vc_find_skeleton(node: Node) -> Skeleton3D:
@@ -1129,9 +1160,21 @@ static func _vc_mount_real_wheel(parent: Node3D, wheel_glb: String, target_r: fl
 			var tread_idx: int = -1
 			for si: int in range(w_mi.mesh.get_surface_count()):
 				var smat: Material = w_mi.get_active_material(si)
-				if smat != null and smat.resource_name.to_lower().contains("tread"):
+				if smat == null:
+					continue
+				var smn_l: String = smat.resource_name.to_lower()
+				if smn_l.contains("tread"):
 					tread_idx = si
-					break
+					if smat is StandardMaterial3D:
+						var t_dup := (smat as StandardMaterial3D).duplicate() as StandardMaterial3D
+						t_dup.metallic = 0.0
+						t_dup.roughness = 0.88
+						w_mi.set_surface_override_material(si, t_dup)
+				elif smn_l.contains("rim") and smat is StandardMaterial3D:
+					var r_dup := (smat as StandardMaterial3D).duplicate() as StandardMaterial3D
+					r_dup.metallic = 0.32
+					r_dup.roughness = 0.38
+					w_mi.set_surface_override_material(si, r_dup)
 			spin_pivot.set_meta("wheel_mi", w_mi)
 			spin_pivot.set_meta("tread_surf_idx", tread_idx)
 	return spin_pivot
@@ -1180,7 +1223,8 @@ static func _build_vc_real_vehicle(
 	var paint2: Color = paint2_override if paint2_override.r >= 0.0 else (
 		Color(0.94, 0.94, 0.96) if (vcls == "police" or vcls == "emergency") else paint_color.lerp(Color(0.92, 0.92, 0.94), 0.35)
 	)
-	_vc_style_materials(vc_node, paint_color, paint2, paint_mats, paint2_mats, all_mats, siren_left_mat, siren_right_mat)
+	var style_meta: Dictionary = {}
+	_vc_style_materials(vc_node, paint_color, paint2, paint_mats, paint2_mats, all_mats, siren_left_mat, siren_right_mat, style_meta)
 
 	var mm: Array = [Vector3(1e6, 1e6, 1e6), Vector3(-1e6, -1e6, -1e6)]
 	if bool(damage_rig.get("has_dam_parts", false)) and bool(damage_rig.get("has_ok_aabb", false)):
@@ -1391,8 +1435,15 @@ static func _build_vc_real_vehicle(
 		hl_z = float(shl[2]) - 0.04
 	var tl_z: float = maxf(mx.z, sz.z * 0.45)
 	var tl_y: float = maxf(0.56, wheel_r + 0.30)
-	if rig_sockets.has("taillights"):
+	var tl_x_sock: float = hl_x * 0.92
+	if rig_sockets.has("brakelights"):
+		var sbl: Array = rig_sockets["brakelights"] as Array
+		tl_x_sock = absf(float(sbl[0])) if absf(float(sbl[0])) > 0.1 else tl_x_sock
+		tl_y = maxf(0.45, float(sbl[1]) + y_lift)
+		tl_z = float(sbl[2])
+	elif rig_sockets.has("taillights"):
 		var stl: Array = rig_sockets["taillights"] as Array
+		tl_x_sock = absf(float(stl[0])) if absf(float(stl[0])) > 0.1 else tl_x_sock
 		tl_y = maxf(0.45, float(stl[1]) + y_lift)
 		tl_z = float(stl[2])
 	var headlight_spots: Array[SpotLight3D] = []
@@ -1439,7 +1490,7 @@ static func _build_vc_real_vehicle(
 
 		var tl_corona_qm := QuadMesh.new()
 		tl_corona_qm.size = Vector2(0.56, 0.56)
-		var tl_xs: Array = [-hl_x * 0.92, hl_x * 0.92] if (not is_bike_v and hl_x > 0.12) else [0.0]
+		var tl_xs: Array = [-tl_x_sock, tl_x_sock] if (not is_bike_v and tl_x_sock > 0.12) else [0.0]
 		for tsx_v: Variant in tl_xs:
 			var tcor := MeshInstance3D.new()
 			tcor.mesh = tl_corona_qm
@@ -1477,55 +1528,77 @@ static func _build_vc_real_vehicle(
 		visual_root.add_child(ush_mi)
 		underbody_shadow_mi = ush_mi
 
-	# 警用/消防/救护/巡逻艇/警用直升机爆闪灯珠与光源
+	# 警用/消防/救护/巡逻艇/警用直升机爆闪灯珠与光源（优先绑定 siren_l/siren_r 挂点并贴合本体灯排）
 	var siren_omni: OmniLight3D = null
+	var has_3d_lightbar: bool = bool(style_meta.get("has_siren_3d", false)) or vehicle_type in ["ambulance", "fire_truck", "police", "vcpd_cruiser", "enforcer"]
 	if has_siren_equip and siren_left_mat != null and siren_right_mat != null:
-		var strobe_pos_l := Vector3(-0.36, mx.y + y_lift + 0.04, -0.14)
-		var strobe_pos_r := Vector3(0.36, mx.y + y_lift + 0.04, -0.14)
-		var strobe_sz := Vector3(0.22, 0.08, 0.12)
+		var roof_y: float = mx.y + y_lift
+		var strobe_pos_l := Vector3(-0.36, roof_y - 0.06, -0.14)
+		var strobe_pos_r := Vector3(0.36, roof_y - 0.06, -0.14)
+		var strobe_sz := Vector3(0.18, 0.06, 0.10)
 		if vehicle_type in ["vice_cheetah", "fbi_washington", "fbi_rancher"]:
-			if rig_sockets.has("dashlight"):
+			if rig_sockets.has("siren_r"):
+				var sr_only: Array = rig_sockets["siren_r"] as Array
+				var sr_pt := Vector3(float(sr_only[0]), float(sr_only[1]) + y_lift, float(sr_only[2]))
+				strobe_pos_l = sr_pt + Vector3(-0.07, 0.0, 0.0)
+				strobe_pos_r = sr_pt + Vector3(0.07, 0.0, 0.0)
+			elif rig_sockets.has("dashlight"):
 				var dl: Array = rig_sockets["dashlight"] as Array
 				var dash_p := Vector3(float(dl[0]), float(dl[1]) + y_lift, float(dl[2]))
 				strobe_pos_l = dash_p + Vector3(-0.08, 0.0, 0.0)
 				strobe_pos_r = dash_p + Vector3(0.08, 0.0, 0.0)
 			else:
-				strobe_pos_l = Vector3(0.24, mx.y + y_lift - 0.24, -0.42)
-				strobe_pos_r = Vector3(0.38, mx.y + y_lift - 0.24, -0.42)
-			strobe_sz = Vector3(0.11, 0.06, 0.08)
+				strobe_pos_l = Vector3(0.24, roof_y - 0.24, -0.42)
+				strobe_pos_r = Vector3(0.38, roof_y - 0.24, -0.42)
+			strobe_sz = Vector3(0.09, 0.05, 0.07)
 		elif dom == "air":
 			strobe_pos_l = Vector3(-0.32, mn.y + y_lift + 0.14, -0.55)
 			strobe_pos_r = Vector3(0.32, mn.y + y_lift + 0.14, -0.55)
-			strobe_sz = Vector3(0.14, 0.08, 0.14)
+			strobe_sz = Vector3(0.12, 0.06, 0.12)
 		elif dom == "water":
-			strobe_pos_l = Vector3(-0.28, mx.y + y_lift + 0.05, 0.18)
-			strobe_pos_r = Vector3(0.28, mx.y + y_lift + 0.05, 0.18)
-		elif rig_sockets.has("sirens"):
-			var sr_a: Array = rig_sockets["sirens"] as Array
-			var sx_abs: float = maxf(0.26, absf(float(sr_a[0])))
-			var sy_w: float = float(sr_a[1]) + y_lift
-			var sz_w: float = float(sr_a[2])
-			strobe_pos_l = Vector3(-sx_abs, sy_w, sz_w)
-			strobe_pos_r = Vector3(sx_abs, sy_w, sz_w)
-		var strobe_mesh := SphereMesh.new()
-		strobe_mesh.radius = maxf(0.08, strobe_sz.y * 0.72)
-		strobe_mesh.height = strobe_mesh.radius * 1.45
-		strobe_mesh.radial_segments = 10
-		strobe_mesh.rings = 5
-		var b_l := MeshInstance3D.new()
-		b_l.mesh = strobe_mesh
-		b_l.position = strobe_pos_l
-		b_l.material_override = siren_left_mat
-		visual_root.add_child(b_l)
-		var b_r := MeshInstance3D.new()
-		b_r.mesh = strobe_mesh
-		b_r.position = strobe_pos_r
-		b_r.material_override = siren_right_mat
-		visual_root.add_child(b_r)
-		b_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		b_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			strobe_pos_l = Vector3(-0.28, roof_y - 0.04, 0.18)
+			strobe_pos_r = Vector3(0.28, roof_y - 0.04, 0.18)
+		elif rig_sockets.has("siren_l") or rig_sockets.has("siren_r"):
+			var sl_arr: Array = (rig_sockets["siren_l"] as Array) if rig_sockets.has("siren_l") else (rig_sockets["siren_r"] as Array)
+			var sr_arr: Array = (rig_sockets["siren_r"] as Array) if rig_sockets.has("siren_r") else sl_arr
+			var sl_x: float = float(sl_arr[0]) if rig_sockets.has("siren_l") else -absf(float(sr_arr[0]))
+			var sr_x: float = float(sr_arr[0]) if rig_sockets.has("siren_r") else absf(float(sl_arr[0]))
+			var raw_sy_l: float = float(sl_arr[1]) + y_lift
+			var raw_sy_r: float = float(sr_arr[1]) + y_lift
+			var sy_clamped_l: float = minf(raw_sy_l, roof_y - 0.08)
+			var sy_clamped_r: float = minf(raw_sy_r, roof_y - 0.08)
+			if bool(style_meta.get("has_siren_3d", false)) and int(style_meta.get("siren_v_cnt", 0)) > 0:
+				var bar_mid_y: float = (float(style_meta.get("siren_y_min", roof_y - 0.12)) + float(style_meta.get("siren_y_max", roof_y - 0.04))) * 0.5 + y_lift
+				sy_clamped_l = clampf(bar_mid_y, mn.y + y_lift, roof_y - 0.04)
+				sy_clamped_r = sy_clamped_l
+			strobe_pos_l = Vector3(sl_x, sy_clamped_l, float(sl_arr[2]))
+			strobe_pos_r = Vector3(sr_x, sy_clamped_r, float(sr_arr[2]))
+			if vehicle_type == "ambulance":
+				strobe_pos_l = Vector3(-0.62, roof_y - 0.20, -1.02)
+				strobe_pos_r = Vector3(0.62, roof_y - 0.20, -1.02)
+			elif vehicle_type == "fire_truck":
+				strobe_pos_l = Vector3(-0.78, roof_y - 0.14, -3.32)
+				strobe_pos_r = Vector3(0.78, roof_y - 0.14, -3.32)
+		if not has_3d_lightbar:
+			var strobe_mesh := SphereMesh.new()
+			strobe_mesh.radius = maxf(0.05, strobe_sz.y * 0.65)
+			strobe_mesh.height = strobe_mesh.radius * 1.35
+			strobe_mesh.radial_segments = 10
+			strobe_mesh.rings = 5
+			var b_l := MeshInstance3D.new()
+			b_l.mesh = strobe_mesh
+			b_l.position = strobe_pos_l
+			b_l.material_override = siren_left_mat
+			visual_root.add_child(b_l)
+			var b_r := MeshInstance3D.new()
+			b_r.mesh = strobe_mesh
+			b_r.position = strobe_pos_r
+			b_r.material_override = siren_right_mat
+			visual_root.add_child(b_r)
+			b_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			b_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var sr_qm := QuadMesh.new()
-		sr_qm.size = Vector2(0.88, 0.88)
+		sr_qm.size = Vector2(0.84, 0.84)
 		var sc_l := MeshInstance3D.new()
 		sc_l.mesh = sr_qm
 		sc_l.position = strobe_pos_l
@@ -1546,7 +1619,7 @@ static func _build_vc_real_vehicle(
 		siren_omni.light_color = Color(0.24, 0.56, 1.0)
 		siren_omni.light_energy = 2.6
 		siren_omni.omni_range = 15.0
-		siren_omni.position = (strobe_pos_l + strobe_pos_r) * 0.5 + Vector3(0.0, 0.18 if dom != "air" else -0.18, 0.0)
+		siren_omni.position = (strobe_pos_l + strobe_pos_r) * 0.5 + Vector3(0.0, 0.06 if dom != "air" else -0.14, 0.0)
 		siren_omni.visible = false
 		visual_root.add_child(siren_omni)
 
@@ -1660,6 +1733,11 @@ static func _build_vc_real_vehicle(
 		"tank_turret_bone": tank_turret_bone,
 		"damage_rig": damage_rig,
 		"vc_root_node": vc_node,
+		"has_siren_3d": has_3d_lightbar,
+		"exhaust_local": Vector3(float((rig_sockets["exhaust"] as Array)[0]), float((rig_sockets["exhaust"] as Array)[1]) + y_lift, float((rig_sockets["exhaust"] as Array)[2])) if rig_sockets.has("exhaust") else Vector3(-0.32, 0.34, mx.z * 0.94),
+		"has_plate_socket": rig_sockets.has("plate") or rig_sockets.has("plate_front"),
+		"plate_local": Vector3(float((rig_sockets["plate"] as Array)[0]), float((rig_sockets["plate"] as Array)[1]) + y_lift, float((rig_sockets["plate"] as Array)[2])) if rig_sockets.has("plate") else Vector3.ZERO,
+		"domelight_local": Vector3(float((rig_sockets["domelight"] as Array)[0]), float((rig_sockets["domelight"] as Array)[1]) + y_lift, float((rig_sockets["domelight"] as Array)[2])) if rig_sockets.has("domelight") else Vector3.ZERO,
 	}
 
 

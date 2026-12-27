@@ -358,7 +358,7 @@ func _setup_rain_particles() -> void:
 	rain_streaks = CPUParticles3D.new()
 	rain_streaks.name = "RainStreaks3D"
 	rain_streaks.emitting = false
-	rain_streaks.amount = 520
+	rain_streaks.amount = 780
 	rain_streaks.lifetime = 0.46
 	rain_streaks.preprocess = 0.5
 	rain_streaks.local_coords = false
@@ -373,10 +373,10 @@ func _setup_rain_particles() -> void:
 	var streak_ramp := Gradient.new()
 	streak_ramp.offsets = PackedFloat32Array([0.0, 0.20, 0.80, 1.0])
 	streak_ramp.colors = PackedColorArray([
-		Color(0.62, 0.80, 0.98, 0.0),
-		Color(0.68, 0.84, 1.0, 0.14),
-		Color(0.68, 0.84, 1.0, 0.11),
-		Color(0.62, 0.80, 0.98, 0.0),
+		Color(0.76, 0.86, 1.0, 0.0),
+		Color(0.78, 0.88, 1.0, 0.28),
+		Color(0.78, 0.88, 1.0, 0.24),
+		Color(0.76, 0.86, 1.0, 0.0),
 	])
 	rain_streaks.color_ramp = streak_ramp
 
@@ -389,7 +389,7 @@ func _setup_rain_particles() -> void:
 	streak_mat.albedo_color = Color(1.0, 1.0, 1.0, 1.0)
 
 	var streak_mesh := BoxMesh.new()
-	streak_mesh.size = Vector3(0.0055, 0.78, 0.0055)
+	streak_mesh.size = Vector3(0.010, 1.15, 0.010)
 	streak_mesh.material = streak_mat
 	rain_streaks.mesh = streak_mesh
 	rain_streaks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

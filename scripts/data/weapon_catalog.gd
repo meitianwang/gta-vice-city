@@ -135,7 +135,7 @@ const WEAPONS: Array[Dictionary] = [
 		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 300, "shop": "ammu",
-		"sfx": "melee", "model": "grenade", "projectile": "grenade"
+		"sfx": "grenade_throw", "model": "grenade", "projectile": "grenade"
 	},
 	{
 		"id": "teargas", "name": "催泪瓦斯弹 (Tear Gas)", "short": "催泪弹",
@@ -145,7 +145,7 @@ const WEAPONS: Array[Dictionary] = [
 		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.010, "recoil_yaw": 0.0, "price": 250, "shop": "ammu",
-		"sfx": "melee", "model": "teargas", "projectile": "teargas"
+		"sfx": "teargas_throw", "model": "teargas", "projectile": "teargas"
 	},
 	{
 		"id": "molotov", "name": "莫洛托夫燃烧瓶 (Molotov)", "short": "燃烧瓶",
@@ -155,7 +155,7 @@ const WEAPONS: Array[Dictionary] = [
 		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 280, "shop": "ammu",
-		"sfx": "melee", "model": "molotov", "projectile": "molotov"
+		"sfx": "molotov_throw", "model": "molotov", "projectile": "molotov"
 	},
 	{
 		"id": "remote_grenade", "name": "遥控破片手雷 (Remote Grenade)", "short": "遥控手雷",
@@ -165,7 +165,7 @@ const WEAPONS: Array[Dictionary] = [
 		"clip_size": 1, "reserve_max": 9999, "reload_time": 0.001,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.012, "recoil_yaw": 0.0, "price": 1000, "shop": "phil",
-		"sfx": "melee", "model": "grenade", "projectile": "grenade"
+		"sfx": "remote_grenade_throw", "model": "grenade", "projectile": "remote_grenade"
 	},
 	# --- 槽位 3：手枪 ---
 	{
@@ -362,7 +362,7 @@ const WEAPONS: Array[Dictionary] = [
 		"clip_size": 0, "reserve_max": 0, "reload_time": 0.001,
 		"auto": false, "drive_by": false, "crouch_fire": false,
 		"recoil_pitch": 0.0, "recoil_yaw": 0.0, "price": 0, "shop": "none",
-		"sfx": "ui_click", "model": "detonator", "projectile": ""
+		"sfx": "detonator_trigger", "model": "detonator", "projectile": ""
 	},
 ]
 

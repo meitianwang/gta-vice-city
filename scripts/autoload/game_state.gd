@@ -2476,6 +2476,18 @@ func _tick_cli_automation() -> void:
 	elif _cli_screenshot_path != "" and _cli_shot_mode == "anim_r5_b5":
 		_tick_cli_anim_r5_veh_batch(pl, 5)
 		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "depth_r1_b1":
+		_tick_cli_depth_r1_batch(pl, 1)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "depth_r1_b2":
+		_tick_cli_depth_r1_batch(pl, 2)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "depth_r1_b3":
+		_tick_cli_depth_r1_batch(pl, 3)
+		return
+	elif _cli_screenshot_path != "" and _cli_shot_mode == "depth_r1_b4":
+		_tick_cli_depth_r1_batch(pl, 4)
+		return
 	elif _cli_screenshot_path != "" and _cli_frame_counter == 26:
 		var img: Image = get_viewport().get_texture().get_image()
 		if img != null:
@@ -5224,11 +5236,69 @@ func _tick_cli_automation() -> void:
 			var anim_r5_sub: String = "%s(open=%d,rigs=3,side_chk=%d,side=%d,bk_r=%.3f,bk_sp=%.3f,mq_dl=%.3f,mq_dr=%.3f,mq_sc=%.2f,sq_dl=%.3f,sq_dr=%.3f,jm_dl=%.3f,jm_dr=%.3f)" % [
 				str(anim_r4_ok), r4_checked_open, r5_side_checked, r5_side_fail, r5_bk_jump, r5_bk_spine_jump, r5_marq_d_l, r5_marq_d_r, r5_marq_sole_clr, r6_squalo_d_l, r6_squalo_d_r, r7_jetmax_d_l, r7_jetmax_d_r
 			]
+			# Depth-R1 parity checks (4 P0 + 6 P1 + 5 P2)
+			var dr1_fails: Array[String] = []
+			var cmb_src_dr1: String = FileAccess.get_file_as_string("res://scripts/vehicles/car_mesh_builder.gd")
+			if not cmb_src_dr1.contains("alpha_scissor_threshold = 0.35") or not cmb_src_dr1.contains("TRANSPARENCY_ALPHA"):
+				dr1_fails.append("p0_1_alpha")
+			if cmb_src_dr1.contains("rig_sockets.has(\"sirens\")") or not cmb_src_dr1.contains("rig_sockets.has(\"siren_l\")"):
+				dr1_fails.append("p0_2_sirens")
+			if not cmb_src_dr1.contains("0.32") or not cmb_src_dr1.contains("0.38"):
+				dr1_fails.append("p0_3_wheels")
+			for _bg: String in ["bloodra.glb", "bloodrb.glb", "hotring.glb", "sandking.glb"]:
+				if not FileAccess.file_exists("res://assets/vc/vehicles/" + _bg):
+					dr1_fails.append("p0_4_" + _bg)
+			for _gk: String in ["COLOR_BOATWINDOWS", "TRANSPARENTCAR", "CSADMIRALSPEC_FFFFFF59"]:
+				if not cmb_src_dr1.contains(_gk):
+					dr1_fails.append("p1_1_" + _gk)
+			if not va_src_r4.contains("if domain == \"land\":\n\t\tif h_max_vel_kmh > 10.0:") or not va_src_r4.contains("max_speed *= vel_ratio"):
+				dr1_fails.append("p1_2_handling_weight")
+			for _fk: String in ["FLAG_HANGING_BOOT", "FLAG_TAILGATE_BOOT", "FLAG_NONPLAYER_STABILISER", "FLAG_IS_BIG", "FLAG_HALOGEN_LIGHTS", "FLAG_REARWHEEL_1ST", "FLAG_HANDBRAKE_TYRE", "FLAG_GOOD_INSAND"]:
+				if not va_src_r4.contains(_fk):
+					dr1_fails.append("p1_2_" + _fk)
+			var pc_src_dr1: String = FileAccess.get_file_as_string("res://scripts/player/player_controller.gd")
+			if pc_src_dr1.contains("\"tear_gas\""):
+				dr1_fails.append("p1_3_teargas_typo")
+			if not va_src_r4.contains("func is_fuel_tank_hit("):
+				dr1_fails.append("p1_3_fuel_tank")
+			var cok4b_abs: String = ProjectSettings.globalize_path("res://assets/vc/audio/story/cok_4b.ogg")
+			var cok4b_st: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(cok4b_abs) if FileAccess.file_exists(cok4b_abs) else null
+			if cok4b_st == null or cok4b_st.get_length() < 5.0:
+				dr1_fails.append("p1_4_cok4b_ogg")
+			var cm_dr1: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/vc/cutscenes/cutscene_manifest.json"))
+			if not (cm_dr1 is Dictionary and ((cm_dr1 as Dictionary).get("scenes", {}) as Dictionary).get("cok_4b", {}).get("subtitles", []).size() >= 4):
+				dr1_fails.append("p1_4_cok4b_subs")
+			var hud_src_dr1: String = FileAccess.get_file_as_string("res://scripts/ui/hud_controller.gd")
+			if not hud_src_dr1.contains("_hud_lang") or not hud_src_dr1.contains("_HUD_PHRASE_EN"):
+				dr1_fails.append("p1_5_hud_lang")
+			var gs_src_dr1: String = FileAccess.get_file_as_string("res://scripts/autoload/game_state.gd")
+			if not gs_src_dr1.contains("\"active_interior_id\": active_interior_id"):
+				dr1_fails.append("p1_6_save_int")
+			var pns_src_dr1: String = FileAccess.get_file_as_string("res://scripts/world/pay_n_spray_garage.gd")
+			if pns_src_dr1.contains("vcpd_cruiser") or pns_src_dr1.contains("swat_van"):
+				dr1_fails.append("p2_1_pns_ids")
+			var rg_cfg: Dictionary = WeaponCatalog.get_by_id("remote_grenade")
+			if String(rg_cfg.get("projectile", "")) != "remote_grenade":
+				dr1_fails.append("p2_2_remote_proj")
+			for _wf: String in ["grenade", "teargas", "molotov", "remote_grenade", "detonator"]:
+				var _wsfx: String = String(WeaponCatalog.get_by_id(_wf).get("sfx", ""))
+				if _wsfx in ["", "melee", "ui_click"]:
+					dr1_fails.append("p2_3_" + _wf)
+			for _sf: String in ["golf_swing.ogg", "golf_hit.ogg", "detonator_click.ogg", "detonator_trigger.ogg", "grenade_bounce.ogg", "grenade_timer.ogg", "molotov_break.ogg"]:
+				if not FileAccess.file_exists("res://assets/vc/audio/weapons/" + _sf):
+					dr1_fails.append("p2_3_" + _sf)
+			var vcw_src_dr1: String = FileAccess.get_file_as_string("res://scripts/world/vice_city_world.gd")
+			if not cmb_src_dr1.contains("wincrack_32.png") or not vcw_src_dr1.contains("waterclear256.png"):
+				dr1_fails.append("p2_4_fx_tex")
+			if not va_src_r4.contains("exhaust_local") or not va_src_r4.contains("plate_local") or not va_src_r4.contains("domelight_local") or not vcw_src_dr1.contains("get_wave_amp_at"):
+				dr1_fails.append("p2_5_sockets")
+			var dr1_ok: bool = dr1_fails.is_empty()
+			var dr1_sub: String = "%s(fails=%s)" % [str(dr1_ok), ",".join(dr1_fails)]
 
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
-			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok and anim_r1_ok and anim_r2_ok and anim_r3_ok and anim_r4_ok)
-			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s AnimPhaseBParity=%s AnimR1Parity=%s AnimR2Parity=%s AnimR3Parity=%s AnimR4Parity=%s AnimR5Parity=%s" % [
-				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub, anim_pb_sub, anim_r1_sub, anim_r2_sub, anim_r3_sub, anim_r4_sub, anim_r5_sub
+			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok and anim_r1_ok and anim_r2_ok and anim_r3_ok and anim_r4_ok and dr1_ok)
+			var final_closure_detail: String = "Veh107Aliases=%s Score154=%s(0->%d->%d) Zones13=%s Waves=%.2f/%.2f/%.2f WorldLandmarksTrophies=%s Post7Parity=%s Post8Parity=%s Post9Parity=%s Post10Parity=%s Round2Parity=%s Round3Parity=%s Round4Parity=%s Round5Parity=%s Round6Parity=%s Round7Parity=%s Round8Parity=%s Round9Parity=%s AnimPhaseAParity=%s AnimPhaseBParity=%s AnimR1Parity=%s AnimR2Parity=%s AnimR3Parity=%s AnimR4Parity=%s AnimR5Parity=%s DepthR1Parity=%s" % [
+				str(veh_cfg_ok), str(score_154_ok), pts_153, pts_154_full, str(zones_13_ok), wv_sunny, wv_rainy, wv_storm, str(world_landmarks_ok), str(post7_ok), str(post8_ok), post9_sub, post10_sub, r2_sub, r3_sub, r4_sub, r5_sub, r6_sub, r7_sub, r8_sub, r9_sub, anim_pa_sub, anim_pb_sub, anim_r1_sub, anim_r2_sub, anim_r3_sub, anim_r4_sub, anim_r5_sub, dr1_sub
 			]
 
 			var report: Dictionary = {
@@ -7113,6 +7183,7 @@ func save_game_to_slot(slot_idx: int, custom_title: String = "") -> bool:
 		"saved_at_text": dt_txt,
 		"save_title": _resolve_current_save_title(custom_title),
 		"district": current_district if current_district != "" else "OCEAN BEACH",
+		"active_interior_id": active_interior_id,
 		"clock_days_passed": clock_days_passed,
 		"clock_hours": clock_hours,
 		"clock_minutes": clock_minutes,
@@ -7457,6 +7528,7 @@ func prepare_load_from_slot(slot_idx: int) -> bool:
 	keepie_uppy_best = int(d.get("keepie_uppy_best", 0))
 	pole_position_spent = int(d.get("pole_position_spent", 0))
 	play_time_sec = float(d.get("play_time_sec", 0.0))
+	active_interior_id = String(d.get("active_interior_id", ""))
 	radio_listen_seconds.clear()
 	if typeof(d.get("radio_listen_seconds")) == TYPE_DICTIONARY:
 		var r_saved: Dictionary = d["radio_listen_seconds"] as Dictionary
@@ -7653,6 +7725,8 @@ func apply_pending_save_if_any() -> void:
 	if player.has_method("apply_save_dict"):
 		player.call("apply_save_dict", p_state)
 	if city_root is ViceCityWorld:
+		var loaded_int_id: String = String(d.get("active_interior_id", active_interior_id))
+		(city_root as ViceCityWorld).set_active_interior(loaded_int_id)
 		(city_root as ViceCityWorld).force_load_around(player.global_position)
 	if mission_manager != null and is_instance_valid(mission_manager) and mission_manager.has_method("refresh_world_markers_from_state"):
 		mission_manager.call("refresh_world_markers_from_state")
@@ -9964,4 +10038,150 @@ func _tick_cli_anim_r4_detail_batch(pl: PlayerController) -> void:
 					pl.set_physics_process(true)
 					VCAssetLoader.clear_cache()
 					get_tree().quit(0)
+
+
+func _tick_cli_depth_r1_batch(pl: PlayerController, batch_id: int) -> void:
+	var base_p: String = _cli_screenshot_path.trim_suffix(".png")
+	var vcw: ViceCityWorld = city_root as ViceCityWorld
+	if vcw == null and city_root != null:
+		vcw = city_root.get_node_or_null("RealViceCityWorld") as ViceCityWorld
+	if batch_id == 1 or batch_id == 2 or batch_id == 4:
+		var specs: Array = [
+			{"v": "bloodring", "tag": "01_bloodra", "yaw": 1.60, "dist": 5.4, "h": 1.35, "siren": false, "dmg": 0.0},
+			{"v": "bloodring_b", "tag": "02_bloodrb", "yaw": 1.60, "dist": 5.4, "h": 1.35, "siren": false, "dmg": 0.0},
+			{"v": "sandking", "tag": "03_sandking", "yaw": 1.60, "dist": 6.2, "h": 1.60, "siren": false, "dmg": 0.0},
+			{"v": "sentinel", "tag": "04_dmg_crack", "yaw": 3.05, "dist": 3.6, "h": 1.25, "siren": false, "dmg": 0.95},
+		] if batch_id == 4 else ([
+			{"v": "ambulance", "tag": "01_ambulan", "yaw": 2.35, "dist": 6.4, "h": 1.65, "siren": true, "dmg": 0.0},
+			{"v": "police", "tag": "02_police", "yaw": 2.35, "dist": 5.6, "h": 1.45, "siren": true, "dmg": 0.0},
+			{"v": "fire_truck", "tag": "03_firetruk", "yaw": 2.30, "dist": 7.8, "h": 1.85, "siren": true, "dmg": 0.0},
+			{"v": "bloodring", "tag": "04_bloodra", "yaw": 1.60, "dist": 5.4, "h": 1.35, "siren": false, "dmg": 0.0},
+			{"v": "infernus", "tag": "05_infernus", "yaw": 2.35, "dist": 5.1, "h": 1.25, "siren": false, "dmg": 0.0},
+		] if batch_id == 1 else [
+			{"v": "tropic", "tag": "01_tropic", "yaw": 2.20, "dist": 8.2, "h": 2.15, "siren": false, "dmg": 0.0},
+			{"v": "pcj_600", "tag": "02_pcj600", "yaw": 2.40, "dist": 3.4, "h": 1.15, "siren": false, "dmg": 0.0},
+			{"v": "banshee", "tag": "03_banshee", "yaw": 2.35, "dist": 5.1, "h": 1.25, "siren": false, "dmg": 0.0},
+			{"v": "hotring_racer", "tag": "04_hotring", "yaw": 1.60, "dist": 5.4, "h": 1.35, "siren": false, "dmg": 0.0},
+			{"v": "infernus", "tag": "05_dmg_glass", "yaw": 3.14, "dist": 3.6, "h": 1.20, "siren": false, "dmg": 0.92},
+		])
+		var slot_len: int = 34
+		if _cli_frame_counter == 8:
+			_ensure_r3_cam(44.0)
+			time_of_day = 13.5
+			set_weather_mode("SUNNY", false, true)
+			active_mission_id = ""
+			active_interior_id = ""
+			var ctr := Vector3(250.5, 3.6, 1280.0)
+			if vcw != null:
+				vcw.set_active_interior("")
+				vcw.force_load_around(ctr, 160.0)
+			pl.teleport_to_world_pos(ctr, PI, false)
+			pl.set_physics_process(false)
+			pl.visuals.visible = false
+			var grp := Node3D.new()
+			grp.name = "CliDepthR1"
+			get_tree().current_scene.add_child(grp)
+			var sp_st: PhysicsDirectSpaceState3D = pl.get_world_3d().direct_space_state
+			var rh: Dictionary = sp_st.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(250.0, 14.0, 1288.0), Vector3(250.0, -4.0, 1288.0), 1))
+			var gy: float = float(rh["position"].y) + 0.04 if not rh.is_empty() else 3.6
+			grp.set_meta("gy", gy)
+		var grp_n: Node3D = get_tree().current_scene.get_node_or_null("CliDepthR1") as Node3D
+		if grp_n == null:
+			return
+		var idx: int = (_cli_frame_counter - 10) / slot_len
+		var sub_f: int = (_cli_frame_counter - 10) % slot_len
+		if _cli_frame_counter >= 10 and idx >= 0 and idx < specs.size():
+			var sp: Dictionary = specs[idx] as Dictionary
+			var gy_v: float = float(grp_n.get_meta("gy", 3.6))
+			if sub_f == 0:
+				for old_c: Node in grp_n.get_children():
+					old_c.queue_free()
+				var vid: String = String(sp["v"])
+				if not VehicleCatalog.VEHICLES.has(vid):
+					vid = VehicleCatalog.resolve_id(vid)
+				var va := VehicleActor.new()
+				va.setup_vehicle(vid, Color(0, 0, 0, 0), "PARKED")
+				grp_n.add_child(va)
+				va.global_position = Vector3(250.0, gy_v + 0.05, 1288.0)
+				va.rotation = Vector3(0.0, 0.0, 0.0)
+				va.set_physics_process(false)
+				if bool(sp["siren"]):
+					va.player_siren_active = true
+					va._update_siren_strobe(0.08)
+				if float(sp["dmg"]) > 0.0:
+					va.dmg_front = float(sp["dmg"])
+					va.hp = va.max_hp * 0.35
+					va._sync_damage_visuals()
+				var ang: float = float(sp["yaw"])
+				var d_cam: float = float(sp["dist"])
+				var h_cam: float = float(sp["h"])
+				var cp: Vector3 = va.global_position + Vector3(sin(ang) * d_cam, h_cam, cos(ang) * d_cam)
+				_pickup_suite_cam.look_at_from_position(cp, va.global_position + Vector3(0.0, 0.85, 0.0), Vector3.UP)
+			elif sub_f == slot_len - 4:
+				var shot_img: Image = get_viewport().get_texture().get_image()
+				if shot_img != null:
+					shot_img.save_png(base_p + "_" + String(sp["tag"]) + ".png")
+				print("[depth_r1_b%d] saved %s" % [batch_id, String(sp["tag"])])
+		elif _cli_frame_counter >= 10 + specs.size() * slot_len:
+			grp_n.free()
+			pl.visuals.visible = true
+			pl.set_physics_process(true)
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
+	elif batch_id == 3:
+		if _cli_frame_counter == 12:
+			set_clock_time(22, 45)
+			set_weather_mode("CLEAR", false, true)
+			active_interior_id = ""
+			var dt_p := Vector3(-588.2, 4.3, -1146.1)
+			if vcw != null:
+				vcw.set_active_interior("")
+				vcw.force_load_around(dt_p, 520.0)
+			pl.teleport_to_world_pos(dt_p, 0.05, false)
+			pl.cam_yaw = 0.05
+			pl.cam_pitch = -0.10
+			pl.set_physics_process(true)
+			pl.visuals.visible = true
+		elif _cli_frame_counter == 44:
+			var i1: Image = get_viewport().get_texture().get_image()
+			if i1 != null: i1.save_png(base_p + "_01_downtown_night.png")
+			print("[depth_r1_b3] saved 01_downtown_night")
+			set_clock_time(21, 48)
+			set_weather_mode("RAINY", false, true)
+			var rn_p := Vector3(244.0, 4.3, 1292.0)
+			if vcw != null:
+				vcw.force_load_around(rn_p, 420.0)
+			pl.teleport_to_world_pos(rn_p, 0.14, false)
+			pl.cam_yaw = 0.14
+			pl.cam_pitch = -0.08
+		elif _cli_frame_counter == 78:
+			var i2: Image = get_viewport().get_texture().get_image()
+			if i2 != null: i2.save_png(base_p + "_02_rain_night.png")
+			print("[depth_r1_b3] saved 02_rain_night")
+			set_clock_time(14, 0)
+			set_weather_mode("SUNNY", false, true)
+			user_settings["language"] = "en"
+			settings_changed.emit()
+			var ob_p := Vector3(250.5, 4.5, 1280.0)
+			if vcw != null:
+				vcw.force_load_around(ob_p, 180.0)
+			pl.teleport_to_world_pos(ob_p, PI, false)
+			banner_triggered.emit("MISSION PASSED", "Ocean Beach", Color(0.95, 0.72, 0.25))
+		elif _cli_frame_counter == 112:
+			var i3: Image = get_viewport().get_texture().get_image()
+			if i3 != null: i3.save_png(base_p + "_03_en_hud.png")
+			print("[depth_r1_b3] saved 03_en_hud")
+			user_settings["language"] = "zh"
+			settings_changed.emit()
+			var mn_p := Vector3(-378.5, 11.8, 540.0)
+			if vcw != null:
+				vcw.set_active_interior("int_mansion")
+				vcw.force_load_around(mn_p, 160.0)
+			pl.teleport_to_world_pos(mn_p, 0.0, true)
+		elif _cli_frame_counter == 146:
+			var i4: Image = get_viewport().get_texture().get_image()
+			if i4 != null: i4.save_png(base_p + "_04_interior_loaded.png")
+			print("[depth_r1_b3] saved 04_interior_loaded int=%s" % active_interior_id)
+			VCAssetLoader.clear_cache()
+			get_tree().quit(0)
 
