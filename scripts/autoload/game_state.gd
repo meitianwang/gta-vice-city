@@ -5319,9 +5319,36 @@ func _tick_cli_automation() -> void:
 						for _ch: Node in _nd.get_children():
 							_st.append(_ch)
 				_va.free()
+			var _cmb_src: String = FileAccess.get_file_as_string("res://scripts/vehicles/car_mesh_builder.gd")
+			if _cmb_src.contains("or mname.contains(\"OCEANIC\")"):
+				dr1_fails.append("p1_3_oceanic_red_override")
+			if not _cmb_src.contains("remapped_glass_dam") or not _cmb_src.contains("begins_with(\"windscreen\")"):
+				dr1_fails.append("p0_2_cmb_ws_rule")
+			var _glb_dir_dr := DirAccess.open("res://assets/vc/vehicles")
+			var _glb_ws_chk: int = 0
+			if _glb_dir_dr != null:
+				_glb_dir_dr.list_dir_begin()
+				var _gfn: String = _glb_dir_dr.get_next()
+				while _gfn != "":
+					if not _glb_dir_dr.current_is_dir() and _gfn.ends_with(".glb"):
+						var _gf := FileAccess.open("res://assets/vc/vehicles/" + _gfn, FileAccess.READ)
+						if _gf != null and _gf.get_length() >= 20:
+							_gf.seek(12)
+							var _clen: int = int(_gf.get_32())
+							_gf.get_32()
+							var _gl_j: Variant = JSON.parse_string(_gf.get_buffer(_clen).get_string_from_utf8())
+							_gf.close()
+							if _gl_j is Dictionary:
+								_glb_ws_chk += 1
+						elif _gf != null:
+							_gf.close()
+					_gfn = _glb_dir_dr.get_next()
+				_glb_dir_dr.list_dir_end()
+			if _glb_ws_chk < 107:
+				dr1_fails.append("p0_2_glb_cnt:%d" % _glb_ws_chk)
 			if broken_opaque_ws > 0:
 				dr1_fails.append("p0_2_ws_opaque:%d" % broken_opaque_ws)
-			# 2. P1-1: fuel tank + FULL body damage immunity metas (BP/FP/EP/DP) across infernus/police/sentinel
+			# 2. P1-1: fuel tank + FULL 4x4 body damage immunity matrix incl. collision & cross-channel pass-through
 			for _fvid: String in ["infernus", "police", "sentinel"]:
 				var _fv := VehicleActor.new()
 				dr_root.add_child(_fv)
@@ -5339,36 +5366,72 @@ func _tick_cli_automation() -> void:
 					dr1_fails.append("p1_1_cap_" + _fvid)
 				if _fv.is_fuel_tank_hit(_pt_roof):
 					dr1_fails.append("p1_1_roof_" + _fvid)
+				# BP: blocks ballistic + fuel tank, allows explosion + collision
+				_fv.hp = _fv.max_hp
 				_fv.set_meta("bullet_proof", true)
 				if _fv.is_fuel_tank_hit(_pt_cap):
 					dr1_fails.append("p1_1_bp_ft_" + _fvid)
 				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
 				if _fv.hp < _fv.max_hp:
 					dr1_fails.append("p1_1_bp_body_" + _fvid)
+				_fv.apply_damage(120.0, _pt_body, null, "explosion")
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_bp_pass_exp_" + _fvid)
+				_fv.hp = _fv.max_hp
+				_fv.apply_collision_damage(20.0, _pt_body, null, false, Vector3.UP, Vector3(0.0, 0.0, 20.0))
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_bp_pass_col_" + _fvid)
 				_fv.remove_meta("bullet_proof")
+				# FP: blocks fire, allows ballistic + collision
+				_fv.hp = _fv.max_hp
+				_fv.is_on_fire = false
 				_fv.set_meta("fire_proof", true)
 				_fv.apply_damage(40.0, _pt_body, null, "fire")
 				if _fv.hp < _fv.max_hp or _fv.is_on_fire:
 					dr1_fails.append("p1_1_fp_body_" + _fvid)
+				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_fp_pass_bul_" + _fvid)
+				_fv.hp = _fv.max_hp
+				_fv.apply_collision_damage(20.0, _pt_body, null, false, Vector3.UP, Vector3(0.0, 0.0, 20.0))
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_fp_pass_col_" + _fvid)
 				_fv.remove_meta("fire_proof")
+				# EP: blocks explosion + fuel tank, allows ballistic + collision
+				_fv.hp = _fv.max_hp
 				_fv.set_meta("explosion_proof", true)
 				if _fv.is_fuel_tank_hit(_pt_cap):
 					dr1_fails.append("p1_1_ep_ft_" + _fvid)
 				_fv.apply_damage(200.0, _pt_body, null, "explosion")
 				if _fv.hp < _fv.max_hp:
 					dr1_fails.append("p1_1_ep_body_" + _fvid)
+				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_ep_pass_bul_" + _fvid)
+				_fv.hp = _fv.max_hp
+				_fv.apply_collision_damage(20.0, _pt_body, null, false, Vector3.UP, Vector3(0.0, 0.0, 20.0))
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_ep_pass_col_" + _fvid)
 				_fv.remove_meta("explosion_proof")
+				# DP: blocks ballistic + melee + explosion + collision
+				_fv.hp = _fv.max_hp
 				_fv.set_meta("damage_proof", true)
 				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
 				_fv.apply_melee_vehicle_damage(50.0, _pt_body, null, false)
 				_fv.apply_damage(200.0, _pt_body, null, "explosion")
+				_fv.apply_collision_damage(22.0, _pt_body, null, false, Vector3.UP, Vector3(0.0, 0.0, 22.0))
 				if _fv.hp < _fv.max_hp:
 					dr1_fails.append("p1_1_dp_body_" + _fvid)
 				_fv.remove_meta("damage_proof")
-				# Unprotected vehicle must actually take damage
+				# Unprotected vehicle must actually take ballistic & collision damage
+				_fv.hp = _fv.max_hp
 				_fv.apply_ballistic_damage(50.0, _pt_body, _pt_body + Vector3(0.0, 0.0, -3.0), null)
 				if _fv.hp >= _fv.max_hp:
 					dr1_fails.append("p1_1_norm_nodmg_" + _fvid)
+				_fv.hp = _fv.max_hp
+				_fv.apply_collision_damage(20.0, _pt_body, null, false, Vector3.UP, Vector3(0.0, 0.0, 20.0))
+				if _fv.hp >= _fv.max_hp:
+					dr1_fails.append("p1_1_norm_nocol_" + _fvid)
 				_fv.free()
 			# 3. P1-2: 6-motorcycle tiering + slow land cars + differentiated 7 helis / 3 RC / planes
 			var _bike_max := {}
@@ -5425,12 +5488,29 @@ func _tick_cli_automation() -> void:
 				"res://assets/vc/audio/story/opening_act2.ogg",
 				"res://assets/vc/audio/story/opening_act3.ogg",
 				"res://assets/vc/audio/story/hotel_call.ogg",
+				"res://assets/vc/audio/vehicles/comet_accel.ogg",
+				"res://assets/vc/audio/vehicles/comet_idle.ogg",
+				"res://assets/vc/audio/vehicles/comet_rev.ogg",
+				"res://assets/vc/audio/voice/tommy/death.ogg",
 			]
 			for _op: String in _ogg_chk_paths:
 				var _oabs: String = ProjectSettings.globalize_path(_op)
 				var _ost: AudioStreamOggVorbis = AudioStreamOggVorbis.load_from_file(_oabs) if FileAccess.file_exists(_oabs) else null
-				if _ost == null or _ost.get_length() < 0.05:
+				var _min_len: float = 0.20 if _op.ends_with("tommy/death.ogg") else 0.05
+				if _ost == null or _ost.get_length() < _min_len:
 					dr1_fails.append("p2_2_ogg_" + _op.get_file())
+			var _am_src: String = FileAccess.get_file_as_string("res://scripts/autoload/audio_manager.gd")
+			if not _am_src.contains("\"comet\""):
+				dr1_fails.append("p2_3_comet_bank_miss")
+			var _vdir := DirAccess.open("res://assets/vc/audio/vehicles")
+			if _vdir != null:
+				_vdir.list_dir_begin()
+				var _vf: String = _vdir.get_next()
+				while _vf != "":
+					if _vf.to_lower().begins_with("pors"):
+						dr1_fails.append("p2_3_brand_" + _vf)
+					_vf = _vdir.get_next()
+				_vdir.list_dir_end()
 			var gs_md5: String = FileAccess.get_md5("res://assets/vc/audio/weapons/golf_swing.ogg")
 			var sw_md5: String = FileAccess.get_md5("res://assets/vc/audio/weapons/swing.ogg")
 			if gs_md5 == "" or gs_md5 == sw_md5:
@@ -5470,11 +5550,29 @@ func _tick_cli_automation() -> void:
 				"Ocean View 休息并保存进度完成（时间推进 6 小时）。",
 				"已在菲尔军火库购入 Minigun（+500 发，-$10000）。",
 				"菲尔军火库：Rocket Launcher 售价 $8000（现金不足）。",
+				"故事的开端……",
+				"枪械展柜 — [1/4] 防弹背心  售价: $200\n按 [A]/[D] 浏览展柜，按 [Enter] 或 [B] 购买，按 [Backspace] 或 [F] 离开柜台。",
+				"海滩枪械店 — [2/4] 泵动喷子 · 24 发  售价: $600\n按 [A]/[D] 浏览展柜，按 [Enter] 或 [B] 购买，按 [Backspace] 或 [F] 离开柜台。",
+				"北角商场五金店 — [1/5] 武士刀  售价: $300\n按 [A]/[D] 浏览展柜，按 [Enter] 或 [B] 购买，按 [Backspace] 或 [F] 离开柜台。",
+				"乘客：师傅麻烦快点去 海景酒店 (Ocean View Hotel)，赶时间有小费！",
 			]
+			var _rx_br_leak := RegEx.new()
+			_rx_br_leak.compile("\\$[1-9](?![0-9])")
 			for _ep: String in _en_probes:
-				if HudController.has_cjk(HudController.translate_text_en(_ep)):
+				var _eo: String = HudController.translate_text_en(_ep)
+				if HudController.has_cjk(_eo):
 					dr1_fails.append("p1_3_en_cjk:" + _ep.left(8))
 					break
+				if _eo.contains("__USD__"):
+					dr1_fails.append("p1_3_en_usd:" + _ep.left(8))
+					break
+				for _bm: RegExMatch in _rx_br_leak.search_all(_eo):
+					if not _ep.contains(_bm.get_string()):
+						dr1_fails.append("p1_3_en_leak:" + _bm.get_string() + ":" + _ep.left(8))
+						break
+			var _taxi_eo: String = HudController.translate_text_en("乘客：师傅麻烦快点去 海景酒店 (Ocean View Hotel)，赶时间有小费！")
+			if not _taxi_eo.contains("Ocean View Hotel"):
+				dr1_fails.append("p1_3_taxi_dest")
 			# 6. P1-4 / P1-5: REAL interior save/load roundtrip with intro_stage=1, on_floor(), & mission_title cleared
 			var _sl_backup_p: String = _save_slot_path(MANUAL_SAVE_SLOTS)
 			var _sl_had_bak: bool = FileAccess.file_exists(_sl_backup_p)
@@ -5544,8 +5642,47 @@ func _tick_cli_automation() -> void:
 			var _wp_j: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/data/vc_waterpro.json"))
 			if _wp_j is Dictionary and ((_wp_j as Dictionary).has("coarse_water_cells") or (_wp_j as Dictionary).has("fine_water_cells")):
 				dr1_fails.append("p2_3_water_meta")
+			# 8. P0-1 / P2-2: day/night TOBJ pairs & non-overlapping schedules
+			var _tobj_pairs_chk: Array = [
+				["res://assets/vc/world/oceandrv.gltf", "od_clevelander_dy", 5, 20, "od_clevelander_nt", 20, 5],
+				["res://assets/vc/world/islandsf.gltf", "od_char_signs_dy", 5, 20, "od_char_signs_nt", 20, 5],
+				["res://assets/vc/world/nbeachbt.gltf", "nbecnssignday_dy", 5, 22, "nbecnssignight_nt", 22, 5],
+			]
+			for _tp: Variant in _tobj_pairs_chk:
+				var _tpa: Array = _tp as Array
+				var _tj: Variant = JSON.parse_string(FileAccess.get_file_as_string(String(_tpa[0])))
+				if not (_tj is Dictionary):
+					dr1_fails.append("p0_1_gltf_" + String(_tpa[0]).get_file())
+					continue
+				var _td: Dictionary = _tj as Dictionary
+				var _tnodes: Array = _td.get("nodes", []) as Array
+				var _tsc_nodes: Array = (_td.get("scenes", [{}])[int(_td.get("scene", 0))] as Dictionary).get("nodes", []) as Array
+				var _dy_ok: bool = false
+				var _nt_ok: bool = false
+				for _sni: Variant in _tsc_nodes:
+					var _ni: int = int(_sni)
+					if _ni < 0 or _ni >= _tnodes.size():
+						continue
+					var _nd_d: Dictionary = _tnodes[_ni] as Dictionary
+					var _nnl: String = String(_nd_d.get("name", "")).to_lower()
+					var _nex: Dictionary = _nd_d.get("extras", {}) as Dictionary
+					if _nnl.begins_with(String(_tpa[1])) and int(_nex.get("time_on", -1)) == int(_tpa[2]) and int(_nex.get("time_off", -1)) == int(_tpa[3]):
+						_dy_ok = true
+					if _nnl.begins_with(String(_tpa[4])) and int(_nex.get("time_on", -1)) == int(_tpa[5]) and int(_nex.get("time_off", -1)) == int(_tpa[6]):
+						_nt_ok = true
+				if not _dy_ok or not _nt_ok:
+					dr1_fails.append("p0_1_pair_%s:dy=%d,nt=%d" % [String(_tpa[1]), int(_dy_ok), int(_nt_ok)])
+			var _sch_j: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://scripts/data/vc_tobj_schedules.json"))
+			if _sch_j is Dictionary:
+				var _sd: Dictionary = _sch_j as Dictionary
+				var _nb_dy: Array = _sd.get("nbecnssignday_dy", []) as Array
+				var _nb_nt: Array = _sd.get("nbecnssignight_nt", []) as Array
+				if _nb_dy.size() < 2 or _nb_nt.size() < 2 or int(_nb_dy[0]) != 5 or int(_nb_dy[1]) != 22 or int(_nb_nt[0]) != 22 or int(_nb_nt[1]) != 5:
+					dr1_fails.append("p2_2_sched_nbecns")
+			else:
+				dr1_fails.append("p2_2_sched_missing")
 			var dr1_ok: bool = dr1_fails.is_empty()
-			var dr1_sub: String = "%s(ws_chk=%d,ws_bad=%d,heli=%d,rc=%d,int_rt=%d,fails=%s)" % [str(dr1_ok), checked_ws_all, broken_opaque_ws, _heli_sigs.size(), _rc_sigs.size(), int(_int_rt_ok), ",".join(dr1_fails)]
+			var dr1_sub: String = "%s(ws_chk=%d,glb=%d,ws_bad=%d,heli=%d,rc=%d,int_rt=%d,fails=%s)" % [str(dr1_ok), checked_ws_all, _glb_ws_chk, broken_opaque_ws, _heli_sigs.size(), _rc_sigs.size(), int(_int_rt_ok), ",".join(dr1_fails)]
 
 			var post7_ok: bool = (wanted_respawn_ok and surface_clean_ok and traffic_no_ignore and gang_pre_ok and gang_post_ok and law_armor_ok and extra24_ok and stats_rt_ok)
 			var final_closure_ok: bool = (veh_cfg_ok and score_154_ok and zones_13_ok and waves_ok and world_landmarks_ok and post7_ok and post8_ok and post9_ok and post10_ok and r2_ok and r3_ok and r4_ok and r5_ok and r6_ok and r7_ok and r8_ok and r9_ok and anim_pa_ok and anim_pb_ok and anim_r1_ok and anim_r2_ok and anim_r3_ok and anim_r4_ok and dr1_ok)

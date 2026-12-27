@@ -358,7 +358,7 @@ func _setup_rain_particles() -> void:
 	rain_streaks = CPUParticles3D.new()
 	rain_streaks.name = "RainStreaks3D"
 	rain_streaks.emitting = false
-	rain_streaks.amount = 780
+	rain_streaks.amount = 1350
 	rain_streaks.lifetime = 0.46
 	rain_streaks.preprocess = 0.5
 	rain_streaks.local_coords = false
@@ -373,10 +373,10 @@ func _setup_rain_particles() -> void:
 	var streak_ramp := Gradient.new()
 	streak_ramp.offsets = PackedFloat32Array([0.0, 0.25, 0.75, 1.0])
 	streak_ramp.colors = PackedColorArray([
+		Color(0.70, 0.84, 1.00, 0.0),
+		Color(0.72, 0.86, 1.00, 0.50),
+		Color(0.66, 0.80, 0.98, 0.36),
 		Color(0.62, 0.76, 0.94, 0.0),
-		Color(0.64, 0.78, 0.96, 0.14),
-		Color(0.60, 0.74, 0.92, 0.10),
-		Color(0.58, 0.72, 0.90, 0.0),
 	])
 	rain_streaks.color_ramp = streak_ramp
 
@@ -387,20 +387,20 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled;
 
 void fragment() {
 	float v_fade = sin(clamp(UV.y, 0.0, 1.0) * 3.14159265);
-	v_fade = pow(v_fade, 1.65);
+	v_fade = pow(v_fade, 1.35);
 	float h_fade = sin(clamp(UV.x, 0.0, 1.0) * 3.14159265);
 	float d = length(VERTEX);
-	float near_fade = smoothstep(3.8, 9.2, d);
-	float far_fade = 1.0 - smoothstep(26.0, 42.0, d);
+	float near_fade = smoothstep(1.2, 4.2, d);
+	float far_fade = 1.0 - smoothstep(30.0, 52.0, d);
 	ALBEDO = COLOR.rgb;
-	ALPHA = COLOR.a * v_fade * pow(h_fade, 0.75) * near_fade * far_fade * 0.72;
+	ALPHA = COLOR.a * v_fade * pow(h_fade, 0.65) * near_fade * far_fade * 0.96;
 }
 """
 	var streak_mat := ShaderMaterial.new()
 	streak_mat.shader = streak_sh
 
 	var streak_mesh := QuadMesh.new()
-	streak_mesh.size = Vector2(0.011, 0.78)
+	streak_mesh.size = Vector2(0.022, 1.12)
 	streak_mesh.material = streak_mat
 	rain_streaks.mesh = streak_mesh
 	rain_streaks.particle_flag_align_y = true
@@ -880,6 +880,12 @@ func _apply_time(hour: float, _delta: float = 0.016, force_apply: bool = false) 
 		var cloud_blend: float = clampf(0.18 + rain_amt * 0.45 + (0.28 if w_mode == "CLOUDY" else 0.0), 0.14, 0.72)
 		var top_c: Color = tc_sky_top.lerp(tc_top_cloud, cloud_blend * 0.55)
 		var bot_c: Color = tc_sky_bot.lerp(tc_low_clouds.lerp(tc_bot_cloud, 0.45), cloud_blend * 0.60)
+		if night_weight > 0.15:
+			var clear_night_top := Color(0.055, 0.085, 0.215)
+			var clear_night_bot := Color(0.165, 0.145, 0.295)
+			var nw_lift: float = smoothstep(0.15, 0.80, night_weight)
+			top_c = Color(maxf(top_c.r, clear_night_top.r * nw_lift), maxf(top_c.g, clear_night_top.g * nw_lift), maxf(top_c.b, clear_night_top.b * nw_lift))
+			bot_c = Color(maxf(bot_c.r, clear_night_bot.r * nw_lift), maxf(bot_c.g, clear_night_bot.g * nw_lift), maxf(bot_c.b, clear_night_bot.b * nw_lift))
 		if rain_amt > 0.01:
 			var storm_top := Color(0.11, 0.13, 0.28) if night_weight > 0.35 else Color(0.22, 0.27, 0.34)
 			var storm_bot := Color(0.20, 0.17, 0.34) if night_weight > 0.35 else Color(0.36, 0.41, 0.48)

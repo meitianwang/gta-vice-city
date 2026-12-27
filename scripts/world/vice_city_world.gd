@@ -837,6 +837,20 @@ static func _is_hour_in_schedule(cur_h: int, ton: int, toff: int) -> bool:
 	return cur_h >= ton or cur_h < toff
 
 
+static func _tobj_stem_and_kind(raw_name: String) -> Array:
+	var b: String = raw_name.to_lower()
+	var us: int = b.rfind("_")
+	if us > 0:
+		var tail: String = b.substr(us + 1)
+		if tail.is_valid_int():
+			b = b.substr(0, us)
+	for suf_pair: Array in [["day_dy", "dy"], ["ight_nt", "nt"], ["_dy", "dy"], ["_nt", "nt"], ["_day", "dy"], ["_night", "nt"]]:
+		var suf: String = String(suf_pair[0])
+		if b.ends_with(suf):
+			return [b.substr(0, b.length() - suf.length()), String(suf_pair[1])]
+	return ["", ""]
+
+
 func _apply_timed_list_for_hour(arr: Array, cur_h: int) -> void:
 	for item: Variant in arr:
 		if not is_instance_valid(item) or not (item is Node3D):
@@ -844,7 +858,10 @@ func _apply_timed_list_for_hour(arr: Array, cur_h: int) -> void:
 		var nd := item as Node3D
 		var ton: int = int(nd.get_meta("time_on", 0))
 		var toff: int = int(nd.get_meta("time_off", 24))
-		nd.visible = _is_hour_in_schedule(cur_h, ton, toff)
+		var vis: bool = _is_hour_in_schedule(cur_h, ton, toff)
+		if not vis and bool(nd.get_meta("tobj_keep_if_no_partner", false)):
+			vis = true
+		nd.visible = vis
 
 
 func _register_chunk_timed_nodes(nm: String, root: Node3D) -> void:
@@ -856,6 +873,20 @@ func _register_chunk_timed_nodes(nm: String, root: Node3D) -> void:
 		var arr_v: Variant = root.get_meta("timed_nodes")
 		if arr_v is Array and not (arr_v as Array).is_empty():
 			var arr: Array = arr_v as Array
+			var nt_stems: Dictionary = {}
+			for item: Variant in arr:
+				if not is_instance_valid(item) or not (item is Node3D):
+					continue
+				var sk: Array = _tobj_stem_and_kind(String((item as Node3D).name))
+				if String(sk[1]) == "nt" and String(sk[0]) != "":
+					nt_stems[String(sk[0])] = true
+			for item2: Variant in arr:
+				if not is_instance_valid(item2) or not (item2 is Node3D):
+					continue
+				var nd2 := item2 as Node3D
+				var sk2: Array = _tobj_stem_and_kind(String(nd2.name))
+				if String(sk2[1]) == "dy" and String(sk2[0]) != "" and not nt_stems.has(String(sk2[0])):
+					nd2.set_meta("tobj_keep_if_no_partner", true)
 			_timed_nodes_by_chunk[nm] = arr
 			var cur_h: int = posmod(int(floor(GameState.time_of_day)), 24)
 			_apply_timed_list_for_hour(arr, cur_h)

@@ -172,9 +172,9 @@ func _preload_ui_sfx() -> void:
 
 
 func _build_default_loops() -> void:
-	var def_rev: AudioStream = _load_vc_ogg("vehicles/porsche_rev.ogg", true)
+	var def_rev: AudioStream = _load_vc_ogg("vehicles/comet_rev.ogg", true)
 	_default_loops["engine_rev"] = def_rev if def_rev != null else _generate_engine_loop()
-	var def_idle: AudioStream = _load_vc_ogg("vehicles/porsche_idle.ogg", true)
+	var def_idle: AudioStream = _load_vc_ogg("vehicles/comet_idle.ogg", true)
 	_default_loops["engine_idle"] = def_idle if def_idle != null else _generate_engine_loop()
 	_default_loops["road_noise"] = _load_vc_ogg("vehicles/road_noise.ogg", true)
 	var h_main: AudioStream = _load_vc_ogg("vehicles/heli_main.ogg", true)
@@ -787,7 +787,7 @@ func play_footstep(surface: String = "concrete", is_sprinting: bool = false) -> 
 
 static func _resolve_horn_sfx_key(vehicle_type: String) -> String:
 	var arch: String = _resolve_engine_archetype(vehicle_type, "land")
-	if arch in ["porsche", "spider", "cobra"]:
+	if arch in ["comet", "spider", "cobra"]:
 		return "horn_sport"
 	if arch == "truck":
 		return "horn_truck"
@@ -1440,7 +1440,7 @@ static func _resolve_engine_archetype(vehicle_type: String, domain: String) -> S
 		return "seaplane" if vehicle_type == "skimmer" else "heli"
 	match vehicle_type:
 		"infernus", "vipera_gt", "cheetah", "vice_cheetah", "comet", "banshee", "deluxo", "hotring", "bloodring":
-			return "porsche"
+			return "comet"
 		"stinger", "ocean_cabrio", "phoenix":
 			return "spider"
 		"sabre", "sabre_turbo", "sabre_muscle", "stallion", "Idaho", "idaho", "virgo":
@@ -1536,7 +1536,7 @@ func update_vehicle_engine(active: bool, rpm_norm: float, throttle_load: float =
 
 	# 双通道动态混合：低转收油以厚重怠速声为主，踩下油门拉高转速平滑推起高亢引擎轰鸣
 	var rev_pitch_min: float = 0.72 if domain == "water" else (0.78 if arch == "truck" else 0.74)
-	var rev_pitch_span: float = 0.56 if domain == "water" else (0.64 if arch in ["porsche", "spider", "sportbike"] else 0.54)
+	var rev_pitch_span: float = 0.56 if domain == "water" else (0.64 if arch in ["comet", "spider", "sportbike"] else 0.54)
 	var target_rev_pitch: float = (rev_pitch_min + clamped_rpm * rev_pitch_span + speed_ratio * 0.12 + load_amt * 0.08) * slowmo_mul
 	_engine_player.pitch_scale = lerpf(_engine_player.pitch_scale, target_rev_pitch, 0.26)
 	_engine_player.volume_db = lerpf(_engine_player.volume_db, lerpf(-22.0, -7.2, rev_blend) + load_amt * 1.8, 0.22)
@@ -1587,7 +1587,7 @@ func update_police_chopper_overhead(active: bool, nearest_dist_m: float = 999.0)
 
 
 func _build_engine_banks() -> void:
-	for arch: String in ["porsche", "spider", "cobra", "hotrod", "pontiac", "cadillac", "merc", "pathfinder", "truck", "sportbike", "vtwin", "moped"]:
+	for arch: String in ["comet", "spider", "cobra", "hotrod", "pontiac", "cadillac", "merc", "pathfinder", "truck", "sportbike", "vtwin", "moped"]:
 		var idle_st: AudioStream = _load_vc_ogg("vehicles/%s_idle.ogg" % arch, true)
 		var rev_st: AudioStream = _load_vc_ogg("vehicles/%s_rev.ogg" % arch, true)
 		var acc_st: AudioStream = _load_vc_ogg("vehicles/%s_accel.ogg" % arch, false)

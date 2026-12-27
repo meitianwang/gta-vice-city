@@ -1118,7 +1118,7 @@ static func _vc_style_materials(
 							dup.emission_energy_multiplier = 0.42 if mname.contains("_ON_") else 0.16
 						elif dup.albedo_texture != null:
 							var tex_nm_u: String = dup.albedo_texture.resource_name.to_upper()
-							if tex_nm_u.contains("8BIT") or mname.contains("OCEANIC"):
+							if tex_nm_u.contains("8BIT"):
 								dup.albedo_color = Color(0.78, 0.12, 0.14, 1.0)
 								dup.emission = Color(0.88, 0.14, 0.16)
 								dup.emission_energy_multiplier = 0.26

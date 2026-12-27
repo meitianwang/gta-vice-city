@@ -324,6 +324,49 @@ const _HUD_PHRASE_EN: Array = [
 	["已连续达成 50 单街头交易！安全驶离警方追捕并下车即可正式激活樱桃波普雪糕厂资产！", "50 deals completed! Lose the cops and step out to activate the Cherry Popper asset!"],
 	["已击落 VCPD 猎鹰探照灯直升机！", "VCPD Chopper shot down!"],
 	["求购清单达成！", "Import List Complete!"],
+	["海景酒店 (Ocean View Hotel)", "Ocean View Hotel"],
+	["马里布俱乐部 (The Malibu Club)", "The Malibu Club"],
+	["北角购物中心 (North Point Mall)", "North Point Mall"],
+	["海星岛庄园 (Starfish Island)", "Starfish Island"],
+	["阳光车行 (Sunshine Autos)", "Sunshine Autos"],
+	["考夫曼出租车公司 (Kaufman Cabs)", "Kaufman Cabs"],
+	["海曼纪念体育场 (Downtown)", "Hyman Memorial Stadium"],
+	["埃斯科巴国际机场航站楼", "Escobar International Terminal"],
+	["北角商场枪械店", "North Point Mall Ammu-Nation"],
+	["北角商场五金店", "North Point Mall Hardware"],
+	["华盛顿五金工具行", "Washington Hardware"],
+	["小哈瓦那五金行", "Little Havana Hardware"],
+	["市中心枪械店", "Downtown Ammu-Nation"],
+	["海滩枪械店", "Ocean Beach Ammu-Nation"],
+	["枪械展柜", "Weapon Display"],
+	["防弹背心", "Body Armor"],
+	["遥控手雷", "Remote Grenade"],
+	["M60重机枪", "M60"],
+	["M4 步枪", "M4"],
+	[".357左轮", "Python"],
+	["泵动喷子", "Chrome Shotgun"],
+	["短管喷子", "Stubby Shotgun"],
+	["栓动狙击", "Sniper Rifle"],
+	["螺丝刀", "Screwdriver"],
+	["棒球棍", "Baseball Bat"],
+	["砍骨刀", "Meat Cleaver"],
+	["开山刀", "Machete"],
+	["武士刀", "Katana"],
+	["催泪弹", "Tear Gas"],
+	["燃烧瓶", "Molotov"],
+	["喷火器", "Flamethrower"],
+	["加特林", "Minigun"],
+	["照相机", "Camera"],
+	["引爆器", "Detonator"],
+	["拳头", "Fists"],
+	["指虎", "Brass Knuckles"],
+	["球杆", "Golf Club"],
+	["警棍", "Nightstick"],
+	["短刀", "Knife"],
+	["铁锤", "Hammer"],
+	["电锯", "Chainsaw"],
+	["手雷", "Grenade"],
+	[" 发", " rds"],
 	["罪恶海湾", "Vice Bay"],
 ]
 
@@ -1428,7 +1471,7 @@ const _HUD_REGEX_EN: Array = [
 	["^暴走挑战达成！奖金\\s*\\+(\\$\\d+)（进度\\s*(\\d+)/(\\d+)）$", "Rampage Passed! +$1 ($2/$3)"],
 	["^请在\\s*(\\d+)\\s*秒内进入执勤车辆驾驶座！$", "Return to your service vehicle within $1 seconds!"],
 	["^超时结束！本次完成\\s*(\\d+)\\s*级副业执勤$", "Time up! Completed Level $1."],
-	["^乘客：师傅麻烦快点去\\s*(.+?)，赶时间有小费！$", "Passenger: Hurry to __USD__1, I'll tip extra!"],
+	["^乘客：师傅麻烦快点去\\s*(.+?)，赶时间有小费！$", "Passenger: Hurry to $1, I'll tip extra!"],
 	["^第\\s*(\\d+)\\s*单送达【(.+?)】·\\s*累计\\s*(\\d+)/100\\s*单\\s*·\\s*\\+(\\$\\d+)$", "Fare #$1 delivered to [$2] · Total $3/100 · +$4"],
 	["^义警第\\s*12\\s*级达成\\s*·\\s*永久解锁【防弹护甲上限 150】\\+(\\$\\d+)！$", "Vigilante Level 12 complete · Max Armor 150 unlocked +$1!"],
 	["^VCPD\\s*义警第\\s*(\\d+)\\s*级完成\\s*·\\s*悬赏\\s*\\+(\\$\\d+)$", "VCPD Vigilante Level $1 complete · Bonus +$2"],
@@ -1438,6 +1481,8 @@ const _HUD_REGEX_EN: Array = [
 	["^第\\s*(\\d+)\\s*级全部车辆与乘员火情扑灭\\s*·\\s*消防津贴\\s*\\+(\\$\\d+)$", "Level $1 fires extinguished · Bonus +$2"],
 	["^已在【(.+?)】补满\\s*6\\s*份热披萨！$", "Restocked 6 hot pizzas at [$1]!"],
 	["^第\\s*(\\d+)\\s*轮顾客全部送达\\s*·\\s*返回披萨店补货开启下一轮！$", "Round $1 delivered · Return to the shop to restock!"],
+	["^故事的开端……$", "The Story Begins..."],
+	["^(.+?)\\s*—\\s*\\[(\\d+)/(\\d+)\\]\\s*(.+?)\\s+售价:\\s*(\\$\\d+)\\n按\\s*\\[A\\]/\\[D\\]\\s*浏览展柜，按\\s*\\[Enter\\]\\s*或\\s*\\[B\\]\\s*购买，按\\s*\\[Backspace\\]\\s*或\\s*\\[F\\]\\s*离开柜台。$", "$1 — [$2/$3] $4  Price: $5\nPress [A]/[D] to browse, [Enter] or [B] to buy, [Backspace] or [F] to exit."],
 	["^阳光车行每日分红提升至\\s*(\\$\\d+)$", "Sunshine Autos daily revenue raised to $1"],
 ]
 
@@ -1480,8 +1525,6 @@ static func translate_text_en(raw_text: String) -> String:
 			var src_s: String = String(arr[0])
 			if out.contains(src_s):
 				out = out.replace(src_s, String(arr[1]))
-	if not has_cjk(out):
-		out = out.replace("，", ", ").replace("。", ".").replace("！", "!").replace("：", ": ").replace("（", " (").replace("）", ")")
 	if not has_cjk(out):
 		out = out.replace("，", ", ").replace("。", ".").replace("！", "!").replace("：", ": ").replace("（", " (").replace("）", ")")
 	return out
