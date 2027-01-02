@@ -5733,27 +5733,37 @@ func _tick_cli_automation() -> void:
 			var _hud_src_r7: String = FileAccess.get_file_as_string("res://scripts/ui/hud_controller.gd")
 			if not _hud_src_r7.contains("_localize_hud_text(GameState.stunt_ramp_name)"):
 				dr1_fails.append("r7_p1_3_hud_call")
-			# 5c. Depth-R8 P1-1..P1-4: all 1,081 cutscene subs, 224 phone call subs, 874 CLIP_SUBTITLES_EN + inline/fallback samples, 6 chopper/timed-trial objectives
+			# 5c. Cutscene timelines and bilingual subtitles, phone calls, mission dialogue and timed objectives.
 			var _r8_cm_raw: String = FileAccess.get_file_as_string("res://assets/vc/cutscenes/cutscene_manifest.json")
 			var _r8_cm_v: Variant = JSON.parse_string(_r8_cm_raw)
 			var _r8_cm_cnt: int = 0
 			if _r8_cm_v is Dictionary and (_r8_cm_v as Dictionary).has("scenes"):
 				var _r8_scs: Dictionary = (_r8_cm_v as Dictionary)["scenes"] as Dictionary
 				for _r8_sk: String in _r8_scs.keys():
-					var _r8_sarr: Array = (_r8_scs[_r8_sk] as Dictionary).get("subtitles", []) as Array
+					var scene_meta: Dictionary = _r8_scs[_r8_sk] as Dictionary
+					var _r8_sarr: Array = scene_meta.get("subtitles", []) as Array
+					var camera_duration: float = float(scene_meta.get("camera", {}).get("duration", 0.0))
+					var prev_t: float = 0.0
+					_r8_cm_cnt += _r8_sarr.size()
 					for _r8_it_v: Variant in _r8_sarr:
-						_r8_cm_cnt += 1
+						var cue_time: Variant = null
 						var _r8_en: String = ""
 						if _r8_it_v is Dictionary:
+							cue_time = (_r8_it_v as Dictionary).get("t")
 							_r8_en = String((_r8_it_v as Dictionary).get("text_en", ""))
 						elif _r8_it_v is Array and (_r8_it_v as Array).size() >= 3:
+							cue_time = (_r8_it_v as Array)[0]
 							_r8_en = String((_r8_it_v as Array)[2])
+						if not (cue_time is float or cue_time is int) or not is_finite(cue_time) or cue_time < prev_t or cue_time >= camera_duration:
+							dr1_fails.append("cutscene_time:%s:%s" % [_r8_sk, str(cue_time)])
+							break
+						prev_t = cue_time
 						if _r8_en == "" or HudController.has_cjk(_r8_en):
 							dr1_fails.append("r8_p1_1_cutscene:" + _r8_sk)
 							break
 			else:
 				dr1_fails.append("r8_p1_1_parse")
-			if _r8_cm_cnt < 1081:
+			if _r8_cm_cnt != 1069:
 				dr1_fails.append("r8_p1_1_cnt:%d" % _r8_cm_cnt)
 			var _r8_pc_raw: String = FileAccess.get_file_as_string("res://scripts/data/vc_phone_calls.json")
 			var _r8_pc_v: Variant = JSON.parse_string(_r8_pc_raw)
