@@ -5744,6 +5744,7 @@ func _tick_cli_automation() -> void:
 					var _r8_sarr: Array = scene_meta.get("subtitles", []) as Array
 					var camera_duration: float = float(scene_meta.get("camera", {}).get("duration", 0.0))
 					var prev_t: float = 0.0
+					var _r8_ci: int = 0
 					_r8_cm_cnt += _r8_sarr.size()
 					for _r8_it_v: Variant in _r8_sarr:
 						var cue_time: Variant = null
@@ -5754,16 +5755,37 @@ func _tick_cli_automation() -> void:
 						elif _r8_it_v is Array and (_r8_it_v as Array).size() >= 3:
 							cue_time = (_r8_it_v as Array)[0]
 							_r8_en = String((_r8_it_v as Array)[2])
-						if not (cue_time is float or cue_time is int) or not is_finite(cue_time) or cue_time < prev_t or cue_time >= camera_duration:
+						if not (cue_time is float or cue_time is int) or not is_finite(cue_time) or cue_time < 0.0 or (_r8_ci > 0 and cue_time <= prev_t) or cue_time >= camera_duration:
 							dr1_fails.append("cutscene_time:%s:%s" % [_r8_sk, str(cue_time)])
 							break
 						prev_t = cue_time
+						_r8_ci += 1
 						if _r8_en == "" or HudController.has_cjk(_r8_en):
 							dr1_fails.append("r8_p1_1_cutscene:" + _r8_sk)
 							break
+				var _open_pairs: Array = [
+					["int_a", MissionManager.OPENING_ACT1_SUBS],
+					["int_m", MissionManager.OPENING_ACT2_SUBS],
+					["int_d", MissionManager.OPENING_ACT3_SUBS],
+					["int_b", MissionManager.HOTEL_CALL_SUBS],
+				]
+				for _op_v: Variant in _open_pairs:
+					var _op: Array = _op_v as Array
+					var _op_sid: String = String(_op[0])
+					var _op_arr: Array = _op[1] as Array
+					var _man_arr: Array = ((_r8_scs.get(_op_sid, {}) as Dictionary).get("subtitles", [])) as Array
+					if _op_arr.size() != _man_arr.size():
+						dr1_fails.append("open_sync_cnt:%s:%d!=%d" % [_op_sid, _op_arr.size(), _man_arr.size()])
+						continue
+					for _oi: int in range(_op_arr.size()):
+						var _oc: Array = _op_arr[_oi] as Array
+						var _mc: Array = _man_arr[_oi] as Array
+						if _oc.size() < 3 or absf(float(_oc[0]) - float(_mc[0])) > 0.011 or String(_oc[1]) != String(_mc[1]) or String(_oc[2]) != String(_mc[2]):
+							dr1_fails.append("open_sync_cue:%s:%d" % [_op_sid, _oi])
+							break
 			else:
 				dr1_fails.append("r8_p1_1_parse")
-			if _r8_cm_cnt != 1069:
+			if _r8_cm_cnt != 1068:
 				dr1_fails.append("r8_p1_1_cnt:%d" % _r8_cm_cnt)
 			var _r8_pc_raw: String = FileAccess.get_file_as_string("res://scripts/data/vc_phone_calls.json")
 			var _r8_pc_v: Variant = JSON.parse_string(_r8_pc_raw)
